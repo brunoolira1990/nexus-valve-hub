@@ -13,7 +13,10 @@ from typing import Any
 from django.db import transaction
 
 from apps.fiscal.models import ItemConferenciaFiscalOverride, ItemNFeEntradaConferencia
-from apps.fiscal.services.imposto_item_xml import extrair_tributos_item
+from apps.fiscal.services.imposto_item_xml import (
+    extrair_tributos_item,
+    extrair_valores_fiscais_xml,
+)
 from apps.regras_fiscais.entrada_fiscal import (
     CAMPOS_EFETIVOS_FISCAIS,
     _montar_impostos_nf,
@@ -52,6 +55,44 @@ def _fontes_efetivas(item: ItemNFeEntradaConferencia):
     trib_xml = extrair_tributos_item(prod_xml, item.item_nfe_historico.imposto_json or {})
     trib_ef, prod_ef, _ = aplicar_overrides_fiscais_entrada(item, trib_xml, prod_xml)
     return trib_xml, prod_xml, trib_ef, prod_ef
+
+
+# Base/valor/origem: (chave do preview, campo *_efetivo do item, tipo).
+VALORES_FISCAIS_XML: tuple[tuple[str, str, str], ...] = (
+    ('origem_mercadoria', 'origem_mercadoria_efetivo', 'texto'),
+    ('base_icms', 'base_icms_efetivo', 'decimal'),
+    ('valor_icms', 'valor_icms_efetivo', 'decimal'),
+    ('base_icms_st', 'base_icms_st_efetivo', 'decimal'),
+    ('valor_icms_st', 'valor_icms_st_efetivo', 'decimal'),
+    ('valor_fcp', 'valor_fcp_efetivo', 'decimal'),
+    ('valor_fcp_st', 'valor_fcp_st_efetivo', 'decimal'),
+    ('base_ipi', 'base_ipi_efetivo', 'decimal'),
+    ('valor_ipi', 'valor_ipi_efetivo', 'decimal'),
+    ('base_pis', 'base_pis_efetivo', 'decimal'),
+    ('valor_pis', 'valor_pis_efetivo', 'decimal'),
+    ('base_cofins', 'base_cofins_efetivo', 'decimal'),
+    ('valor_cofins', 'valor_cofins_efetivo', 'decimal'),
+)
+
+
+def _mesclar_valores_fiscais_xml(
+    item: ItemNFeEntradaConferencia,
+    imposto_json: dict[str, Any],
+    impostos_xml: dict[str, Any],
+    impostos_efetivos: dict[str, Any],
+    impostos_esperados: dict[str, Any],
+) -> None:
+    """Acrescenta base/valor/origem ao preview (XML cru; override do item vence).
+
+    Tag ausente no XML e sem override → '' (o front renderiza "—"), nunca 0.
+    """
+    valores_xml = extrair_valores_fiscais_xml(imposto_json)
+    for chave, campo_modelo, tipo in VALORES_FISCAIS_XML:
+        xml_texto = fmt_valor_efetivo(valores_xml.get(chave), tipo)
+        override_texto = fmt_valor_efetivo(getattr(item, campo_modelo, None), tipo)
+        impostos_xml[chave] = xml_texto
+        impostos_efetivos[chave] = override_texto or xml_texto
+        impostos_esperados[chave] = ''
 
 
 def _snapshot_regra(resultado: dict[str, Any]) -> dict[str, Any]:
@@ -151,6 +192,16 @@ def recalcular_tributos_item_efetivos(
         prod_xml,
     )
     resultado = avaliar_item_entrada_fiscal(item, contexto, regras)
+    impostos_xml = dict(_montar_impostos_nf(trib_xml))
+    impostos_efetivos = dict(resultado.get('impostos_nf') or {})
+    impostos_esperados = dict(resultado.get('impostos_esperados') or {})
+    _mesclar_valores_fiscais_xml(
+        item,
+        item.item_nfe_historico.imposto_json or {},
+        impostos_xml,
+        impostos_efetivos,
+        impostos_esperados,
+    )
     return {
         'item_id': item.id,
         'conferencia_id': item.conferencia_id,
@@ -158,13 +209,14 @@ def recalcular_tributos_item_efetivos(
         'ncm_efetivo': str(prod_efetivo.get('NCM') or '').strip(),
         'cfop_entrada_xml': str(prod_xml.get('CFOP') or '').strip(),
         'cfop_entrada_efetivo': str(prod_efetivo.get('CFOP') or '').strip(),
-        'impostos_xml': _montar_impostos_nf(trib_xml),
-        'impostos_efetivos': resultado.get('impostos_nf') or {},
-        'impostos_esperados': resultado.get('impostos_esperados') or {},
+        'impostos_xml': impostos_xml,
+        'impostos_efetivos': impostos_efetivos,
+        'impostos_esperados': impostos_esperados,
         'diferencas': montar_diferencas_fiscais(item),
         'ajustes_ativos': ajustes,
         'total_ajustes': len(ajustes),
         'status_fiscal': resultado.get('status') or '',
+        'regra_generico': bool(resultado.get('regra_generico', False)),
         'regra': {
             'id': resultado.get('regra_id'),
             'codigo': resultado.get('regra_codigo') or '',
@@ -229,11 +281,7 @@ def aplicar_ajuste_fiscal_item(
             'NENHUM_AJUSTE',
             'Nenhuma alteração fiscal em relação ao XML/regra atual.',
         )
-    if not motivo:
-        raise AjusteFiscalErro(
-            'MOTIVO_OBRIGATORIO',
-            'Informe a justificativa do ajuste fiscal.',
-        )
+    # Motivo é opcional (recomendado para auditoria, não bloqueante).
 
     snapshot = _snapshot_regra(resultado_antes)
     usuario_nome = ''

@@ -73,6 +73,19 @@ class ImpostosSnapshotDict(TypedDict, total=False):
     aliquota_fcp_st: str
     reducao_bc_fcp: str
     valor_fcp_unidade: str
+    origem_mercadoria: str
+    base_icms: str
+    valor_icms: str
+    base_icms_st: str
+    valor_icms_st: str
+    valor_fcp: str
+    valor_fcp_st: str
+    base_ipi: str
+    valor_ipi: str
+    base_pis: str
+    valor_pis: str
+    base_cofins: str
+    valor_cofins: str
 
 
 class ResultadoFiscalEntradaOpcionalDict(TypedDict, total=False):
@@ -85,6 +98,7 @@ class ResultadoFiscalEntradaOpcionalDict(TypedDict, total=False):
 
 class ResultadoFiscalEntradaDict(ResultadoFiscalEntradaOpcionalDict):
     status: str
+    regra_generico: bool
     regra_id: int | None
     regra_nome: str
     regra_codigo: str
@@ -1108,6 +1122,7 @@ def _resultado_base(
     dados = _dados_legados_cst(trib, prod_json)
     return {
         'status': 'SEM_REGRA',
+        'regra_generico': True,
         'regra_id': None,
         'regra_nome': '',
         'regra_codigo': '',
@@ -1380,6 +1395,9 @@ def avaliar_item_entrada_fiscal(
     resultado: ResultadoFiscalEntradaDict = {
         **base,
         'status': status,
+        # Regra sem NCM específico nem produto = default genérico; divergência
+        # contra ela é indicativa, não alarme de regra fiscal real.
+        'regra_generico': (regra.ncm in ('', None)) and (regra.produto_id is None),
         'regra_id': regra.id,
         'regra_nome': regra.nome,
         'regra_codigo': regra.codigo or '',

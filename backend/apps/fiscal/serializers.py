@@ -3819,19 +3819,8 @@ class ItemConferenciaFiscalAdjustSerializer(serializers.ModelSerializer):
             campo: {'required': False, 'allow_null': True}
             for campo in _CAMPOS_AJUSTE_FISCAL
         }
-
-    def validate(self, attrs):
-        item = self.context.get('item')
-        if item is None:
-            return attrs
-        from .fiscal_classificacao_manual import alteracoes_fiscais_solicitadas
-
-        alterados = alteracoes_fiscais_solicitadas(item, attrs)
-        if alterados and not (attrs.get('motivo_ajuste_fiscal') or '').strip():
-            raise serializers.ValidationError({
-                'motivo_ajuste_fiscal': 'Informe a justificativa do ajuste fiscal.',
-            })
-        return attrs
+    # Motivo é opcional: a auditoria continua sendo gravada em
+    # ItemConferenciaFiscalOverride, mas não bloqueia o ajuste.
 
 
 class ItemConferenciaFiscalPreviewSerializer(serializers.Serializer):
@@ -3849,6 +3838,7 @@ class ItemConferenciaFiscalPreviewSerializer(serializers.Serializer):
     total_ajustes = serializers.IntegerField()
     status_fiscal = serializers.CharField()
     regra = serializers.DictField()
+    regra_generico = serializers.BooleanField()
     divergencias = serializers.ListField(child=serializers.DictField(), allow_empty=True)
     custo_contabil = serializers.DictField()
     estoque_ja_aplicado = serializers.BooleanField()

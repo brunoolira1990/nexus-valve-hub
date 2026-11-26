@@ -109,6 +109,9 @@ const FINALIDADES_ENTRADA: { value: FinalidadeEntrada; label: string }[] = [
   { value: 'OUTROS', label: 'Outros' },
 ];
 
+const REGRA_GENERICA_TOOLTIP =
+  'Esperado vem de regra genérica (sem NCM/produto específico). Divergência contra default, não contra regra real. Valide o XML ou aplique ajuste manual se o cenário fiscal difere.';
+
 export type NFeEntradaConferenciaPanelProps = {
   nfeHistoricaId: number;
   embedded?: boolean;
@@ -1063,10 +1066,17 @@ function NFeEntradaConferenciaPanelInstance({
                     <span className={`${badgeClassStatusConferencia(it.status)} text-[10px] mb-1 inline-block`}>
                       {labelStatusConferenciaItem(it.status)}
                     </span>
-                    <span className={`${badgeClassStatusFiscalEntrada(it.fiscal_status || 'SEM_REGRA')} text-[10px] inline-block`}>
+                    <span
+                      className={`${
+                        it.resultado_fiscal?.regra_generico === true
+                          ? 'erp-badge bg-muted text-muted-foreground'
+                          : badgeClassStatusFiscalEntrada(it.fiscal_status || 'SEM_REGRA')
+                      } text-[10px] inline-block`}
+                      title={it.resultado_fiscal?.regra_generico === true ? REGRA_GENERICA_TOOLTIP : undefined}
+                    >
                       Fiscal: {labelStatusFiscalEntrada(it.fiscal_status || 'SEM_REGRA')}
                     </span>
-                    {(it.resultado_fiscal?.ajustes_fiscais_ativos?.length ?? 0) > 0 ? (
+                    {(it.resultado_fiscal?.ajustes_fiscais_ativos || []).length > 0 ? (
                       <span
                         className="erp-badge-info text-[10px] inline-block"
                         title="Classificação fiscal ajustada manualmente (auditada)"
@@ -1165,7 +1175,14 @@ function NFeEntradaConferenciaPanelInstance({
                           </div>
                         ) : null}
                         {modoTecnico && (rf?.divergencias?.length ?? 0) > 0 ? (
-                          <ul className="text-amber-700 dark:text-amber-300 space-y-0.5">
+                          <ul
+                            className={
+                              rf?.regra_generico === true
+                                ? 'text-muted-foreground space-y-0.5'
+                                : 'text-amber-700 dark:text-amber-300 space-y-0.5'
+                            }
+                            title={rf?.regra_generico === true ? REGRA_GENERICA_TOOLTIP : undefined}
+                          >
                             {divergenciasFiscaisResumo(rf, 3).map((d) => (
                               <li key={d} className="truncate" title={d}>
                                 {d}
@@ -1174,12 +1191,19 @@ function NFeEntradaConferenciaPanelInstance({
                           </ul>
                         ) : null}
                         {msg ? (
-                          <div className="text-amber-700 dark:text-amber-300 line-clamp-3" title={msg}>
+                          <div
+                            className={
+                              rf?.regra_generico === true
+                                ? 'text-muted-foreground line-clamp-3'
+                                : 'text-amber-700 dark:text-amber-300 line-clamp-3'
+                            }
+                            title={rf?.regra_generico === true ? `${REGRA_GENERICA_TOOLTIP}\n${msg}` : msg}
+                          >
                             {msg}
                           </div>
                         ) : null}
                         {(() => {
-                          const ajustesAtivos = rf?.ajustes_fiscais_ativos ?? [];
+                          const ajustesAtivos = rf?.ajustes_fiscais_ativos || [];
                           const exibir =
                             modoTecnico ||
                             (rf?.divergencias?.length ?? 0) > 0 ||
@@ -1879,6 +1903,7 @@ function NFeEntradaConferenciaPanelInstance({
         open={fiscalAjusteItem !== null}
         itemId={fiscalAjusteItem?.id ?? null}
         numeroItem={fiscalAjusteItem?.numero ?? ''}
+        fornecedor={dados?.fornecedor_nome ?? ''}
         onOpenChange={(aberto) => { if (!aberto) setFiscalAjusteItem(null); }}
         onApplied={async () => {
           if (!ativoRef.current) return;

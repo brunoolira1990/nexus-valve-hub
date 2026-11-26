@@ -221,3 +221,43 @@ def extrair_tributos_item(
         'cst_cofins': cst_cofins,
         'cst_ipi': cst_ipi,
     }
+
+
+def extrair_valores_fiscais_xml(imposto_json: dict[str, Any] | None) -> dict[str, Any]:
+    """Base/valor/origem lidos crus do XML, somente quando a tag existe.
+
+    Diferente de ``extrair_tributos_item`` (que colapsa ausência em 0 via
+    ``dec``), aqui a tag ausente simplesmente não aparece no retorno — o
+    preview renderiza ausência como vazio, nunca como zero inventado.
+    """
+    imp = _dictish(imposto_json)
+    valores = _valores_presentes(imp)
+    origem = _primeiro_bloco_imposto(imp, 'ICMS').get('orig')
+    if origem not in (None, ''):
+        valores['origem_mercadoria'] = str(origem).strip()
+    return valores
+
+
+def _valores_presentes(imp: dict[str, Any]) -> dict[str, Any]:
+    icms_blk = _primeiro_bloco_imposto(imp, 'ICMS')
+    ipi_blk = _primeiro_bloco_imposto(imp, 'IPI')
+    pis_blk = _primeiro_bloco_imposto(imp, 'PIS')
+    cofins_blk = _primeiro_bloco_imposto(imp, 'COFINS')
+    valores: dict[str, Any] = {}
+    for chave, blk, tag in (
+        ('base_icms', icms_blk, 'vBC'),
+        ('valor_icms', icms_blk, 'vICMS'),
+        ('base_icms_st', icms_blk, 'vBCST'),
+        ('valor_icms_st', icms_blk, 'vICMSST'),
+        ('valor_fcp', icms_blk, 'vFCP'),
+        ('valor_fcp_st', icms_blk, 'vFCPST'),
+        ('base_ipi', ipi_blk, 'vBC'),
+        ('valor_ipi', ipi_blk, 'vIPI'),
+        ('base_pis', pis_blk, 'vBC'),
+        ('valor_pis', pis_blk, 'vPIS'),
+        ('base_cofins', cofins_blk, 'vBC'),
+        ('valor_cofins', cofins_blk, 'vCOFINS'),
+    ):
+        if blk.get(tag) not in (None, ''):
+            valores[chave] = blk.get(tag)
+    return valores

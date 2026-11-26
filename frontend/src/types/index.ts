@@ -1740,6 +1740,19 @@ export interface ImpostosSnapshotFiscal {
   aliquota_fcp_st?: string;
   reducao_bc_fcp?: string;
   valor_fcp_unidade?: string;
+  origem_mercadoria?: string;
+  base_icms?: string;
+  valor_icms?: string;
+  base_icms_st?: string;
+  valor_icms_st?: string;
+  valor_fcp?: string;
+  valor_fcp_st?: string;
+  base_ipi?: string;
+  valor_ipi?: string;
+  base_pis?: string;
+  valor_pis?: string;
+  base_cofins?: string;
+  valor_cofins?: string;
   cst_ipi?: string;
   tipo_calculo_ipi?: string;
   aliquota_ipi?: string;
@@ -1792,10 +1805,35 @@ export type CampoFiscalAjustavel =
   | 'cst_ipi_efetivo'
   | 'cst_pis_efetivo'
   | 'cst_cofins_efetivo'
+  | 'cst_icms_st_efetivo'
   | 'origem_mercadoria_efetivo'
   | 'modalidade_bc_icms_efetivo'
   | 'codigo_beneficio_efetivo'
-  | 'motivo_desoneracao_efetivo';
+  | 'motivo_desoneracao_efetivo'
+  | 'base_icms_efetivo'
+  | 'aliquota_icms_efetivo'
+  | 'valor_icms_efetivo'
+  | 'reducao_bc_icms_efetivo'
+  | 'base_icms_st_efetivo'
+  | 'aliquota_icms_st_efetivo'
+  | 'valor_icms_st_efetivo'
+  | 'mva_st_efetivo'
+  | 'reducao_bc_st_efetivo'
+  | 'aliquota_fcp_efetivo'
+  | 'valor_fcp_efetivo'
+  | 'aliquota_fcp_st_efetivo'
+  | 'valor_fcp_st_efetivo'
+  | 'base_ipi_efetivo'
+  | 'aliquota_ipi_efetivo'
+  | 'valor_ipi_efetivo'
+  | 'base_pis_efetivo'
+  | 'aliquota_pis_efetivo'
+  | 'valor_pis_efetivo'
+  | 'reducao_base_pis_efetivo'
+  | 'base_cofins_efetivo'
+  | 'aliquota_cofins_efetivo'
+  | 'valor_cofins_efetivo'
+  | 'reducao_base_cofins_efetivo';
 
 export type AjusteFiscalPayload = Partial<Record<CampoFiscalAjustavel, string | null>> & {
   motivo_ajuste_fiscal?: string;
@@ -1823,6 +1861,8 @@ export interface PreviewFiscalItem {
   total_ajustes: number;
   status_fiscal: string;
   regra: RegraFiscalPreviewItem;
+  /** Regra casada sem NCM/produto específico (default genérico). */
+  regra_generico?: boolean;
   divergencias: DivergenciaFiscalEntrada[];
   custo_contabil: Record<string, unknown>;
   estoque_ja_aplicado: boolean;
@@ -1864,6 +1904,7 @@ export interface HistoricoAjustesFiscaisItem {
 
 export interface ResultadoFiscalEntrada {
   status: StatusFiscalConferenciaEntrada;
+  regra_generico?: boolean;
   regra_id: number | null;
   regra_nome: string;
   regra_codigo: string;
