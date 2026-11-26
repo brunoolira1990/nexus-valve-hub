@@ -16,6 +16,10 @@ import { EquivalenciaEntradaBloco } from '@/components/fiscal/EquivalenciaEntrad
 import { FiscalAdjustmentModal, FiscalHistoricoModal } from '@/components/fiscal/FiscalAdjustmentModal';
 import { ItemConferenciaCompacto } from '@/components/fiscal/ItemConferenciaCompacto';
 import { FornecedorEntradaAcoes } from '@/components/fiscal/FornecedorEntradaAcoes';
+import {
+  PedidoCompraCombobox,
+  podePreselecionarAutomaticamente,
+} from '@/components/fiscal/PedidoCompraCombobox';
 import { NFeEntradaFinanceiroAcoes } from '@/components/fiscal/NFeEntradaFinanceiroAcoes';
 import {
   ReaberturaEntradaBloco,
@@ -164,6 +168,8 @@ function NFeEntradaConferenciaPanelInstance({
   const [finalidadeEntrada, setFinalidadeEntrada] = useState<FinalidadeEntrada>('COMPRA_REVENDA');
   const [candidatosPedido, setCandidatosPedido] = useState<CandidatosPedidoConferencia | null>(null);
   const [erroCandidatos, setErroCandidatos] = useState('');
+  const [autoPreselecaoDescartada, setAutoPreselecaoDescartada] = useState(false);
+  const [autoPreselecionadoId, setAutoPreselecionadoId] = useState<number | null>(null);
 
   const produtosMap = produtoCache;
   const estoqueJaAplicado = Boolean(dados?.estoque_aplicado_em);
@@ -187,6 +193,11 @@ function NFeEntradaConferenciaPanelInstance({
   const pedidoSelecionado = useMemo(
     () => (dados?.pedido_compra_id ? pedidos.find((p) => p.id === dados.pedido_compra_id) : undefined),
     [dados?.pedido_compra_id, pedidos],
+  );
+
+  const candidatoAutoPreselect = useMemo(
+    () => podePreselecionarAutomaticamente(candidatosPedido),
+    [candidatosPedido],
   );
 
   const progresso = useMemo(() => computarProgressoConferencia(dados), [dados]);
@@ -214,6 +225,8 @@ function NFeEntradaConferenciaPanelInstance({
     setConferenciaCarregada(false);
     setEstadoChegada(null);
     setCandidatosPedido(null);
+    setAutoPreselecaoDescartada(false);
+    setAutoPreselecionadoId(null);
     acoes.setDados(null);
     void nfeEntradaConferenciaService.getEstado(nfId)
       .then(async (resultado) => {
@@ -315,6 +328,30 @@ function NFeEntradaConferenciaPanelInstance({
     } else {
       acoes.setAvisoPedido('');
     }
+  };
+
+  // Auto-preselect só com 1 candidato, selecionável e todos os itens casando por produto.
+  // A decisão é local (estado), a persistência continua exclusiva do "Salvar".
+  useEffect(() => {
+    if (!dados || autoPreselecaoDescartada) return;
+    if (dados.pedido_compra_id != null) return;
+    if (!candidatoAutoPreselect) return;
+    onChangePedidoCompra(candidatoAutoPreselect.pedido_compra_id);
+    setAutoPreselecionadoId(candidatoAutoPreselect.pedido_compra_id);
+    // onChangePedidoCompra é recriada a cada render; o gatilho real é dados/candidatos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados, candidatoAutoPreselect, autoPreselecaoDescartada]);
+
+  const selecionarPedidoCompraManual = (pedidoId: number | null) => {
+    setAutoPreselecaoDescartada(true);
+    setAutoPreselecionadoId((atual) => (pedidoId != null && atual === pedidoId ? atual : null));
+    onChangePedidoCompra(pedidoId);
+  };
+
+  const desvincularPedidoCompra = () => {
+    setAutoPreselecaoDescartada(true);
+    setAutoPreselecionadoId(null);
+    onChangePedidoCompra(null);
   };
 
   const salvar = async () => {
@@ -607,43 +644,17 @@ function NFeEntradaConferenciaPanelInstance({
           <div><div className="text-muted-foreground text-xs">Valor total</div><div>{formatMoneyBRL(dados.valor_total || 0)}</div></div>
           <div className="md:col-span-2">
             <div className="text-muted-foreground text-xs">Pedido de compra vinculado</div>
-            <select
-              className="erp-select mt-1"
-              value={dados.pedido_compra_id ?? ''}
-              onChange={(e) => onChangePedidoCompra(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">
-                Sem pedido vinculado
-              </option>
-              {dados.pedido_compra_id && !candidatosPedido?.candidatos.some((p) => p.pedido_compra_id === dados.pedido_compra_id) ? (
-                <option value={dados.pedido_compra_id}>
-                  {dados.pedido_compra_numero || pedidoSelecionado?.numero || `Pedido ${dados.pedido_compra_id}`} (já vinculado)
-                </option>
-              ) : null}
-              {(candidatosPedido?.candidatos ?? []).map((p) => (
-                <option key={p.pedido_compra_id} value={p.pedido_compra_id} disabled={!p.pode_selecionar}>
-                  {p.numero}{p.motivo_bloqueio ? ` — ${p.motivo_bloqueio}` : ''}
-                </option>
-              ))}
-            </select>
-            {erroCandidatos ? (
-              <p className="text-xs text-destructive mt-2">Não foi possível carregar candidatos: {erroCandidatos}</p>
-            ) : candidatosPedido?.motivo === 'FORNECEDOR_NAO_VINCULADO' ? (
-              <p className="text-xs text-muted-foreground mt-2">O fornecedor da nota não está vinculado; não há candidatos disponíveis.</p>
-            ) : candidatosPedido?.motivo === 'NENHUM_PEDIDO_COMPATIVEL' ? (
-              <p className="text-xs text-muted-foreground mt-2">Nenhum pedido compatível encontrado.</p>
-            ) : candidatosPedido?.candidatos.length ? (
-              <p className="text-xs text-muted-foreground mt-2">A empresa compradora não pode ser comprovada pelo pedido. Confira antes de selecionar.</p>
-            ) : null}
-            {!dados.pedido_compra_id ? (
-              <p className="text-xs text-muted-foreground mt-2">
-                Sem pedido vinculado. A conferência segue sem comparar com pedido.
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground mt-2">
-                Opcional: vincule cada linha ao item do pedido para comparar quantidades.
-              </p>
-            )}
+            <PedidoCompraCombobox
+              candidatos={candidatosPedido}
+              erroCandidatos={erroCandidatos}
+              pedidoCompraId={dados.pedido_compra_id ?? null}
+              pedidoCompraNumero={dados.pedido_compra_numero || pedidoSelecionado?.numero || ''}
+              autoPreselecionado={
+                autoPreselecionadoId != null && autoPreselecionadoId === dados.pedido_compra_id
+              }
+              onSelect={selecionarPedidoCompraManual}
+              onDesvincular={desvincularPedidoCompra}
+            />
           </div>
           <div className="md:col-span-4" id="conferencia-fornecedor-acoes">
             <FornecedorEntradaAcoes
