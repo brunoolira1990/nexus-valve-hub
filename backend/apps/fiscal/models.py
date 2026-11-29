@@ -1370,6 +1370,49 @@ class ItemConferenciaFiscalOverride(models.Model):
         return f'{self.campo}: {self.valor_anterior or "—"} -> {self.valor_novo or "—"}'
 
 
+class ItemConferenciaDecisaoFiscal(models.Model):
+    """Decisão fiscal humana explícita e auditável por item da conferência de entrada."""
+
+    class Origem(models.TextChoices):
+        SUGESTAO = 'SUGESTAO', 'Sugestão da regra'
+        MANUAL = 'MANUAL', 'Ajuste manual'
+        RESOLUCAO_AMBIGUIDADE = 'RESOLUCAO_AMBIGUIDADE', 'Resolução de ambiguidade'
+
+    item_conferencia = models.OneToOneField(
+        ItemNFeEntradaConferencia,
+        on_delete=models.CASCADE,
+        related_name='decisao_fiscal',
+    )
+    origem = models.CharField(max_length=32, choices=Origem.choices, default=Origem.SUGESTAO)
+    alterado_manualmente = models.BooleanField(default=False)
+    regra_id = models.IntegerField(null=True, blank=True)
+    cenario_id = models.IntegerField(null=True, blank=True)
+    valores_json = models.JSONField(default=dict, blank=True)
+    motivo = models.TextField(blank=True)
+    produto_id_snapshot = models.IntegerField(null=True, blank=True)
+    empresa_id_snapshot = models.IntegerField(null=True, blank=True)
+    finalidade_snapshot = models.CharField(max_length=32, blank=True)
+    sugestao_hash_snapshot = models.CharField(max_length=64, blank=True)
+    confirmado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='decisoes_fiscais_conferencia',
+    )
+    confirmado_por_nome = models.CharField(max_length=150, blank=True)
+    confirmado_em = models.DateTimeField(auto_now=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['item_conferencia'], name='fiscal_dec_item_idx'),
+        ]
+
+    def __str__(self) -> str:
+        return f'Decisão item #{self.item_conferencia_id} ({self.origem})'
+
+
 class ItemNFeEntradaConferenciaEquivalencia(models.Model):
     item_conferencia = models.ForeignKey(
         ItemNFeEntradaConferencia,

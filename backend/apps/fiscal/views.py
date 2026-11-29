@@ -144,6 +144,7 @@ from .fiscal_classificacao_manual import (
     montar_preview_fiscal_item,
 )
 from .permissoes_classificacao_fiscal import PodeAjustarClassificacaoFiscal
+from .trava_estoque_fiscal import detectar_trava_estoque
 
 
 def _dec(v):
@@ -3072,7 +3073,7 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
         """Persiste data_entrada do payload. Retorna mensagem de erro ou None."""
         if 'data_entrada' not in payload:
             return None
-        if bloquear_apos_estoque and conferencia.estoque_aplicado_em:
+        if bloquear_apos_estoque and conferencia.pk and detectar_trava_estoque(conferencia.pk)['bloqueado']:
             return None
         parsed = parse_data_entrada(payload.get('data_entrada'))
         raw = payload.get('data_entrada')
@@ -3238,7 +3239,7 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
             return response.Response(payload.errors, status=status.HTTP_400_BAD_REQUEST)
         dados = payload.validated_data
         if conf and conf.chegada_em is not None:
-            conf = iniciar_chegada(nf, request.user)
+            conf = iniciar_chegada(nf, request.user, observacao=dados.get('observacao_chegada'))
         else:
             pedido_id = dados.get('pedido_compra_id')
             if pedido_id is not None:
@@ -3343,7 +3344,12 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
     @transaction.atomic
     def _salvar_conferencia_impl(self, request, pk=None):
         nf = self.get_queryset().prefetch_related('itens').get(pk=pk)
-        conferencia = NFeEntradaConferencia.objects.filter(nf_entrada_historica=nf).first()
+        # Mesma ordem do ajuste fiscal e da aplicação física: conferência antes dos itens.
+        conferencia = (
+            NFeEntradaConferencia.objects.select_for_update(of=('self',))
+            .filter(nf_entrada_historica=nf)
+            .first()
+        )
         if conferencia is None:
             return response.Response(
                 {'code': 'CONFERENCIA_NAO_INICIADA', 'detail': 'Inicie a conferência antes de salvá-la.'},
@@ -3401,12 +3407,11 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
         limpar_vinculos_pedido_invalidos(conferencia)
 
         from apps.regras_fiscais.entrada_fiscal import (
-            carregar_regras_fiscais_entrada_ativas,
             montar_contexto_fiscal_entrada,
         )
 
-        contexto_fiscal = montar_contexto_fiscal_entrada(conferencia)
-        regras_fiscais = carregar_regras_fiscais_entrada_ativas()
+        contexto_fiscal = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+        regras_fiscais = []  # O motor seguro seleciona regras pela destinatária.
 
         itens_payload = payload.get('itens') or []
         for raw_item in itens_payload:
@@ -3570,11 +3575,22 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
     @transaction.atomic
     def _preparar_estoque_impl(self, request, pk=None):
         nf = self.get_queryset().prefetch_related('itens').get(pk=pk)
-        conferencia = NFeEntradaConferencia.objects.filter(nf_entrada_historica=nf).first()
+        # O recálculo salva itens inteiros; serialize-o com ajuste fiscal e estoque.
+        conferencia = (
+            NFeEntradaConferencia.objects.select_for_update(of=('self',))
+            .filter(nf_entrada_historica=nf)
+            .first()
+        )
         if conferencia is None:
             return response.Response(
                 {'code': 'CONFERENCIA_NAO_INICIADA', 'detail': 'Inicie a conferência antes de preparar o estoque.'},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        trava = detectar_trava_estoque(conferencia.pk, for_update=True)
+        if trava['bloqueado']:
+            return response.Response(
+                {'code': trava['motivo'], 'detail': 'Estoque já aplicado.', 'trava': trava},
+                status=status.HTTP_409_CONFLICT,
             )
         conferencia = self._conferencia_com_relacionamentos(conferencia.id) or conferencia
         payload = request.data or {}
@@ -3583,12 +3599,11 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
             return response.Response({'detail': erro_data}, status=status.HTTP_400_BAD_REQUEST)
         conferencia.refresh_from_db()
         from apps.regras_fiscais.entrada_fiscal import (
-            carregar_regras_fiscais_entrada_ativas,
             montar_contexto_fiscal_entrada,
         )
 
-        contexto_fiscal = montar_contexto_fiscal_entrada(conferencia)
-        regras_fiscais = carregar_regras_fiscais_entrada_ativas()
+        contexto_fiscal = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+        regras_fiscais = []  # O motor seguro seleciona regras pela destinatária.
         for item_obj in conferencia.itens.all():
             aplicar_pos_save_item_conferencia(
                 item_obj,
@@ -5676,12 +5691,40 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        # Preview expõe valores efetivos e overrides ativos: exige a mesma
-        # permissão do ajuste, senão vira leitura de classificação fiscal para
-        # qualquer autenticado.
-        if self.action in ('fiscal_adjust', 'fiscal_preview'):
+        # Preview, histórico e decisão expõem/gravam dados fiscais e exigem a permissão do ajuste.
+        if self.action in (
+            'fiscal_adjust',
+            'fiscal_preview',
+            'fiscal_history',
+            'decisao_fiscal',
+            'decidir_fiscal',
+        ):
             return [IsAuthenticated(), PodeAjustarClassificacaoFiscal()]
         return [IsAuthenticated()]
+
+    @action(detail=True, methods=['get'], url_path='decisao-fiscal')
+    def decisao_fiscal(self, request, pk=None):
+        from apps.regras_fiscais.entrada_fiscal import montar_contexto_fiscal_entrada
+        from apps.regras_fiscais.sugestao_fiscal_segura import gerar_sugestao_fiscal_seguro
+
+        item = self.get_object()
+        conferencia = item.conferencia
+        empresa_id = conferencia.nf_entrada_historica.empresa_destinataria_id
+        contexto = montar_contexto_fiscal_entrada(conferencia, empresa_id)
+        return response.Response(gerar_sugestao_fiscal_seguro(item, contexto))
+
+    @action(detail=True, methods=['post'], url_path='decidir-fiscal')
+    def decidir_fiscal(self, request, pk=None):
+        from .decisao_fiscal_servico import DecisaoFiscalErro, registrar_decisao_fiscal_item
+
+        try:
+            resultado = registrar_decisao_fiscal_item(int(pk), request.data or {}, request.user)
+        except DecisaoFiscalErro as exc:
+            return response.Response(
+                {'code': exc.code, 'detail': exc.detail},
+                status=exc.status_code,
+            )
+        return response.Response(resultado)
 
     @action(detail=True, methods=['get'], url_path='fiscal-preview')
     def fiscal_preview(self, request, pk=None):
@@ -5692,11 +5735,16 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['patch'], url_path='fiscal-adjust')
     def fiscal_adjust(self, request, pk=None):
         with transaction.atomic():
-            item = get_object_or_404(
-                ItemNFeEntradaConferencia.objects.select_for_update(of=('self',)),
-                pk=pk,
+            # Descubra o pai sem bloquear o item para manter a mesma ordem do estoque.
+            item_ref = get_object_or_404(
+                ItemNFeEntradaConferencia.objects.only('id', 'conferencia_id'), pk=pk,
             )
-            if item.estoque_aplicado_em is not None:
+            conferencia = get_object_or_404(
+                NFeEntradaConferencia.objects.select_for_update(of=('self',)),
+                pk=item_ref.conferencia_id,
+            )
+            # A trava bloqueia todos os itens na mesma ordem antes das estruturas.
+            if detectar_trava_estoque(conferencia.pk, for_update=True)['bloqueado']:
                 return response.Response(
                     {
                         'code': 'ESTOQUE_JA_APLICADO',
@@ -5707,6 +5755,9 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
                     },
                     status=status.HTTP_409_CONFLICT,
                 )
+            item = get_object_or_404(
+                ItemNFeEntradaConferencia, pk=pk, conferencia_id=conferencia.pk,
+            )
             serializer = ItemConferenciaFiscalAdjustSerializer(
                 data=request.data,
                 context={'item': item, 'request': request},
@@ -5721,7 +5772,11 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
             except AjusteFiscalErro as exc:
                 return response.Response(
                     {'code': exc.code, 'detail': exc.detail},
-                    status=status.HTTP_400_BAD_REQUEST,
+                    status=(
+                        status.HTTP_409_CONFLICT
+                        if exc.code == 'ESTOQUE_JA_APLICADO'
+                        else status.HTTP_400_BAD_REQUEST
+                    ),
                 )
         resultado['preview'] = ItemConferenciaFiscalPreviewSerializer(resultado['preview']).data
         return response.Response(resultado)

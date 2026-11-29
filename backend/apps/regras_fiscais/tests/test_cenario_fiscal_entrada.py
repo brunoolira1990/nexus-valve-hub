@@ -129,7 +129,7 @@ class CenarioFiscalEntradaMotorTests(TestCase):
         self.assertTrue(any(r.id == regra.id for r in carregadas))
         from apps.regras_fiscais.entrada_fiscal import ContextoFiscalEntrada, montar_contexto_fiscal_entrada
 
-        ctx = montar_contexto_fiscal_entrada(self.conf)
+        ctx = montar_contexto_fiscal_entrada(self.conf, self.conf.nf_entrada_historica.empresa_destinataria_id)
         r = avaliar_item_entrada_fiscal(self.linha, ctx, carregadas)
         self.assertEqual(r['status'], 'OK')
         self.assertEqual(r['regra_id'], regra.id)

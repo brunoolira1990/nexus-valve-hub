@@ -486,16 +486,19 @@ class NFeEntradaReaberturaConcorrenciaTests(TransactionTestCase):
 class NFeEntradaReaberturaMigrationTests(TransactionTestCase):
     def test_migration_reversa_remove_somente_tabela_de_auditoria(self):
         executor = MigrationExecutor(connection)
-        tabelas_com_evento = set(connection.introspection.table_names())
+        folhas_originais = executor.loader.graph.leaf_nodes()
         tabela_evento = NFeEntradaConferenciaReaberturaEvento._meta.db_table
-        self.assertIn(tabela_evento, tabelas_com_evento)
-
         try:
+            # Isola 0066 antes de comparar; migrações posteriores criam tabelas próprias.
+            executor.migrate([('fiscal', '0066_nfe_entrada_conferencia_reabertura_evento')])
+            tabelas_com_evento = set(connection.introspection.table_names())
+            self.assertIn(tabela_evento, tabelas_com_evento)
+            executor = MigrationExecutor(connection)
             executor.migrate([('fiscal', '0065_itemnfesaida_valor_preco_unitario_4_casas')])
             tabelas_sem_evento = set(connection.introspection.table_names())
             self.assertEqual(tabelas_com_evento - tabelas_sem_evento, {tabela_evento})
         finally:
             executor = MigrationExecutor(connection)
-            executor.migrate([('fiscal', '0066_nfe_entrada_conferencia_reabertura_evento')])
+            executor.migrate(folhas_originais)
 
         self.assertIn(tabela_evento, connection.introspection.table_names())

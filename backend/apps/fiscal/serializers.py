@@ -2047,11 +2047,9 @@ class ItemNFeEntradaConferenciaSerializer(serializers.ModelSerializer):
             if conferencia is None:
                 conferencia = obj.conferencia
             if contexto is None:
-                contexto = montar_contexto_fiscal_entrada(conferencia)
+                contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
             if regras is None:
-                from apps.regras_fiscais.entrada_fiscal import carregar_regras_fiscais_entrada_ativas
-
-                regras = carregar_regras_fiscais_entrada_ativas()
+                regras = []
         return avaliar_item_entrada_fiscal(obj, contexto, regras)
 
     def get_elegibilidade_estoque(self, obj: ItemNFeEntradaConferencia) -> dict:
@@ -2460,17 +2458,18 @@ class NFeEntradaConferenciaSerializer(serializers.ModelSerializer):
         normalize_operational_fields(attrs, {'status', 'observacao_divergencias'})
         data_entrada = attrs.get('data_entrada')
         if data_entrada is not None and self.instance:
-            if self.instance.estoque_aplicado_em and data_entrada != self.instance.data_entrada:
-                raise serializers.ValidationError(
-                    {'data_entrada': 'Não é permitido alterar a data de entrada após aplicar estoque.'},
-                )
+            if data_entrada != self.instance.data_entrada and self.instance.pk:
+                from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+                if detectar_trava_estoque(self.instance.pk)['bloqueado']:
+                    raise serializers.ValidationError(
+                        {'data_entrada': 'Não é permitido alterar a data de entrada após aplicar estoque.'},
+                    )
         return attrs
 
     def _inject_fiscal_entrada_context(self, conferencia: NFeEntradaConferencia) -> None:
-        from apps.regras_fiscais.entrada_fiscal import carregar_regras_fiscais_entrada_ativas
-
-        contexto = montar_contexto_fiscal_entrada(conferencia)
-        regras = carregar_regras_fiscais_entrada_ativas()
+        contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+        regras = []
         item_field = self.fields['itens']
         item_serializer = item_field.child if hasattr(item_field, 'child') else item_field
         item_serializer.context['conferencia'] = conferencia
@@ -2521,12 +2520,10 @@ class NFeEntradaConferenciaSerializer(serializers.ModelSerializer):
     def get_resumo_fiscal(self, obj: NFeEntradaConferencia) -> dict:
         if hasattr(self, '_resumo_fiscal_cache'):
             return self._resumo_fiscal_cache
-        contexto = getattr(self, '_contexto_fiscal_entrada', None) or montar_contexto_fiscal_entrada(obj)
+        contexto = getattr(self, '_contexto_fiscal_entrada', None) or montar_contexto_fiscal_entrada(obj, obj.nf_entrada_historica.empresa_destinataria_id)
         regras = getattr(self, '_regras_fiscais_entrada', None)
         if regras is None:
-            from apps.regras_fiscais.entrada_fiscal import carregar_regras_fiscais_entrada_ativas
-
-            regras = carregar_regras_fiscais_entrada_ativas()
+            regras = []
         linhas = list(obj.itens.select_related('item_nfe_historico', 'produto').all())
         ignorados = sum(1 for linha in linhas if linha.status == linha.Status.IGNORADO)
         resultados = [

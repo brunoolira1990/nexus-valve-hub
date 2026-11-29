@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -59,7 +60,10 @@ class ChegadaConferenciaNFeEntradaTests(TestCase):
             response = self.client.get(self.base)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'iniciada': False, 'conferencia': None})
+        self.assertEqual(response.json(), {
+            'iniciada': False, 'conferencia': None,
+            'pode_registrar_chegada': True, 'motivo_chegada': None,
+        })
         self.assertFalse(NFeEntradaConferencia.objects.filter(nf_entrada_historica=self.nf).exists())
         self.assertFalse(any(
             query['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
@@ -134,8 +138,42 @@ class ChegadaConferenciaNFeEntradaTests(TestCase):
         self.assertEqual(conf.observacao_chegada, 'Recebido')
         self.assertEqual(conf.itens.count(), 1)
         self.assertEqual(self._eventos_chegada(conf).count(), 1)
+        eventos_observacao = RegistroAuditoria.objects.filter(
+            app_label='fiscal', model_name='nfeentradaconferencia',
+            object_id=conf.pk, acao='chegada_observacao_atualizada',
+        )
+        evento = eventos_observacao.get()
+        self.assertEqual(evento.ator_id, self.outro_user.pk)
+        self.assertEqual(evento.alteracoes, {
+            'observacao_chegada': {'sensivel': True, 'alterado': True},
+        })
+        atualizado = conf.atualizado_em
+        for dados in ({'observacao_chegada': 'Recebido'}, {}):
+            repetida = self.client.post(self.base + 'iniciar/', dados, format='json')
+            self.assertEqual(repetida.status_code, 200)
+        conf.refresh_from_db()
+        self.assertEqual(conf.atualizado_em, atualizado)
+        self.assertEqual(conf.chegada_em, chegada)
+        self.assertEqual(conf.recebido_por_id, self.user.pk)
+        self.assertEqual(self._eventos_chegada(conf).count(), 1)
+        self.assertEqual(eventos_observacao.count(), 1)
         self.assertEqual(self.nf.xml_conteudo, '<xml>original</xml>')
         self.assertEqual(self.item_nf.prod_json, original_prod)
+
+    def test_falha_auditoria_reverte_atualizacao_de_observacao(self):
+        from apps.fiscal.entrada_conferencia_servico import iniciar_chegada
+
+        conf = iniciar_chegada(self.nf, self.user, observacao='Original')
+        with patch('apps.fiscal.entrada_conferencia_servico.registrar_auditoria', side_effect=RuntimeError('auditoria')):
+            with self.assertRaisesRegex(RuntimeError, 'auditoria'):
+                iniciar_chegada(self.nf, self.outro_user, observacao='Alterada')
+        conf.refresh_from_db()
+        self.assertEqual(conf.observacao_chegada, 'Original')
+        self.assertEqual(self._eventos_chegada(conf).count(), 1)
+        self.assertFalse(RegistroAuditoria.objects.filter(
+            app_label='fiscal', model_name='nfeentradaconferencia',
+            object_id=conf.pk, acao='chegada_observacao_atualizada',
+        ).exists())
 
     def test_conferencia_antiga_elegivel_preserva_pedido(self):
         pedido = PedidoCompra.objects.create(
@@ -172,7 +210,7 @@ class ChegadaConferenciaNFeEntradaTests(TestCase):
         candidatos = self.client.get(self.base + 'candidatos-pedido/')
         self.assertEqual(candidatos.status_code, 200)
         self.assertEqual(candidatos.json(), {
-            'candidatos': [], 'motivo': 'EMPRESA_NAO_RESOLVIDA_NO_PEDIDO_COMPRA',
+            'candidatos': [], 'motivo': 'NENHUM_PEDIDO_COMPATIVEL',
         })
         response = self.client.post(self.base + 'iniciar/', {'pedido_compra_id': pedido.pk}, format='json')
         self.assertEqual(response.status_code, 400)

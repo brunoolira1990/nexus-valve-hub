@@ -44,7 +44,6 @@ from apps.fiscal.nfe_entrada_data_entrada import (
 from apps.fiscal.pedido_compra_baixa import aplicar_baixa_pedido_compra_conferencia
 from apps.regras_fiscais.entrada_fiscal import (
     avaliar_item_entrada_fiscal,
-    carregar_regras_fiscais_entrada_ativas,
     montar_contexto_fiscal_entrada,
 )
 
@@ -245,8 +244,8 @@ def _avaliar_contexto_itens(
     conferencia: NFeEntradaConferencia,
     itens: list[ItemNFeEntradaConferencia],
 ) -> list[_ItemPlano]:
-    contexto = montar_contexto_fiscal_entrada(conferencia)
-    regras = carregar_regras_fiscais_entrada_ativas()
+    contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras = []  # Compatibilidade de assinatura; a seleção é feita pelo motor seguro.
     cert_map = carregar_certificados_fornecedor_por_item_conferencia([it.id for it in itens])
     planos: list[_ItemPlano] = []
 
@@ -378,7 +377,9 @@ def _montar_resultado_plano(
         'pedido_compra_baixa': {},
     }
 
-    if conferencia.estoque_aplicado_em:
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    if conferencia.pk and detectar_trava_estoque(conferencia.pk)['bloqueado']:
         resultado['pendencias'].append(
             {
                 'item_conferencia_id': None,
@@ -502,6 +503,19 @@ def aplicar_estoque_fisico_conferencia(
         .get(pk=conferencia.pk)
     )
 
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    trava = detectar_trava_estoque(conferencia.pk, for_update=True)
+    if trava['bloqueado']:
+        return {
+            'aplicado': False,
+            'conferencia_id': conferencia.id,
+            'itens_aplicados': [],
+            'itens_ignorados': [],
+            'pendencias': [{'item_conferencia_id': None, 'motivo': 'Estoque já aplicado.'}],
+            'alertas': [],
+            'pedido_compra_baixa': {},
+        }
     preview = _montar_resultado_plano(
         conferencia,
         confirmar_alertas=confirmar_alertas,

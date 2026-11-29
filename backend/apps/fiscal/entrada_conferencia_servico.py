@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.auditoria.servico import registrar_auditoria
 from apps.fiscal.auditoria_entrada import registrar_conferencia_nfe
 from apps.fiscal.models import NFeEntradaConferencia, NFeEntradaHistoricaImportada
 
@@ -48,7 +49,7 @@ def iniciar_chegada(
     nf: NFeEntradaHistoricaImportada,
     usuario,
     local: str = '',
-    observacao: str = '',
+    observacao: str | None = None,
     pedido_compra_id: int | None = None,
     finalidade_entrada: str | None = None,
 ) -> NFeEntradaConferencia:
@@ -58,11 +59,33 @@ def iniciar_chegada(
         conf = NFeEntradaConferencia.objects.select_for_update().get(pk=conf.pk)
     permitido, _ = pode_registrar_chegada(conf)
     if conf is not None and not permitido:
+        if (
+            conf.chegada_em is not None
+            and observacao is not None
+            and observacao != conf.observacao_chegada
+        ):
+            anterior = conf.observacao_chegada
+            conf.observacao_chegada = observacao
+            conf.save(update_fields=['observacao_chegada', 'atualizado_em'])
+            # O conteúdo é potencialmente sensível; grava apenas que mudou, com ator.
+            # Chamar a infraestrutura diretamente mantém auditoria e escrita na mesma
+            # transação: falha de auditoria deve reverter a alteração.
+            registrar_auditoria(
+                usuario=usuario,
+                app_label='fiscal', model_name='nfeentradaconferencia', object_id=conf.pk,
+                operacao='UPDATE', acao='chegada_observacao_atualizada',
+                estado_anterior={'observacao_chegada': anterior},
+                estado_posterior={'observacao_chegada': observacao},
+                allowlist=frozenset({'observacao_chegada'}),
+                mascarados=frozenset({'observacao_chegada'}),
+            )
         return conf
 
     if conf is None:
         conf = NFeEntradaConferencia.objects.create(nf_entrada_historica=nf)
     completar_itens_faltantes(conf)
+    if observacao is None:
+        observacao = conf.observacao_chegada
 
     conf.chegada_em = timezone.now()
     campos = ['chegada_em']

@@ -30,7 +30,6 @@ from apps.fiscal.models import (
 from apps.produtos.models import Produto
 from apps.regras_fiscais.entrada_fiscal import (
     avaliar_item_entrada_fiscal,
-    carregar_regras_fiscais_entrada_ativas,
     montar_contexto_fiscal_entrada,
 )
 
@@ -102,8 +101,8 @@ _ELEGIBILIDADE_PODE_ATENDER = frozenset(
 
 def _avaliar_elegibilidade_item_conferencia(item_conf: ItemNFeEntradaConferencia) -> dict:
     conferencia = item_conf.conferencia
-    contexto = montar_contexto_fiscal_entrada(conferencia)
-    regras = carregar_regras_fiscais_entrada_ativas()
+    contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras = []  # O motor seguro seleciona regras pelo cenário da destinatária.
     resultado_fiscal = avaliar_item_entrada_fiscal(item_conf, contexto, regras)
     cert_map = carregar_certificados_fornecedor_por_item_conferencia([item_conf.id])
     return avaliar_elegibilidade_estoque_item_conferencia(
@@ -318,6 +317,11 @@ def vincular_item_conferencia_a_atendimento(
     atendimento: AtendimentoEstoque,
     quantidade,
 ) -> tuple[AtendimentoEstoqueLinha, AtendimentoEstoque]:
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    item_ref = ItemNFeEntradaConferencia.objects.only('id', 'conferencia_id').get(pk=item_conf.pk)
+    detectar_trava_estoque(item_ref.conferencia_id, for_update=True)
+    item_conf = ItemNFeEntradaConferencia.objects.get(pk=item_ref.pk, conferencia_id=item_ref.conferencia_id)
     validar_item_conferencia_pode_atender(item_conf)
     qtd = _dec(quantidade)
     if qtd <= 0:
@@ -366,9 +370,13 @@ def vincular_item_conferencia_a_atendimento(
 
 @transaction.atomic
 def desvincular_linha_atendimento(linha_id: int) -> tuple[AtendimentoEstoque, ItemNFeEntradaConferencia]:
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    ref = AtendimentoEstoqueLinha.objects.only('conferencia_id').get(pk=linha_id)
+    detectar_trava_estoque(ref.conferencia_id, for_update=True)
     linha = (
         AtendimentoEstoqueLinha.objects.select_related('atendimento', 'item_conferencia', 'item_conferencia__conferencia')
-        .get(pk=linha_id)
+        .get(pk=linha_id, conferencia_id=ref.conferencia_id)
     )
     atend = AtendimentoEstoque.objects.select_for_update().get(pk=linha.atendimento_id)
     item_conf = linha.item_conferencia

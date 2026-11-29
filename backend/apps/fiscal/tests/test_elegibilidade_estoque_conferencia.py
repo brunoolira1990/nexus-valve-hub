@@ -78,7 +78,7 @@ class ElegibilidadeEstoqueMotorTests(TestCase):
         self.linha.corrida = 'C1'
         self.linha.lote = 'L1'
         self.linha.save(update_fields=['produto', 'corrida', 'lote'])
-        self.ctx = montar_contexto_fiscal_entrada(self.conf)
+        self.ctx = montar_contexto_fiscal_entrada(self.conf, self.conf.nf_entrada_historica.empresa_destinataria_id)
         self.regras: list[RegraFiscalEntrada] = []
 
     def _rf(self, linha=None):

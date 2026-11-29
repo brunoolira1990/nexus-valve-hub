@@ -19,6 +19,7 @@ from apps.cadastros.models import Empresa
 from apps.fiscal.models import (
     CTeHistoricoImportado,
     EventoNFeSaidaHistoricaPendente,
+    ItemNFeEntradaConferencia,
     ItemNFeEntradaHistoricaImportada,
     ItemNFeSaidaHistoricaImportada,
     NFeEntrada,
@@ -922,6 +923,19 @@ def _process_nota_historica_entrada(ctx: ContextoApuracao, nf: NFeEntradaHistori
 
     uf = _uf_party(party)
     for it in itens:
+        if it._ddpf_tem_ajuste_fiscal:
+            _alert(
+                ctx,
+                codigo='APURACAO_XML_COM_AJUSTE_FISCAL_MANUAL',
+                mensagem=(
+                    'A apuração usa o XML original deste item; há ajuste fiscal manual '
+                    'ativo na conferência que pode divergir dos dados apurados.'
+                ),
+                documento_tipo='NFeEntradaHistoricaImportada',
+                documento_id=nf.id,
+                item_id=it.id,
+                acao_sugerida='Compare os valores do XML com os ajustes da conferência.',
+            )
         _process_item_historico(
             ctx,
             lado='ENTRADA',
@@ -1301,6 +1315,24 @@ def _diagnostico_reforma_resumo(
     }
 
 
+def _itens_entrada_com_alerta_ajuste():
+    """Marca ajustes ativos sem alterar os valores lidos do XML nem consultar por item."""
+    from apps.regras_fiscais.entrada_fiscal import CAMPOS_EFETIVOS_FISCAIS
+
+    preenchido = Q()
+    for campo in CAMPOS_EFETIVOS_FISCAIS:
+        if campo.tipo == 'decimal':
+            preenchido |= Q(**{f'{campo.campo_modelo}__isnull': False})
+        else:
+            preenchido |= ~Q(**{campo.campo_modelo: ''})
+    ajustes = ItemNFeEntradaConferencia.objects.filter(
+        preenchido, item_nfe_historico_id=OuterRef('pk'),
+    )
+    return ItemNFeEntradaHistoricaImportada.objects.annotate(
+        _ddpf_tem_ajuste_fiscal=Exists(ajustes),
+    ).order_by('n_item')
+
+
 def build_apuracao_fiscal(query_params: dict[str, Any]) -> dict[str, Any]:
     f = FiltrosApuracao.from_querydict(query_params)
     ctx = ContextoApuracao()
@@ -1350,7 +1382,7 @@ def build_apuracao_fiscal(query_params: dict[str, Any]) -> dict[str, Any]:
         Prefetch('itens', queryset=ItemNFeSaidaHistoricaImportada.objects.order_by('n_item'))
     )
     qs_entrada_hist = NFeEntradaHistoricaImportada.objects.select_related('fornecedor_emitente', 'empresa_destinataria').prefetch_related(
-        Prefetch('itens', queryset=ItemNFeEntradaHistoricaImportada.objects.order_by('n_item'))
+        Prefetch('itens', queryset=_itens_entrada_com_alerta_ajuste())
     )
 
     qs_saida_hist = _filtro_empresa_saida_historica(qs_saida_hist, f)

@@ -16,10 +16,6 @@ from apps.regras_fiscais.cst_icms_perspectiva import (
 from apps.regras_fiscais.cst_ipi_perspectiva import normalizar_cst_ipi_xml_para_entrada
 from apps.regras_fiscais.cst_pis_cofins_perspectiva import normalizar_cst_pis_cofins_xml_para_entrada
 from apps.regras_fiscais.models import RegraFiscalEntrada
-from apps.regras_fiscais.reforma_tributaria_config import (
-    reforma_tributaria_para_snapshot,
-    reforma_tributaria_preenchida,
-)
 
 MSG_SEM_REGRA_FISCAL_ENTRADA = (
     'Não há regra fiscal de entrada configurada para este CFOP/NCM/UF. '
@@ -94,6 +90,8 @@ class ResultadoFiscalEntradaOpcionalDict(TypedDict, total=False):
     ajustes_fiscais_ativos: list[dict[str, Any]]
     total_ajustes_fiscais: int
     impostos_xml_originais: ImpostosSnapshotDict
+    decisao_fiscal_confirmada: bool
+    sugestao_fiscal: dict[str, Any]
 
 
 class ResultadoFiscalEntradaDict(ResultadoFiscalEntradaOpcionalDict):
@@ -130,6 +128,8 @@ class ContextoFiscalEntrada:
     uf_destino: str = ''
     fornecedor_id: int | None = None
     tipo_operacao_fiscal: str = ''
+    empresa_id: int | None = None
+    erro_empresa: str = ''
 
 
 @dataclass(frozen=True)
@@ -191,8 +191,30 @@ def _uf_from_party(party: dict[str, Any] | None) -> str:
     return ''
 
 
-def montar_contexto_fiscal_entrada(conferencia: NFeEntradaConferencia) -> ContextoFiscalEntrada:
+def montar_contexto_fiscal_entrada(
+    conferencia: NFeEntradaConferencia,
+    empresa_id: int | None,
+    *,
+    derivar_tipo_operacao: bool = False,
+) -> ContextoFiscalEntrada:
+    """Contexto explícito por empresa; o tipo seguro é opt-in no legado."""
     nf = conferencia.nf_entrada_historica
+    if not empresa_id or not nf.empresa_destinataria_id:
+        erro_empresa = 'EMPRESA_NAO_IDENTIFICADA'
+    elif empresa_id != nf.empresa_destinataria_id:
+        erro_empresa = 'EMPRESA_DIVERGENTE'
+    else:
+        erro_empresa = ''
+    # Consumo/ativo, industrialização/insumo e "outros" não determinam
+    # uma operação fiscal inequívoca a partir da finalidade isolada.
+    finalidades = NFeEntradaConferencia.FinalidadeEntrada
+    tipos = RegraFiscalEntrada.TipoOperacaoFiscal
+    operacoes = {
+        finalidades.COMPRA_REVENDA: tipos.COMPRA,
+        finalidades.DEVOLUCAO_VENDA: tipos.DEVOLUCAO_VENDA,
+        finalidades.BONIFICACAO: tipos.BONIFICACAO,
+        finalidades.FRETE_TRANSPORTE: tipos.FRETE_TRANSPORTE,
+    }
     uf_origem = ''
     uf_destino = ''
     if nf.fornecedor_emitente_id and getattr(nf.fornecedor_emitente, 'uf', None):
@@ -208,7 +230,9 @@ def montar_contexto_fiscal_entrada(conferencia: NFeEntradaConferencia) -> Contex
         uf_origem=uf_origem,
         uf_destino=uf_destino,
         fornecedor_id=fornecedor_id,
-        tipo_operacao_fiscal='',
+        tipo_operacao_fiscal=operacoes.get(conferencia.finalidade_entrada, '') if derivar_tipo_operacao else '',
+        empresa_id=empresa_id,
+        erro_empresa=erro_empresa,
     )
 
 
@@ -1353,76 +1377,47 @@ def avaliar_item_entrada_fiscal(
     contexto: ContextoFiscalEntrada,
     regras: list[RegraFiscalEntrada],
 ) -> ResultadoFiscalEntradaDict:
-    trib_xml = _extrair_tributos_item_conf(item_conf)
-    prod_json_xml = item_conf.item_nfe_historico.prod_json or {}
-    # Overrides manuais (_efetivo) entram ANTES do match: NCM/CFOP e tributos efetivos.
-    trib, prod_json, ajustes = aplicar_overrides_fiscais_entrada(
-        item_conf,
-        trib_xml,
-        prod_json_xml,
-    )
-    base = _resultado_base(trib, prod_json)
+    """Adapta a sugestão segura ao contrato anterior, sem autorizá-la como decisão.
 
-    if ajustes:
-        base['ajustes_fiscais_ativos'] = ajustes
-        base['total_ajustes_fiscais'] = len(ajustes)
-        base['impostos_xml_originais'] = _montar_impostos_nf(trib_xml)
+    `regras` é mantido apenas para compatibilidade de assinatura e não é usado:
+    a seleção sempre parte da empresa e do cenário exclusivo da destinatária.
+    Não há ainda registro de decisão humana completa e confiável; até existir,
+    nenhuma sugestão ou override legado autoriza preparação/aplicação de estoque.
+    """
+    from apps.regras_fiscais.sugestao_fiscal_segura import gerar_sugestao_fiscal_seguro
 
-    match = encontrar_regra_fiscal_entrada(
-        regras,
-        cfop_nf=base['cfop_nf'],
-        ncm_nf=base['ncm_nf'],
-        contexto=contexto,
-        produto_id=item_conf.produto_id,
-        trib=trib,
-    )
-    if not match:
-        base['mensagens'] = [MSG_SEM_REGRA_FISCAL_ENTRADA]
-        return base
-    regra, especificidade = match
-
-    mensagens: list[str] = []
-    if regra.mensagem_padrao:
-        mensagens.append(regra.mensagem_padrao.strip())
-
-    divergencias = _comparar_impostos_regra(regra, trib)
-    mensagens.extend(d['mensagem'] for d in divergencias)
-    status = _status_final(regra.severidade, divergencias)
-
-    descricao = (regra.descricao_cenario or '').strip() or (regra.nome or '').strip()
-    cfop_entrada_esp = _norm_cfop(regra.cfop_entrada or '')
-
-    resultado: ResultadoFiscalEntradaDict = {
-        **base,
-        'status': status,
-        # Regra sem NCM específico nem produto = default genérico; divergência
-        # contra ela é indicativa, não alarme de regra fiscal real.
-        'regra_generico': (regra.ncm in ('', None)) and (regra.produto_id is None),
-        'regra_id': regra.id,
-        'regra_nome': regra.nome,
-        'regra_codigo': regra.codigo or '',
-        'descricao_cenario': descricao,
-        'regra_score_especificidade': especificidade.score,
-        'regra_prioridade': regra.prioridade,
-        'regra_match_motivos': list(especificidade.motivos),
-        'severidade': regra.severidade,
-        'mensagens': mensagens,
-        'movimenta_estoque': regra.movimenta_estoque,
-        'exige_certificado_fornecedor': regra.exige_certificado_fornecedor,
-        'permite_credito_fiscal': regra.permite_credito_fiscal,
-        'cfop_entrada_esperado': cfop_entrada_esp,
-        'impostos_esperados': _montar_impostos_esperados(regra),
-        'divergencias': divergencias,
-    }
-    if ajustes:
-        resultado['ajustes_fiscais_ativos'] = ajustes
-        resultado['total_ajustes_fiscais'] = len(ajustes)
-        resultado['impostos_xml_originais'] = _montar_impostos_nf(trib_xml)
-    if reforma_tributaria_preenchida(regra.reforma_tributaria):
-        resultado['tem_reforma_configurada'] = True
-        resultado['reforma_tributaria_esperada'] = reforma_tributaria_para_snapshot(
-            regra.reforma_tributaria,
-        )
+    sugestao = gerar_sugestao_fiscal_seguro(item_conf, contexto)
+    prod_xml = item_conf.item_nfe_historico.prod_json
+    prod = prod_xml if isinstance(prod_xml, dict) else {}
+    imposto_xml = item_conf.item_nfe_historico.imposto_json
+    trib = extrair_tributos_item(prod, imposto_xml if isinstance(imposto_xml, dict) else {})
+    resultado = _resultado_base(trib, prod)
+    situacao_atual = sugestao.get('situacao_atual') or {}
+    situacao_codigo = situacao_atual.get('situacao') or 'PENDENTE_DECISAO'
+    decisao_humana = sugestao.get('decisao_humana')
+    if situacao_codigo in ('CONFIRMADO', 'AJUSTADO') and isinstance(decisao_humana, dict):
+        valores_dec = decisao_humana.get('valores') or {}
+        movimenta = valores_dec.get('movimenta_estoque')
+        if movimenta is None:
+            movimenta = True
+        resultado.update({
+            'status': 'OK',
+            'regra_id': decisao_humana.get('regra_id'),
+            'cfop_entrada_esperado': str(valores_dec.get('cfop_entrada') or '').strip(),
+            'movimenta_estoque': bool(movimenta),
+            'exige_certificado_fornecedor': valores_dec.get('exige_certificado_fornecedor'),
+            'permite_credito_fiscal': valores_dec.get('permite_credito_fiscal'),
+            'mensagens': [],
+            'decisao_fiscal_confirmada': True,
+            'sugestao_fiscal': sugestao,
+        })
+        return resultado
+    resultado.update({
+        'status': 'BLOQUEADO',
+        'mensagens': ['Decisão fiscal humana confiável ainda não registrada; estoque bloqueado.'],
+        'decisao_fiscal_confirmada': False,
+        'sugestao_fiscal': sugestao,
+    })
     return resultado
 
 
@@ -1529,12 +1524,9 @@ def validar_bloqueio_fiscal_preparar_conferencia(
     conferencia: NFeEntradaConferencia,
     itens: list[ItemNFeEntradaConferencia],
 ) -> list[str]:
-    """
-    Itens não ignorados com regra fiscal severidade BLOQUEIO impedem preparar estoque.
-    SEM_REGRA e ALERTA não bloqueiam.
-    """
-    contexto = montar_contexto_fiscal_entrada(conferencia)
-    regras = carregar_regras_fiscais_entrada_ativas()
+    """Impede preparar itens sem decisão fiscal confiável."""
+    contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras: list[RegraFiscalEntrada] = []
     bloqueios: list[str] = []
     for item_conf in itens:
         if item_conf.status == ItemNFeEntradaConferencia.Status.IGNORADO:

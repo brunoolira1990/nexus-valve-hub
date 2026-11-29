@@ -476,12 +476,11 @@ def _resultado_fiscal_item_conferencia(
 ) -> dict[str, Any]:
     from apps.regras_fiscais.entrada_fiscal import (
         avaliar_item_entrada_fiscal,
-        carregar_regras_fiscais_entrada_ativas,
         montar_contexto_fiscal_entrada,
     )
 
-    contexto = contexto_fiscal if contexto_fiscal is not None else montar_contexto_fiscal_entrada(conferencia)
-    regras = regras_fiscais if regras_fiscais is not None else carregar_regras_fiscais_entrada_ativas()
+    contexto = contexto_fiscal if contexto_fiscal is not None else montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras = regras_fiscais if regras_fiscais is not None else []
     return avaliar_item_entrada_fiscal(item_conf, contexto, regras)
 
 
@@ -513,7 +512,12 @@ def validar_preparar_estoque_conferencia(
     regras_fiscais=None,
 ) -> tuple[list[str], bool]:
     """Pendências que impedem preparar estoque (pedido de compra é opcional)."""
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
     pendencias: list[str] = []
+    if conferencia.pk and detectar_trava_estoque(conferencia.pk)['bloqueado']:
+        pendencias.append('Estoque já aplicado para esta conferência.')
+        return pendencias, False
     statuses_ok = {
         ItemNFeEntradaConferencia.Status.CONFERIDO,
         ItemNFeEntradaConferencia.Status.PRODUTO_VINCULADO,
@@ -571,7 +575,7 @@ def validar_preparar_estoque_conferencia(
 
     bloqueios_fiscais = validar_bloqueio_fiscal_preparar_conferencia(conferencia, itens)
     if bloqueios_fiscais:
-        pendencias.append('Itens bloqueados por regra fiscal de entrada (severidade BLOQUEIO):')
+        pendencias.append('Itens bloqueados por falta de decisão fiscal confiável:')
         pendencias.extend(bloqueios_fiscais)
 
     return pendencias, bool(bloqueios_fiscais) or bloqueio_config_entrada
@@ -653,6 +657,17 @@ def avaliar_elegibilidade_estoque_item_conferencia(
             motivos=['linha_ignorada'],
             movimenta_estoque=movimenta,
             exige_certificado_fornecedor=exige_cf,
+            tem_certificado_fornecedor=tem_cf_registrado,
+            tem_rastreabilidade_tecnica=tem_rastreabilidade,
+        )
+
+    if resultado_fiscal.get('decisao_fiscal_confirmada') is not True:
+        return _montar_elegibilidade_estoque(
+            STATUS_ELEGIBILIDADE_BLOQUEADO,
+            mensagens=['Decisão fiscal humana confiável ainda não registrada.'],
+            motivos=['decisao_fiscal_ausente'],
+            movimenta_estoque=None,
+            exige_certificado_fornecedor=False,
             tem_certificado_fornecedor=tem_cf_registrado,
             tem_rastreabilidade_tecnica=tem_rastreabilidade,
         )

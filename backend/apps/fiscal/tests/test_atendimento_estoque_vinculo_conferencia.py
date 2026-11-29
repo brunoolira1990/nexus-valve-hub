@@ -142,7 +142,7 @@ class AtendimentoEstoqueVinculoConferenciaTests(TestCase):
     def _eleg(self, linha=None):
         linha = linha or self.ctx['linha']
         conf = linha.conferencia
-        ctx = montar_contexto_fiscal_entrada(conf)
+        ctx = montar_contexto_fiscal_entrada(conf, conf.nf_entrada_historica.empresa_destinataria_id)
         regras = list(RegraFiscalEntrada.objects.filter(ativo=True))
         rf = avaliar_item_entrada_fiscal(linha, ctx, regras)
         return avaliar_elegibilidade_estoque_item_conferencia(

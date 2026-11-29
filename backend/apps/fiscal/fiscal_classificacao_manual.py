@@ -12,7 +12,8 @@ from typing import Any
 
 from django.db import transaction
 
-from apps.fiscal.models import ItemConferenciaFiscalOverride, ItemNFeEntradaConferencia
+from apps.fiscal.models import ItemConferenciaFiscalOverride, ItemNFeEntradaConferencia, NFeEntradaConferencia
+from apps.fiscal.trava_estoque_fiscal import detectar_trava_estoque
 from apps.fiscal.services.imposto_item_xml import (
     extrair_tributos_item,
     extrair_valores_fiscais_xml,
@@ -22,7 +23,6 @@ from apps.regras_fiscais.entrada_fiscal import (
     _montar_impostos_nf,
     aplicar_overrides_fiscais_entrada,
     avaliar_item_entrada_fiscal,
-    carregar_regras_fiscais_entrada_ativas,
     fmt_valor_efetivo,
     montar_contexto_fiscal_entrada,
     valores_efetivos_iguais,
@@ -225,15 +225,15 @@ def recalcular_tributos_item_efetivos(
         },
         'divergencias': resultado.get('divergencias') or [],
         'custo_contabil': montar_snapshot_custo_efetivo(item, trib_efetivo),
-        'estoque_ja_aplicado': item.estoque_aplicado_em is not None,
+        'estoque_ja_aplicado': detectar_trava_estoque(item.conferencia_id)['bloqueado'],
         'motivo_ajuste_fiscal': item.motivo_ajuste_fiscal or '',
         'somente_leitura': True,
     }
 
 
 def montar_preview_fiscal_item(item: ItemNFeEntradaConferencia) -> dict[str, Any]:
-    contexto = montar_contexto_fiscal_entrada(item.conferencia)
-    regras = carregar_regras_fiscais_entrada_ativas()
+    contexto = montar_contexto_fiscal_entrada(item.conferencia, item.conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras = []  # O motor seguro seleciona regras pelo cenário da destinatária.
     return recalcular_tributos_item_efetivos(item, contexto, regras)
 
 
@@ -254,13 +254,33 @@ def alteracoes_fiscais_solicitadas(
     return alterados
 
 
+@transaction.atomic
 def aplicar_ajuste_fiscal_item(
     item: ItemNFeEntradaConferencia,
     dados: dict[str, Any],
     usuario,
 ) -> dict[str, Any]:
-    contexto = montar_contexto_fiscal_entrada(item.conferencia)
-    regras = carregar_regras_fiscais_entrada_ativas()
+    # Não confiar em instância potencialmente antiga do chamador.
+    item_ref = ItemNFeEntradaConferencia.objects.only('id', 'conferencia_id').get(pk=item.pk)
+    conferencia = NFeEntradaConferencia.objects.select_for_update(of=('self',)).get(
+        pk=item_ref.conferencia_id,
+    )
+    if detectar_trava_estoque(conferencia.pk, for_update=True)['bloqueado']:
+        raise AjusteFiscalErro(
+            'ESTOQUE_JA_APLICADO',
+            'Estoque já aplicado; ajuste fiscal bloqueado para preservar o custo da entrada.',
+        )
+    item = ItemNFeEntradaConferencia.objects.get(pk=item_ref.pk, conferencia_id=conferencia.pk)
+    return _aplicar_ajuste_fiscal_item_bloqueado(item, dados, usuario)
+
+
+def _aplicar_ajuste_fiscal_item_bloqueado(
+    item: ItemNFeEntradaConferencia,
+    dados: dict[str, Any],
+    usuario,
+) -> dict[str, Any]:
+    contexto = montar_contexto_fiscal_entrada(item.conferencia, item.conferencia.nf_entrada_historica.empresa_destinataria_id)
+    regras = []  # O motor seguro seleciona regras pelo cenário da destinatária.
     resultado_antes = avaliar_item_entrada_fiscal(item, contexto, regras)
     trib_xml, prod_xml, trib_efetivo, prod_efetivo = _fontes_efetivas(item)
     motivo = (dados.get('motivo_ajuste_fiscal') or '').strip()

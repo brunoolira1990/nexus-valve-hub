@@ -189,6 +189,11 @@ def _cancelar_barra(barra: EstoqueBarra) -> None:
 @transaction.atomic
 def estornar_barras_composicao_item(item: ItemNFeEntradaConferencia) -> int:
     """Cancela peças do item quando a conferência é revertida (sem consumo prévio)."""
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    item_ref = ItemNFeEntradaConferencia.objects.only('id', 'conferencia_id').get(pk=item.pk)
+    detectar_trava_estoque(item_ref.conferencia_id, for_update=True)
+    item = ItemNFeEntradaConferencia.objects.get(pk=item_ref.pk, conferencia_id=item_ref.conferencia_id)
     canceladas = 0
     for barra in item.estoque_barras.select_for_update().exclude(
         status=EstoqueBarra.Status.CANCELADA,
@@ -227,6 +232,11 @@ def aplicar_estoque_barras_composicao_conferencia(
     Cria EstoqueBarra individual para cada unidade física (barra em M ou peça em KG).
     Idempotente por (equivalencia_entrada, sequencia_grupo).
     """
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    item_ref = ItemNFeEntradaConferencia.objects.only('id', 'conferencia_id').get(pk=item.pk)
+    detectar_trava_estoque(item_ref.conferencia_id, for_update=True)
+    item = ItemNFeEntradaConferencia.objects.get(pk=item_ref.pk, conferencia_id=item_ref.conferencia_id)
     if not item_controla_composicao_fisica(item):
         return []
 

@@ -42,6 +42,17 @@ def _status_apos_saldo(barra: EstoqueBarra) -> str:
     return EstoqueBarra.Status.DISPONIVEL
 
 
+def _bloquear_barra_e_conferencia(estoque_barra_id: int) -> EstoqueBarra:
+    from apps.fiscal.services.trava_estoque import detectar_trava_estoque
+
+    referencia = EstoqueBarra.objects.values('item_conferencia__conferencia_id').get(pk=estoque_barra_id)
+    conferencia_id = referencia['item_conferencia__conferencia_id']
+    detectar_trava_estoque(conferencia_id, for_update=True)
+    return EstoqueBarra.objects.select_for_update(of=('self',)).get(
+        pk=estoque_barra_id, item_conferencia__conferencia_id=conferencia_id,
+    )
+
+
 @transaction.atomic
 def baixar_peca_estoque(
     estoque_barra_id: int,
@@ -57,7 +68,7 @@ def baixar_peca_estoque(
     if qtd <= 0:
         raise ValueError('Quantidade de baixa deve ser maior que zero.')
 
-    barra = EstoqueBarra.objects.select_for_update().get(id=estoque_barra_id)
+    barra = _bloquear_barra_e_conferencia(estoque_barra_id)
 
     if barra.status not in (EstoqueBarra.Status.DISPONIVEL, EstoqueBarra.Status.PARCIAL):
         raise ValueError(
@@ -95,7 +106,7 @@ def reverter_baixa_peca_estoque(
     if qtd <= 0:
         raise ValueError('Quantidade de estorno deve ser maior que zero.')
 
-    barra = EstoqueBarra.objects.select_for_update().get(id=estoque_barra_id)
+    barra = _bloquear_barra_e_conferencia(estoque_barra_id)
 
     if barra.status == EstoqueBarra.Status.CANCELADA:
         raise ValueError(
