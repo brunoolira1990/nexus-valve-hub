@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Menu, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { Modal } from '@/components/Modal';
 import { FormShell } from '@/components/layout/FormShell';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { UnifiedEntradaFeed } from '@/components/auditoria/UnifiedEntradaFeed';
 import {
   FinanceiroEntradaBloco,
@@ -12,15 +13,25 @@ import {
   EstoqueEntradaBloco,
   type EstoqueEntradaBlocoHandle,
 } from '@/components/fiscal/EstoqueEntradaBloco';
-import { EquivalenciaEntradaBloco } from '@/components/fiscal/EquivalenciaEntradaBloco';
-import { FiscalAdjustmentModal, FiscalHistoricoModal } from '@/components/fiscal/FiscalAdjustmentModal';
-import { ItemConferenciaCompacto } from '@/components/fiscal/ItemConferenciaCompacto';
-import { FornecedorEntradaAcoes } from '@/components/fiscal/FornecedorEntradaAcoes';
 import {
-  PedidoCompraCombobox,
-  podePreselecionarAutomaticamente,
-} from '@/components/fiscal/PedidoCompraCombobox';
-import { NFeEntradaFinanceiroAcoes } from '@/components/fiscal/NFeEntradaFinanceiroAcoes';
+  ConferenceStepper,
+  type CockpitEtapaId,
+} from '@/components/fiscal/ConferenceStepper';
+import { ExecutiveKpis } from '@/components/fiscal/ExecutiveKpis';
+import { SidebarWidgets } from '@/components/fiscal/SidebarWidgets';
+import { VirtualConferenciaItemList } from '@/components/fiscal/VirtualConferenciaItemList';
+import { FiscalHistoricoModal } from '@/components/fiscal/FiscalAdjustmentModal';
+import {
+  FiscalDecisaoGrid,
+  badgeClassSituacaoDecisaoFiscal,
+  extrairResumoChaveFiscal,
+  labelSituacaoDecisaoFiscal,
+  resolverSituacaoDecisaoFiscal,
+  tooltipSituacaoDecisaoFiscal,
+} from '@/components/fiscal/FiscalDecisaoGrid';
+import { ItemConferenciaDetalhesTabs } from '@/components/fiscal/ItemConferenciaDetalhesTabs';
+import { ItemConferenciaCompacto } from '@/components/fiscal/ItemConferenciaCompacto';
+import { podePreselecionarAutomaticamente } from '@/components/fiscal/PedidoCompraCombobox';
 import {
   ReaberturaEntradaBloco,
   type ReaberturaEntradaBlocoHandle,
@@ -32,70 +43,55 @@ import {
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { useConferenciaStore } from '@/hooks/useConferenciaStore';
 import {
-  badgeClassStatusConferencia,
   badgeClassElegibilidadeEstoque,
-  badgeClassStatusFiscalEntrada,
-  divergenciasFiscaisResumo,
-  labelAlertaResumoQuantitativo,
   labelElegibilidadeEstoque,
   labelDivergenciaConferencia,
   labelItemPedidoCompraOption,
   labelProdutoLinhaConferencia,
-  labelStatusConferenciaItem,
-  labelStatusConferenciaCabecalho,
-  labelStatusFiscalEntrada,
-  labelStatusQuantitativoPedido,
-  labelStatusSaldoGlobalPedido,
   labelSugestaoItemPedidoCurta,
-  NOTA_SALDO_CONFERENCIA_PEDIDO,
   SCORE_SUGESTAO_ITEM_PEDIDO_ALTO,
 } from '@/lib/conferenciaNfeLabels';
+import {
+  StatusDerivadoBadge,
+  derivarStatusItemConferencia,
+  extrairQtdPedidoItem,
+  resumirStatusDerivados,
+} from '@/components/fiscal/StatusDerivadoBadge';
+import {
+  ResolverDivergenciaModal,
+  type DivergenciaContexto,
+} from '@/components/fiscal/ResolverDivergenciaModal';
 import { aplicarStatusAutomaticoItem } from '@/lib/conferenciaNfeStatus';
 import { prepararEstoqueErrorMessage } from '@/lib/conferenciaNfePreparar';
 import { conferenciaNfeStatusToSteps } from '@/lib/statusPipelineHelpers';
-import {
-  buildCriarRegraFiscalEntradaUrl,
-  mensagemFiscalEntrada,
-  resumoImpostosLinha,
-  tituloMatchRegraFiscal,
-} from '@/lib/regrasFiscaisEntradaHelpers';
+import { buildCriarRegraFiscalEntradaUrl } from '@/lib/regrasFiscaisEntradaHelpers';
 import { apiErrorMessage } from '@/services/api/config';
 import { nfeEntradaConferenciaService } from '@/services/api/nfeEntradaConferencia';
 import { produtosService } from '@/services/api/produtos';
-import { normalizeOperationalInput } from '@/lib/textNormalize';
 import { AtenderVendasPendentesBlock } from '@/components/AtenderVendasPendentesBlock';
 import { AlocarEntradaParaVendaBlock } from '@/components/fiscal/AlocarEntradaParaVendaBlock';
-import {formatMoneyBRL, formatQuantityBR} from '@/lib/numberFields';
 import {
   deveExibirBlocoAlocarEntradaVenda,
   deveOrientarVincularProdutoParaAlocacao,
 } from '@/lib/alocarEntradaVendaVisibilidade';
 import {
-  CorridaSplitEditor,
-  criarSplitsIniciais,
-  itemUsaSplitCorrida,
   mapItemPayloadCorrida,
-  qtyAlvoItemConferencia,
 } from '@/components/fiscal/CorridaSplitEditor';
 import {
-  colunaAlvoEquivalenciaNf,
-  criarEquivalenciasIniciais,
-  EquivalenciaEntradaEditor,
-  fatoresEquivalenciaDoProduto,
-  itemUsaEquivalenciaEntrada,
   mapItemPayloadConferencia,
-  itemControlaComposicaoFisica,
-  itemTipoComposicaoFisica,
 } from '@/components/fiscal/EquivalenciaEntradaEditor';
 import {
+  CorridaEquivalenciaBloco,
+  calcularPendenciasEstoqueItem,
+} from '@/components/fiscal/CorridaEquivalenciaBloco';
+import {
   computarProgressoConferencia,
-  filtrarItensOperador,
   itemPendenteProduto,
   patchVinculoItemPedido,
-  proximoPassoOperador,
 } from '@/lib/conferenciaNfeOperadorUi';
 import type {
   CandidatosPedidoConferencia,
+  DecisaoFiscalItemPayload,
   EstadoChegadaNFeEntrada,
   FinalidadeEntrada,
   ItemConferenciaNFeEntrada,
@@ -112,9 +108,6 @@ const FINALIDADES_ENTRADA: { value: FinalidadeEntrada; label: string }[] = [
   { value: 'FRETE_TRANSPORTE', label: 'Frete / Transporte' },
   { value: 'OUTROS', label: 'Outros' },
 ];
-
-const REGRA_GENERICA_TOOLTIP =
-  'Esperado vem de regra genérica (sem NCM/produto específico). Divergência contra default, não contra regra real. Valide o XML ou aplique ajuste manual se o cenário fiscal difere.';
 
 export type NFeEntradaConferenciaPanelProps = {
   nfeHistoricaId: number;
@@ -147,13 +140,15 @@ function NFeEntradaConferenciaPanelInstance({
   // o único consumidor. Ambiente (nfId, embedded, onUpdated, onClose) fica aqui.
   const { estado, acoes } = useConferenciaStore();
   const { dados, pedidos, produtoCache, erro, avisoPedido, busy } = estado;
-  const [resumoAberto, setResumoAberto] = useState(false);
-  const [resumoFiscalAberto, setResumoFiscalAberto] = useState(false);
-  const [resumoElegibilidadeAberto, setResumoElegibilidadeAberto] = useState(false);
-  const [soPendencias, setSoPendencias] = useState(true);
+  const [filtroItens, setFiltroItens] = useState<'todas' | 'pendencias' | 'confirmadas'>('todas');
+  const [buscaTexto, setBuscaTexto] = useState('');
+  const [sidebarMobileAberta, setSidebarMobileAberta] = useState(false);
   const [modoTecnico, setModoTecnico] = useState(false);
-  const [fiscalAjusteItem, setFiscalAjusteItem] = useState<{ id: number; numero: number | string } | null>(null);
   const [fiscalHistoricoItem, setFiscalHistoricoItem] = useState<{ id: number; numero: number | string } | null>(null);
+  const [decisoesFiscais, setDecisoesFiscais] = useState<Record<number, DecisaoFiscalItemPayload>>({});
+  const [decisoesCarregando, setDecisoesCarregando] = useState<Record<number, boolean>>({});
+  const [decisoesErro, setDecisoesErro] = useState<Record<number, string>>({});
+  const [expandirItemToken, setExpandirItemToken] = useState<Record<number, number>>({});
   const reabrirBlocoRef = useRef<ReaberturaEntradaBlocoHandle>(null);
   const devolucaoBlocoRef = useRef<DevolucaoEntradaBlocoHandle>(null);
   const financeiroBlocoRef = useRef<FinanceiroEntradaBlocoHandle>(null);
@@ -161,7 +156,8 @@ function NFeEntradaConferenciaPanelInstance({
   const [sugestoesCorrelacaoIgnoradas, setSugestoesCorrelacaoIgnoradas] = useState<Set<number>>(
     () => new Set(),
   );
-  const [loading, setLoading] = useState(false);
+  const [divergenciaModal, setDivergenciaModal] = useState<DivergenciaContexto | null>(null);
+  const [salvandoDivergencia, setSalvandoDivergencia] = useState(false);
   const [carregandoConferencia, setCarregandoConferencia] = useState(true);
   const [conferenciaCarregada, setConferenciaCarregada] = useState(false);
   const [estadoChegada, setEstadoChegada] = useState<EstadoChegadaNFeEntrada | null>(null);
@@ -201,11 +197,6 @@ function NFeEntradaConferenciaPanelInstance({
   );
 
   const progresso = useMemo(() => computarProgressoConferencia(dados), [dados]);
-  const proximoPasso = useMemo(() => proximoPassoOperador(dados, progresso), [dados, progresso]);
-  const itensVisiveis = useMemo(
-    () => filtrarItensOperador(dados?.itens ?? [], soPendencias),
-    [dados?.itens, soPendencias],
-  );
 
   const carregarCandidatos = useCallback(async () => {
     try {
@@ -354,8 +345,139 @@ function NFeEntradaConferenciaPanelInstance({
     onChangePedidoCompra(null);
   };
 
+  const carregarDecisaoItem = useCallback(async (itemId: number) => {
+    if (typeof nfeEntradaConferenciaService.decisaoFiscal !== 'function') return;
+    setDecisoesCarregando((prev) => ({ ...prev, [itemId]: true }));
+    setDecisoesErro((prev) => ({ ...prev, [itemId]: '' }));
+    try {
+      const payload = await nfeEntradaConferenciaService.decisaoFiscal(itemId);
+      if (!ativoRef.current) return;
+      setDecisoesFiscais((prev) => ({ ...prev, [itemId]: payload }));
+    } catch (e) {
+      if (!ativoRef.current) return;
+      setDecisoesErro((prev) => ({ ...prev, [itemId]: apiErrorMessage(e) }));
+    } finally {
+      if (ativoRef.current) {
+        setDecisoesCarregando((prev) => ({ ...prev, [itemId]: false }));
+      }
+    }
+  }, []);
+
+  const itensDecisaoKey = (dados?.itens ?? [])
+    .map((it) => `${it.id}:${it.produto_id ?? ''}`)
+    .join(',');
+
+  useEffect(() => {
+    const itens = dados?.itens ?? [];
+    if (!itens.length || typeof nfeEntradaConferenciaService.decisaoFiscal !== 'function') return;
+    for (const it of itens) {
+      void carregarDecisaoItem(it.id);
+    }
+  }, [itensDecisaoKey, dados?.status, dados?.finalidade_entrada, dados?.estoque_aplicado_em, carregarDecisaoItem]);
+
+  const itemFiscalPendente = useCallback(
+    (it: ItemConferenciaNFeEntrada): boolean => {
+      if (it.status === 'IGNORADO') return false;
+      const dec = decisoesFiscais[it.id];
+      if (!dec) {
+        return it.resultado_fiscal?.decisao_fiscal_confirmada === false;
+      }
+      const sit = dec.situacao_atual.situacao;
+      return sit === 'PENDENTE_DECISAO' || sit === 'REVISAO_NECESSARIA';
+    },
+    [decisoesFiscais],
+  );
+
+  const primeiroItemFiscalPendente = useMemo(
+    () => (dados?.itens ?? []).find((it) => itemFiscalPendente(it)) ?? null,
+    [dados?.itens, itemFiscalPendente],
+  );
+
+  const temPendenciaFiscal = Boolean(primeiroItemFiscalPendente);
+
+  const itensVisiveis = useMemo(() => {
+    const todos = dados?.itens ?? [];
+    const termo = buscaTexto.trim().toLowerCase();
+    return todos.filter((it) => {
+      const dec = decisoesFiscais[it.id] ?? null;
+      const sit = resolverSituacaoDecisaoFiscal(dec, estoqueJaAplicado);
+      const confirmado = sit === 'CONFIRMADO' || sit === 'AJUSTADO' || sit === 'BLOQUEADO_ESTOQUE';
+      const temPendencia = itemPendenteProduto(it) || itemFiscalPendente(it) || (it.divergencias?.length ?? 0) > 0;
+      if (filtroItens === 'pendencias' && !temPendencia) return false;
+      if (filtroItens === 'confirmadas' && !confirmado) return false;
+      if (!termo) return true;
+      const texto = [
+        it.dados_nf?.codigo_fornecedor,
+        it.dados_nf?.descricao_fornecedor,
+        it.dados_nf?.ncm,
+        it.dados_nf?.cfop,
+        it.produto_nome,
+        String(it.id),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return texto.includes(termo);
+    });
+  }, [dados?.itens, buscaTexto, filtroItens, decisoesFiscais, estoqueJaAplicado, itemFiscalPendente]);
+
+  const pinnedItemIds = useMemo(
+    () => Object.keys(expandirItemToken).map(Number).filter((id) => (expandirItemToken[id] ?? 0) > 0),
+    [expandirItemToken],
+  );
+
+  const focarPrimeiraPendenciaFiscal = useCallback((): boolean => {
+    if (!primeiroItemFiscalPendente) return false;
+    const itemId = primeiroItemFiscalPendente.id;
+    if (!itensVisiveis.some((x) => x.id === itemId)) {
+      setFiltroItens('todas');
+      setBuscaTexto('');
+    }
+    setExpandirItemToken((prev) => ({ ...prev, [itemId]: (prev[itemId] ?? 0) + 1 }));
+    const msg =
+      'Existem itens com decisão fiscal pendente ou revisão necessária. Confirme a grade fiscal antes de salvar ou finalizar.';
+    acoes.setErro(msg);
+    toast.warning(msg);
+    window.setTimeout(() => {
+      const el = document.getElementById(`item-conferencia-${itemId}`);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 60);
+    return true;
+  }, [primeiroItemFiscalPendente, itensVisiveis, acoes]);
+
+  const handleDecisaoFiscalConfirmada = useCallback(
+    (itemId: number, payload: DecisaoFiscalItemPayload) => {
+      setDecisoesFiscais((prev) => ({ ...prev, [itemId]: payload }));
+      setDecisoesErro((prev) => ({ ...prev, [itemId]: '' }));
+      if (payload.resultado_fiscal) {
+        acoes.updateItem(itemId, {
+          resultado_fiscal: payload.resultado_fiscal,
+          fiscal_status: payload.resultado_fiscal.status,
+        });
+      }
+    },
+    [acoes],
+  );
+
   const salvar = async () => {
     if (!dados) return;
+    if (temPendenciaBloqueanteDerivada) {
+      if (focarPrimeiraPendenciaFiscal()) return;
+      const primeiroSemProduto = (dados.itens ?? []).find(
+        (it) => it.status !== 'IGNORADO' && !it.produto_id,
+      );
+      if (primeiroSemProduto) {
+        setExpandirItemToken((prev) => ({
+          ...prev,
+          [primeiroSemProduto.id]: (prev[primeiroSemProduto.id] ?? 0) + 1,
+        }));
+        window.setTimeout(() => rolarParaAncora(`item-conferencia-${primeiroSemProduto.id}`), 60);
+      }
+      toast.error(resumoStatusDerivado.resumoTexto);
+      return;
+    }
     acoes.setBusy(true);
     acoes.setErro('');
     try {
@@ -390,6 +512,34 @@ function NFeEntradaConferenciaPanelInstance({
     }
   };
 
+  const confirmarResolucaoDivergencia = async (registroAuditavel: string) => {
+    if (!dados) return;
+    setSalvandoDivergencia(true);
+    try {
+      const anterior = (dados.observacao_divergencias || '').trim();
+      const observacaoAtualizada = anterior
+        ? `${anterior}\n${registroAuditavel}`
+        : registroAuditavel;
+      const next = await nfeEntradaConferenciaService.salvar(nfId, {
+        divergencias_aceitas: true,
+        observacao_divergencias: observacaoAtualizada,
+      });
+      if (!ativoRef.current) return;
+      acoes.setDados(next);
+      await acoes.hydrateProdutoCache(next);
+      if (ativoRef.current) {
+        setDivergenciaModal(null);
+        toast.success('Divergência resolvida e registrada no histórico.');
+      }
+    } catch (e) {
+      if (ativoRef.current) {
+        toast.error(apiErrorMessage(e) || 'Não foi possível registrar a aceitação da divergência.');
+      }
+    } finally {
+      if (ativoRef.current) setSalvandoDivergencia(false);
+    }
+  };
+
   const salvarSilencioso = async (): Promise<NFeEntradaConferencia | null> => {
     if (!dados || !nfId) return null;
     const payload = {
@@ -413,6 +563,11 @@ function NFeEntradaConferenciaPanelInstance({
 
   const preparar = async () => {
     if (!dados) return;
+    if (temPendenciaBloqueanteDerivada) {
+      if (focarPrimeiraPendenciaFiscal()) return;
+      toast.error(resumoStatusDerivado.resumoTexto);
+      return;
+    }
     if (!dados.data_entrada) {
       acoes.setErro('Informe a data de entrada da NF-e antes de finalizar a conferência.');
       return;
@@ -450,11 +605,6 @@ function NFeEntradaConferenciaPanelInstance({
     }
   };
 
-  const pctProdutos =
-    progresso.itensAtivos > 0
-      ? Math.round((progresso.produtosOk / progresso.itensAtivos) * 100)
-      : 0;
-
   // Sprint 3.18-3 (upgrade de UX): a barra de baixo voltou a ser a única fonte de ações
   // (decisão do PO), então não existem mais arrays de ação para o cabeçalho do shell — o
   // FormShell fica com título + pipeline + seta de voltar.
@@ -466,6 +616,118 @@ function NFeEntradaConferenciaPanelInstance({
   const itensSemVinculo = progresso.produtosFaltando;
   const temPendenciaConferencia = Boolean(dados) && (pendenciaFornecedor || itensSemVinculo > 0);
 
+  // Spec E: métricas consolidadas para o Cockpit Operacional (Header + Sidebar)
+  const recepcaoPendencias =
+    (dados && !dados.fornecedor_id ? 1 : 0) + (dados && !dados.data_entrada ? 1 : 0);
+  const recepcaoConcluida = Boolean(dados) && recepcaoPendencias === 0;
+  const itensAtivosLista = (dados?.itens ?? []).filter((it) => it.status !== 'IGNORADO');
+  const totalAtivos = itensAtivosLista.length;
+  const itensFiscaisPendentesCount = itensAtivosLista.filter((it) => itemFiscalPendente(it)).length;
+  const fiscalPendenciasTotal = itensFiscaisPendentesCount + itensSemVinculo;
+  const fiscalConcluido =
+    Boolean(dados) && totalAtivos > 0 && fiscalPendenciasTotal === 0;
+  const financeiroGerado = Boolean(dados?.financeiro?.financeiro_gerado);
+  const statusDerivadoPorItem = useMemo(() => {
+    const mapa: Record<number, ReturnType<typeof derivarStatusItemConferencia>> = {};
+    const resumoQuant = dados?.resumo_pedido?.resumo_quantitativo;
+    for (const it of dados?.itens ?? []) {
+      const dec = decisoesFiscais[it.id] ?? null;
+      const sit = resolverSituacaoDecisaoFiscal(dec, estoqueJaAplicado);
+      const qtdPedido = extrairQtdPedidoItem(it, resumoQuant);
+      mapa[it.id] = derivarStatusItemConferencia({
+        produtoId: it.produto_id,
+        situacaoFiscal: sit,
+        pedidoVinculado: Boolean(it.item_pedido_compra_id),
+        qtdRecebida: Number(it.quantidade_nf || 0),
+        qtdPedido,
+        ignorado: it.status === 'IGNORADO',
+      });
+    }
+    return mapa;
+  }, [dados?.itens, dados?.resumo_pedido?.resumo_quantitativo, decisoesFiscais, estoqueJaAplicado]);
+
+  const resumoStatusDerivado = useMemo(
+    () =>
+      resumirStatusDerivados(
+        itensAtivosLista.map((it) => statusDerivadoPorItem[it.id]).filter(Boolean),
+      ),
+    [itensAtivosLista, statusDerivadoPorItem],
+  );
+  const temPendenciaBloqueanteDerivada = resumoStatusDerivado.bloqueantes > 0;
+  const estoquePendenciasDetalhamento = useMemo(
+    () =>
+      itensAtivosLista.filter((it) => {
+        const prod = it.produto_id ? produtosMap.get(it.produto_id) ?? null : null;
+        return calcularPendenciasEstoqueItem(it, prod).temPendenciaCritica;
+      }).length,
+    [itensAtivosLista, produtosMap],
+  );
+
+  const { itensRevisados, alertasFiscaisLista, estoquePronto, motivoEstoque } = useMemo(() => {
+    let revisados = 0;
+    const alertas: string[] = [];
+    itensAtivosLista.forEach((it, idx) => {
+      const dec = decisoesFiscais[it.id] ?? null;
+      const sit = resolverSituacaoDecisaoFiscal(dec, estoqueJaAplicado);
+      if (sit === 'CONFIRMADO' || sit === 'AJUSTADO' || sit === 'BLOQUEADO_ESTOQUE') {
+        revisados += 1;
+      }
+      const motivos: string[] = [];
+      if (sit === 'REVISAO_NECESSARIA') {
+        motivos.push(dec?.situacao_atual?.motivo_revisao || 'Revisão fiscal necessária');
+      }
+      if ((dec?.ambiguidade?.length ?? 0) > 0) {
+        motivos.push('Regras conflitantes');
+      }
+      if (dec?.situacao_atual?.motivo && sit === 'PENDENTE_DECISAO' && dec.situacao_atual.motivo !== 'REGRAS_EMPATADAS_COM_VALORES_DIFERENTES') {
+        motivos.push(dec.situacao_atual.motivo);
+      }
+      if (!dec && it.resultado_fiscal?.status === 'BLOQUEADO') {
+        motivos.push('Bloqueado fiscalmente');
+      }
+      if (motivos.length > 0) {
+        alertas.push(`Item ${idx + 1}: ${motivos.join(' · ')}`);
+      }
+    });
+
+    let pronto = true;
+    let motivo = 'Todos os pré-requisitos atendidos';
+    if (estoqueJaAplicado) {
+      pronto = true;
+      motivo = dados?.estoque_aplicado_em
+        ? `Estoque aplicado em ${new Date(dados.estoque_aplicado_em).toLocaleDateString('pt-BR')}`
+        : 'Estoque físico já aplicado';
+    } else if (itensSemVinculo > 0) {
+      pronto = false;
+      motivo = itensSemVinculo === 1 ? 'Sem produto vinculado (1 item)' : `Sem produto vinculado (${itensSemVinculo} itens)`;
+    } else if (itensFiscaisPendentesCount > 0) {
+      pronto = false;
+      motivo = 'Decisão fiscal pendente';
+    } else if (!dados?.data_entrada) {
+      pronto = false;
+      motivo = 'Informe a data de entrada da NF-e';
+    } else if ((dados?.resumo_elegibilidade_estoque?.bloqueados ?? 0) > 0) {
+      pronto = false;
+      motivo = `${dados?.resumo_elegibilidade_estoque?.bloqueados} item(ns) bloqueado(s) no checklist`;
+    }
+
+    return {
+      itensRevisados: revisados,
+      alertasFiscaisLista: alertas,
+      estoquePronto: pronto,
+      motivoEstoque: motivo,
+    };
+  }, [
+    itensAtivosLista,
+    decisoesFiscais,
+    estoqueJaAplicado,
+    dados?.estoque_aplicado_em,
+    dados?.data_entrada,
+    dados?.resumo_elegibilidade_estoque?.bloqueados,
+    itensSemVinculo,
+    itensFiscaisPendentesCount,
+  ]);
+
   /**
    * O banner é âncora, não um segundo jogo de botões: os controles reais de fornecedor já
    * vivem no bloco autocontido `FornecedorEntradaAcoes` (que abre os próprios modais), e
@@ -473,6 +735,43 @@ function NFeEntradaConferenciaPanelInstance({
    */
   const rolarParaAncora = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const irParaPendenciasDashboard = () => {
+    setSidebarMobileAberta(false);
+    setFiltroItens('pendencias');
+    setBuscaTexto('');
+    if (primeiroItemFiscalPendente) {
+      const itemId = primeiroItemFiscalPendente.id;
+      setExpandirItemToken((prev) => ({ ...prev, [itemId]: (prev[itemId] ?? 0) + 1 }));
+      window.setTimeout(() => rolarParaAncora(`item-conferencia-${itemId}`), 60);
+      return;
+    }
+    rolarParaAncora('zona-fiscal');
+  };
+
+  const navegarEtapaStepper = (etapa: CockpitEtapaId) => {
+    if (etapa === 'recepcao') {
+      if (window.innerWidth < 1024) {
+        setSidebarMobileAberta(true);
+      } else {
+        rolarParaAncora(pendenciaFornecedor ? 'conferencia-fornecedor-acoes' : 'zona-recepcao');
+      }
+      return;
+    }
+    if (etapa === 'fiscal') {
+      irParaPendenciasDashboard();
+      return;
+    }
+    if (etapa === 'estoque') {
+      rolarParaAncora(fiscalConcluido ? 'zona-estoque' : 'zona-fiscal');
+      return;
+    }
+    if (window.innerWidth < 1024) {
+      setSidebarMobileAberta(true);
+    } else {
+      rolarParaAncora('zona-financeiro');
+    }
   };
 
   const conteudo = (
@@ -515,586 +814,311 @@ function NFeEntradaConferenciaPanelInstance({
           <button type="button" className="erp-btn-outline" onClick={onClose}>Fechar</button>
         ) : null
       ) : null}
-      {dados ? (
-      <>
-      {dados.iniciada && finalidadeRegistrada ? (
-        <p className="mb-4 text-xs text-muted-foreground">
-          <span className="inline-block rounded border px-2 py-1">Finalidade: {finalidadeRegistrada.label}</span>
-        </p>
-      ) : null}
-      {temPendenciaConferencia ? (
-        <div
-          role="alert"
-          data-testid="banner-pendencias-conferencia"
-          className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800"
-        >
-          <p className="text-sm font-semibold">
-            Atenção: Existem pendências que impedem a finalização segura.
-          </p>
-          <ul className="mt-2 space-y-2 text-xs">
-            {pendenciaFornecedor ? (
-              <li className="flex flex-wrap items-center gap-2">
-                <span>Fornecedor não identificado nesta nota de entrada.</span>
-                <button
-                  type="button"
-                  data-testid="banner-ancora-fornecedor"
-                  className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
-                  onClick={() => rolarParaAncora('conferencia-fornecedor-acoes')}
-                >
-                  Cadastrar ou vincular fornecedor
-                </button>
-              </li>
-            ) : null}
-            {itensSemVinculo > 0 ? (
-              <li className="flex flex-wrap items-center gap-2">
-                <span>
-                  {itensSemVinculo === 1
-                    ? '1 item sem vínculo com o produto.'
-                    : `${itensSemVinculo} itens sem vínculo com o produto.`}
-                </span>
-                <button
-                  type="button"
-                  data-testid="banner-ancora-itens"
-                  className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
-                  onClick={() => rolarParaAncora('conferencia-itens')}
-                >
-                  Ver as linhas
-                </button>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
-      {dados ? (
-        <div className="mb-4 rounded-lg border border-border bg-muted/30 px-4 py-3 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">{proximoPasso}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Salvar ou finalizar só revisa a nota — estoque e financeiro só depois, se você pedir.
-              </p>
-            </div>
-            <div className="text-xs text-muted-foreground shrink-0">
-              {labelStatusConferenciaCabecalho(dados.status)}
-              {estoqueJaAplicado ? (
-                <span className="erp-badge-success text-[10px] ml-2">Estoque aplicado</span>
-              ) : null}
-            </div>
-          </div>
-          <div>
-            <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
-              <span>
-                Produtos vinculados: {progresso.produtosOk}/{progresso.itensAtivos || progresso.totalItens}
-              </span>
-              <span>{pctProdutos}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-600 transition-[width] duration-300"
-                style={{ width: `${pctProdutos}%` }}
-              />
-            </div>
-            {(progresso.produtosFaltando > 0 ||
-              progresso.fiscalBloqueado > 0 ||
-              progresso.fiscalSemRegra > 0 ||
-              progresso.divergentes > 0) && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                {[
-                  progresso.produtosFaltando > 0 ? `${progresso.produtosFaltando} sem produto` : null,
-                  progresso.fiscalBloqueado > 0 ? `${progresso.fiscalBloqueado} fiscal bloqueado` : null,
-                  progresso.fiscalSemRegra > 0 ? `${progresso.fiscalSemRegra} sem regra` : null,
-                  progresso.divergentes > 0 ? `${progresso.divergentes} com diferença no pedido` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            )}
-          </div>
-        </div>
-      ) : null}
-      {dados && (
-        <div className="erp-card p-4 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-          <div><div className="text-muted-foreground text-xs">Fornecedor</div><div>{dados.fornecedor_nome}</div></div>
-          <div><div className="text-muted-foreground text-xs">CNPJ</div><div>{dados.fornecedor_cnpj || '—'}</div></div>
-          <div><div className="text-muted-foreground text-xs">Nota</div><div>{dados.numero}/{dados.serie}</div></div>
-          <div>
-            <div className="text-muted-foreground text-xs">Situação</div>
-            <div>{labelStatusConferenciaCabecalho(dados.status)}</div>
-            {estoqueJaAplicado ? (
-              <span className="erp-badge-success text-[10px] mt-1 inline-block">Estoque aplicado</span>
-            ) : null}
-            {dados.pedido_baixa_aplicado_em ? (
-              <span className="erp-badge-success text-[10px] mt-1 inline-block ml-1">Pedido baixado</span>
-            ) : null}
-          </div>
-          <div><div className="text-muted-foreground text-xs">Emissão</div><div>{dados.data_emissao?.slice(0, 10)}</div></div>
-          <div>
-            <div className="text-muted-foreground text-xs">Data de entrada *</div>
-            <input
-              type="date"
-              className="erp-input mt-1 w-full max-w-[11rem]"
-              value={dados.data_entrada?.slice(0, 10) || ''}
-              disabled={estoqueJaAplicado}
-              onChange={(e) => acoes.patchDados({ data_entrada: e.target.value || null })}
-            />
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Data em que a mercadoria entrou. Pode ser diferente da emissão (ex.: virada de mês).
-            </p>
-          </div>
-          <div><div className="text-muted-foreground text-xs">Valor total</div><div>{formatMoneyBRL(dados.valor_total || 0)}</div></div>
-          <div className="md:col-span-2">
-            <div className="text-muted-foreground text-xs">Pedido de compra vinculado</div>
-            <PedidoCompraCombobox
-              candidatos={candidatosPedido}
-              erroCandidatos={erroCandidatos}
-              pedidoCompraId={dados.pedido_compra_id ?? null}
-              pedidoCompraNumero={dados.pedido_compra_numero || pedidoSelecionado?.numero || ''}
-              autoPreselecionado={
-                autoPreselecionadoId != null && autoPreselecionadoId === dados.pedido_compra_id
-              }
-              onSelect={selecionarPedidoCompraManual}
-              onDesvincular={desvincularPedidoCompra}
-            />
-          </div>
-          <div className="md:col-span-4" id="conferencia-fornecedor-acoes">
-            <FornecedorEntradaAcoes
-              status={dados.fornecedor}
-              busy={busy}
-              onVincular={async (fornecedorId) => {
-                const res = await nfeEntradaConferenciaService.vincularFornecedor(nfId, fornecedorId);
-                if (!ativoRef.current) return;
-                acoes.setDados(res.conferencia);
-                await carregarCandidatos();
-              }}
-              onCadastrar={async (payload) => {
-                const res = await nfeEntradaConferenciaService.cadastrarVincularFornecedor(nfId, payload);
-                if (!ativoRef.current) return;
-                acoes.setDados(res.conferencia);
-                await carregarCandidatos();
-              }}
-            />
-          </div>
-          <div className="md:col-span-4 pt-2 border-t border-border/60">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-2">Financeiro</p>
-            <NFeEntradaFinanceiroAcoes
-              nfeEntradaId={nfId}
-              conferenciaStatus={dados.status}
-              financeiro={dados.financeiro ?? null}
-              onGerar={() => financeiroBlocoRef.current?.abrir()}
-            />
-          </div>
-        </div>
-      )}
-      {avisoPedido ? <div className="text-amber-700 dark:text-amber-300 text-sm mb-3">{avisoPedido}</div> : null}
-      {dados ? (
-        <details className="erp-card mb-4 group" open={resumoAberto} onToggle={(e) => setResumoAberto(e.currentTarget.open)}>
-          <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center gap-2 border-b border-border/60">
-            <span className="text-sm font-medium">Comparação com o pedido</span>
-            {dados.resumo_pedido?.pedido_selecionado ? (
-              <>
-                <span className="erp-badge-success text-[10px]">Vinculados: {dados.resumo_pedido.totais.vinculados}</span>
-                <span className={dados.resumo_pedido.totais.faltantes ? 'erp-badge-warning text-[10px]' : 'erp-badge-success text-[10px]'}>
-                  Faltantes: {dados.resumo_pedido.totais.faltantes}
-                </span>
-                <span className={dados.resumo_pedido.totais.extras ? 'erp-badge-warning text-[10px]' : 'erp-badge-success text-[10px]'}>
-                  Extras: {dados.resumo_pedido.totais.extras}
-                </span>
-                <span className={dados.resumo_pedido.totais.itens_parciais ? 'erp-badge-warning text-[10px]' : 'erp-badge-info text-[10px]'}>
-                  Parciais: {dados.resumo_pedido.totais.itens_parciais ?? 0}
-                </span>
-                <span className={dados.resumo_pedido.totais.itens_excedentes ? 'erp-badge-danger text-[10px]' : 'erp-badge-info text-[10px]'}>
-                  Excedentes: {dados.resumo_pedido.totais.itens_excedentes ?? 0}
-                </span>
-                <span className={dados.resumo_pedido.totais.itens_completos ? 'erp-badge-success text-[10px]' : 'erp-badge-info text-[10px]'}>
-                  Completos: {dados.resumo_pedido.totais.itens_completos ?? 0}
-                </span>
-              </>
-            ) : null}
-          </summary>
-          <div className="px-4 py-3 text-sm space-y-3">
-            {!dados.resumo_pedido ? (
-              <p className="text-muted-foreground text-xs">Salve a conferência para atualizar o resumo após alterar o pedido ou vínculos.</p>
-            ) : !dados.resumo_pedido.pedido_selecionado ? (
-              <p className="text-muted-foreground">{dados.resumo_pedido.mensagem}</p>
-            ) : (
-              <>
-                {dados.resumo_pedido.totais.faltantes === 0 &&
-                dados.resumo_pedido.totais.extras === 0 &&
-                dados.resumo_pedido.totais.itens_nf > 0 ? (
-                  <p className="text-emerald-700 dark:text-emerald-300 font-medium">
-                    Todos os itens da NF estão vinculados ao pedido.
-                  </p>
-                ) : null}
-                {dados.resumo_pedido.itens_pedido_sem_nf.length > 0 ? (
-                  <div>
-                    <p className="font-medium text-amber-800 dark:text-amber-300 mb-1">
-                      Itens do pedido não encontrados na NF ({dados.resumo_pedido.itens_pedido_sem_nf.length})
-                    </p>
-                    <ul className="text-xs text-muted-foreground space-y-1 max-h-32 overflow-auto">
-                      {dados.resumo_pedido.itens_pedido_sem_nf.map((row) => (
-                        <li key={row.id}>
-                          {row.produto_codigo || '—'} · {row.descricao || '—'} · {Number(row.quantidade).toFixed(3)}{' '}
-                          {row.unidade} · {formatMoneyBRL(row.valor_unitario)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {dados.resumo_pedido.itens_nf_sem_pedido.length > 0 ? (
-                  <div>
-                    <p className="font-medium text-amber-800 dark:text-amber-300 mb-1">
-                      Itens da NF sem vínculo com pedido ({dados.resumo_pedido.itens_nf_sem_pedido.length})
-                    </p>
-                    <ul className="text-xs text-muted-foreground space-y-1 max-h-32 overflow-auto">
-                      {dados.resumo_pedido.itens_nf_sem_pedido.map((row) => (
-                        <li key={row.id}>
-                          Item {row.n_item} · {row.codigo_fornecedor || '—'} · {row.descricao_fornecedor || '—'} ·{' '}
-                          {Number(row.quantidade).toFixed(3)} {row.unidade} · {formatMoneyBRL(row.valor_unitario)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {(dados.resumo_pedido.resumo_quantitativo?.length ?? 0) > 0 ? (
-                  <div>
-                    <p className="font-medium mb-2">Quantidade por item do pedido</p>
-                    <ul className="space-y-3 max-h-64 overflow-auto">
-                      {dados.resumo_pedido.resumo_quantitativo.map((row) => (
-                        <li key={row.item_pedido_id} className="text-xs border border-border/60 rounded-md p-2 space-y-1">
-                          <div className="font-medium">
-                            {row.produto_codigo || '—'} · {row.descricao || '—'}
-                          </div>
-                          <div className="text-muted-foreground grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-0.5">
-                            <span>Pedido: {formatQuantityBR(Number(row.quantidade_pedido), row.unidade)}</span>
-                            <span>NF vinculada: {formatQuantityBR(Number(row.quantidade_nf_vinculada), row.unidade)}</span>
-                            <span>Saldo: {formatQuantityBR(Number(row.saldo_na_nf), row.unidade)}</span>
-                            <span>
-                              Status:{' '}
-                              <span
-                                className={
-                                  row.status_quantitativo === 'completo'
-                                    ? 'text-emerald-700 dark:text-emerald-300'
-                                    : row.status_quantitativo === 'excedente'
-                                      ? 'text-destructive'
-                                      : row.status_quantitativo === 'parcial'
-                                        ? 'text-amber-700 dark:text-amber-300'
-                                        : ''
-                                }
-                              >
-                                {labelStatusQuantitativoPedido(row.status_quantitativo)}
-                              </span>
-                            </span>
-                          </div>
-                          {row.linhas_vinculadas.length > 0 ? (
-                            <div className="text-muted-foreground">
-                              Linhas NF: {row.linhas_vinculadas.map((lv) => `item ${lv.n_item}`).join(', ')}
-                            </div>
-                          ) : null}
-                          {row.alertas.length > 0 ? (
-                            <ul className="space-y-0.5">
-                              {row.alertas.map((codigo) => (
-                                <li
-                                  key={codigo}
-                                  className={
-                                    codigo === 'quantidade_nf_maior_que_pedido'
-                                      ? 'text-destructive'
-                                      : 'text-amber-700 dark:text-amber-300'
-                                  }
-                                >
-                                  {labelAlertaResumoQuantitativo(codigo)}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {(dados.resumo_pedido.saldo_pedido_global?.length ?? 0) > 0 ? (
-                  <details className="border border-border/60 rounded-md">
-                    <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
-                      Saldo acumulado do pedido
-                      <span className="ml-2 erp-badge-info text-[10px]">
-                        Parciais: {dados.resumo_pedido.totais.itens_parciais_global ?? 0}
-                      </span>
-                      <span className="ml-1 erp-badge-success text-[10px]">
-                        Completos: {dados.resumo_pedido.totais.itens_completos_global ?? 0}
-                      </span>
-                    </summary>
-                    <div className="px-3 pb-3 space-y-3 text-xs">
-                      <p className="text-muted-foreground">{NOTA_SALDO_CONFERENCIA_PEDIDO}</p>
-                      {(dados.resumo_pedido.totais.itens_completos_global ?? 0) > 0 &&
-                      (dados.resumo_pedido.totais.itens_parciais_global ?? 0) === 0 &&
-                      (dados.resumo_pedido.totais.itens_excedentes_global ?? 0) === 0 &&
-                      (dados.resumo_pedido.totais.itens_pendentes_global ?? 0) === 0 ? (
-                        <p className="text-emerald-700 dark:text-emerald-300 font-medium">
-                          Pedido completamente atendido pelas conferências vinculadas.
-                        </p>
-                      ) : null}
-                      <ul className="space-y-3 max-h-72 overflow-auto">
-                        {dados.resumo_pedido.saldo_pedido_global.map((row) => (
-                          <li key={row.item_pedido_id} className="border border-border/40 rounded-md p-2 space-y-1">
-                            <div className="font-medium">
-                              {row.produto_codigo || '—'} · {row.descricao || '—'}
-                            </div>
-                            <div className="text-muted-foreground grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-0.5">
-                              <span>Pedido: {formatQuantityBR(Number(row.quantidade_pedido), row.unidade)}</span>
-                              <span>Esta NF: {formatQuantityBR(Number(row.quantidade_nf_atual), row.unidade)}</span>
-                              <span>Outras NFs: {formatQuantityBR(Number(row.quantidade_outras_nfs), row.unidade)}</span>
-                              <span>Total conferido: {Number(row.quantidade_total_conferida).toFixed(3)}</span>
-                              <span>Saldo: {Number(row.saldo_pedido).toFixed(3)}</span>
-                              <span>
-                                Status:{' '}
-                                <span
-                                  className={
-                                    row.status_saldo === 'completo'
-                                      ? 'text-emerald-700 dark:text-emerald-300'
-                                      : row.status_saldo === 'excedente'
-                                        ? 'text-destructive'
-                                        : row.status_saldo === 'parcial'
-                                          ? 'text-amber-700 dark:text-amber-300'
-                                          : ''
-                                  }
-                                >
-                                  {labelStatusSaldoGlobalPedido(row.status_saldo)}
-                                </span>
-                              </span>
-                            </div>
-                            {row.conferencias_relacionadas.length > 0 ? (
-                              <div className="text-muted-foreground">
-                                NFs:{' '}
-                                {row.conferencias_relacionadas
-                                  .map((c) =>
-                                    `${c.nf_numero}/${c.nf_serie} (${Number(c.quantidade).toFixed(3)}${c.atual ? ', esta NF' : ''})`,
-                                  )
-                                  .join(' · ')}
-                              </div>
-                            ) : null}
-                            {row.status_saldo === 'excedente' ? (
-                              <p className="text-destructive">
-                                Quantidade conferida acumulada excede o pedido.
-                              </p>
-                            ) : null}
-                            {row.status_saldo === 'parcial' ? (
-                              <p className="text-amber-700 dark:text-amber-300">
-                                Item parcialmente atendido considerando múltiplas NFs.
-                              </p>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </details>
-                ) : null}
-              </>
-            )}
-          </div>
-        </details>
-      ) : null}
-
-      {dados?.equivalencias ? (
-        <EquivalenciaEntradaBloco
-          equivalencias={dados.equivalencias}
+      {dados ? (() => {
+      const sidebarConteudo = (
+        <SidebarWidgets
           nfId={nfId}
+          dados={dados}
+          finalidadeLabel={finalidadeRegistrada?.label}
+          busy={busy}
           estoqueJaAplicado={estoqueJaAplicado}
-          onResultado={(conferencia) => {
-            acoes.setDados(conferencia);
-            void acoes.hydrateProdutoCache(conferencia);
+          estoquePronto={estoquePronto}
+          motivoEstoque={motivoEstoque}
+          estoquePendenciasDetalhamento={estoquePendenciasDetalhamento}
+          resumoStatusDerivado={resumoStatusDerivado}
+          temPendenciaFiscal={temPendenciaFiscal}
+          itensRevisados={itensRevisados}
+          totalAtivos={totalAtivos}
+          candidatosPedido={candidatosPedido}
+          erroCandidatos={erroCandidatos}
+          pedidoSelecionado={pedidoSelecionado}
+          autoPreselecionado={
+            autoPreselecionadoId != null && autoPreselecionadoId === dados.pedido_compra_id
+          }
+          onChangeDataEntrada={(val) => acoes.patchDados({ data_entrada: val })}
+          onSelectPedido={selecionarPedidoCompraManual}
+          onDesvincularPedido={desvincularPedidoCompra}
+          onVincularFornecedor={async (fornecedorId) => {
+            const res = await nfeEntradaConferenciaService.vincularFornecedor(nfId, fornecedorId);
+            if (!ativoRef.current) return;
+            acoes.setDados(res.conferencia);
+            await carregarCandidatos();
           }}
-          onErro={(msg) => acoes.setErro(msg)}
+          onCadastrarFornecedor={async (payload) => {
+            const res = await nfeEntradaConferenciaService.cadastrarVincularFornecedor(nfId, payload);
+            if (!ativoRef.current) return;
+            acoes.setDados(res.conferencia);
+            await carregarCandidatos();
+          }}
+          onIrParaPendentes={irParaPendenciasDashboard}
+          onGerarFinanceiro={() => financeiroBlocoRef.current?.abrir()}
+          onResolverDivergencia={setDivergenciaModal}
         />
-      ) : null}
-
-      {dados?.resumo_fiscal ? (
-        <details
-          className="erp-card mb-4 group"
-          open={resumoFiscalAberto}
-          onToggle={(e) => setResumoFiscalAberto(e.currentTarget.open)}
+      );
+      return (
+      <>
+      {/* Cockpit Operacional em 3 Zonas Fixas (Spec E) */}
+      <div
+        data-testid="cockpit-conferencia"
+        className="grid grid-cols-1 lg:grid-cols-[280px_1fr] lg:grid-rows-[80px_1fr] rounded-lg border border-border bg-background min-h-[calc(100vh-11rem)]"
+      >
+        {/* Zona 1 — Header Executivo (sticky top-0 z-50, 80px) */}
+        <header
+          data-testid="cockpit-header"
+          className="lg:col-span-2 sticky top-0 z-50 min-h-[80px] lg:h-[80px] bg-background/95 backdrop-blur-sm border-b border-border px-3 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5"
         >
-          <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center gap-2 border-b border-border/60">
-            <span className="text-sm font-medium">Situação fiscal</span>
-            <span className="erp-badge-success text-[10px]">OK: {dados.resumo_fiscal.ok}</span>
-            <span className="erp-badge-warning text-[10px]">Alerta: {dados.resumo_fiscal.alerta}</span>
-            <span className="erp-badge-warning text-[10px]">Sem regra: {dados.resumo_fiscal.sem_regra}</span>
-            <span className="erp-badge-danger text-[10px]">Bloqueado: {dados.resumo_fiscal.bloqueado}</span>
-            <span className="erp-badge-info text-[10px]">
-              Mov. estoque: {dados.resumo_fiscal.movimenta_estoque}
-            </span>
-            <span className="erp-badge-info text-[10px]">
-              Cert. fornec.: {dados.resumo_fiscal.exige_certificado_fornecedor}
-            </span>
-          </summary>
-          <div className="px-4 py-3 text-sm space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Diagnóstico das regras fiscais de entrada por item. Itens com status Bloqueado (regra com severidade
-              BLOQUEIO) impedem finalizar a conferência até revisão fiscal.
-              {dados.resumo_fiscal.bloqueado > 0 ? (
-                <span className="block mt-1 text-destructive font-medium">
-                  Esta NF possui {dados.resumo_fiscal.bloqueado} item(ns) bloqueado(s) — revise antes de finalizar a conferência.
-                </span>
-              ) : null}
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div>
-                <span className="text-muted-foreground">Itens avaliados</span>
-                <div className="font-medium">{dados.resumo_fiscal.total_itens}</div>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Ignorados</span>
-                <div className="font-medium">{dados.resumo_fiscal.ignorados}</div>
-              </div>
-              {(dados.resumo_fiscal.uf_origem || dados.resumo_fiscal.uf_destino) ? (
-                <div className="sm:col-span-2">
-                  <span className="text-muted-foreground">UF NF</span>
-                  <div className="font-medium">
-                    {dados.resumo_fiscal.uf_origem || '—'} → {dados.resumo_fiscal.uf_destino || '—'}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            {dados.resumo_fiscal.sem_regra > 0 ? (
-              <p className="text-amber-700 dark:text-amber-300 text-xs">
-                {dados.resumo_fiscal.sem_regra} item(ns) sem classificação fiscal cadastrada. Cadastre em Regras Fiscais →
-                Classificação de entrada ou valide com o fiscal.
-              </p>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-
-      {dados?.resumo_elegibilidade_estoque ? (
-        <details
-          className="erp-card mb-4 group"
-          open={resumoElegibilidadeAberto}
-          onToggle={(e) => setResumoElegibilidadeAberto(e.currentTarget.open)}
-        >
-          <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center gap-2 border-b border-border/60">
-            <span className="text-sm font-medium">Pronto para estoque?</span>
-            <span className="erp-badge-success text-[10px]">Aptos: {dados.resumo_elegibilidade_estoque.aptos}</span>
-            <span className="erp-badge-warning text-[10px]">
-              Com alerta: {dados.resumo_elegibilidade_estoque.aptos_com_alerta}
-            </span>
-            <span className="erp-badge-danger text-[10px]">
-              Bloqueados: {dados.resumo_elegibilidade_estoque.bloqueados}
-            </span>
-            <span className="erp-badge-info text-[10px]">
-              Não movimentam: {dados.resumo_elegibilidade_estoque.nao_movimentam}
-            </span>
-          </summary>
-          <div className="px-4 py-3 text-sm space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Este checklist indica elegibilidade para uma futura aplicação de estoque. Ainda não representa
-              movimentação efetiva.
-            </p>
-            {dados.resumo_elegibilidade_estoque.bloqueados > 0 ? (
-              <p className="text-xs text-destructive">
-                Itens bloqueados no checklist podem coincidir com bloqueio fiscal; consulte também o resumo fiscal.
-              </p>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-
-      {dados && !dados.pedido_compra_id ? (
-        <p className="text-xs text-muted-foreground mb-2 px-1">
-          Selecione um pedido se quiser comparar com a nota. A conferência pode seguir sem pedido.
-        </p>
-      ) : null}
-      {dados ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border/70 bg-muted/20 px-3 py-2" id="conferencia-itens">
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              className="inline-flex rounded-md border border-border bg-background p-0.5 shadow-sm"
-              role="group"
-              aria-label="Exibir linhas"
-            >
-              <button
-                type="button"
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  !soPendencias
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-                aria-pressed={!soPendencias}
-                onClick={() => setSoPendencias(false)}
-              >
-                Todas
-              </button>
-              <button
-                type="button"
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  soPendencias
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-                aria-pressed={soPendencias}
-                onClick={() => setSoPendencias(true)}
-              >
-                Pendências
-                {progresso.produtosFaltando +
-                  progresso.divergentes +
-                  progresso.fiscalBloqueado +
-                  progresso.fiscalSemRegra >
-                0
-                  ? ` (${itensVisiveis.length})`
-                  : ''}
-              </button>
-            </div>
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
-                modoTecnico
-                  ? 'border-primary/40 bg-primary/10 text-foreground'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:bg-background'
-              }`}
-              aria-pressed={modoTecnico}
-              onClick={() => setModoTecnico((v) => !v)}
+              className="lg:hidden erp-btn-outline erp-btn-sm px-2 py-1.5"
+              aria-label="Abrir painel contextual"
+              data-testid="btn-abrir-sidebar-mobile"
+              onClick={() => setSidebarMobileAberta(true)}
             >
-              {modoTecnico ? 'Ocultar detalhes técnicos' : 'Detalhes técnicos'}
+              <Menu className="h-4 w-4" />
             </button>
+            <ConferenceStepper
+              recepcaoConcluida={recepcaoConcluida}
+              recepcaoPendencias={recepcaoPendencias}
+              fiscalConcluido={fiscalConcluido}
+              fiscalPendencias={fiscalPendenciasTotal}
+              estoqueAplicado={estoqueJaAplicado}
+              estoquePendencias={estoquePendenciasDetalhamento}
+              financeiroGerado={financeiroGerado}
+              onSelectEtapa={navegarEtapaStepper}
+            />
           </div>
-          <p className="text-[11px] text-muted-foreground tabular-nums">
-            {soPendencias
-              ? itensVisiveis.length === 0
-                ? 'Nenhuma pendência'
-                : `${itensVisiveis.length} de ${dados.itens.length} linhas`
-              : `${dados.itens.length} linhas`}
-          </p>
-        </div>
-      ) : null}
-      <div className="erp-card overflow-x-auto">
-        <div className="text-sm">
-            {itensVisiveis.map((it) => {
+          <div className="w-full lg:w-auto lg:min-w-[420px] lg:max-w-[540px]">
+            <ExecutiveKpis
+              itensRevisados={itensRevisados}
+              totalAtivos={totalAtivos}
+              temPendenteDecisao={temPendenciaFiscal}
+              alertasFiscais={alertasFiscaisLista}
+              estoqueAplicado={estoqueJaAplicado}
+              estoquePronto={estoquePronto}
+              motivoEstoque={motivoEstoque}
+              valorTotalNf={dados.valor_total || 0}
+            />
+          </div>
+        </header>
+
+        {/* Zona 2 — Sidebar Contextual (280px desktop; Drawer <lg) */}
+        <aside
+          data-testid="cockpit-sidebar-desktop"
+          className="hidden lg:block w-[280px] overflow-y-auto border-r border-border bg-muted/10 p-3 max-h-[calc(100vh-16rem)]"
+        >
+          {sidebarConteudo}
+        </aside>
+
+        <Sheet open={sidebarMobileAberta} onOpenChange={setSidebarMobileAberta}>
+          <SheetContent
+            side="left"
+            className="w-[300px] sm:w-[320px] p-4 overflow-y-auto"
+            data-testid="cockpit-sidebar-drawer"
+          >
+            <SheetHeader className="mb-3 text-left">
+              <SheetTitle className="text-sm">Contexto da Conferência</SheetTitle>
+            </SheetHeader>
+            {sidebarConteudo}
+          </SheetContent>
+        </Sheet>
+
+        {/* Zona 3 — Área de Trabalho */}
+        <main
+          data-testid="cockpit-main"
+          className="flex-1 min-w-0 flex flex-col overflow-hidden"
+        >
+          {/* Toolbar Superior */}
+          <div
+            id="zona-fiscal"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-2"
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+              <div
+                className="inline-flex rounded-md border border-border bg-background p-0.5 shadow-sm"
+                role="group"
+                aria-label="Filtrar itens"
+              >
+                <button
+                  type="button"
+                  data-testid="filtro-itens-todas"
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    filtroItens === 'todas'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  aria-pressed={filtroItens === 'todas'}
+                  onClick={() => setFiltroItens('todas')}
+                >
+                  Todas
+                </button>
+                <button
+                  type="button"
+                  data-testid="filtro-itens-pendencias"
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    filtroItens === 'pendencias'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  aria-pressed={filtroItens === 'pendencias'}
+                  onClick={() => setFiltroItens('pendencias')}
+                >
+                  Pendências
+                  {fiscalPendenciasTotal > 0 ? ` (${fiscalPendenciasTotal})` : ''}
+                </button>
+                <button
+                  type="button"
+                  data-testid="filtro-itens-confirmadas"
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    filtroItens === 'confirmadas'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  aria-pressed={filtroItens === 'confirmadas'}
+                  onClick={() => setFiltroItens('confirmadas')}
+                >
+                  Confirmadas
+                </button>
+              </div>
+
+              <div className="relative flex-1 min-w-[160px] max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  value={buscaTexto}
+                  onChange={(e) => setBuscaTexto(e.target.value)}
+                  placeholder="Buscar SKU, descrição, NCM..."
+                  aria-label="Buscar itens da conferência"
+                  data-testid="busca-itens-conferencia"
+                  className="erp-input h-8 w-full pl-8 text-xs"
+                />
+              </div>
+
+              <button
+                type="button"
+                className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                  modoTecnico
+                    ? 'border-primary/40 bg-primary/10 text-foreground'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-background'
+                }`}
+                aria-pressed={modoTecnico}
+                onClick={() => setModoTecnico((v) => !v)}
+              >
+                {modoTecnico ? 'Ocultar detalhes técnicos' : 'Detalhes técnicos'}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+              {itensVisiveis.length === 0
+                ? 'Nenhum item exibido'
+                : `${itensVisiveis.length} de ${dados.itens.length} linhas`}
+            </p>
+          </div>
+
+          {/* Lista de Itens com scroll próprio */}
+          <div
+            id="conferencia-itens"
+            data-cockpit-scroll="true"
+            className="flex-1 overflow-y-auto p-3 space-y-3 max-h-[calc(100vh-22rem)]"
+          >
+            {avisoPedido ? (
+              <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                {avisoPedido}
+              </div>
+            ) : null}
+            {temPendenciaConferencia ? (
+              <div
+                role="alert"
+                data-testid="banner-pendencias-conferencia"
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800"
+              >
+                <p className="text-xs font-semibold">
+                  Atenção: Existem pendências que impedem a finalização segura.
+                </p>
+                <ul className="mt-1.5 space-y-1.5 text-xs">
+                  {pendenciaFornecedor ? (
+                    <li className="flex flex-wrap items-center gap-2">
+                      <span>Fornecedor não identificado nesta nota de entrada.</span>
+                      <button
+                        type="button"
+                        data-testid="banner-ancora-fornecedor"
+                        className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
+                        onClick={() => navegarEtapaStepper('recepcao')}
+                      >
+                        Cadastrar ou vincular fornecedor
+                      </button>
+                    </li>
+                  ) : null}
+                  {itensSemVinculo > 0 ? (
+                    <li className="flex flex-wrap items-center gap-2">
+                      <span>
+                        {itensSemVinculo === 1
+                          ? '1 item sem vínculo com o produto.'
+                          : `${itensSemVinculo} itens sem vínculo com o produto.`}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="banner-ancora-itens"
+                        className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
+                        onClick={() => rolarParaAncora('conferencia-itens')}
+                      >
+                        Ver as linhas
+                      </button>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            ) : null}
+
+            <VirtualConferenciaItemList
+              items={itensVisiveis}
+              pinnedItemIds={pinnedItemIds}
+              renderItem={(it) => {
               const idxOriginal = (dados?.itens ?? []).findIndex((x) => x.id === it.id);
-              const numItem = idxOriginal >= 0 ? idxOriginal + 1 : it.numero_item || '—';
+              const numItem = idxOriginal >= 0 ? idxOriginal + 1 : '—';
+              const decisaoItem = decisoesFiscais[it.id] ?? null;
+              const situacaoItem = resolverSituacaoDecisaoFiscal(decisaoItem, estoqueJaAplicado);
+              const pendenteFiscal = itemFiscalPendente(it);
+              const motivoRevisaoItem = decisaoItem?.situacao_atual?.motivo_revisao || '';
+              const pendenciaCriticaFiscal =
+                situacaoItem === 'REVISAO_NECESSARIA' || (decisaoItem?.ambiguidade?.length ?? 0) > 0;
+              const produtoItem = it.produto_id ? produtosMap.get(it.produto_id) ?? null : null;
+              const pendenciaEstoqueItem = calcularPendenciasEstoqueItem(it, produtoItem);
+              const statusDerivadoItem = statusDerivadoPorItem[it.id] ?? derivarStatusItemConferencia({
+                produtoId: it.produto_id,
+                situacaoFiscal: situacaoItem,
+                pedidoVinculado: Boolean(it.item_pedido_compra_id),
+                qtdRecebida: Number(it.quantidade_nf || 0),
+                qtdPedido: extrairQtdPedidoItem(it, dados?.resumo_pedido?.resumo_quantitativo),
+                ignorado: it.status === 'IGNORADO',
+              });
+              const resumoChave = extrairResumoChaveFiscal(decisaoItem);
               return (
               <ItemConferenciaCompacto
                 key={it.id}
-                className={`border-b border-border border-b-border hover:bg-muted/50 ${itemPendenteProduto(it) ? 'border-l-4 border-warning' : ''}`}
+                id={`item-conferencia-${it.id}`}
+                forceOpenToken={expandirItemToken[it.id]}
+                className={`border-b border-border border-b-border hover:bg-muted/50 ${
+                  statusDerivadoItem.codigo === 'PENDENTE_PRODUTO'
+                    ? 'border-l-4 border-red-500 bg-red-50/20 dark:bg-red-950/10'
+                    : pendenteFiscal
+                      ? 'border-l-4 border-amber-500 bg-amber-50/30 dark:bg-amber-950/10'
+                      : ''
+                }`}
                 resumo={(
                   <>
-                    <span className={`${badgeClassStatusConferencia(it.status)} text-[10px] mb-1 inline-block`}>
-                      {labelStatusConferenciaItem(it.status)}
-                    </span>
+                    <StatusDerivadoBadge
+                      status={statusDerivadoItem}
+                      testId={`resumo-status-derivado-${it.id}`}
+                      compact
+                    />
                     <span
-                      className={`${
-                        it.resultado_fiscal?.regra_generico === true
-                          ? 'erp-badge bg-muted text-muted-foreground'
-                          : badgeClassStatusFiscalEntrada(it.fiscal_status || 'SEM_REGRA')
-                      } text-[10px] inline-block`}
-                      title={it.resultado_fiscal?.regra_generico === true ? REGRA_GENERICA_TOOLTIP : undefined}
+                      className={badgeClassSituacaoDecisaoFiscal(situacaoItem)}
+                      title={tooltipSituacaoDecisaoFiscal(situacaoItem, motivoRevisaoItem)}
+                      data-testid={`resumo-situacao-fiscal-${it.id}`}
                     >
-                      Fiscal: {labelStatusFiscalEntrada(it.fiscal_status || 'SEM_REGRA')}
+                      {labelSituacaoDecisaoFiscal(situacaoItem)}
                     </span>
-                    {(it.resultado_fiscal?.ajustes_fiscais_ativos || []).length > 0 ? (
-                      <span
-                        className="erp-badge-info text-[10px] inline-block"
-                        title="Classificação fiscal ajustada manualmente (auditada)"
-                      >
-                        Ajustado
-                      </span>
-                    ) : null}
                     <span className="min-w-0 flex-1 truncate">
                       Item {numItem} · {it.dados_nf?.descricao_fornecedor || '—'}
                     </span>
@@ -1106,160 +1130,112 @@ function NFeEntradaConferenciaPanelInstance({
                   </>
                 )}
               >
-                <div className="grid grid-cols-1 gap-4 px-4 pb-4 md:grid-cols-2">
+                <ItemConferenciaDetalhesTabs
+                  itemId={it.id}
+                  situacaoFiscal={situacaoItem}
+                  motivoRevisao={motivoRevisaoItem}
+                  pendenciaCriticaFiscal={pendenciaCriticaFiscal}
+                  pendenciaCriticaEstoque={pendenciaEstoqueItem.temPendenciaCritica}
+                  statusDerivado={statusDerivadoItem}
+                  forcarAbaFiscalToken={expandirItemToken[it.id] ?? 0}
+                  modoTecnico={modoTecnico}
+                  resumoChave={resumoChave}
+                  origemResumo={(
+                    <div className="space-y-2.5 text-xs">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground">Item / Pedido</div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="font-mono font-semibold">#{numItem}</span>
+                            {it.item_pedido_compra_id ? (
+                              <span className="erp-badge-success text-[10px] w-fit">Com pedido</span>
+                            ) : (
+                              <span className="erp-badge-warning text-[10px] w-fit">Sem pedido</span>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground">Fornecedor (XML)</div>
+                          <div className="font-mono">{it.dados_nf?.codigo_fornecedor || '—'}</div>
+                          <div className="text-muted-foreground truncate" title={it.dados_nf?.descricao_fornecedor || ''}>
+                            {it.dados_nf?.descricao_fornecedor || '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground">Quantidade NF</div>
+                          <div className="font-mono">
+                            {Number(it.quantidade_nf || 0).toFixed(3)} {it.unidade_nf}
+                          </div>
+                        </div>
+                      </div>
+                      {(it.divergencias?.length ?? 0) > 0 ? (
+                        <div
+                          data-testid={`resumo-divergencias-item-${it.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300/80 bg-amber-50/70 px-2.5 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100"
+                        >
+                          <div className="space-y-0.5 min-w-0 flex-1">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide">
+                              Divergência detectada neste item
+                            </div>
+                            <div className="text-xs">
+                              {it.divergencias!.map((d) => labelDivergenciaConferencia(d)).join(' · ')}
+                            </div>
+                          </div>
+                          {!estoqueJaAplicado ? (
+                            <button
+                              type="button"
+                              data-testid={`btn-resolver-divergencia-item-${it.id}`}
+                              onClick={() =>
+                                setDivergenciaModal({
+                                  chave: `item-${it.id}`,
+                                  titulo: `Item ${numItem} · ${it.dados_nf?.codigo_fornecedor || 'NF'}`,
+                                  descricao: it.divergencias!
+                                    .map((d) => labelDivergenciaConferencia(d))
+                                    .join(' · '),
+                                })
+                              }
+                              className="erp-btn-outline erp-btn-sm border-amber-400 bg-white/80 text-amber-900 hover:bg-amber-100 shrink-0"
+                            >
+                              Resolver
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+                  conteudoFiscal={(
+                    <>
+                      <FiscalDecisaoGrid
+                        itemId={it.id}
+                        numeroItem={numItem}
+                        dados={decisaoItem}
+                        carregando={Boolean(decisoesCarregando[it.id])}
+                        erro={decisoesErro[it.id] || ''}
+                        defaultExpanded={false}
+                        onConfirmado={(payload) => handleDecisaoFiscalConfirmada(it.id, payload)}
+                        onRecarregar={() => void carregarDecisaoItem(it.id)}
+                        onAbrirHistorico={() => setFiscalHistoricoItem({ id: it.id, numero: numItem })}
+                      />
+                      {decisaoItem?.situacao_atual?.motivo === 'REGRA_NAO_ENCONTRADA' ? (
+                        <Link
+                          to={buildCriarRegraFiscalEntradaUrl(it.resultado_fiscal, dados?.resumo_fiscal)}
+                          className="text-primary underline block truncate text-xs"
+                          title="Abrir cadastro de regra fiscal de entrada"
+                        >
+                          {modoTecnico ? 'Criar regra fiscal de entrada' : 'Criar regra fiscal'}
+                        </Link>
+                      ) : null}
+                    </>
+                  )}
+                  conteudoErp={(
+                    <div className="min-w-0 space-y-3">
                 <section className="min-w-0 space-y-3">
-                  <h3 className="text-xs font-medium uppercase tracking-wide">Origem (NF-e XML)</h3>
-                <div>
-                  <div className="flex flex-col gap-1">
-                    <span>{numItem}</span>
-                    {it.item_pedido_compra_id ? (
-                      <span className="erp-badge-success text-[10px] w-fit">Com pedido</span>
-                    ) : (
-                      <span className="erp-badge-warning text-[10px] w-fit">Sem pedido</span>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div>{it.dados_nf?.codigo_fornecedor || '—'}</div>
-                  <div className="text-xs text-muted-foreground">{it.dados_nf?.descricao_fornecedor || '—'}</div>
-                </div>
-                {modoTecnico ? (
-                <div className="text-xs whitespace-nowrap">
-                  {it.dados_nf?.ncm || '—'} / {it.dados_nf?.cfop || '—'}
-                </div>
-                ) : null}
-                <div>
-                  Quantidade da nota: {Number(it.quantidade_nf || 0).toFixed(3)} {it.unidade_nf}
-                </div>
-                </section>
-                <section className="min-w-0 space-y-3">
-                  <h3 className="text-xs font-medium uppercase tracking-wide">Destino (ERP / regra fiscal)</h3>
+                  <h3 className="text-xs font-medium uppercase tracking-wide">Vínculo ERP / Estoque</h3>
                 <div className="min-w-0">
                   {(() => {
                     const rf = it.resultado_fiscal;
-                    const trib = it.tributos_nf;
-                    const cstLabel = [trib?.cst_icms, trib?.csosn].filter(Boolean).join(' / ') || '—';
-                    const msg = mensagemFiscalEntrada(rf);
-                    const criarRegraUrl = buildCriarRegraFiscalEntradaUrl(rf, dados?.resumo_fiscal);
-                    const cfopNf = (rf?.cfop_nf || it.dados_nf?.cfop || '').trim();
-                    const cfopEntradaEsp = (rf?.cfop_entrada_esperado || '').trim();
-                    const cenario =
-                      (rf?.descricao_cenario || '').trim() || (rf?.regra_nome || '').trim() || 'Sem regra';
-                    const tituloMatch = tituloMatchRegraFiscal(rf);
-                    const motivosMatch = (rf?.regra_match_motivos || []).filter(
-                      (motivo) => motivo !== 'Critérios gerais',
-                    );
                     return (
-                      <div className="space-y-1 text-[10px]">
-                        {modoTecnico && cfopNf ? (
-                          <div className="text-muted-foreground font-mono">
-                            CFOP fornecedor: {cfopNf}
-                            {cfopEntradaEsp ? ` · CFOP esperado (ERP): ${cfopEntradaEsp}` : ''}
-                          </div>
-                        ) : null}
-                        {modoTecnico && (rf?.ncm_nf || dados?.resumo_fiscal) ? (
-                          <div className="text-muted-foreground">
-                            NCM {rf?.ncm_nf || '—'} · UF {dados?.resumo_fiscal?.uf_origem || '*'}→
-                            {dados?.resumo_fiscal?.uf_destino || '*'}
-                          </div>
-                        ) : null}
-                        {modoTecnico
-                          ? (() => {
-                              const impResumo = resumoImpostosLinha(
-                                trib as Record<string, string | undefined> | undefined,
-                              );
-                              return impResumo ? (
-                                <div
-                                  className="text-muted-foreground line-clamp-2"
-                                  title="CST de entrada (convertido do XML do fornecedor)"
-                                >
-                                  {impResumo}
-                                </div>
-                              ) : (
-                                <div className="text-muted-foreground">CST: {cstLabel}</div>
-                              );
-                            })()
-                          : null}
-                        {modoTecnico ? (
-                          <div className="truncate font-medium" title={tituloMatch ? `${cenario}\n${tituloMatch}` : cenario}>
-                            {motivosMatch.length ? `Match: ${motivosMatch.join(' · ')}` : cenario}
-                          </div>
-                        ) : null}
-                        {modoTecnico && (rf?.divergencias?.length ?? 0) > 0 ? (
-                          <ul
-                            className={
-                              rf?.regra_generico === true
-                                ? 'text-muted-foreground space-y-0.5'
-                                : 'text-amber-700 dark:text-amber-300 space-y-0.5'
-                            }
-                            title={rf?.regra_generico === true ? REGRA_GENERICA_TOOLTIP : undefined}
-                          >
-                            {divergenciasFiscaisResumo(rf, 3).map((d) => (
-                              <li key={d} className="truncate" title={d}>
-                                {d}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        {msg ? (
-                          <div
-                            className={
-                              rf?.regra_generico === true
-                                ? 'text-muted-foreground line-clamp-3'
-                                : 'text-amber-700 dark:text-amber-300 line-clamp-3'
-                            }
-                            title={rf?.regra_generico === true ? `${REGRA_GENERICA_TOOLTIP}\n${msg}` : msg}
-                          >
-                            {msg}
-                          </div>
-                        ) : null}
-                        {(() => {
-                          const ajustesAtivos = rf?.ajustes_fiscais_ativos || [];
-                          const exibir =
-                            modoTecnico ||
-                            (rf?.divergencias?.length ?? 0) > 0 ||
-                            ajustesAtivos.length > 0;
-                          if (!exibir) return null;
-                          return (
-                            <div className="space-y-1 pt-1">
-                              {ajustesAtivos.length > 0 ? (
-                                <div
-                                  className="text-muted-foreground line-clamp-2"
-                                  title={ajustesAtivos
-                                    .map((a) => `${a.rotulo}: ${a.valor_xml || '—'} → ${a.valor_efetivo || '—'}`)
-                                    .join('\n')}
-                                >
-                                  Ajustado manualmente: {ajustesAtivos.map((a) => a.rotulo).join(', ')}
-                                </div>
-                              ) : null}
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  className="erp-btn-outline erp-btn-sm"
-                                  onClick={() => setFiscalAjusteItem({ id: it.id, numero: numItem })}
-                                >
-                                  Ajustar Classificação Fiscal
-                                </button>
-                                <button
-                                  type="button"
-                                  className="text-primary underline"
-                                  onClick={() => setFiscalHistoricoItem({ id: it.id, numero: numItem })}
-                                >
-                                  Ver histórico de ajustes
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                        {rf?.status === 'SEM_REGRA' ? (
-                          <Link
-                            to={criarRegraUrl}
-                            className="text-primary underline block truncate"
-                            title="Abrir cadastro de regra fiscal de entrada"
-                          >
-                            {modoTecnico ? 'Criar regra fiscal de entrada' : 'Criar regra fiscal'}
-                          </Link>
-                        ) : null}
+                      <div className="space-y-2 text-[10px]">
                         {modoTecnico && rf?.movimenta_estoque ? (
                           <span className="erp-badge-info text-[9px]">Mov. estoque</span>
                         ) : null}
@@ -1493,151 +1469,34 @@ function NFeEntradaConferenciaPanelInstance({
                     ) : null}
                   </div>
                 </div>
-                <div>
-                  <h4 className="mb-1 text-xs font-medium">Corrida / lote</h4>
-                  {it.status === 'IGNORADO' ? (
-                    <span className="text-xs text-muted-foreground">—</span>
-                  ) : itemUsaSplitCorrida(it) ? (
-                    <div className="space-y-1">
-                      <CorridaSplitEditor
-                        qtyAlvo={qtyAlvoItemConferencia(it)}
-                        unidade={
-                          it.unidade_estoque_calculada
-                          || produtosMap.get(it.produto_id || 0)?.unidade_estoque_efetiva
-                          || it.unidade_nf
-                          || 'UN'
-                        }
-                        splits={it.corridas_split || []}
-                        disabled={estoqueJaAplicado}
-                        onChange={(corridas_split) => acoes.updateItem(it.id, { corridas_split, corrida: '', lote: '' })}
-                      />
-                      {!estoqueJaAplicado ? (
-                        <button
-                          type="button"
-                          className="text-[11px] text-primary hover:underline"
-                          onClick={() => acoes.updateItem(it.id, { corridas_split: [], corrida: '', lote: '' })}
-                        >
-                          Usar corrida única
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div className="space-y-1 min-w-0 sm:min-w-[9rem]">
-                      <div className="grid grid-cols-2 gap-1">
-                        <input
-                          className="erp-input h-8 text-xs"
-                          placeholder="Corrida"
-                          value={it.corrida || ''}
-                          disabled={estoqueJaAplicado}
-                          onChange={(e) => acoes.updateItem(it.id, { corrida: normalizeOperationalInput(e.target.value) })}
-                        />
-                        <input
-                          className="erp-input h-8 text-xs"
-                          placeholder="Lote"
-                          value={it.lote || ''}
-                          disabled={estoqueJaAplicado}
-                          onChange={(e) => acoes.updateItem(it.id, { lote: normalizeOperationalInput(e.target.value) })}
-                        />
-                      </div>
-                      {!estoqueJaAplicado ? (
-                        <div className="flex flex-col gap-0.5">
-                          <button
-                            type="button"
-                            className="text-[11px] text-primary hover:underline text-left"
-                            onClick={() =>
-                              acoes.updateItem(it.id, {
-                                corridas_split: criarSplitsIniciais(qtyAlvoItemConferencia(it)),
-                                corrida: '',
-                                lote: '',
-                              })
-                            }
-                          >
-                            Dividir por corrida
-                          </button>
-                          <button
-                            type="button"
-                            className="text-[11px] text-primary hover:underline text-left"
-                            onClick={() => {
-                              const produto = it.produto_id ? produtosMap.get(it.produto_id) : null;
-                              const modoComp = itemControlaComposicaoFisica(it, produto);
-                              const tipoComp = itemTipoComposicaoFisica(it, produto);
-                              const fatores = fatoresEquivalenciaDoProduto(produto);
-                              const col = colunaAlvoEquivalenciaNf(it.unidade_nf);
-                              acoes.updateItem(it.id, {
-                                equivalencias: criarEquivalenciasIniciais(
-                                  Number(it.quantidade_nf || 0),
-                                  col,
-                                  {
-                                    modoComposicaoFisica: modoComp,
-                                    tipoComposicaoFisica: tipoComp,
-                                    comprimentoPadraoBarraM: fatores.comprimentoPadraoBarraM,
-                                    unidadeNf: it.unidade_nf,
-                                    fatores,
-                                  },
-                                ),
-                              });
-                            }}
-                          >
-                            {itemControlaComposicaoFisica(
-                              it,
-                              it.produto_id ? produtosMap.get(it.produto_id) : null,
-                            )
-                              ? 'Informar composição'
-                              : 'Informar equivalência'}
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
+                <div className="min-w-0">
+                  <CorridaEquivalenciaBloco
+                    item={it}
+                    produto={produtoItem}
+                    disabled={estoqueJaAplicado}
+                    onChangeCorrida={(corrida) => acoes.updateItem(it.id, { corrida })}
+                    onChangeLote={(lote) => acoes.updateItem(it.id, { lote })}
+                    onSaveSplits={(corridas_split) =>
+                      acoes.updateItem(it.id, { corridas_split, corrida: '', lote: '' })
+                    }
+                    onSaveEquivalencias={(equivalencias) =>
+                      acoes.updateItem(it.id, { equivalencias })
+                    }
+                  />
                 </div>
                 <div>
                   <h4 className="mb-1 text-xs font-medium">{modoTecnico ? 'Estoque calculado' : 'Conversão'}</h4>
                   {it.status === 'IGNORADO' ? (
                     <span className="text-xs text-muted-foreground">—</span>
-                  ) : itemUsaEquivalenciaEntrada(it) ? (
-                    <div className="space-y-1">
-                      <EquivalenciaEntradaEditor
-                        qtyAlvo={Number(it.quantidade_nf || 0)}
-                        unidadeAlvo={it.unidade_nf || 'M'}
-                        colunaAlvo={colunaAlvoEquivalenciaNf(it.unidade_nf)}
-                        equivalencias={it.equivalencias || []}
-                        fatores={fatoresEquivalenciaDoProduto(
-                          it.produto_id ? produtosMap.get(it.produto_id) : null,
-                        )}
-                        modoComposicaoFisica={itemControlaComposicaoFisica(
-                          it,
-                          it.produto_id ? produtosMap.get(it.produto_id) : null,
-                        )}
-                        tipoComposicaoFisica={itemTipoComposicaoFisica(
-                          it,
-                          it.produto_id ? produtosMap.get(it.produto_id) : null,
-                        )}
-                        disabled={estoqueJaAplicado}
-                        onChange={(equivalencias) => acoes.updateItem(it.id, { equivalencias })}
-                      />
-                      {!estoqueJaAplicado ? (
-                        <button
-                          type="button"
-                          className="text-[11px] text-primary hover:underline"
-                          onClick={() => acoes.updateItem(it.id, { equivalencias: [] })}
-                        >
-                          Remover {itemControlaComposicaoFisica(
-                            it,
-                            it.produto_id ? produtosMap.get(it.produto_id) : null,
-                          )
-                            ? 'composição'
-                            : 'equivalência'}
-                        </button>
-                      ) : null}
-                      {Number(it.quantidade_estoque_calculada || 0) > 0 ? (
-                        <div className="text-[11px] text-muted-foreground">
-                          Estoque calc.: {Number(it.quantidade_estoque_calculada).toFixed(3)}{' '}
-                          {it.unidade_estoque_calculada || '—'}
-                          {Number(it.peso_total_kg || 0) > 0
-                            ? ` · ${Number(it.peso_total_kg).toFixed(3)} kg`
-                            : ''}
-                        </div>
-                      ) : null}
+                  ) : (
+                    <div className="space-y-1 text-xs">
+                      <div className="font-mono text-foreground">
+                        {Number(it.quantidade_estoque_calculada || 0).toFixed(3)}{' '}
+                        {it.unidade_estoque_calculada || produtoItem?.unidade_estoque_efetiva || '—'}
+                        {Number(it.peso_total_kg || 0) > 0
+                          ? ` · ${Number(it.peso_total_kg).toFixed(3)} kg`
+                          : ''}
+                      </div>
                       {(it.estoque_barras?.length ?? 0) > 0 ? (
                         <div className="mt-1 space-y-0.5 rounded border border-border/60 bg-muted/30 p-1.5">
                           <div className="text-[10px] font-medium text-muted-foreground">
@@ -1658,11 +1517,6 @@ function NFeEntradaConferenciaPanelInstance({
                         </div>
                       ) : null}
                     </div>
-                  ) : (
-                    <>
-                      {Number(it.quantidade_estoque_calculada || 0).toFixed(3)}{' '}
-                      {it.unidade_estoque_calculada || produtosMap.get(it.produto_id || 0)?.unidade_estoque_efetiva || '—'}
-                    </>
                   )}
                   {it.divergencias?.length ? (
                     <div className="text-xs text-amber-600 mt-1 space-y-0.5">
@@ -1673,181 +1527,192 @@ function NFeEntradaConferenciaPanelInstance({
                   ) : null}
                   {it.alertas?.length ? <div className="text-xs text-destructive">{it.alertas.join(', ')}</div> : null}
                 </div>
-                <div className="min-w-0">
-                  <label className="mb-1 block text-xs font-medium" htmlFor={`${camposId}-status-${it.id}`}>
-                    Status
-                  </label>
-                  <select
-                    id={`${camposId}-status-${it.id}`}
-                    className="erp-select h-8 text-xs w-full"
-                    value={it.status}
-                    onChange={(e) =>
-                      acoes.updateItem(it.id, {
-                        status: normalizeOperationalInput(e.target.value) as ItemConferenciaNFeEntrada['status'],
-                      })
-                    }
-                  >
-                    <option value="PENDENTE_PRODUTO">{labelStatusConferenciaItem('PENDENTE_PRODUTO')}</option>
-                    <option value="PRODUTO_VINCULADO">{labelStatusConferenciaItem('PRODUTO_VINCULADO')}</option>
-                    <option value="CONFERIDO">{labelStatusConferenciaItem('CONFERIDO')}</option>
-                    <option value="DIVERGENTE">{labelStatusConferenciaItem('DIVERGENTE')}</option>
-                    <option value="IGNORADO">{labelStatusConferenciaItem('IGNORADO')}</option>
-                  </select>
-                  {it.status === 'IGNORADO' ? (
-                    <>
-                      <label className="sr-only" htmlFor={`${camposId}-motivo-ignorado-${it.id}`}>
-                        Motivo para ignorar
-                      </label>
-                      <input
-                        id={`${camposId}-motivo-ignorado-${it.id}`}
-                        className="erp-input h-8 text-xs mt-1"
-                        placeholder="Motivo para ignorar"
-                        value={it.motivo_ignorado || ''}
-                        onChange={(e) =>
-                          acoes.updateItem(it.id, { motivo_ignorado: normalizeOperationalInput(e.target.value) })
-                        }
-                      />
-                    </>
-                  ) : null}
-                </div>
                 </section>
-                </div>
+                    </div>
+                  )}
+                  conteudoTecnico={(
+                    <div className="space-y-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-md border border-border/70 bg-muted/20 p-3 font-mono text-[11px]">
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Item ID</div>
+                          <div>{it.id}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Conferência / Empresa</div>
+                          <div>
+                            #{dados?.id ?? '—'} / #{decisaoItem?.situacao_atual?.empresa_id ?? '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Cenário / Regra</div>
+                          <div>
+                            #{decisaoItem?.situacao_atual?.cenario_id ?? '—'} / #{decisaoItem?.decisao_humana?.regra_id ?? decisaoItem?.sugestao?.regras_equivalentes?.join(',') ?? '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Origem / Score</div>
+                          <div>
+                            {decisaoItem?.decisao_humana?.origem ?? decisaoItem?.sugestao?.origem ?? '—'}
+                            {decisaoItem?.sugestao?.score !== undefined ? ` (${decisaoItem.sugestao.score})` : ''}
+                          </div>
+                        </div>
+                        <div className="col-span-2">
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Confirmado em</div>
+                          <div>
+                            {decisaoItem?.decisao_humana?.confirmado_em
+                              ? new Date(decisaoItem.decisao_humana.confirmado_em).toLocaleString('pt-BR')
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="col-span-2">
+                          <div className="text-[10px] uppercase text-muted-foreground font-sans">Estoque aplicado em</div>
+                          <div>
+                            {dados?.estoque_aplicado_em
+                              ? new Date(dados.estoque_aplicado_em).toLocaleString('pt-BR')
+                              : '—'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div className="rounded-md border border-border/70 p-2.5 space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            XML Bruto — prod_json
+                          </div>
+                          <pre className="max-h-56 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px] text-foreground">
+                            {JSON.stringify(decisaoItem?.fato_xml?.produto ?? it.dados_nf ?? {}, null, 2)}
+                          </pre>
+                        </div>
+                        <div className="rounded-md border border-border/70 p-2.5 space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            XML Bruto — imposto_json
+                          </div>
+                          <pre className="max-h-56 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px] text-foreground">
+                            {JSON.stringify(decisaoItem?.fato_xml?.imposto ?? it.tributos_nf ?? {}, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                />
               </ItemConferenciaCompacto>
               );
-            })}
-        </div>
-      </div>
-      <div className="erp-card p-4 mt-4">
-          {dados?.divergencias_aceitas ? (
-            <div className="erp-card p-4 mt-4">
-              <span className="erp-badge-success text-[10px]">Diferenças aceitas ✓</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="erp-button--primary w-full"
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  const payload = {
-                    divergencias_aceitas: true,
-                  };
-                  const next = await nfeEntradaConferenciaService.salvar(nfId, payload);
-                  if (!ativoRef.current) return;
-                  acoes.setDados(next);
-                  await acoes.hydrateProdutoCache(next);
-                  if (ativoRef.current) toast.success('Diferenças aceitas e salvas');
-                } catch (err) {
-                  if (ativoRef.current) toast.error('Não foi possível salvar divergências');
-                } finally {
-                  if (ativoRef.current) setLoading(false);
-                }
               }}
-              disabled={loading}
-            >
-              {loading ? 'Salvando...' : 'Aceitar diferenças e salvar'}
-            </button>
-          )}
-          <textarea
-            className="erp-input w-full min-h-[88px]"
-            placeholder="Observação das diferenças (se houver)"
-            value={dados?.observacao_divergencias || ''}
-            onChange={(e) =>
-              dados && acoes.setDados({ ...dados, observacao_divergencias: normalizeOperationalInput(e.target.value) })
-            }
-          />
-        </div>
-      {/**
-       * Sprint 3.18-3 (upgrade de UX): barra agrupada, única fonte de ações nos dois modos
-       * (decisão do PO — o cabeçalho do FormShell ficou só com título, pipeline e voltar).
-       * Grupo navegação | grupo conferência | grupo operacional. Os handlers são os mesmos de
-       * sempre; mudaram o rótulo, o agrupamento e os gates: 'Finalizar conferência' habilita em
-       * PENDENTE|CONFERIDA e 'Aplicar estoque' só habilita em CONFERIDA. 'Gerar Financeiro' não
-       * entrou aqui porque o gatilho já existe no bloco de Financeiro (NFeEntradaFinanceiroAcoes).
-       */}
-      <div
-        data-testid="barra-acoes-conferencia"
-        className="mt-4 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
-      >
-        <div data-testid="barra-grupo-navegacao" className="flex flex-wrap gap-2">
-          {!embedded ? (
-            <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={() => navigate('/nfe-entrada-historica-importada')}>
-              Voltar
-            </button>
-          ) : onClose ? (
-            <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={onClose}>
-              Fechar
-            </button>
-          ) : null}
-        </div>
-        <div data-testid="barra-grupo-conferencia" className="flex flex-wrap gap-2">
-          <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={() => void salvar()} disabled={busy}>
-            {dados?.financeiro?.possui_pendencias_operacionais
-              ? 'Salvar com pendências'
-              : 'Salvar rascunho'}
-          </button>
-          <button
-            type="button"
-            className="erp-btn-primary w-full sm:w-auto justify-center"
-            onClick={() => void preparar()}
-            disabled={busy || !podeFinalizarConferencia}
-            title={
-              podeFinalizarConferencia
-                ? undefined
-                : 'A conferência já foi finalizada; use Reabrir para correção antes de editar de novo.'
-            }
+            />
+          </div>
+
+          {/**
+           * Rodapé fixo da Zona 3 (Spec E — Cockpit): mantém a barra agrupada como única fonte
+           * de ações nos dois modos, preservando todas as travas da Spec D e bloqueando Salvar/Finalizar
+           * enquanto existir qualquer badge derivado vermelho (Falta Produto) ou âmbar (Decisão Fiscal).
+           */}
+          <footer
+            id="zona-estoque"
+            data-testid="cockpit-footer"
+            className="sticky bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur-sm px-4 py-3"
           >
-            Finalizar conferência
-          </button>
-        </div>
-        <div data-testid="barra-grupo-operacional" className="flex flex-wrap gap-2">
-          {podeAplicarEstoque ? (
-            <button
-              type="button"
-              className="erp-btn-primary w-full sm:w-auto justify-center bg-emerald-700 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => estoqueBlocoRef.current?.abrir()}
-              disabled={busy || !aplicarEstoqueHabilitado}
-              title={
-                aplicarEstoqueHabilitado
-                  ? undefined
-                  : 'Habilita com a conferência CONFERIDA; em Entrada preparada o estoque já foi tratado por outro caminho.'
-              }
+            <div
+              id="barra-acoes-conferencia"
+              data-testid="barra-acoes-conferencia"
+              className="flex flex-col-reverse items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
             >
-              Aplicar estoque
-            </button>
-          ) : null}
-          {acaoOperacionalDisponivel ? (
-            <button
-              type="button"
-              className="erp-btn-outline w-full sm:w-auto justify-center border-amber-500 text-amber-800 hover:bg-amber-50"
-              onClick={() => devolucaoBlocoRef.current?.abrir()}
-              disabled={busy}
-            >
-              Gerar devolução ao fornecedor
-            </button>
-          ) : null}
-          {acaoOperacionalDisponivel ? (
-            <button
-              type="button"
-              className="erp-btn-outline w-full sm:w-auto justify-center"
-              onClick={() => reabrirBlocoRef.current?.abrir()}
-              disabled={busy}
-            >
-              Reabrir para correção
-            </button>
-          ) : null}
-        </div>
+              <div data-testid="barra-grupo-navegacao" className="flex flex-wrap gap-2">
+                {!embedded ? (
+                  <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={() => navigate('/nfe-entrada-historica-importada')}>
+                    Voltar
+                  </button>
+                ) : onClose ? (
+                  <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={onClose}>
+                    Fechar
+                  </button>
+                ) : null}
+              </div>
+              <div data-testid="barra-grupo-conferencia" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={`erp-btn-outline w-full sm:w-auto justify-center disabled:cursor-not-allowed disabled:opacity-50 ${
+                    temPendenciaBloqueanteDerivada ? 'border-amber-400 text-amber-800 dark:text-amber-200' : ''
+                  }`}
+                  aria-disabled={temPendenciaBloqueanteDerivada || undefined}
+                  title={
+                    temPendenciaBloqueanteDerivada
+                      ? `Bloqueado: ${resumoStatusDerivado.resumoTexto}`
+                      : undefined
+                  }
+                  onClick={() => void salvar()}
+                  disabled={busy || temPendenciaBloqueanteDerivada}
+                >
+                  {dados?.financeiro?.possui_pendencias_operacionais
+                    ? 'Salvar com pendências'
+                    : 'Salvar rascunho'}
+                </button>
+                <button
+                  type="button"
+                  className="erp-btn-primary w-full sm:w-auto justify-center disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-disabled={temPendenciaBloqueanteDerivada || undefined}
+                  onClick={() => void preparar()}
+                  disabled={busy || !podeFinalizarConferencia || temPendenciaBloqueanteDerivada}
+                  title={
+                    !podeFinalizarConferencia
+                      ? 'A conferência já foi finalizada; use Reabrir para correção antes de editar de novo.'
+                      : temPendenciaBloqueanteDerivada
+                        ? `Bloqueado: ${resumoStatusDerivado.resumoTexto}`
+                        : undefined
+                  }
+                >
+                  Finalizar conferência
+                </button>
+              </div>
+              <div data-testid="barra-grupo-operacional" className="flex flex-wrap gap-2">
+                {podeAplicarEstoque ? (
+                  <button
+                    type="button"
+                    className="erp-btn-primary w-full sm:w-auto justify-center bg-emerald-700 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={() => estoqueBlocoRef.current?.abrir()}
+                    disabled={busy || !aplicarEstoqueHabilitado}
+                    title={
+                      aplicarEstoqueHabilitado
+                        ? undefined
+                        : 'Habilita com a conferência CONFERIDA; em Entrada preparada o estoque já foi tratado por outro caminho.'
+                    }
+                  >
+                    Aplicar estoque
+                  </button>
+                ) : null}
+                {acaoOperacionalDisponivel ? (
+                  <button
+                    type="button"
+                    className="erp-btn-outline w-full sm:w-auto justify-center border-amber-500 text-amber-800 hover:bg-amber-50"
+                    onClick={() => devolucaoBlocoRef.current?.abrir()}
+                    disabled={busy}
+                  >
+                    Gerar devolução ao fornecedor
+                  </button>
+                ) : null}
+                {acaoOperacionalDisponivel ? (
+                  <button
+                    type="button"
+                    className="erp-btn-outline w-full sm:w-auto justify-center"
+                    onClick={() => reabrirBlocoRef.current?.abrir()}
+                    disabled={busy}
+                  >
+                    Reabrir para correção
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {estoqueJaAplicado ? (
+              <p className="text-xs text-emerald-700 mt-2 max-w-3xl ml-auto text-right">
+                Estoque aplicado em{' '}
+                {dados?.estoque_aplicado_em ? new Date(dados.estoque_aplicado_em).toLocaleString('pt-BR') : '—'}.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground mt-2 max-w-3xl ml-auto text-right">
+                Finalizar encerra a revisão da nota. Aplicar estoque só depois, quando você confirmar.
+              </p>
+            )}
+          </footer>
+        </main>
       </div>
-      {estoqueJaAplicado ? (
-        <p className="text-xs text-emerald-700 mt-3 max-w-3xl ml-auto text-right">
-          Estoque aplicado em{' '}
-          {dados?.estoque_aplicado_em ? new Date(dados.estoque_aplicado_em).toLocaleString('pt-BR') : '—'}.
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground mt-3 max-w-3xl ml-auto text-right">
-          Finalizar encerra a revisão da nota. Aplicar estoque só depois, quando você confirmar.
-        </p>
-      )}
       <EstoqueEntradaBloco
         ref={estoqueBlocoRef}
         nfId={nfId}
@@ -1908,25 +1773,21 @@ function NFeEntradaConferenciaPanelInstance({
         onDevolucaoGerada={() => { if (ativoRef.current) void acoes.load(nfId); }}
       />
       </>
-      ) : null}
+      );
+      })() : null}
 
-      <FiscalAdjustmentModal
-        open={fiscalAjusteItem !== null}
-        itemId={fiscalAjusteItem?.id ?? null}
-        numeroItem={fiscalAjusteItem?.numero ?? ''}
-        fornecedor={dados?.fornecedor_nome ?? ''}
-        onOpenChange={(aberto) => { if (!aberto) setFiscalAjusteItem(null); }}
-        onApplied={async () => {
-          if (!ativoRef.current) return;
-          await acoes.load(nfId);
-          notifyUpdated();
-        }}
-      />
       <FiscalHistoricoModal
         open={fiscalHistoricoItem !== null}
         itemId={fiscalHistoricoItem?.id ?? null}
         numeroItem={fiscalHistoricoItem?.numero ?? ''}
         onOpenChange={(aberto) => { if (!aberto) setFiscalHistoricoItem(null); }}
+      />
+
+      <ResolverDivergenciaModal
+        divergencia={divergenciaModal}
+        salvando={salvandoDivergencia}
+        onClose={() => { if (!salvandoDivergencia) setDivergenciaModal(null); }}
+        onConfirmar={confirmarResolucaoDivergencia}
       />
     </>
   );

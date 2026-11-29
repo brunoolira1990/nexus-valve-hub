@@ -2,6 +2,8 @@ import api from './config';
 import type {
   AjusteFiscalPayload,
   CandidatosPedidoConferencia,
+  DecidirFiscalPayload,
+  DecisaoFiscalItemPayload,
   EstadoChegadaNFeEntrada,
   HistoricoAjustesFiscaisItem,
   IniciarConferenciaNFeEntradaPayload,
@@ -140,4 +142,8 @@ export const nfeEntradaConferenciaService = {
     (await api.patch<ResultadoAjusteFiscal>(`${fiscalBase}${itemConferenciaId}/fiscal-adjust/`, payload)).data,
   historicoFiscal: async (itemConferenciaId: number) =>
     (await api.get<HistoricoAjustesFiscaisItem>(`${fiscalBase}${itemConferenciaId}/fiscal-history/`)).data,
+  decisaoFiscal: async (itemConferenciaId: number) =>
+    (await api.get<DecisaoFiscalItemPayload>(`${fiscalBase}${itemConferenciaId}/decisao-fiscal/`)).data,
+  decidirFiscal: async (itemConferenciaId: number, payload: DecidirFiscalPayload) =>
+    (await api.post<DecisaoFiscalItemPayload>(`${fiscalBase}${itemConferenciaId}/decidir-fiscal/`, payload)).data,
 };

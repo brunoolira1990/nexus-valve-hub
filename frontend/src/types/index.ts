@@ -1902,6 +1902,68 @@ export interface HistoricoAjustesFiscaisItem {
   ajustes: AjusteFiscalHistorico[];
 }
 
+export type SituacaoDecisaoFiscal =
+  | 'PENDENTE_DECISAO'
+  | 'CONFIRMADO'
+  | 'AJUSTADO'
+  | 'REVISAO_NECESSARIA'
+  | 'BLOQUEADO_ESTOQUE';
+
+export type OrigemSugestaoFiscal = 'REGRA_ESPECIFICA' | 'GENERICA';
+
+export interface RegraConcorrenteDecisaoFiscal {
+  regra_id: number;
+  nome: string;
+  valores: Record<string, unknown>;
+}
+
+export interface DecisaoHumanaFiscal {
+  id: number;
+  origem: 'SUGESTAO' | 'MANUAL' | 'RESOLUCAO_AMBIGUIDADE';
+  alterado_manualmente: boolean;
+  regra_id: number | null;
+  cenario_id: number | null;
+  valores: Record<string, unknown>;
+  motivo: string;
+  confirmado_em: string | null;
+  confirmado_por_id: number | null;
+  confirmado_por_nome: string;
+}
+
+export interface DecisaoFiscalItemPayload {
+  fato_xml: {
+    produto: Record<string, unknown> | null;
+    imposto: Record<string, unknown> | null;
+  };
+  sugestao: {
+    cenario_id: number;
+    score: number;
+    origem: OrigemSugestaoFiscal;
+    regras_equivalentes: number[];
+    valores: Record<string, unknown>;
+  } | null;
+  ambiguidade: RegraConcorrenteDecisaoFiscal[];
+  decisao_humana: DecisaoHumanaFiscal | null;
+  situacao_atual: {
+    item_id: number;
+    empresa_id: number | null;
+    cenario_id: number | null;
+    motivo: string;
+    situacao: SituacaoDecisaoFiscal;
+    motivo_revisao: string;
+    estoque_bloqueado: boolean;
+    motivo_bloqueio_estoque: string;
+    campos_efetivos: Record<string, unknown>;
+  };
+  resultado_fiscal?: ResultadoFiscalEntrada;
+}
+
+export interface DecidirFiscalPayload {
+  valores: Record<string, unknown>;
+  motivo?: string;
+  regra_id?: number | null;
+}
+
 export interface ResultadoFiscalEntrada {
   status: StatusFiscalConferenciaEntrada;
   regra_generico?: boolean;
@@ -1933,6 +1995,7 @@ export interface ResultadoFiscalEntrada {
   impostos_xml_originais?: ImpostosSnapshotFiscal;
   tem_reforma_configurada?: boolean;
   reforma_tributaria_esperada?: Record<string, string>;
+  decisao_fiscal_confirmada?: boolean;
 }
 
 export interface ResumoFiscalConferencia {
