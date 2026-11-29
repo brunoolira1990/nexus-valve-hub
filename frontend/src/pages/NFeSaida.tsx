@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Pencil,
   Trash2,
@@ -16,7 +16,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { UnitPriceDisplay, UnitPriceInput } from '@/components/comercial/fields';
-import { NFeSaidaConferenciaModal } from '@/components/fiscal/NFeSaidaConferenciaModal';
 import { NFeSaidaDetalheDrawer } from '@/components/fiscal/NFeSaidaDetalheDrawer';
 import { NFeChecklistHomologacaoModal } from '@/components/fiscal/NFeChecklistHomologacaoModal';
 import { NFeConsultaSefazModal } from '@/components/fiscal/NFeConsultaSefazModal';
@@ -163,7 +162,8 @@ function badgeProntidao(
 }
 
 const NFeSaida = () => {
-  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const statusEmissaoUrl = searchParams.get('status_emissao') || searchParams.get('status') || '';
   const {
     items,
@@ -220,19 +220,14 @@ const NFeSaida = () => {
   useEffect(() => {
     if (!nfeDeepLink) return;
     const id = Number(nfeDeepLink);
-    if (!id) return;
-    const abrir = (e: NFeSaida) => {
-      setEditing(e);
-      setEmitida(false);
-      setTitulosGerados(e.titulos_receber ?? []);
-      setForm(buildFormFromNfe(e));
-      setItens(e.itens ?? []);
-      setValidacao(null);
-      setValidacaoError(null);
-      setModalOpen(true);
-    };
-    void nfeSaidasService.getById(id).then(abrir).catch(() => undefined);
-  }, [nfeDeepLink]);
+    if (!Number.isInteger(id) || id <= 0) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('nfe');
+      setSearchParams(nextParams, { replace: true });
+      return;
+    }
+    navigate(`/nfe-saida/${id}/conferencia`, { replace: true });
+  }, [nfeDeepLink, navigate, searchParams, setSearchParams]);
 
   const itensEditaveis = nfeItensComerciaisEditaveis(editing, form.status);
   const complementosEditaveis = nfeDadosComplementaresEditaveis(editing, form.status);
@@ -266,19 +261,8 @@ const NFeSaida = () => {
     setItens([]);
     setModalOpen(true);
   };
-  const openEdit = async (row: NFeSaidaListItem | NFeSaida) => {
-    const e = 'itens' in row && row.itens ? (row as NFeSaida) : await nfeSaidasService.getById(row.id);
-    setEditing(e);
-    setEmitida(false);
-    setTitulosGerados(e.titulos_receber ?? []);
-    setValidacao(null);
-    setValidacaoError(null);
-    setXmlPreview(null);
-    setPreviewError(null);
-    setSaveError(null);
-    setForm(buildFormFromNfe(e));
-    setItens(e.itens ?? []);
-    setModalOpen(true);
+  const openConferencia = (id: number) => {
+    navigate(`/nfe-saida/${id}/conferencia`);
   };
 
   const openDetalhe = (id: number) => {
@@ -443,32 +427,6 @@ const NFeSaida = () => {
     }
   };
 
-  if (modalOpen && editing?.id) {
-    return (
-      <div>
-        <PageHeader
-          title="NF-e Saída"
-          description="Emissão, conferência e acompanhamento de notas fiscais de saída."
-          onAdd={openNew}
-          addLabel="Nova NF-e"
-          searchValue={search}
-          onSearch={setSearch}
-          searchPlaceholder="Digite parte do número da NF-e, PV ou pedido do cliente."
-        />
-        <NFeSaidaConferenciaModal
-          nfeId={editing.id}
-          onClose={() => {
-            setModalOpen(false);
-            void load();
-          }}
-          onSaved={() => {
-            void load();
-          }}
-        />
-      </div>
-    );
-  }
-
   const clienteBloqueado = nfeClienteBloqueado(editing);
   const podeSalvarRascunho =
     !nfeSalvarFormularioBloqueado(form.status) &&
@@ -622,6 +580,16 @@ const NFeSaida = () => {
                         <button
                           type="button"
                           className="erp-btn-ghost erp-btn-sm text-xs"
+                          onClick={() => openConferencia(e.id)}
+                          title="Abrir conferência da NF-e"
+                          aria-label="Abrir Conferência"
+                        >
+                          <Pencil className="h-3.5 w-3.5 mr-0.5" />
+                          Abrir Conferência
+                        </button>
+                        <button
+                          type="button"
+                          className="erp-btn-ghost erp-btn-sm text-xs"
                           onClick={() => openDetalhe(e.id)}
                           title="Ver detalhes da NF-e"
                           aria-label="Ver detalhes da NF-e"
@@ -681,9 +649,9 @@ const NFeSaida = () => {
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem className="cursor-pointer" onSelect={() => void openEdit(e)}>
+                            <DropdownMenuItem className="cursor-pointer" onSelect={() => openConferencia(e.id)}>
                               <Pencil className="h-3.5 w-3.5 mr-2" />
-                              Abrir NF-e
+                              Abrir Conferência
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
@@ -1239,8 +1207,7 @@ const NFeSaida = () => {
         }}
         onOpenConferencia={(nfe) => {
           setDetalheOpen(false);
-          setEditing(nfe);
-          setModalOpen(true);
+          openConferencia(nfe.id);
         }}
       />
     </div>

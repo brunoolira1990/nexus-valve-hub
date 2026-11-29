@@ -52,6 +52,7 @@ import PedidosCompra from "./pages/PedidosCompra";
 import PedidoCompraDetalhe from "@/pages/PedidoCompraDetalhe.tsx";
 import NFeEntrada from "./pages/NFeEntrada";
 import NFeSaida from "./pages/NFeSaida";
+import NFeSaidaConferenciaPage from "./pages/NFeSaidaConferencia";
 import NFeSefazIntegracao from "./pages/NFeSefazIntegracao";
 import CentralDfe from "./pages/CentralDfe";
 import ManifestacaoDestinatario from "./pages/ManifestacaoDestinatario";
@@ -180,6 +181,7 @@ const App = () => (
         <Route path="pedidos-compra/:id" element={<PedidoCompraDetalhe />} />
         <Route path="nfe-entrada" element={<NFeEntrada />} />
         <Route path="nfe-saida" element={<NFeSaida />} />
+        <Route path="nfe-saida/:id/conferencia" element={<NFeSaidaConferenciaPage />} />
         <Route path="nfe-sefaz" element={<NFeSefazIntegracao />} />
         <Route path="nfe-historica-importada" element={<NFeHistoricaImportada />} />
         <Route path="central-dfe" element={<CentralDfe />} />

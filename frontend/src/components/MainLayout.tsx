@@ -106,16 +106,19 @@ export const MainLayout = () => {
     setAppSwitcherOpen(false);
   }, [location.pathname]);
   const isConferenciaEntrada = /^\/nfe-entrada\/[^/]+\/conferencia$/.test(location.pathname);
+  const isConferenciaSaida = /^\/nfe-saida\/[^/]+\/conferencia$/.test(location.pathname);
   const dashModuloMatch = location.pathname.match(/^\/dashboard\/([^/]+)$/);
   const basePath = '/' + location.pathname.split('/')[1];
   const breadcrumbs = isConferenciaEntrada
     ? [{ label: 'Fiscal' }, { label: 'NF-e Entrada (base)' }, { label: 'Conferência de Entrada' }]
-    : dashModuloMatch
-      ? [
-          { label: 'Dashboard', path: '/dashboard' },
-          { label: DASHBOARD_MODULO_LABELS[dashModuloMatch[1]] ?? dashModuloMatch[1] },
-        ]
-      : (breadcrumbMap[location.pathname] ?? breadcrumbMap[basePath] ?? [{ label: 'Página' }]);
+    : isConferenciaSaida
+      ? [{ label: 'Fiscal' }, { label: 'NF-e Saída', path: '/nfe-saida' }, { label: 'Conferência de Saída' }]
+      : dashModuloMatch
+        ? [
+            { label: 'Dashboard', path: '/dashboard' },
+            { label: DASHBOARD_MODULO_LABELS[dashModuloMatch[1]] ?? dashModuloMatch[1] },
+          ]
+        : (breadcrumbMap[location.pathname] ?? breadcrumbMap[basePath] ?? [{ label: 'Página' }]);
 
   /** Sem submenu próprio (Dashboard, blocos isolados, rota desconhecida) a Sidebar não aparece. */
   const showMenuButton = resolveSidebarModule(location.pathname, SIDEBAR_MENU_ITEMS) !== null;
