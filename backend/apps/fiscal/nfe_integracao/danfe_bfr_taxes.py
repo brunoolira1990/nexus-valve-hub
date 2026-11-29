@@ -18,6 +18,169 @@ from apps.fiscal.danfe_conferencia_layout import IMPOSTO_LABELS_DISPLAY
 
 LABEL_VALOR_TOTAL_PRODUTOS = IMPOSTO_LABELS_DISPLAY['imp_valor_produtos']
 
+FACULTATIVOS_ICMS_NT2026: tuple[tuple[str, str, int], ...] = (
+    ('vFCP', 'VALOR DO FCP', 2),
+    ('vFCPST', 'VALOR DO FCP ST', 2),
+    ('vICMSUFDest', 'ICMS UF DESTINO', 2),
+    ('vFCPUFDest', 'FCP UF DESTINO', 2),
+    ('qBCMono', 'QTD. BC ICMS MONO.', 4),
+    ('vICMSMono', 'VALOR ICMS MONO.', 2),
+    ('qBCMonoReten', 'QTD. BC MONO. RETEN.', 4),
+    ('vICMSMonoReten', 'VALOR ICMS MONO. RETEN.', 2),
+)
+
+
+def _local_name(tag: str) -> str:
+    return tag.rsplit('}', 1)[-1] if isinstance(tag, str) else ''
+
+
+def _find_child(node, tag: str):
+    if node is None:
+        return None
+    for child in node:
+        if _local_name(child.tag) == tag:
+            return child
+    return None
+
+
+def _find_path(node, *tags: str):
+    curr = node
+    for tag in tags:
+        curr = _find_child(curr, tag)
+        if curr is None:
+            return None
+    return curr
+
+
+def _text_path(node, *tags: str) -> str | None:
+    el = _find_path(node, *tags)
+    if el is None or el.text is None:
+        return None
+    texto = el.text.strip()
+    return texto if texto else None
+
+
+def _text_descendant(node, tag: str) -> str | None:
+    if node is None:
+        return None
+    for el in node.iter():
+        if el is node:
+            continue
+        if _local_name(el.tag) == tag and el.text is not None:
+            texto = el.text.strip()
+            if texto:
+                return texto
+    return None
+
+
+def _format_valor_nt2026(raw: str | None, precision: int = 2) -> str:
+    zero = format_number('0', precision=precision)
+    if raw is None or not str(raw).strip():
+        return zero
+    return format_number(str(raw).strip(), precision=precision) or zero
+
+
+def _extrair_facultativos_icms_nt2026(totais_node) -> list[BaseFieldInfo]:
+    icms_tot = _find_child(totais_node, 'ICMSTot')
+    if icms_tot is None:
+        return []
+    campos: list[BaseFieldInfo] = []
+    for tag, label, precision in FACULTATIVOS_ICMS_NT2026:
+        raw = _text_path(icms_tot, tag)
+        if raw is not None:
+            campos.append(
+                BaseFieldInfo(
+                    w=0,
+                    description=label,
+                    content=_format_valor_nt2026(raw, precision=precision),
+                    type='number',
+                )
+            )
+    return campos
+
+
+def _draw_totais_nt2026_010(danfe) -> None:
+    """Desenha facultativos ICMS (se presentes) e quadro TOTAL DO IBS/CBS/IS."""
+    totais = getattr(danfe, 'totais', None)
+
+    facultativos = _extrair_facultativos_icms_nt2026(totais)
+    if facultativos:
+        linhas_fac = [facultativos[i : i + 4] for i in range(0, len(facultativos), 4)]
+        block_fac = NexusDanfeBlock(
+            rows_heights=tuple(DEFAULT_FIELD_HEIGHT for _ in linhas_fac),
+            pdf=danfe,
+        )
+        block_fac.add_fields(linhas_fac)
+        block_fac.render()
+
+    ibscbs_tot = _find_child(totais, 'IBSCBSTot')
+    is_tot = _find_child(totais, 'ISTot')
+
+    v_cbs = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gCBS', 'vCBS') or _text_descendant(ibscbs_tot, 'vCBS')
+    )
+    v_ibs_uf = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gIBS', 'gIBSUF', 'vIBSUF')
+        or _text_descendant(ibscbs_tot, 'vIBSUF')
+    )
+    v_ibs_mun = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gIBS', 'gIBSMun', 'vIBSMun')
+        or _text_descendant(ibscbs_tot, 'vIBSMun')
+    )
+    v_is = _format_valor_nt2026(
+        _text_path(is_tot, 'vIS') or _text_descendant(is_tot, 'vIS')
+    )
+
+    v_ibs_mono = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gMono', 'vIBSMono')
+        or _text_descendant(ibscbs_tot, 'vIBSMono')
+    )
+    v_cbs_mono = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gMono', 'vCBSMono')
+        or _text_descendant(ibscbs_tot, 'vCBSMono')
+    )
+    v_ibs_mono_reten = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gMono', 'vIBSMonoReten')
+        or _text_descendant(ibscbs_tot, 'vIBSMonoReten')
+    )
+    v_cbs_mono_reten = _format_valor_nt2026(
+        _text_path(ibscbs_tot, 'gMono', 'vCBSMonoReten')
+        or _text_descendant(ibscbs_tot, 'vCBSMonoReten')
+    )
+
+    block_reforma = NexusDanfeBlock(
+        description='TOTAL DO IBS/CBS/IS',
+        rows_heights=(
+            DEFAULT_FIELD_HEIGHT,
+            DEFAULT_FIELD_HEIGHT,
+        ),
+        pdf=danfe,
+    )
+    linha_1 = [
+        BaseFieldInfo(w=0, description='VALOR DA CBS', content=v_cbs, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO IBS UF', content=v_ibs_uf, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO IBS MUN.', content=v_ibs_mun, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO IS', content=v_is, type='number'),
+    ]
+    linha_2 = [
+        BaseFieldInfo(w=0, description='VALOR IBS MONOFÁSICO', content=v_ibs_mono, type='number'),
+        BaseFieldInfo(w=0, description='VALOR CBS MONOFÁSICO', content=v_cbs_mono, type='number'),
+        BaseFieldInfo(
+            w=0,
+            description='VALOR IBS MONO. RETENÇÃO',
+            content=v_ibs_mono_reten,
+            type='number',
+        ),
+        BaseFieldInfo(
+            w=0,
+            description='VALOR CBS MONO. RETENÇÃO',
+            content=v_cbs_mono_reten,
+            type='number',
+        ),
+    ]
+    block_reforma.add_fields([linha_1, linha_2])
+    block_reforma.render()
+
 
 class NexusDanfeBasicField(DanfeBasicField):
     """Rótulo com quebra de linha quando a descrição contém \\n; valor no rodapé da célula."""
@@ -169,3 +332,5 @@ def draw_taxes_nexus(self) -> None:
         )
     block_impostos.add_fields([fields_line1, fields_line2])
     block_impostos.render()
+    if getattr(self, 'leiaute_nt2026_010', False):
+        _draw_totais_nt2026_010(self)

@@ -5,10 +5,18 @@ from __future__ import annotations
 import logging
 import os
 import re
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+from lxml import etree
+
+from apps.fiscal.nfe_integracao.constants import (
+    DANFE_LEIAUTE_NT2026_010_VIGENCIA,
+    TZ_AMERICA_SAO_PAULO,
+)
 from apps.fiscal.nfe_integracao.danfe_empresa_logo import get_emitente_logo_nfe_saida
 from apps.fiscal.nfe_integracao.danfe_marca_dagua import (
     resolver_marca_dagua_danfe,
@@ -69,6 +77,188 @@ def _xml_tem_protocolo(xml: str) -> bool:
     return bool(re.search(r'<[\w:]*protNFe\b', xml, flags=re.IGNORECASE))
 
 
+def extrair_dh_emi_xml(xml_string: str) -> str | None:
+    """Extrai o texto de <ide><dhEmi> do XML via lxml (sem parser do BFR)."""
+    if not (xml_string or '').strip():
+        return None
+    try:
+        parser = etree.XMLParser(recover=False, resolve_entities=False, no_network=True)
+        root = etree.fromstring(xml_string.lstrip('\ufeff').encode('utf-8'), parser=parser)
+    except Exception:
+        return None
+    nodos = root.xpath('.//*[local-name()="ide"]/*[local-name()="dhEmi"]')
+    if not nodos:
+        return None
+    texto = (nodos[0].text or '').strip()
+    return texto or None
+
+
+def parsear_dh_emi_sp(raw_dh_emi: str) -> datetime | None:
+    """Converte dhEmi ISO 8601 (data ou data/hora) para datetime aware em America/Sao_Paulo."""
+    texto = (raw_dh_emi or '').strip()
+    if not texto:
+        return None
+    try:
+        dt = datetime.fromisoformat(texto)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=TZ_AMERICA_SAO_PAULO)
+    return dt.astimezone(TZ_AMERICA_SAO_PAULO)
+
+
+def resolver_leiaute_nt2026_010_por_xml(xml_string: str) -> bool:
+    """Retorna True se <ide><dhEmi> do XML for >= vigência NT 2026.010; fallback seguro False."""
+    raw_dh_emi = extrair_dh_emi_xml(xml_string)
+    if not raw_dh_emi:
+        logger.warning('dhEmi inválido, usando leiaute antigo (ausente no XML)')
+        return False
+    dt_sp = parsear_dh_emi_sp(raw_dh_emi)
+    if dt_sp is None:
+        logger.warning('dhEmi inválido, usando leiaute antigo: %r', raw_dh_emi)
+        return False
+    return dt_sp >= DANFE_LEIAUTE_NT2026_010_VIGENCIA
+
+
+def _et_local_name(tag: str) -> str:
+    return tag.rsplit('}', 1)[-1] if isinstance(tag, str) else ''
+
+
+def _et_find_child(node, tag: str):
+    if node is None:
+        return None
+    for child in node:
+        if _et_local_name(child.tag) == tag:
+            return child
+    return None
+
+
+def _et_find_path(node, *tags: str):
+    curr = node
+    for tag in tags:
+        curr = _et_find_child(curr, tag)
+        if curr is None:
+            return None
+    return curr
+
+
+def _et_text_path(node, *tags: str) -> str | None:
+    el = _et_find_path(node, *tags)
+    if el is None or el.text is None:
+        return None
+    texto = el.text.strip()
+    return texto if texto else None
+
+
+def _et_text_descendant(node, tag: str) -> str | None:
+    if node is None:
+        return None
+    for el in node.iter():
+        if el is node:
+            continue
+        if _et_local_name(el.tag) == tag and el.text is not None:
+            texto = el.text.strip()
+            if texto:
+                return texto
+    return None
+
+
+def _format_num_nt2026(raw: str | None, precision: int = 2) -> str:
+    from brazilfiscalreport.utils import format_number
+
+    zero = format_number('0', precision=precision)
+    if raw is None or not str(raw).strip():
+        return zero
+    return format_number(str(raw).strip(), precision=precision) or zero
+
+
+def _format_aliq_nt2026(raw: str | None) -> str:
+    """Formata alíquota NT 2026.010 com mínimo 2 e máximo 4 casas decimais (padrão BR)."""
+    if raw is None or not str(raw).strip():
+        return '0,00'
+    try:
+        dec = Decimal(str(raw).strip().replace(',', '.')).quantize(Decimal('0.0001'))
+    except (InvalidOperation, ValueError):
+        return '0,00'
+    texto = f'{dec:.4f}'
+    inteiro, frac = texto.split('.')
+    frac = frac.rstrip('0')
+    if len(frac) < 2:
+        frac = frac.ljust(2, '0')
+    return f'{inteiro},{frac}'
+
+
+def _resolver_aliquota_reforma_item(
+    g_ibscbs,
+    group_tag: str,
+    nominal_tag: str,
+    compra_gov_tag: str,
+) -> str:
+    """Resolve alíquota NT 2026.010: gRed/gCompraGov -> pAliqEfet; senão nominal."""
+    tax_group = _et_find_child(g_ibscbs, group_tag)
+    raw = (
+        _et_text_path(tax_group, 'gRed', 'pAliqEfet')
+        or _et_text_path(tax_group, 'gCompraGov', 'pAliqEfet')
+        or _et_text_path(g_ibscbs, 'gTribCompraGov', compra_gov_tag)
+        or _et_text_path(g_ibscbs, 'gCompraGov', compra_gov_tag)
+        or _et_text_path(g_ibscbs, 'gCompraGov', 'pAliqEfet')
+        or _et_text_path(tax_group, nominal_tag)
+    )
+    return _format_aliq_nt2026(raw)
+
+
+def _enriquecer_produto_nt2026_010(product, det):
+    """Aplica formatação de item NT 2026.010 (NCM/cClassTrib + 3 sub-linhas tributárias)."""
+    el_prod = _et_find_child(det, 'prod')
+    el_imp = _et_find_child(det, 'imposto')
+    el_ipi = _et_find_child(el_imp, 'IPI')
+    el_is = _et_find_child(el_imp, 'IS')
+    el_ibscbs = _et_find_child(el_imp, 'IBSCBS')
+    g_ibscbs = _et_find_child(el_ibscbs, 'gIBSCBS')
+
+    ncm = _et_text_path(el_prod, 'NCM') or (product.ncm_sh or '').strip() or '-'
+    c_class_trib = _et_text_path(el_ibscbs, 'cClassTrib') or '-'
+    linha_meta = f'[NCM {ncm}] [cClassTrib UB14 {c_class_trib}]'
+    desc_base = (product.description or '').strip()
+    nova_desc = f'{desc_base}\n{linha_meta}' if desc_base else linha_meta
+
+    # BASES (ICMS / IBS-CBS / IS / IPI) — 3 sub-linhas alinhadas às colunas de valores/alíquotas
+    bc_icms = (product.bs_icms or '').strip() or '0,00'
+    bc_ibscbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'vBC'))
+    bc_is = _format_num_nt2026(_et_text_path(el_is, 'vBCIS'))
+    bc_ipi = _format_num_nt2026(_et_text_descendant(el_ipi, 'vBC'))
+    bases_texto = f'{bc_icms}\n{bc_ibscbs}\n{bc_is} / {bc_ipi}'
+
+    # VALORES (ICMS·CBS / IBS UF·IPI / IBS MUN·IS)
+    v_icms = (product.icms_value or '').strip() or '0,00'
+    v_ibs_uf = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSUF', 'vIBSUF'))
+    v_ibs_mun = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSMun', 'vIBSMun'))
+    v_cbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'gCBS', 'vCBS'))
+    v_ipi = (product.ipi_value or '').strip() or '0,00'
+    v_is = _format_num_nt2026(_et_text_path(el_is, 'vIS'))
+    valores_col1 = f'{v_icms}\n{v_ibs_uf}\n{v_ibs_mun}'
+    valores_col2 = f'{v_cbs}\n{v_ipi}\n{v_is}'
+
+    # ALÍQUOTAS (ICMS·CBS / IBS UF·IPI / IBS MUN·IS)
+    p_icms = (product.icms_rate or '').strip() or '0,00'
+    p_ibs_uf = _resolver_aliquota_reforma_item(g_ibscbs, 'gIBSUF', 'pIBSUF', 'pAliqIBSUF')
+    p_ibs_mun = _resolver_aliquota_reforma_item(g_ibscbs, 'gIBSMun', 'pIBSMun', 'pAliqIBSMun')
+    p_cbs = _resolver_aliquota_reforma_item(g_ibscbs, 'gCBS', 'pCBS', 'pAliqCBS')
+    p_ipi = (product.ipi_rate or '').strip() or '0,00'
+    p_is = _format_aliq_nt2026(_et_text_path(el_is, 'pIS'))
+    aliq_col1 = f'{p_icms}\n{p_ibs_uf}\n{p_ibs_mun}'
+    aliq_col2 = f'{p_cbs}\n{p_ipi}\n{p_is}'
+
+    return product._replace(
+        description=nova_desc,
+        bs_icms=bases_texto,
+        icms_value=valores_col1,
+        ipi_value=valores_col2,
+        icms_rate=aliq_col1,
+        ipi_rate=aliq_col2,
+    )
+
+
 class DanfeNexus:
     """
     Subclasse da BFR com marca d'água customizada por status fiscal Nexus.
@@ -101,6 +291,7 @@ class DanfeNexus:
                 marca_dagua_cancelada_bfr: bool = False,
                 emit_extras: dict | None = None,
                 nfe_saida=None,
+                leiaute_nt2026_010: bool = False,
             ):
                 self._marca_dagua_custom = (marca_dagua_custom or '').strip() or None
                 self._marca_dagua_cancelada_bfr = marca_dagua_cancelada_bfr
@@ -109,6 +300,7 @@ class DanfeNexus:
                 self._nexus_infcpl_scale: float | None = None
                 self._nexus_infcpl_scale_active = False
                 self._nexus_infcpl_texto_fonte: str | None = None
+                self.leiaute_nt2026_010: bool = bool(leiaute_nt2026_010)
                 super().__init__(xml, config)
                 if marca_dagua_cancelada_bfr:
                     self.watermark_cancelled = True
@@ -228,14 +420,18 @@ class DanfeNexus:
                 )
 
                 products = super()._get_products_info()
+                usar_nt2026 = bool(getattr(self, 'leiaute_nt2026_010', False))
                 reescritos = []
                 for product, det in zip(products, self.det):
                     el_prod = det.find(f'{URL}prod')
                     v_un_com = format_preco_unitario_danfe(extract_text(el_prod, 'vUnCom'))
                     v_un_trib = format_preco_unitario_danfe(extract_text(el_prod, 'vUnTrib'))
-                    reescritos.append(
-                        product._replace(unit_price=merge_if_different(v_un_com, v_un_trib))
+                    prod_atualizado = product._replace(
+                        unit_price=merge_if_different(v_un_com, v_un_trib)
                     )
+                    if usar_nt2026:
+                        prod_atualizado = _enriquecer_produto_nt2026_010(prod_atualizado, det)
+                    reescritos.append(prod_atualizado)
                 return reescritos
 
             def _product_col_widths(self, cst_width):
@@ -244,9 +440,102 @@ class DanfeNexus:
                 e CFOP de 4 digitos quebrava em 2 linhas no DANFE.
                 """
                 from brazilfiscalreport.danfe.config import FontSize
+
+                if getattr(self, 'leiaute_nt2026_010', False):
+                    if self.default_font_factor is FontSize.SMALL.value:
+                        return (20, None, 10, cst_width, 9, 6, 10, 11, 12, 15, 10, 10, 9, 9)
+                    return (15, None, 11, 8, 8, 7, 11, 12, 13, 16, 11, 11, 10, 10)
                 if self.default_font_factor is FontSize.SMALL.value:
                     return (22, None, 11, cst_width, 9, 6, 10, 12, 12, 12, 9, 9, 8, 8)
                 return (15, None, 14, 8, 8, 8, 12, 13, 15, 14, 13, 10, 9, 9)
+
+            def _draw_products(self, height_product_table, products, additional_data=''):
+                if not getattr(self, 'leiaute_nt2026_010', False):
+                    return super()._draw_products(
+                        height_product_table, products, additional_data
+                    )
+                from fpdf.enums import Align, VAlign
+                from fpdf.fonts import FontFace
+
+                from brazilfiscalreport.danfe.danfe_basic_field import DanfeBasicField
+                from brazilfiscalreport.danfe.danfe_block import DanfeBlock
+
+                DanfeBlock(
+                    description='DADOS DO PRODUTO / SERVIÇO',
+                    pdf=self,
+                ).render()
+                cst_label = 'CST'
+                cst_width = 6
+                if self.crt in ['1', '4']:
+                    cst_label = 'CSOSN'
+                    cst_width = 8
+                colunas = [
+                    'CÓDIGO',
+                    'DESCRIÇÃO DOS PRODUTOS / SERVIÇOS',
+                    'NCM/SH',
+                    cst_label,
+                    'CFOP',
+                    'UN.',
+                    'QTD.',
+                    'V.UNIT.',
+                    'V.TOTAL',
+                    'BASES\nICMS/IBS-CBS\nIS / IPI',
+                    'V.ICMS\nV.IBS UF\nV.IBS MUN',
+                    'V.CBS\nV.IPI\nV.IS',
+                    '%ICMS\n%IBS UF\n%IBS MUN',
+                    '%CBS\n%IPI\n%IS',
+                ]
+                monetary_fields_index = [6, 7, 8, 9, 10, 11, 12, 13]
+                col_widths = self._product_col_widths(cst_width)
+                defined_width = sum(filter(None, col_widths))
+                none_width = self.edw - defined_width
+                fixed_col_widths = tuple(
+                    w if w is not None else none_width for w in col_widths
+                )
+                y_before = self.get_y()
+                x_before = self.get_x()
+                self.set_font(
+                    self.default_font, '', self.get_font_size('PRODUCT_DESCRIPTION', True)
+                )
+                title_style = FontFace(emphasis='BOLD', size_pt=4.8)
+                with self.table(
+                    col_widths=fixed_col_widths, line_height=3, width=self.edw, align='R'
+                ) as table:
+                    row = table.row()
+                    for coluna in colunas:
+                        row.cell(text=coluna, style=title_style, v_align=VAlign.T)
+                    for product in products:
+                        row = table.row()
+                        for i, value in enumerate(product):
+                            align = Align.R if i in monetary_fields_index else Align.L
+                            row.cell(text=value, align=align, v_align=VAlign.T)
+                self.x = x_before
+
+                product_height = self.get_y() - y_before
+                h = max(0.0, height_product_table - product_height)
+
+                old_y = self.get_y()
+                add_info_lines = max_add_info_lines = None
+                if additional_data:
+                    add_info_field = DanfeBasicField(
+                        description='CONTINUAÇÃO DAS INFORMAÇÕES COMPLEMENTARES',
+                        content=additional_data,
+                        h=h,
+                        pdf=self,
+                        w=self.edw,
+                        x=self.get_x(),
+                        y=self.y,
+                    )
+                    add_info_field.render()
+                    add_info_lines = add_info_field.get_content_lines()
+                    max_add_info_lines = add_info_field.get_max_content_lines()
+                elif h > 0:
+                    self.rect(x=self.x, y=self.y, w=self.edw, h=h)
+                self.y = old_y + h
+                self.x = x_before
+
+                row_info = list(table._compute_rows_info())
+                return row_info, add_info_lines, max_add_info_lines
 
             _draw_header = draw_header_emit_nexus
             _draw_billing = draw_billing_nexus
@@ -264,6 +553,7 @@ class DanfeNexus:
         cancelada_bfr: bool,
         emit_extras: dict | None = None,
         nfe_saida=None,
+        leiaute_nt2026_010: bool = False,
     ) -> bytes:
         DanfeCls = cls._criar_classe()
         danfe = DanfeCls(
@@ -273,6 +563,7 @@ class DanfeNexus:
             marca_dagua_cancelada_bfr=cancelada_bfr,
             emit_extras=emit_extras,
             nfe_saida=nfe_saida,
+            leiaute_nt2026_010=leiaute_nt2026_010,
         )
         buffer = BytesIO()
         danfe.output(buffer)
@@ -354,6 +645,7 @@ def gerar_danfe_bfr_de_xml_string(
     """Gera PDF DANFE a partir de XML NF-e (string). Não altera NF-e nem transmite SEFAZ."""
     _, DanfeConfig = _importar_danfe()
     xml_limpo = sanitizar_xml_para_bfr(xml_string)
+    usar_leiaute_nt2026_010 = resolver_leiaute_nt2026_010_por_xml(xml_limpo)
 
     if tem_protocolo is None:
         tem_protocolo = _xml_tem_protocolo(xml_limpo)
@@ -393,6 +685,7 @@ def gerar_danfe_bfr_de_xml_string(
             cancelada_bfr=cancelada_bfr,
             emit_extras=emit_extras,
             nfe_saida=nfe_saida,
+            leiaute_nt2026_010=usar_leiaute_nt2026_010,
         )
     except DanfeBfrError:
         raise
@@ -407,6 +700,7 @@ def gerar_danfe_bfr_de_xml_string(
                     cancelada_bfr=cancelada_bfr,
                     emit_extras=None,
                     nfe_saida=None,
+                    leiaute_nt2026_010=usar_leiaute_nt2026_010,
                 )
                 if pdf.startswith(b'%PDF'):
                     return pdf
@@ -425,6 +719,7 @@ def gerar_danfe_bfr_de_xml_string(
                     cancelada_bfr=cancelada_bfr,
                     emit_extras=None,
                     nfe_saida=None,
+                    leiaute_nt2026_010=usar_leiaute_nt2026_010,
                 )
                 if pdf.startswith(b'%PDF'):
                     logger.info('DANFE gerado via fallback NFe sem procNFe')

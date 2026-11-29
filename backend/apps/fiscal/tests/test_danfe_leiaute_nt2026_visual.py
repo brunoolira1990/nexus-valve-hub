@@ -1,0 +1,414 @@
+"""SPEC F — Track B: Testes visuais do bloco DANFE NT 2026.010 (condicionado a dhEmi)."""
+
+from __future__ import annotations
+
+import re
+
+from django.test import TestCase
+
+from apps.fiscal.nfe_integracao.danfe_bfr_emit import formatar_crt_danfe_nt2026
+from apps.fiscal.nfe_integracao.danfe_brazil_fiscal_report import (
+    DanfeNexus,
+    _montar_config_danfe,
+    gerar_danfe_bfr_de_xml_string,
+    sanitizar_xml_para_bfr,
+)
+from apps.fiscal.tests.danfe_pdf_assertions import compact_pdf_text, pdf_text
+
+
+def _xml_nfe_nt2026(
+    *,
+    dh_emi: str,
+    crt: str = '3',
+    icms_tot_extras: str = '',
+    totais_reforma: str = '',
+    itens_xml: str | None = None,
+) -> str:
+    if itens_xml is None:
+        itens_xml = (
+            '<det nItem="1">'
+            '<prod>'
+            '<cProd>VALV-001</cProd><cEAN>SEM GTIN</cEAN>'
+            '<xProd>VALVULA ESFERA INOX 2 POL</xProd>'
+            '<NCM>84818099</NCM><CFOP>5102</CFOP>'
+            '<uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>100.00</vUnCom><vProd>100.00</vProd>'
+            '<cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>100.00</vUnTrib>'
+            '<indTot>1</indTot>'
+            '</prod>'
+            '<imposto>'
+            '<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC>'
+            '<vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00></ICMS>'
+            '<IPI><cEnq>999</cEnq><IPITrib><CST>50</CST><vBC>80.00</vBC><pIPI>5.00</pIPI><vIPI>4.00</vIPI></IPITrib></IPI>'
+            '<IS><CSTIS>000</CSTIS><cClassTribIS>000001</cClassTribIS>'
+            '<vBCIS>50.00</vBCIS><pIS>7.5000</pIS><vIS>3.75</vIS></IS>'
+            '<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib>'
+            '<gIBSCBS><vBC>100.00</vBC>'
+            '<gIBSUF><pIBSUF>0.1000</pIBSUF><vIBSUF>0.10</vIBSUF></gIBSUF>'
+            '<gIBSMun><pIBSMun>0.0500</pIBSMun><vIBSMun>0.05</vIBSMun></gIBSMun>'
+            '<vIBS>0.15</vIBS>'
+            '<gCBS><pCBS>0.9000</pCBS><vCBS>0.90</vCBS></gCBS>'
+            '</gIBSCBS></IBSCBS>'
+            '</imposto>'
+            '</det>'
+        )
+
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<NFe xmlns="http://www.portalfiscal.inf.br/nfe">'
+        '<infNFe Id="NFe35261212345678000190550010000000011000000010" versao="4.00">'
+        '<ide>'
+        '<cUF>35</cUF><cNF>00000001</cNF><natOp>Venda de mercadoria</natOp>'
+        '<mod>55</mod><serie>1</serie><nNF>1</nNF>'
+        f'<dhEmi>{dh_emi}</dhEmi>'
+        '<tpNF>1</tpNF><idDest>1</idDest><cMunFG>3550308</cMunFG>'
+        '<tpImp>1</tpImp><tpEmis>1</tpEmis><cDV>0</cDV><tpAmb>1</tpAmb>'
+        '<finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres>'
+        '<procEmi>0</procEmi><verProc>NexusNT2026</verProc>'
+        '</ide>'
+        f'<emit><CNPJ>12345678000190</CNPJ><xNome>NEXUS VALVULAS LTDA</xNome>'
+        f'<IE>123456789012</IE><CRT>{crt}</CRT>'
+        '<enderEmit><xLgr>Rua Industrial</xLgr><nro>100</nro><xBairro>Centro</xBairro>'
+        '<cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF><CEP>01001000</CEP>'
+        '<cPais>1058</cPais><xPais>Brasil</xPais></enderEmit></emit>'
+        '<dest><CNPJ>98765432000110</CNPJ><xNome>CLIENTE INDUSTRIAL SA</xNome>'
+        '<indIEDest>1</indIEDest><IE>111222333444</IE>'
+        '<enderDest><xLgr>Av Cliente</xLgr><nro>200</nro><xBairro>Jardim</xBairro>'
+        '<cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF><CEP>02002000</CEP>'
+        '<cPais>1058</cPais><xPais>Brasil</xPais></enderDest></dest>'
+        f'{itens_xml}'
+        '<total>'
+        '<ICMSTot>'
+        '<vBC>100.00</vBC><vICMS>18.00</vICMS><vProd>100.00</vProd>'
+        '<vIPI>4.00</vIPI><vNF>104.00</vNF>'
+        f'{icms_tot_extras}'
+        '</ICMSTot>'
+        f'{totais_reforma}'
+        '</total>'
+        '<transp><modFrete>9</modFrete></transp>'
+        '<infAdic><infCpl>Teste NT 2026.010</infCpl></infAdic>'
+        '</infNFe>'
+        '</NFe>'
+    )
+
+
+def _strip_pdf_metadata_timestamps(pdf_bytes: bytes) -> bytes:
+    """Remove datas de criação e /ID hash variáveis do trailer PDF para comparação byte-a-byte."""
+    out = re.sub(rb'/CreationDate\s*\([^)]*\)', b'/CreationDate ()', pdf_bytes)
+    out = re.sub(rb'/ID\s*\[[^\]]*\]', b'/ID []', out)
+    return out
+
+
+class DanfeLeiauteNt2026VisualTests(TestCase):
+    def test_01_nota_30_11_2026_mantem_layout_antigo_identico(self):
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-11-30T23:59:59-03:00',
+            totais_reforma=(
+                '<ISTot><vIS>3.75</vIS></ISTot>'
+                '<IBSCBSTot>'
+                '<gIBS><gIBSUF><vIBSUF>0.10</vIBSUF></gIBSUF>'
+                '<gIBSMun><vIBSMun>0.05</vIBSMun></gIBSMun></gIBS>'
+                '<gCBS><vCBS>0.90</vCBS></gCBS>'
+                '</IBSCBSTot>'
+            ),
+        )
+        pdf_auto = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        self.assertTrue(pdf_auto.startswith(b'%PDF'))
+
+        # Compara contra render explícito com leiaute_nt2026_010=False (layout legado puro).
+        from brazilfiscalreport.danfe.config import DanfeConfig
+
+        xml_limpo = sanitizar_xml_para_bfr(xml)
+        config = _montar_config_danfe(DanfeConfig, xml=xml_limpo)
+        pdf_legado = DanfeNexus.render(
+            xml_limpo,
+            config,
+            marca_dagua=None,
+            cancelada_bfr=False,
+            leiaute_nt2026_010=False,
+        )
+        self.assertEqual(
+            _strip_pdf_metadata_timestamps(pdf_auto),
+            _strip_pdf_metadata_timestamps(pdf_legado),
+        )
+
+        compacto = compact_pdf_text(pdf_text(pdf_auto))
+        self.assertNotIn('TOTALDOIBS/CBS/IS', compacto)
+        self.assertNotIn('CODIGODOREGIMETRIBUTARIO', compacto)
+        self.assertNotIn('TIPODEREGIMEDEAPURACAODOIBSEDACBS', compacto)
+        self.assertNotIn('CCLASSTRIBUB14', compacto)
+
+    def test_02_nota_01_12_2026_exibe_crt_celula_vazia_totais_reforma_e_itens(self):
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-12-01T00:00:00-03:00',
+            crt='3',
+            totais_reforma=(
+                '<ISTot><vIS>2.50</vIS></ISTot>'
+                '<IBSCBSTot>'
+                '<vBCIBSCBS>100.00</vBCIBSCBS>'
+                '<gIBS>'
+                '<gIBSUF><vIBSUF>1.20</vIBSUF></gIBSUF>'
+                '<gIBSMun><vIBSMun>0.30</vIBSMun></gIBSMun>'
+                '<vIBS>1.50</vIBS>'
+                '</gIBS>'
+                '<gCBS><vCBS>8.80</vCBS></gCBS>'
+                '<gMono>'
+                '<vIBSMono>3.10</vIBSMono>'
+                '<vCBSMono>4.20</vCBSMono>'
+                '<vIBSMonoReten>5.30</vIBSMonoReten>'
+                '<vCBSMonoReten>6.40</vCBSMonoReten>'
+                '</gMono>'
+                '</IBSCBSTot>'
+            ),
+        )
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        self.assertTrue(pdf.startswith(b'%PDF'))
+
+        texto = pdf_text(pdf)
+        compacto = compact_pdf_text(texto)
+
+        # 1. Emitente: CRT + célula reservada vazia
+        self.assertIn('CODIGODOREGIMETRIBUTARIO', compacto)
+        self.assertIn('3REGIMENORMAL', compacto)
+        self.assertIn('TIPODEREGIMEDEAPURACAODOIBSEDACBS', compacto)
+
+        # 2. Quadro TOTAL DO IBS/CBS/IS (L1 + L2)
+        self.assertIn('TOTALDOIBS/CBS/IS', compacto)
+        for esperado in ('8,80', '1,20', '0,30', '2,50', '3,10', '4,20', '5,30', '6,40'):
+            self.assertIn(esperado, texto)
+
+        # 4. Itens: [NCM xxx] [cClassTrib UB14 xxx] + 3 sub-linhas
+        self.assertIn('[NCM84818099][CCLASSTRIBUB14000001]', compacto)
+        self.assertIn('BASES', compacto)
+        self.assertIn('VIBSUF', compacto)
+        self.assertIn('VIBSMUN', compacto)
+        self.assertIn('VCBS', compacto)
+        self.assertIn('VIS', compacto)
+        self.assertIn('50,00/80,00', compacto)
+        self.assertIn('7,50', texto)
+        self.assertIn('3,75', texto)
+
+    def test_03_crt_codigos_1_2_3_4_mapeados_e_celula_ibs_cbs_sempre_vazia(self):
+        self.assertEqual(formatar_crt_danfe_nt2026('1'), '1 - Simples Nacional')
+        self.assertIn('excesso', formatar_crt_danfe_nt2026('2').lower())
+        self.assertEqual(formatar_crt_danfe_nt2026('3'), '3 - Regime Normal')
+        self.assertIn('MEI', formatar_crt_danfe_nt2026('4'))
+        self.assertEqual(formatar_crt_danfe_nt2026(''), '')
+
+        # Verifica renderização com CRT=1 (Simples Nacional) e sem conteúdo na célula reservada
+        xml = _xml_nfe_nt2026(dh_emi='2026-12-01T10:00:00-03:00', crt='1')
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        texto = pdf_text(pdf)
+        compacto = compact_pdf_text(texto)
+        self.assertIn('1SIMPLESNACIONAL', compacto)
+        self.assertIn('TIPODEREGIMEDEAPURACAODOIBSEDACBS', compacto)
+        # Garante que a linha após o rótulo reservado não recebe conteúdo inventado
+        m = re.search(
+            r'TIPO DE REGIME DE APURAÇÃO DO IBS E DA CBS\s*\n([^\n]*)',
+            texto,
+        )
+        if m:
+            proxima_linha = m.group(1).strip()
+            self.assertNotIn('REGIME', proxima_linha.upper())
+
+    def test_04_xml_sem_is_e_sem_ibscbstot_imprime_zeros_sem_excecao(self):
+        itens_sem_reforma = (
+            '<det nItem="1">'
+            '<prod>'
+            '<cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>Produto Sem IS</xProd>'
+            '<NCM>84818099</NCM><CFOP>5102</CFOP>'
+            '<uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>100.00</vUnCom><vProd>100.00</vProd>'
+            '<cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>100.00</vUnTrib>'
+            '<indTot>1</indTot>'
+            '</prod>'
+            '<imposto>'
+            '<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC>'
+            '<vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00></ICMS>'
+            '</imposto>'
+            '</det>'
+        )
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-12-15T09:00:00-03:00',
+            totais_reforma='',
+            itens_xml=itens_sem_reforma,
+        )
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        self.assertTrue(pdf.startswith(b'%PDF'))
+
+        texto = pdf_text(pdf)
+        compacto = compact_pdf_text(texto)
+        self.assertIn('TOTALDOIBS/CBS/IS', compacto)
+        # Pelo menos os 8 zeros do quadro TOTAL DO IBS/CBS/IS estão presentes
+        self.assertGreaterEqual(texto.count('0,00'), 8)
+
+    def test_05_gred_presente_imprime_paliqefet_em_vez_de_nominal(self):
+        item_com_gred = (
+            '<det nItem="1">'
+            '<prod>'
+            '<cProd>GRED-01</cProd><cEAN>SEM GTIN</cEAN><xProd>Produto Reducao Aliquota</xProd>'
+            '<NCM>84818099</NCM><CFOP>5102</CFOP>'
+            '<uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>100.00</vUnCom><vProd>100.00</vProd>'
+            '<cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>100.00</vUnTrib>'
+            '<indTot>1</indTot>'
+            '</prod>'
+            '<imposto>'
+            '<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC>'
+            '<vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00></ICMS>'
+            '<IS><CSTIS>000</CSTIS><cClassTribIS>000001</cClassTribIS>'
+            '<vBCIS>100.00</vBCIS><pIS>6.2500</pIS><vIS>6.25</vIS></IS>'
+            '<IBSCBS><CST>200</CST><cClassTrib>200003</cClassTrib>'
+            '<gIBSCBS><vBC>100.00</vBC>'
+            '<gIBSUF><pIBSUF>11.1100</pIBSUF>'
+            '<gRed><pRedAliq>60.0000</pRedAliq><pAliqEfet>4.4400</pAliqEfet></gRed>'
+            '<vIBSUF>4.44</vIBSUF></gIBSUF>'
+            '<gIBSMun><pIBSMun>5.5500</pIBSMun>'
+            '<gRed><pRedAliq>60.0000</pRedAliq><pAliqEfet>2.2200</pAliqEfet></gRed>'
+            '<vIBSMun>2.22</vIBSMun></gIBSMun>'
+            '<vIBS>6.66</vIBS>'
+            '<gCBS><pCBS>8.8800</pCBS>'
+            '<gRed><pRedAliq>60.0000</pRedAliq><pAliqEfet>3.5500</pAliqEfet></gRed>'
+            '<vCBS>3.55</vCBS></gCBS>'
+            '</gIBSCBS></IBSCBS>'
+            '</imposto>'
+            '</det>'
+        )
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-12-02T12:00:00-03:00',
+            itens_xml=item_com_gred,
+        )
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        texto = pdf_text(pdf)
+        compacto = compact_pdf_text(texto)
+
+        self.assertIn('[NCM84818099][CCLASSTRIBUB14200003]', compacto)
+        # Alíquotas efetivas impressas (pAliqEfet UB28/UB47/UB66) + pIS UB06
+        self.assertIn('4,44', texto)
+        self.assertIn('2,22', texto)
+        self.assertIn('3,55', texto)
+        self.assertIn('6,25', texto)
+        # Alíquotas nominais NÃO devem aparecer quando gRed está presente
+        self.assertNotIn('11,11', texto)
+        self.assertNotIn('5,55', texto)
+        self.assertNotIn('8,88', texto)
+
+    def test_06_gcompragov_presente_usa_aliquota_efetiva(self):
+        item_compra_gov = (
+            '<det nItem="1">'
+            '<prod>'
+            '<cProd>GOV-01</cProd><cEAN>SEM GTIN</cEAN><xProd>Produto Compra Governamental</xProd>'
+            '<NCM>84818099</NCM><CFOP>5102</CFOP>'
+            '<uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>100.00</vUnCom><vProd>100.00</vProd>'
+            '<cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>100.00</vUnTrib>'
+            '<indTot>1</indTot>'
+            '</prod>'
+            '<imposto>'
+            '<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC>'
+            '<vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00></ICMS>'
+            '<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib>'
+            '<gIBSCBS><vBC>100.00</vBC>'
+            '<gIBSUF><pIBSUF>12.3400</pIBSUF><vIBSUF>2.47</vIBSUF></gIBSUF>'
+            '<gIBSMun><pIBSMun>4.5600</pIBSMun><vIBSMun>0.91</vIBSMun></gIBSMun>'
+            '<vIBS>3.38</vIBS>'
+            '<gCBS><pCBS>9.8700</pCBS><vCBS>1.97</vCBS></gCBS>'
+            '<gTribCompraGov>'
+            '<pAliqIBSUF>2.4700</pAliqIBSUF><vTribIBSUF>2.47</vTribIBSUF>'
+            '<pAliqIBSMun>0.9100</pAliqIBSMun><vTribIBSMun>0.91</vTribIBSMun>'
+            '<pAliqCBS>1.9700</pAliqCBS><vTribCBS>1.97</vTribCBS>'
+            '</gTribCompraGov>'
+            '</gIBSCBS></IBSCBS>'
+            '</imposto>'
+            '</det>'
+        )
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-12-03T12:00:00-03:00',
+            itens_xml=item_compra_gov,
+        )
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        texto = pdf_text(pdf)
+        self.assertIn('2,47', texto)
+        self.assertIn('0,91', texto)
+        self.assertIn('1,97', texto)
+        self.assertNotIn('12,34', texto)
+        self.assertNotIn('4,56', texto)
+        self.assertNotIn('9,87', texto)
+
+    def test_07_facultativos_icms_so_imprimem_quando_presentes_no_xml(self):
+        # Caso A: XML SEM facultativos ICMS
+        xml_sem = _xml_nfe_nt2026(dh_emi='2026-12-05T10:00:00-03:00', icms_tot_extras='')
+        pdf_sem = gerar_danfe_bfr_de_xml_string(xml_sem, tem_protocolo=True, ambiente='1')
+        compacto_sem = compact_pdf_text(pdf_text(pdf_sem))
+        for label in (
+            'VALORDOFCP',
+            'VALORDOFCPST',
+            'ICMSUFDESTINO',
+            'FCPUFDESTINO',
+            'QTDBCICMSMONO',
+            'VALORICMSMONO',
+            'QTDBCMONORETEN',
+            'VALORICMSMONORETEN',
+        ):
+            self.assertNotIn(label, compacto_sem)
+
+        # Caso B: XML COM todos os 8 facultativos ICMS
+        xml_com = _xml_nfe_nt2026(
+            dh_emi='2026-12-05T10:00:00-03:00',
+            icms_tot_extras=(
+                '<vFCP>1.11</vFCP>'
+                '<vFCPST>2.22</vFCPST>'
+                '<vICMSUFDest>3.33</vICMSUFDest>'
+                '<vFCPUFDest>4.44</vFCPUFDest>'
+                '<qBCMono>5.5555</qBCMono>'
+                '<vICMSMono>6.66</vICMSMono>'
+                '<qBCMonoReten>7.7777</qBCMonoReten>'
+                '<vICMSMonoReten>8.88</vICMSMonoReten>'
+            ),
+        )
+        pdf_com = gerar_danfe_bfr_de_xml_string(xml_com, tem_protocolo=True, ambiente='1')
+        texto_com = pdf_text(pdf_com)
+        compacto_com = compact_pdf_text(texto_com)
+        for label in (
+            'VALORDOFCP',
+            'VALORDOFCPST',
+            'ICMSUFDESTINO',
+            'FCPUFDESTINO',
+            'QTDBCICMSMONO',
+            'VALORICMSMONO',
+            'QTDBCMONORETEN',
+            'VALORICMSMONORETEN',
+        ):
+            self.assertIn(label, compacto_com)
+        for val in ('1,11', '2,22', '3,33', '4,44', '5,5555', '6,66', '7,7777', '8,88'):
+            self.assertIn(val, texto_com)
+
+    def test_08_multiplos_itens_nt2026_010_renderiza_e_pagina_sem_erro(self):
+        itens = []
+        for idx in range(1, 13):
+            itens.append(
+                f'<det nItem="{idx}">'
+                f'<prod><cProd>ITEM-{idx:03d}</cProd><cEAN>SEM GTIN</cEAN>'
+                f'<xProd>VALVULA INDUSTRIAL SERIE {idx}</xProd>'
+                f'<NCM>84818099</NCM><CFOP>5102</CFOP>'
+                f'<uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>100.00</vUnCom><vProd>100.00</vProd>'
+                f'<cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>100.00</vUnTrib>'
+                f'<indTot>1</indTot></prod>'
+                f'<imposto>'
+                f'<ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC>'
+                f'<vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00></ICMS>'
+                f'<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib>'
+                f'<gIBSCBS><vBC>100.00</vBC>'
+                f'<gIBSUF><pIBSUF>0.1000</pIBSUF><vIBSUF>0.10</vIBSUF></gIBSUF>'
+                f'<gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>'
+                f'<vIBS>0.10</vIBS>'
+                f'<gCBS><pCBS>0.9000</pCBS><vCBS>0.90</vCBS></gCBS>'
+                f'</gIBSCBS></IBSCBS>'
+                f'</imposto></det>'
+            )
+        xml = _xml_nfe_nt2026(
+            dh_emi='2026-12-10T14:00:00-03:00',
+            itens_xml=''.join(itens),
+        )
+        pdf = gerar_danfe_bfr_de_xml_string(xml, tem_protocolo=True, ambiente='1')
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        compacto = compact_pdf_text(pdf_text(pdf))
+        self.assertIn('ITEM001', compacto)
+        self.assertIn('ITEM012', compacto)
+        self.assertIn('TOTALDOIBS/CBS/IS', compacto)

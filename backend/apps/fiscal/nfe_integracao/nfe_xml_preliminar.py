@@ -162,7 +162,7 @@ def montar_tnfe_preliminar(
     inf = nfe.Tnfe.InfNfe(versao='4.00')
     inf.Id = chave.inf_nfe_id
 
-    dh_emi = formatar_dh_emi()
+    dh_emi = _text(ide_map.get('dh_emi')) or formatar_dh_emi()
 
     inf.ide = nfe.Tnfe.InfNfe.Ide(
         cUF=chave.chave_43[:2],

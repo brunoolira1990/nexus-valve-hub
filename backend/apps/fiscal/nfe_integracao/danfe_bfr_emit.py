@@ -14,8 +14,24 @@ from brazilfiscalreport.pdf_element import Element
 from brazilfiscalreport.utils import chunks, format_cep, format_cpf_cnpj, format_phone, get_tag_text
 
 
+CRT_DESCRICOES_NT2026: dict[str, str] = {
+    '1': '1 - Simples Nacional',
+    '2': '2 - Simples Nacional - excesso de sublimite',
+    '3': '3 - Regime Normal',
+    '4': '4 - Simples Nacional - MEI',
+}
+
+
 def extract_text(node, tag: str) -> str:
     return get_tag_text(node, URL, tag)
+
+
+def formatar_crt_danfe_nt2026(crt_raw: str | None) -> str:
+    """Formata CRT (tag C21) para exibição no cabeçalho NT 2026.010."""
+    codigo = _text(crt_raw)
+    if not codigo:
+        return ''
+    return CRT_DESCRICOES_NT2026.get(codigo, codigo)
 
 
 def montar_emit_extras_empresa(empresa) -> dict[str, str]:
@@ -271,4 +287,24 @@ def draw_header_emit_nexus(danfe) -> None:
         pdf=danfe,
     )
     b_emit.add_field(f_emit_cnpj)
+    if getattr(danfe, 'leiaute_nt2026_010', False):
+        crt_texto = formatar_crt_danfe_nt2026(
+            extract_text(danfe.emit, 'CRT') or getattr(danfe, 'crt', '')
+        )
+        w_crt = b_emit.w / 2
+        f_emit_crt = DanfeBasicField(
+            w=w_crt,
+            description='CÓDIGO DO REGIME TRIBUTÁRIO',
+            content=crt_texto,
+            pdf=danfe,
+        )
+        b_emit.add_field(f_emit_crt)
+        # NT 2026.010: célula reservada vazia (tag SEFAZ ainda não publicada).
+        f_regime_ibs_cbs = DanfeBasicField(
+            w=b_emit.w - w_crt,
+            description='TIPO DE REGIME DE APURAÇÃO DO IBS E DA CBS',
+            content='',
+            pdf=danfe,
+        )
+        b_emit.add_field(f_regime_ibs_cbs)
     b_emit.render()

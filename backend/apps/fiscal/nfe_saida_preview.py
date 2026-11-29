@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 from typing import Any
@@ -39,6 +40,30 @@ NS_NFE = 'http://www.portalfiscal.inf.br/nfe'
 MSG_XML_PREVIEW = 'XML de prévia gerado sem transmissão para SEFAZ.'
 MSG_DANFE_PREVIEW = 'DANFE de prévia gerado sem valor fiscal e sem protocolo SEFAZ.'
 MSG_PREVIEW_PENDENCIAS = 'Prévia gerada com pendências. Corrija antes da emissão definitiva.'
+
+def _dh_emi_preview_nfe_saida(nf: NFeSaida) -> str:
+    """Resolve dhEmi de referência do preview a partir de nf.data (fuso America/Sao_Paulo)."""
+    from apps.fiscal.nfe_emissao.xml_serializacao import TZ_SP, formatar_dh_emi
+
+    data_ref = getattr(nf, 'data', None)
+    agora_sp = timezone.now().astimezone(TZ_SP)
+    if isinstance(data_ref, datetime):
+        return formatar_dh_emi(data_ref)
+    if isinstance(data_ref, date):
+        if data_ref == agora_sp.date():
+            return formatar_dh_emi(agora_sp)
+        dt_simulada = datetime(
+            data_ref.year,
+            data_ref.month,
+            data_ref.day,
+            agora_sp.hour,
+            agora_sp.minute,
+            agora_sp.second,
+            tzinfo=TZ_SP,
+        )
+        return formatar_dh_emi(dt_simulada)
+    return formatar_dh_emi(agora_sp)
+
 
 UF_IBGE: dict[str, str] = {
     'AC': '12',
@@ -508,7 +533,7 @@ def gerar_dados_preview_nfe_saida(
             'mod': '55',
             'serie': 'PREVIEW',
             'n_nf': nf.numero,
-            'dh_emi': timezone.localtime(timezone.now()).isoformat(),
+            'dh_emi': _dh_emi_preview_nfe_saida(nf),
             'tp_nf': '1',
             'fin_nfe': getattr(nf, 'fin_nfe', '1') or '1',
             'chave_nfe_referenciada': getattr(nf, 'chave_nfe_referenciada', '') or '',
