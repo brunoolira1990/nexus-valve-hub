@@ -48,6 +48,8 @@ type Props = {
   onDanfeLoading: (v: boolean) => void;
   onXmlPreview: (payload: NFeSaidaPreviewXmlResponse) => void;
   onXmlModalOpen: (v: boolean) => void;
+  /** V4 cockpit: suprime banner Status:/Revise, DANFE prévia e botão primário Emitir (movidos p/ Conferência e Rodapé). */
+  modoCockpitSefaz?: boolean;
   children?: React.ReactNode;
 };
 
@@ -73,6 +75,7 @@ export function NFeSaidaAcoesOperacionais({
   onDanfeLoading,
   onXmlPreview,
   onXmlModalOpen,
+  modoCockpitSefaz = false,
   children,
 }: Props) {
   const abrirDanfe = async () => {
@@ -152,7 +155,7 @@ export function NFeSaidaAcoesOperacionais({
 
   return (
     <div className="space-y-3">
-      {cancelada ? (
+      {!modoCockpitSefaz && cancelada ? (
         <OperationalMessage
           title="NF-e cancelada"
           message={AVISO_CANCELADA_CONSULTA}
@@ -161,7 +164,7 @@ export function NFeSaidaAcoesOperacionais({
         />
       ) : null}
 
-      {!autorizada && !cancelada ? (
+      {!modoCockpitSefaz && !autorizada && !cancelada ? (
         <OperationalMessage
           title={`Status: ${statusLabel}`}
           message={
@@ -175,7 +178,21 @@ export function NFeSaidaAcoesOperacionais({
         />
       ) : null}
 
-      {autorizadaHomolog ? (
+      {modoCockpitSefaz &&
+      !autorizada &&
+      !cancelada &&
+      (emissaoSefaz?.status_emissao_sefaz === 'REJEITADA_HOMOLOGACAO' ||
+        emissaoSefaz?.status_emissao_sefaz === 'REJEITADA_PRODUCAO') &&
+      emissaoSefaz?.nfe?.xmotivo ? (
+        <OperationalMessage
+          title="Retorno SEFAZ"
+          message={emissaoSefaz.nfe.xmotivo}
+          variant="error"
+          raw
+        />
+      ) : null}
+
+      {!modoCockpitSefaz && autorizadaHomolog ? (
         <OperationalMessage
           title="NF-e autorizada em homologação"
           message={AVISO_HOMOLOG_SEM_VALOR_FISCAL}
@@ -184,7 +201,7 @@ export function NFeSaidaAcoesOperacionais({
         />
       ) : null}
 
-      {autorizadaProducao ? (
+      {!modoCockpitSefaz && autorizadaProducao ? (
         <OperationalMessage
           title="NF-e autorizada em produção"
           message="Documento com validade fiscal. Cancelamento SEFAZ será disponibilizado em fase futura."
@@ -202,70 +219,76 @@ export function NFeSaidaAcoesOperacionais({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="erp-btn-outline erp-btn-sm"
-          disabled={danfeLoading}
-          onClick={() => void abrirDanfe()}
-        >
-          {danfeLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
-          {cancelada
-            ? 'Visualizar DANFE'
-            : autorizadaHomolog
-              ? 'Visualizar DANFE'
-              : autorizadaProducao
+      {(!modoCockpitSefaz || autorizada || cancelada) ? (
+        <div className="flex flex-wrap gap-2">
+          {(!modoCockpitSefaz || autorizada || cancelada) ? (
+            <button
+              type="button"
+              className="erp-btn-outline erp-btn-sm"
+              disabled={danfeLoading}
+              onClick={() => void abrirDanfe()}
+            >
+              {danfeLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
+              {cancelada
                 ? 'Visualizar DANFE'
-                : ACTION_LABELS.verDanfe}
-        </button>
+                : autorizadaHomolog
+                  ? 'Visualizar DANFE'
+                  : autorizadaProducao
+                    ? 'Visualizar DANFE'
+                    : ACTION_LABELS.verDanfe}
+            </button>
+          ) : null}
 
-        <button
-          type="button"
-          className="erp-btn-outline erp-btn-sm"
-          disabled={danfeLoading}
-          onClick={() => void baixarDanfe()}
-        >
-          {danfeLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
-          Baixar DANFE
-        </button>
+          {!modoCockpitSefaz ? (
+            <button
+              type="button"
+              className="erp-btn-outline erp-btn-sm"
+              disabled={danfeLoading}
+              onClick={() => void baixarDanfe()}
+            >
+              {danfeLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
+              Baixar DANFE
+            </button>
+          ) : null}
 
-        {(autorizada || (cancelada && documentoAutorizadoLocal)) && documentoAutorizadoLocal ? (
-          <button
-            type="button"
-            className="erp-btn-outline erp-btn-sm"
-            onClick={() => void baixarXmlAutorizado()}
-          >
-            {autorizadaProducao ? 'XML autorizado (produção)' : cancelada ? 'XML autorizado' : ACTION_LABELS.baixarXml}
-          </button>
-        ) : null}
+          {(autorizada || (cancelada && documentoAutorizadoLocal)) && documentoAutorizadoLocal ? (
+            <button
+              type="button"
+              className="erp-btn-outline erp-btn-sm"
+              onClick={() => void baixarXmlAutorizado()}
+            >
+              {autorizadaProducao ? 'XML autorizado (produção)' : cancelada ? 'XML autorizado' : ACTION_LABELS.baixarXml}
+            </button>
+          ) : null}
 
-        {(autorizadaProducao || cancelada) && emissaoSefaz?.chave_acesso ? (
-          <button
-            type="button"
-            className="erp-btn-outline erp-btn-sm"
-            onClick={() => {
-              void navigator.clipboard.writeText(emissaoSefaz.chave_acesso!).then(() => {
-                toast.success('Chave de acesso copiada.');
-              });
-            }}
-          >
-            <Copy className="h-3 w-3 mr-1 inline" />
-            Copiar chave
-          </button>
-        ) : null}
+          {(autorizadaProducao || cancelada) && emissaoSefaz?.chave_acesso ? (
+            <button
+              type="button"
+              className="erp-btn-outline erp-btn-sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(emissaoSefaz.chave_acesso!).then(() => {
+                  toast.success('Chave de acesso copiada.');
+                });
+              }}
+            >
+              <Copy className="h-3 w-3 mr-1 inline" />
+              Copiar chave
+            </button>
+          ) : null}
 
-        {podeTentarEmitirHomolog && !autorizada && !cancelada ? (
-          <button
-            type="button"
-            className="erp-btn-primary erp-btn-sm"
-            disabled={emissaoLoading || !podeEmitirHomolog}
-            onClick={onEmitir}
-          >
-            {emissaoLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
-            {emissaoLoading ? 'Transmitindo…' : labelEmitir}
-          </button>
-        ) : null}
-      </div>
+          {!modoCockpitSefaz && podeTentarEmitirHomolog && !autorizada && !cancelada ? (
+            <button
+              type="button"
+              className="erp-btn-primary erp-btn-sm"
+              disabled={emissaoLoading || !podeEmitirHomolog}
+              onClick={onEmitir}
+            >
+              {emissaoLoading ? <Loader2 className="h-3 w-3 animate-spin inline mr-1" /> : null}
+              {emissaoLoading ? 'Transmitindo…' : labelEmitir}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {children}
 

@@ -24,6 +24,8 @@ type Props = {
   compact?: boolean;
   /** Layout simplificado na aba Histórico do modal de conferência. */
   conferenciaLayout?: boolean;
+  /** V4: modo read-only na aba Histórico (omite botões de mutação que vivem na aba SEFAZ). */
+  somenteLeitura?: boolean;
   onNfeAtualizada?: () => void | Promise<void>;
 };
 
@@ -34,6 +36,7 @@ export function NFeSaidaEfeitosPanel({
   autoLoad = false,
   compact = false,
   conferenciaLayout = false,
+  somenteLeitura = false,
   onNfeAtualizada,
 }: Props) {
   const [efeitos, setEfeitos] = useState<NFeSaidaEfeitosEmissaoResponse | null>(null);
@@ -232,7 +235,7 @@ export function NFeSaidaEfeitosPanel({
             </ul>
           ) : null}
 
-          {(efeitos.pode_aplicar_autorizacao || efeitos.pode_cancelar) && (
+          {!somenteLeitura && (efeitos.pode_aplicar_autorizacao || efeitos.pode_cancelar) && (
             <div className="flex flex-wrap gap-2 pt-1 border-t border-border">
               {efeitos.pode_aplicar_autorizacao ? (
                 <button

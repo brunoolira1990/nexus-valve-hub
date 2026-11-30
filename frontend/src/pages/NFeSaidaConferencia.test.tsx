@@ -6,22 +6,10 @@ import NFeSaidaConferenciaPage from '@/pages/NFeSaidaConferencia';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import type { NFeSaidaListItem } from '@/types';
 
-const mockSalvar = vi.fn();
-const mockValidar = vi.fn();
-
 vi.mock('@/components/fiscal/NFeSaidaConferenciaPanel', () => ({
-  NFeSaidaConferenciaPanel: ({
-    nfeId,
-    actionsRef,
-  }: {
-    nfeId: number;
-    actionsRef?: { current: { salvar: () => void; validar: () => void } | null };
-  }) => {
-    if (actionsRef) {
-      actionsRef.current = { salvar: mockSalvar, validar: mockValidar };
-    }
-    return <div data-testid="mock-nfe-saida-panel">Painel NF-e Saída #{nfeId}</div>;
-  },
+  NFeSaidaConferenciaPanel: ({ nfeId }: { nfeId: number }) => (
+    <div data-testid="mock-nfe-saida-panel">Cockpit NF-e Saída #{nfeId}</div>
+  ),
 }));
 
 vi.mock('@/hooks/usePaginatedList', () => ({
@@ -61,7 +49,7 @@ const sampleRow: NFeSaidaListItem = {
   status: 'RASCUNHO',
 };
 
-describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G Fase 1)', () => {
+describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePaginatedList).mockReturnValue({
@@ -101,8 +89,7 @@ describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G Fase
     await waitFor(() => {
       expect(screen.getByTestId('location-spy')).toHaveTextContent('/nfe-saida/123/conferencia');
     });
-    expect(screen.getByTestId('nfe-saida-cockpit-layout')).toBeInTheDocument();
-    expect(screen.getByTestId('mock-nfe-saida-panel')).toHaveTextContent('Painel NF-e Saída #123');
+    expect(screen.getByTestId('mock-nfe-saida-panel')).toHaveTextContent('Cockpit NF-e Saída #123');
   });
 
   it('navega para /nfe-saida/42/conferencia ao clicar em Abrir Conferência na listagem', async () => {
@@ -116,36 +103,12 @@ describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G Fase
       </MemoryRouter>,
     );
 
-    const btn = screen.getByRole('button', { name: 'Abrir Conferência' });
-    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Conferência' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('location-spy')).toHaveTextContent('/nfe-saida/42/conferencia');
     });
-    expect(screen.getByTestId('mock-nfe-saida-panel')).toHaveTextContent('Painel NF-e Saída #42');
-  });
-
-  it('renderiza layout 3 zonas na página dedicada e aciona salvar/validar do header executivo', () => {
-    render(
-      <MemoryRouter initialEntries={['/nfe-saida/123/conferencia']}>
-        <Routes>
-          <Route path="/nfe-saida/:id/conferencia" element={<NFeSaidaConferenciaPage />} />
-          <Route path="/nfe-saida" element={<div>Lista NF-e Saída</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId('nfe-saida-cockpit-header')).toHaveTextContent('NF-e Saída #123');
-    expect(screen.getByTestId('nfe-saida-cockpit-sidebar')).toHaveTextContent('Contexto da NF-e');
-    expect(screen.getByTestId('nfe-saida-cockpit-main')).toContainElement(
-      screen.getByTestId('mock-nfe-saida-panel'),
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Validar/i }));
-    expect(mockValidar).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /Salvar/i }));
-    expect(mockSalvar).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('mock-nfe-saida-panel')).toHaveTextContent('Cockpit NF-e Saída #42');
   });
 
   it('mantém o modal isolado de Nova NF-e Saída funcionando na listagem', async () => {

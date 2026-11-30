@@ -27,6 +27,8 @@ type Props = {
   quantidadeParcelas?: number | null;
   onGerar: () => void;
   dataEmissao?: string;
+  /** V4 cockpit: omite repetição do ambiente e da ação primária Gerar CR (que vive no rodapé). */
+  modoCockpit?: boolean;
 };
 
 function statusFinanceiroLabel(flags: FinanceiroFlags): { texto: string; tone: 'muted' | 'success' | 'warning' } {
@@ -63,6 +65,7 @@ export function NFeFinanceiroPanel({
   valorTotal,
   quantidadeParcelas,
   onGerar,
+  modoCockpit = false,
 }: Props) {
   const flags = financeiro ?? {};
   const podeEditarParcelas = [
@@ -76,18 +79,23 @@ export function NFeFinanceiroPanel({
         tone: 'muted' as const,
       }
     : statusFinanceiroLabel(flags);
-  const autorizadaHomolog = isAutorizadaHomologacao({
-    status: status ?? '',
-    status_emissao_sefaz: statusEmissaoSefaz,
-    resumo_emissao_sefaz: resumoEmissaoSefaz ?? undefined,
-  });
+  const resumoSefazEfetivo =
+    resumoEmissaoSefaz ??
+    (statusEmissaoSefaz ? { status_emissao_sefaz: statusEmissaoSefaz } : undefined);
+  const autorizadaHomolog = isAutorizadaHomologacao(
+    {
+      status: status ?? '',
+      resumo_emissao_sefaz: resumoSefazEfetivo,
+    },
+    resumoSefazEfetivo,
+  );
   const autorizadaProducao = isAutorizadaProducao(
     {
       status: status ?? '',
       status_emissao_sefaz: statusEmissaoSefaz,
-      resumo_emissao_sefaz: resumoEmissaoSefaz ?? undefined,
+      resumo_emissao_sefaz: resumoSefazEfetivo,
     },
-    resumoEmissaoSefaz ?? undefined,
+    resumoSefazEfetivo,
   );
   const vinculados = flags.contas_receber_vinculadas ?? [];
 
@@ -151,12 +159,12 @@ export function NFeFinanceiroPanel({
             <dt className="text-xs text-muted-foreground">Origem</dt>
             <dd>NFE_SAIDA</dd>
           </div>
-          {autorizadaProducao ? (
+          {!modoCockpit && autorizadaProducao ? (
             <div>
               <dt className="text-xs text-muted-foreground">Ambiente</dt>
               <dd>Produção</dd>
             </div>
-          ) : autorizadaHomolog ? (
+          ) : !modoCockpit && autorizadaHomolog ? (
             <div>
               <dt className="text-xs text-muted-foreground">Ambiente</dt>
               <dd>Homologação</dd>
@@ -187,18 +195,20 @@ export function NFeFinanceiroPanel({
         />
       ) : null}
 
-      <div className="rounded-md border border-border p-3 space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ações</p>
-        <NFeFinanceiroAcoes
-          nfeId={nfeId}
-          status={status}
-          statusEmissaoSefaz={statusEmissaoSefaz}
-          resumoEmissaoSefaz={resumoEmissaoSefaz}
-          financeiro={financeiro}
-          onGerar={onGerar}
-          editandoParcelas={podeEditarParcelas}
-        />
-      </div>
+      {!modoCockpit ? (
+        <div className="rounded-md border border-border p-3 space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ações</p>
+          <NFeFinanceiroAcoes
+            nfeId={nfeId}
+            status={status}
+            statusEmissaoSefaz={statusEmissaoSefaz}
+            resumoEmissaoSefaz={resumoEmissaoSefaz}
+            financeiro={financeiro}
+            onGerar={onGerar}
+            editandoParcelas={podeEditarParcelas}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

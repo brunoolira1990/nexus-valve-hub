@@ -8,6 +8,7 @@ export type VirtualConferenciaItemListProps<T extends { id: number }> = {
   items: T[];
   pinnedItemIds?: number[];
   renderItem: (item: T) => ReactNode;
+  containerClassName?: string;
 };
 
 /**
@@ -18,6 +19,7 @@ export function VirtualConferenciaItemList<T extends { id: number }>({
   items,
   pinnedItemIds = [],
   renderItem,
+  containerClassName = 'erp-card overflow-x-auto',
 }: VirtualConferenciaItemListProps<T>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -84,7 +86,7 @@ export function VirtualConferenciaItemList<T extends { id: number }>({
       ref={containerRef}
       data-testid="virtual-item-list"
       data-virtualized={virtualizado ? 'true' : 'false'}
-      className="erp-card overflow-x-auto"
+      className={containerClassName}
     >
       <div
         className="text-sm"

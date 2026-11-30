@@ -232,6 +232,9 @@ describe('VirtualConferenciaItemList (Performance 50+ itens)', () => {
 
     const list = screen.getByTestId('virtual-item-list');
     expect(list).toHaveAttribute('data-virtualized', 'true');
+    // Anti-regressão entrada (Spec E): default containerClassName preservado
+    expect(list.className).toContain('erp-card');
+    expect(list.className).toContain('overflow-x-auto');
     const renderedRows = screen.getAllByTestId(/^row-item-/);
     // Com 60 itens, renderiza janela enxuta (< 60 nós DOM) + item fixado #55
     expect(renderedRows.length).toBeLessThan(35);
