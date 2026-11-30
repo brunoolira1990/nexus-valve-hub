@@ -677,6 +677,10 @@ def gerar_danfe_bfr_de_xml_string(
 
         emit_extras = montar_emit_extras_nfe_saida(nfe_saida)
 
+    producao_autorizada_protegida = (
+        bool(tem_protocolo) and str(ambiente) == '1' and marca is None
+    )
+
     try:
         pdf = DanfeNexus.render(
             xml_limpo,
@@ -692,40 +696,52 @@ def gerar_danfe_bfr_de_xml_string(
     except Exception as exc:
         logger.warning('Falha BrazilFiscalReport ao gerar DANFE: %s', type(exc).__name__)
         if nfe_saida is not None:
+            # Em produção autorizada (tem_protocolo=True, ambiente='1', marca=None),
+            # nenhum retry pode zerar nfe_saida nem remover <protNFe>.
+            marca_retry = (
+                resolver_marca_dagua_danfe(
+                    nfe_saida,
+                    ambiente,
+                    tem_protocolo=bool(tem_protocolo),
+                )
+                if producao_autorizada_protegida
+                else marca
+            )
             try:
                 pdf = DanfeNexus.render(
                     xml_limpo,
                     config,
-                    marca_dagua=marca,
+                    marca_dagua=marca_retry,
                     cancelada_bfr=cancelada_bfr,
-                    emit_extras=None,
-                    nfe_saida=None,
+                    emit_extras=emit_extras if producao_autorizada_protegida else None,
+                    nfe_saida=nfe_saida if producao_autorizada_protegida else None,
                     leiaute_nt2026_010=usar_leiaute_nt2026_010,
                 )
                 if pdf.startswith(b'%PDF'):
                     return pdf
             except Exception:
                 pass
-        from apps.fiscal.nfe_integracao.danfe_xml_autorizado import extrair_nfe_xml_para_bfr
+        if not producao_autorizada_protegida:
+            from apps.fiscal.nfe_integracao.danfe_xml_autorizado import extrair_nfe_xml_para_bfr
 
-        nfe_xml = extrair_nfe_xml_para_bfr(xml_limpo)
-        if nfe_xml and nfe_xml != xml_limpo:
-            try:
-                nfe_limpo = sanitizar_xml_para_bfr(nfe_xml)
-                pdf = DanfeNexus.render(
-                    nfe_limpo,
-                    config,
-                    marca_dagua=marca,
-                    cancelada_bfr=cancelada_bfr,
-                    emit_extras=None,
-                    nfe_saida=None,
-                    leiaute_nt2026_010=usar_leiaute_nt2026_010,
-                )
-                if pdf.startswith(b'%PDF'):
-                    logger.info('DANFE gerado via fallback NFe sem procNFe')
-                    return pdf
-            except Exception:
-                pass
+            nfe_xml = extrair_nfe_xml_para_bfr(xml_limpo)
+            if nfe_xml and nfe_xml != xml_limpo:
+                try:
+                    nfe_limpo = sanitizar_xml_para_bfr(nfe_xml)
+                    pdf = DanfeNexus.render(
+                        nfe_limpo,
+                        config,
+                        marca_dagua=marca,
+                        cancelada_bfr=cancelada_bfr,
+                        emit_extras=None,
+                        nfe_saida=None,
+                        leiaute_nt2026_010=usar_leiaute_nt2026_010,
+                    )
+                    if pdf.startswith(b'%PDF'):
+                        logger.info('DANFE gerado via fallback NFe sem procNFe')
+                        return pdf
+                except Exception:
+                    pass
         detalhe = str(exc).strip() or repr(exc)
         raise DanfeBfrError(f'Não foi possível gerar o DANFE: {detalhe}') from exc
 
@@ -758,15 +774,29 @@ def gerar_danfe_bfr_de_xml_string_legacy(
     *,
     ajustes_poc: bool = False,
     nfe_saida_id: int | None = None,
+    nfe_saida=None,
+    ambiente: str | None = None,
+    tem_protocolo: bool | None = None,
+    logo_path: str | None = None,
+    emit_extras: dict | None = None,
+    marca_dagua: str | None = None,
 ) -> bytes:
-    """Compat POC antiga — preferir XML preliminar nfelib."""
+    """Compat POC antiga — preferir XML preliminar nfelib; preserva identidade do emitente."""
     xml = xml_string
     if ajustes_poc:
         if nfe_saida_id is not None:
             xml = re.sub(r'<nNF>[^<]+</nNF>', f'<nNF>{int(nfe_saida_id)}</nNF>', xml, count=1)
         if '<tpAmb>' not in xml and '</ide>' in xml:
             xml = xml.replace('</ide>', '<tpAmb>2</tpAmb></ide>', 1)
-    return gerar_danfe_bfr_de_xml_string(xml)
+    return gerar_danfe_bfr_de_xml_string(
+        xml,
+        nfe_saida=nfe_saida,
+        ambiente=ambiente,
+        tem_protocolo=tem_protocolo,
+        logo_path=logo_path,
+        emit_extras=emit_extras,
+        marca_dagua=marca_dagua,
+    )
 
 
 def gerar_danfe_bfr_debug_file(
@@ -962,7 +992,12 @@ def gerar_danfe_bfr_de_nfe_saida_preview(nfe_saida) -> tuple[bytes, dict[str, An
 
     try:
         return gerar_danfe_bfr_nfe_preliminar(nfe_saida)
-    except (DanfeBfrError, DanfeBfrIndisponivelError):
+    except (DanfeBfrError, DanfeBfrIndisponivelError) as exc_preliminar:
+        logger.warning(
+            'DANFE preliminar falhou para NF-e %s (%s); usando XML prévia preservando identidade do emitente.',
+            getattr(nfe_saida, 'pk', None),
+            exc_preliminar,
+        )
         from apps.fiscal.nfe_saida_preview import gerar_preview_xml_nfe_saida
 
         try:
@@ -975,10 +1010,17 @@ def gerar_danfe_bfr_de_nfe_saida_preview(nfe_saida) -> tuple[bytes, dict[str, An
                 'mensagens': preview.get('mensagens') or [],
                 'render_engine': 'brazil_fiscal_report_legacy',
             }
+        xml_preview = preview.get('xml') or ''
+        tp_amb = _tp_amb_do_xml(xml_preview)
+        marca = resolver_marca_dagua_danfe(nfe_saida, tp_amb, tem_protocolo=False)
         pdf = gerar_danfe_bfr_de_xml_string_legacy(
-            preview.get('xml') or '',
+            xml_preview,
             ajustes_poc=True,
             nfe_saida_id=nfe_saida.pk,
+            nfe_saida=nfe_saida,
+            ambiente=tp_amb,
+            tem_protocolo=False,
+            marca_dagua=marca,
         )
         return pdf, {
             'preview': True,
@@ -988,6 +1030,8 @@ def gerar_danfe_bfr_de_nfe_saida_preview(nfe_saida) -> tuple[bytes, dict[str, An
             'danfe_origem': 'xml_previa_simplificada',
             'danfe_renderer_label': 'DANFE Conferência (XML prévia legado)',
             'nfe_saida_id': nfe_saida.pk,
+            'tp_amb': tp_amb,
+            'marca_dagua': marca,
             'content_type': 'application/pdf',
             'filename': f'danfe-bfr-legacy-nfe-{nfe_saida.pk}.pdf',
         }

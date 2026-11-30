@@ -412,3 +412,75 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         self.assertIn('ITEM001', compacto)
         self.assertIn('ITEM012', compacto)
         self.assertIn('TOTALDOIBS/CBS/IS', compacto)
+
+    def test_09_identidade_visual_preservada_com_logo_e_marca_dagua_por_ambiente(self):
+        import os
+        import tempfile
+        from PIL import Image
+
+        with tempfile.NamedTemporaryFile(suffix='.png', delete=False) as tf:
+            Image.new('RGB', (120, 60), color=(20, 80, 160)).save(tf.name, format='PNG')
+            logo_tmp = tf.name
+
+        try:
+            prot_template = (
+                '<protNFe versao="4.00"><infProt>'
+                '<tpAmb>{amb}</tpAmb><verAplic>SP_NFE</verAplic>'
+                '<chNFe>35261212345678000190550010000000011000000010</chNFe>'
+                '<dhRecbto>2026-12-01T10:00:05-03:00</dhRecbto>'
+                '<nProt>135260000000009</nProt><digVal>abc</digVal>'
+                '<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo>'
+                '</infProt></protNFe>'
+            )
+            extras = {'email': 'fiscal@nexusvalvulas.com.br', 'site': 'nexusvalvulas.com.br', 'telefone': '1145911000'}
+
+            # Produção autorizada: logo presente + SEM marca d'água + CRT + bloco reforma + emit_extras
+            xml_prod_inner = re.sub(
+                r'<\?xml[^?]*\?>\s*', '', _xml_nfe_nt2026(dh_emi='2026-12-01T10:00:00-03:00')
+            )
+            xml_prod = (
+                '<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">'
+                f'{xml_prod_inner}{prot_template.format(amb="1")}</nfeProc>'
+            )
+            pdf_prod = gerar_danfe_bfr_de_xml_string(
+                xml_prod,
+                ambiente='1',
+                tem_protocolo=True,
+                logo_path=logo_tmp,
+                emit_extras=extras,
+                marca_dagua=None,
+            )
+            self.assertIn(b'/Subtype /Image', pdf_prod)
+            txt_prod = pdf_text(pdf_prod)
+            comp_prod = compact_pdf_text(txt_prod)
+            self.assertNotIn('SEMVALORFISCAL', comp_prod)
+            self.assertNotIn('CONFERENCIA', comp_prod)
+            self.assertIn('NEXUSVALVULASLTDA', comp_prod)
+            self.assertIn('fiscal@nexusvalvulas.com.br', txt_prod)
+            self.assertIn('CODIGODOREGIMETRIBUTARIO', comp_prod)
+            self.assertIn('TOTALDOIBS/CBS/IS', comp_prod)
+
+            # Homologação autorizada: logo presente + SEM VALOR FISCAL + CRT + bloco reforma
+            xml_hom_inner = xml_prod_inner.replace('<tpAmb>1</tpAmb>', '<tpAmb>2</tpAmb>', 1)
+            xml_hom = (
+                '<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">'
+                f'{xml_hom_inner}{prot_template.format(amb="2")}</nfeProc>'
+            )
+            pdf_hom = gerar_danfe_bfr_de_xml_string(
+                xml_hom,
+                ambiente='2',
+                tem_protocolo=True,
+                logo_path=logo_tmp,
+                emit_extras=extras,
+                marca_dagua='SEM VALOR FISCAL',
+            )
+            self.assertIn(b'/Subtype /Image', pdf_hom)
+            comp_hom = compact_pdf_text(pdf_text(pdf_hom))
+            self.assertIn('SEMVALORFISCAL', comp_hom)
+            self.assertNotIn('DANFEDECONFERENCIA', comp_hom)
+            self.assertIn('NEXUSVALVULASLTDA', comp_hom)
+            self.assertIn('CODIGODOREGIMETRIBUTARIO', comp_hom)
+            self.assertIn('TOTALDOIBS/CBS/IS', comp_hom)
+        finally:
+            if os.path.exists(logo_tmp):
+                os.unlink(logo_tmp)

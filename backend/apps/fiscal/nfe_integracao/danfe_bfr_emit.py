@@ -49,10 +49,16 @@ def montar_emit_extras_empresa(empresa) -> dict[str, str]:
 
 
 def montar_emit_extras_nfe_saida(nfe_saida) -> dict[str, str]:
-    """E-mail, site e telefone do cadastro (telefone também como fallback do DANFE)."""
+    """E-mail, site e telefone do cadastro (telefone também como fallback do DANFE).
+
+    Usa a mesma prioridade de get_emitente_logo_nfe_saida: prioriza
+    nfe_saida.empresa_emitente com fallback para pedido_venda.empresa_emitente.
+    """
     try:
-        pedido = getattr(nfe_saida, 'pedido_venda', None)
-        emp = getattr(pedido, 'empresa_emitente', None) if pedido else None
+        emp = getattr(nfe_saida, 'empresa_emitente', None)
+        if emp is None:
+            pedido = getattr(nfe_saida, 'pedido_venda', None)
+            emp = getattr(pedido, 'empresa_emitente', None) if pedido else None
         return montar_emit_extras_empresa(emp)
     except Exception:
         return {}
