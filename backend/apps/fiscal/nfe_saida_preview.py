@@ -238,7 +238,21 @@ def _unidade_item(item: ItemNFeSaida) -> str:
     return _text(getattr(item.produto, 'unidade', '')) if item.produto_id else 'UN'
 
 
+def _complemento_descricao_item(item: ItemNFeSaida) -> str:
+    snap_p = item.snapshot_produto or {}
+    comp = _text(snap_p.get('complemento_descricao_snapshot') or snap_p.get('complemento_descricao'))
+    if comp:
+        return comp
+    if item.produto_id and item.produto is not None:
+        get_comp = getattr(item.produto, 'get_complemento_descricao_efetivo', None)
+        if callable(get_comp):
+            return _text(get_comp())
+        return _text(getattr(item.produto, 'complemento_descricao', ''))
+    return ''
+
+
 def _valor_linha(item: ItemNFeSaida) -> Decimal:
+    """Valor líquido da linha (após desconto comercial do item)."""
     from decimal import ROUND_HALF_UP
 
     snap_c = item.snapshot_comercial or {}
@@ -248,6 +262,48 @@ def _valor_linha(item: ItemNFeSaida) -> Decimal:
     if snap_c.get('desconto') not in (None, ''):
         total -= dec(snap_c['desconto'])
     return total.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def _valor_bruto_e_desconto_linha(item: ItemNFeSaida) -> tuple[Decimal, Decimal]:
+    """Retorna (vProd bruto, vDesc) coerentes com SEFAZ I08/W10 (vProd - vDesc = líquido)."""
+    from decimal import ROUND_HALF_UP
+
+    snap_c = item.snapshot_comercial or {}
+    desconto = dec(snap_c.get('desconto', 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if desconto < Decimal('0.00'):
+        desconto = Decimal('0.00')
+    v_liquido = _valor_linha(item)
+    v_bruto = (v_liquido + desconto).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return v_bruto, desconto
+
+
+def _ratear_frete_itens(valor_frete_total: Decimal, pesos: list[Decimal]) -> list[Decimal]:
+    """Rateia vFrete proporcionalmente por vProd garantindo soma exata (SEFAZ W08 / cStat 533)."""
+    from decimal import ROUND_HALF_UP
+
+    if not pesos:
+        return []
+    total = dec(valor_frete_total).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if total <= Decimal('0.00'):
+        return [Decimal('0.00')] * len(pesos)
+    soma_pesos = sum((p for p in pesos if p > Decimal('0.00')), Decimal('0.00'))
+    if soma_pesos <= Decimal('0.00'):
+        parcelas = [Decimal('0.00')] * len(pesos)
+        parcelas[-1] = total
+        return parcelas
+    parcelas: list[Decimal] = []
+    acumulado = Decimal('0.00')
+    for idx, peso in enumerate(pesos):
+        if idx == len(pesos) - 1:
+            parcela = (total - acumulado).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        else:
+            parcela = (total * max(peso, Decimal('0.00')) / soma_pesos).quantize(
+                Decimal('0.01'),
+                rounding=ROUND_HALF_UP,
+            )
+            acumulado += parcela
+        parcelas.append(max(parcela, Decimal('0.00')))
+    return parcelas
 
 
 def _codigo_municipio_preview(uf: str, cidade: str = '') -> str:
@@ -396,22 +452,32 @@ def gerar_dados_preview_nfe_saida(
     if uf_origem and uf_destino:
         id_dest = '1' if uf_origem == uf_destino else '2'
 
-    itens_raw = listar_itens_por_inclusao(nf.itens.select_related('produto'))
+    itens_raw = listar_itens_por_inclusao(nf.itens.select_related('produto', 'produto__familia'))
     itens_ord = _ordenar_itens(nf, itens_raw, recs)
+
+    from decimal import ROUND_HALF_UP
+
+    valores_itens = [_valor_bruto_e_desconto_linha(item) for item in itens_ord]
+    v_frete_total = dec(getattr(nf, 'valor_frete', 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if v_frete_total < Decimal('0.00'):
+        v_frete_total = Decimal('0.00')
+    fretes_itens = _ratear_frete_itens(v_frete_total, [vp for vp, _ in valores_itens])
 
     linhas = []
     soma_prod = Decimal('0')
     soma_desc = Decimal('0')
+    soma_frete = Decimal('0')
     for idx, item in enumerate(itens_ord, start=1):
         snap_f = item.snapshot_fiscal or {}
         snap_c = item.snapshot_comercial or {}
         from apps.fiscal.snapshot_fiscal_helpers import get_difal_snapshot
 
         difal_snap = get_difal_snapshot(snap_f)
-        v_prod = _valor_linha(item)
+        v_prod, desconto = valores_itens[idx - 1]
+        v_frete_item = fretes_itens[idx - 1] if idx - 1 < len(fretes_itens) else Decimal('0.00')
         soma_prod += v_prod
-        desconto = dec(snap_c.get('desconto', 0))
         soma_desc += desconto
+        soma_frete += v_frete_item
         pc_num = _text(item.pedido_cliente_numero) or _text(nf.pedido_cliente_numero)
         pc_item = _text(item.pedido_cliente_item)
         pedido_cli = pc_num
@@ -423,12 +489,15 @@ def gerar_dados_preview_nfe_saida(
                 'item_id': item.pk,
                 'c_prod': _codigo_item(item),
                 'x_prod': _descricao_item(item),
+                'complemento_descricao': _complemento_descricao_item(item),
                 'ncm': _ncm_item(item),
                 'cfop': _cfop_item(item),
                 'u_com': _unidade_item(item),
                 'q_com': str(item.quantidade),
                 'v_un_com': _v_un_com_str(item.valor),
                 'v_prod': _dec_str(v_prod),
+                'v_desc': _dec_str(desconto),
+                'v_frete': _dec_str(v_frete_item),
                 'cest': _text(snap_f.get('cest')),
                 'icms': {
                     'cst': _text(snap_f.get('cst_icms')),
@@ -463,6 +532,13 @@ def gerar_dados_preview_nfe_saida(
         avisos.append(MSG_PREVIEW_PENDENCIAS)
     if not nf.faturamento_pedido_venda_id:
         avisos.append('NF-e de origem manual; confirme dados comerciais e fiscais.')
+
+    v_nf_base = dec(nf.valor_total).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    soma_liq = (soma_prod - soma_desc).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if soma_frete > Decimal('0.00') and abs(v_nf_base - soma_liq) <= Decimal('0.05'):
+        v_nf_preview = (soma_liq + soma_frete).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    else:
+        v_nf_preview = v_nf_base
 
     return {
         'preview': True,
@@ -544,7 +620,8 @@ def gerar_dados_preview_nfe_saida(
         'totais': {
             'v_prod': _dec_str(soma_prod),
             'v_desc': _dec_str(soma_desc),
-            'v_nf': _dec_str(nf.valor_total),
+            'v_frete': _dec_str(soma_frete),
+            'v_nf': _dec_str(v_nf_preview),
         },
         'transporte': montar_transporte_dados_nfe(nf),
         'devolucao_ref': _montar_devolucao_ref(nf),
@@ -824,7 +901,7 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
         det = ET.SubElement(inf, 'det', nItem=str(idx))
         prod = ET.SubElement(det, 'prod')
         _sub(prod, 'cProd', linha['c_prod'])
-        _sub(prod, 'xProd', linha['x_prod'])
+        _sub(prod, 'xProd', _text(linha['x_prod'])[:120] or 'Item')
         _sub(prod, 'NCM', linha['ncm'])
         if linha.get('cest'):
             _sub(prod, 'CEST', _digits(linha['cest']))
@@ -836,6 +913,10 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
         _sub(prod, 'uTrib', linha['u_com'])
         _sub(prod, 'qTrib', linha['q_com'])
         _sub(prod, 'vUnTrib', linha['v_un_com'])
+        if dec(linha.get('v_frete')) > Decimal('0'):
+            _sub(prod, 'vFrete', _dec_str(linha['v_frete']))
+        if dec(linha.get('v_desc')) > Decimal('0'):
+            _sub(prod, 'vDesc', _dec_str(linha['v_desc']))
         _sub(prod, 'indTot', '1')
         x_ped = _text(linha.get('x_ped'))
         n_item_ped = _text(linha.get('n_item_ped'))
@@ -849,14 +930,20 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
             _sub(prod, 'nItemPed', n_item_ped[:6])
         imposto = ET.SubElement(det, 'imposto')
         _build_imposto_det(imposto, linha.get('snapshot_fiscal') or {}, linha)
-        inf_ad_prod = _text(linha.get('inf_ad_prod'))
+        inf_ad_prod = _text(linha.get('inf_ad_prod')) or _text(linha.get('complemento_descricao'))
         if inf_ad_prod:
             _sub(det, 'infAdProd', inf_ad_prod[:500])
 
     total = ET.SubElement(inf, 'total')
     icms_tot = ET.SubElement(total, 'ICMSTot')
+    if dec(dados['totais'].get('v_icms_deson')) > Decimal('0'):
+        _sub(icms_tot, 'vICMSDeson', _dec_str(dados['totais']['v_icms_deson']))
     _sub(icms_tot, 'vProd', dados['totais']['v_prod'])
+    if dec(dados['totais'].get('v_frete')) > Decimal('0'):
+        _sub(icms_tot, 'vFrete', _dec_str(dados['totais']['v_frete']))
     _sub(icms_tot, 'vDesc', dados['totais']['v_desc'])
+    if dec(dados['totais'].get('v_ipi')) > Decimal('0'):
+        _sub(icms_tot, 'vIPI', _dec_str(dados['totais']['v_ipi']))
     totais = dict(dados.get('totais') or {})
     payload_totais = {'itens': dados['itens'], 'totais': totais}
     aplicar_totais_difal_em_dados(payload_totais)
@@ -958,8 +1045,10 @@ def gerar_preview_xml_nfe_saida(nfe_saida: NFeSaida) -> dict[str, Any]:
     avisos.append(MSG_XML_PREVIEW)
 
     from apps.fiscal.nfe_integracao.danfe_xml_adicionais import enriquecer_linhas_xml_nfe
+    from apps.fiscal.nfe_saida_xml_nfelib import _enriquecer_totais_impostos
 
     enriquecer_linhas_xml_nfe(nfe_saida, dados)
+    _enriquecer_totais_impostos(dados)
     xml = _xml_preview_string(dados)
     return {
         'nfe_saida_id': nfe_saida.pk,

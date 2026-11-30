@@ -93,22 +93,22 @@ def build_icms_tot_bindings(nfe_module: Any, tot: dict[str, Any]) -> Any:
     return Icmstot(
         vBC=_dec_str(tot.get('v_bc')),
         vICMS=_dec_str(tot.get('v_icms')),
-        vICMSDeson=z,
+        vICMSDeson=_dec_str(tot.get('v_icms_deson')),
         vFCP=z,
         vBCST=z,
         vST=z,
         vFCPST=z,
         vFCPSTRet=z,
         vProd=_dec_str(tot.get('v_prod')),
-        vFrete=z,
-        vSeg=z,
+        vFrete=_dec_str(tot.get('v_frete')),
+        vSeg=_dec_str(tot.get('v_seg')),
         vDesc=_dec_str(tot.get('v_desc')),
         vII=z,
         vIPI=_dec_str(tot.get('v_ipi')),
         vIPIDevol=_dec_str(tot.get('v_ipi_devol')),
         vPIS=_dec_str(tot.get('v_pis')),
         vCOFINS=_dec_str(tot.get('v_cofins')),
-        vOutro=z,
+        vOutro=_dec_str(tot.get('v_outro')),
         vNF=_dec_str(tot.get('v_nf')),
         vFCPUFDest=v_fcp_uf_dest if v_fcp_uf_dest != z else z,
         vICMSUFDest=v_icms_uf_dest if v_icms_uf_dest != z else z,
@@ -161,8 +161,11 @@ def build_cobr_bindings(
     if not duplicatas:
         return None
 
+    from decimal import Decimal
+
     v_nf = _dec_str(tot.get('v_nf'))
     v_desc = _dec_str(tot.get('v_desc'))
+    v_orig = _dec_str(Decimal(v_nf) + Decimal(v_desc))
     Fat = nfe_module.Tnfe.InfNfe.Cobr.Fat
     Dup = nfe_module.Tnfe.InfNfe.Cobr.Dup
 
@@ -187,7 +190,7 @@ def build_cobr_bindings(
     return nfe_module.Tnfe.InfNfe.Cobr(
         fat=Fat(
             nFat=(n_fat or '1')[:60],
-            vOrig=v_nf,
+            vOrig=v_orig,
             vDesc=v_desc,
             vLiq=v_nf,
         ),

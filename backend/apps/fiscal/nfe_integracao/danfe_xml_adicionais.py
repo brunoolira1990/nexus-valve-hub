@@ -415,6 +415,34 @@ def resolver_xped_nitemped_item(
     return (pc_num[:15] if pc_num else ''), n_item
 
 
+def _complemento_descricao_item(
+    item_db: ItemNFeSaida | None,
+    linha: dict[str, Any] | None = None,
+) -> str:
+    """Resolve complemento técnico efetivo do produto (fora do <xProd>, destino <infAdProd>)."""
+    linha = linha or {}
+    direto = _text(linha.get('complemento_descricao'))
+    if direto:
+        return direto
+    if item_db is not None:
+        snap_p = getattr(item_db, 'snapshot_produto', None) or {}
+        if isinstance(snap_p, dict):
+            do_snap = _text(
+                snap_p.get('complemento_descricao_snapshot')
+                or snap_p.get('complemento_descricao'),
+            )
+            if do_snap:
+                return do_snap
+        if getattr(item_db, 'produto_id', None):
+            prod = getattr(item_db, 'produto', None)
+            if prod is not None:
+                get_comp = getattr(prod, 'get_complemento_descricao_efetivo', None)
+                if callable(get_comp):
+                    return _text(get_comp())
+                return _text(getattr(prod, 'complemento_descricao', ''))
+    return ''
+
+
 def montar_inf_ad_prod_item(
     nfe_saida: NFeSaida,
     linha: dict[str, Any],
@@ -422,7 +450,7 @@ def montar_inf_ad_prod_item(
     *,
     pedido_cabecalho: str = '',
 ) -> str:
-    """infAdProd — pedido de compra primeiro; depois observações do item."""
+    """infAdProd — pedido de compra primeiro; depois complemento do produto e observações do item."""
     partes: list[str] = []
     pedido_cab = pedido_cabecalho or _text(nfe_saida.pedido_cliente_numero)
 
@@ -434,6 +462,11 @@ def montar_inf_ad_prod_item(
     pedido_txt = _texto_pedido_compra_item(x_ped, n_item)
     if pedido_txt:
         partes.append(pedido_txt)
+
+    complemento_prod = _complemento_descricao_item(item_db, linha)
+    if complemento_prod and _texto_permitido_inf_cpl(complemento_prod, max_len=500):
+        if complemento_prod not in partes:
+            partes.append(complemento_prod)
 
     obs_usada_como_item = n_item and item_db and _linhas_pedido_equivalentes(
         _text(item_db.observacao_item),
@@ -465,7 +498,13 @@ def enriquecer_linhas_xml_nfe(
     dados: dict[str, Any],
 ) -> dict[int, ItemNFeSaida]:
     linhas = list(dados.get('itens') or [])
-    itens_db = {it.pk: it for it in nfe_saida.itens.all()}
+    itens_mgr = nfe_saida.itens
+    qs = (
+        itens_mgr.select_related('produto__familia')
+        if hasattr(itens_mgr, 'select_related')
+        else itens_mgr
+    )
+    itens_db = {it.pk: it for it in qs.all()}
     pedido_cab = _text(nfe_saida.pedido_cliente_numero)
     for linha in linhas:
         item_pk = linha.get('item_id')

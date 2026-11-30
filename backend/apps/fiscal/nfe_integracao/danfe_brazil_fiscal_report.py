@@ -1018,11 +1018,20 @@ def gerar_danfe_bfr_homologacao_autorizada(nfe_saida) -> tuple[bytes, dict[str, 
 
 def gerar_danfe_bfr_autorizada(nfe_saida) -> tuple[bytes, dict[str, Any]]:
     """DANFE final via XML autorizado — produção ou homologação conforme status da NF-e."""
-    from apps.fiscal.nfe_saida_bloqueio import nf_autorizada_homologacao, nf_autorizada_producao
+    from apps.fiscal.nfe_saida_bloqueio import (
+        nf_autorizada_homologacao,
+        nf_autorizada_producao,
+        nf_cancelada_operacional,
+    )
 
     if nf_autorizada_producao(nfe_saida):
         return gerar_danfe_bfr_producao_autorizada(nfe_saida)
     if nf_autorizada_homologacao(nfe_saida):
+        return gerar_danfe_bfr_homologacao_autorizada(nfe_saida)
+    if nf_cancelada_operacional(nfe_saida):
+        amb = (getattr(nfe_saida, 'ambiente_emissao', '') or '').strip().lower()
+        if amb == 'producao':
+            return gerar_danfe_bfr_producao_autorizada(nfe_saida)
         return gerar_danfe_bfr_homologacao_autorizada(nfe_saida)
     raise DanfeBfrError('DANFE autorizado disponível apenas após autorização SEFAZ.')
 

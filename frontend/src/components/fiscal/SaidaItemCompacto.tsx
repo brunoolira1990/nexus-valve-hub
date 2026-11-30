@@ -10,6 +10,7 @@ export type SaidaItemView = {
   produto_id?: number;
   produto_codigo?: string;
   descricao?: string;
+  complemento_descricao?: string;
   ncm?: string;
   cfop?: string;
   unidade?: string;

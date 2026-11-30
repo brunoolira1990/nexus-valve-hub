@@ -618,7 +618,7 @@ export function NFeSaidaConferenciaPanel({
 
   const patchItemComplementar = (
     itemId: number,
-    key: 'pedido_cliente_item_editavel' | 'observacao_item',
+    key: 'pedido_cliente_item_editavel' | 'observacao_item' | 'informacao_adicional_item',
     value: string,
   ) => {
     setConf((p) => {

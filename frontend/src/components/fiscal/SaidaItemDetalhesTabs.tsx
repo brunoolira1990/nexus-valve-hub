@@ -18,7 +18,7 @@ export type SaidaItemDetalhesTabsProps = {
   initialTab?: SaidaItemAbaId;
   onPatchComplemento: (
     itemId: number,
-    key: 'pedido_cliente_item_editavel' | 'observacao_item',
+    key: 'pedido_cliente_item_editavel' | 'observacao_item' | 'informacao_adicional_item',
     value: string,
   ) => void;
   onAplicarRegraVigente: () => void;
@@ -52,6 +52,18 @@ function calcularAliquotaEfetiva(aliqRaw: unknown, reducaoRaw: unknown, efetivaE
 function buildXmlDetPreview(item: SaidaItemView): string {
   const icms = item.fiscal_atual?.icms || {};
   const cst = String(icms.cst_icms || icms.csosn || '');
+  const infAdProdPartes = [
+    item.complemento_descricao,
+    item.observacao_item,
+    item.informacao_adicional_item,
+  ]
+    .map((p) => String(p ?? '').trim())
+    .filter((p, idx, arr) => Boolean(p) && arr.indexOf(p) === idx);
+  const infAdProdLinha = infAdProdPartes.length
+    ? [`  <infAdProd>${infAdProdPartes.join(' | ').slice(0, 500)}</infAdProd>`]
+    : [];
+  const descontoNum = num(item.desconto);
+  const vDescLinha = descontoNum > 0 ? [`    <vDesc>${descontoNum.toFixed(2)}</vDesc>`] : [];
   return [
     `<det nItem="${item.n_item ?? 1}">`,
     `  <prod>`,
@@ -63,10 +75,12 @@ function buildXmlDetPreview(item: SaidaItemView): string {
     `    <qCom>${item.quantidade ?? '0'}</qCom>`,
     `    <vUnCom>${item.valor_unitario ?? '0'}</vUnCom>`,
     `    <vProd>${item.valor_total ?? '0'}</vProd>`,
+    ...vDescLinha,
     `  </prod>`,
     `  <imposto>`,
     `    <ICMS><CST>${cst}</CST><vBC>${icms.base_icms ?? '0.00'}</vBC><pICMS>${icms.aliquota ?? '0.00'}</pICMS><vICMS>${icms.valor ?? '0.00'}</vICMS></ICMS>`,
     `  </imposto>`,
+    ...infAdProdLinha,
     `</det>`,
   ].join('\n');
 }
@@ -250,7 +264,17 @@ export function SaidaItemDetalhesTabs({
           <div className="space-y-3 text-xs" data-testid={`saida-panel-resumo-${item.item_id}`}>
             <div className="rounded-md border border-border/70 bg-muted/20 p-3 space-y-1.5">
               <p className="text-sm font-semibold text-foreground">{item.descricao || '—'}</p>
-              {item.informacao_adicional_item || item.observacao_item ? (
+              {item.complemento_descricao ? (
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid={`saida-resumo-complemento-produto-${item.item_id}`}
+                >
+                  <span className="font-medium text-foreground/80">Complemento técnico (infAdProd):</span>{' '}
+                  {item.complemento_descricao}
+                </p>
+              ) : null}
+              {(item.informacao_adicional_item || item.observacao_item) &&
+              (item.informacao_adicional_item || item.observacao_item) !== item.complemento_descricao ? (
                 <p className="text-muted-foreground">
                   {item.informacao_adicional_item || item.observacao_item}
                 </p>
@@ -557,6 +581,18 @@ export function SaidaItemDetalhesTabs({
               </div>
             ) : null}
 
+            {item.complemento_descricao ? (
+              <div
+                className="rounded-md border border-border/70 bg-muted/30 px-3 py-2 space-y-0.5"
+                data-testid={`saida-complemento-produto-${item.item_id}`}
+              >
+                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground block">
+                  Complemento técnico do produto (herdado no infAdProd)
+                </span>
+                <p className="text-xs text-foreground">{item.complemento_descricao}</p>
+              </div>
+            ) : null}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -585,6 +621,29 @@ export function SaidaItemDetalhesTabs({
                 />
               </label>
             </div>
+
+            <label className="space-y-1 block">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Informação adicional do item (infAdProd)
+                </span>
+                <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                  {String(item.informacao_adicional_item ?? '').length}/500
+                </span>
+              </div>
+              <textarea
+                rows={2}
+                maxLength={500}
+                data-testid={`saida-input-inf-ad-item-${item.item_id}`}
+                className="erp-input py-1.5 text-xs w-full resize-y"
+                disabled={!complementosEditaveis}
+                value={String(item.informacao_adicional_item ?? '')}
+                placeholder="Informação adicional específica do item para compor <infAdProd> (máx. 500 chars)"
+                onChange={(e) =>
+                  onPatchComplemento(item.item_id, 'informacao_adicional_item', e.target.value)
+                }
+              />
+            </label>
 
             {item.corrida_numero ? (
               <p className="text-xs text-muted-foreground">

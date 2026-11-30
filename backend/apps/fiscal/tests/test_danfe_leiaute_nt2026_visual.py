@@ -384,6 +384,54 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         for val in ('1,11', '2,22', '3,33', '4,44', '5,5555', '6,66', '7,7777', '8,88'):
             self.assertIn(val, texto_com)
 
+    def test_07b_facultativos_icms_zerados_nao_imprimem_linha_extra(self):
+        # Caso A: todas as tags facultativas presentes com valor zero (padrão emitido por build_icms_tot_bindings)
+        xml_zeros = _xml_nfe_nt2026(
+            dh_emi='2026-12-05T10:00:00-03:00',
+            icms_tot_extras=(
+                '<vFCP>0.00</vFCP>'
+                '<vFCPST>0.00</vFCPST>'
+                '<vICMSUFDest>0.00</vICMSUFDest>'
+                '<vFCPUFDest>0.00</vFCPUFDest>'
+                '<qBCMono>0.0000</qBCMono>'
+                '<vICMSMono>0.00</vICMSMono>'
+                '<qBCMonoReten>0.0000</qBCMonoReten>'
+                '<vICMSMonoReten>0.00</vICMSMonoReten>'
+            ),
+        )
+        pdf_zeros = gerar_danfe_bfr_de_xml_string(xml_zeros, tem_protocolo=True, ambiente='1')
+        compacto_zeros = compact_pdf_text(pdf_text(pdf_zeros))
+        self.assertIn('TOTALDOIBS/CBS/IS', compacto_zeros)
+        for label in (
+            'VALORDOFCP',
+            'VALORDOFCPST',
+            'ICMSUFDESTINO',
+            'FCPUFDESTINO',
+            'QTDBCICMSMONO',
+            'VALORICMSMONO',
+            'QTDBCMONORETEN',
+            'VALORICMSMONORETEN',
+        ):
+            self.assertNotIn(label, compacto_zeros)
+
+        # Caso B: mistura de facultativos zerados e positivos — exibe somente os positivos
+        xml_parcial = _xml_nfe_nt2026(
+            dh_emi='2026-12-05T10:00:00-03:00',
+            icms_tot_extras=(
+                '<vFCP>0.00</vFCP>'
+                '<vFCPST>0.00</vFCPST>'
+                '<vICMSUFDest>45.67</vICMSUFDest>'
+                '<vFCPUFDest>0.00</vFCPUFDest>'
+            ),
+        )
+        pdf_parcial = gerar_danfe_bfr_de_xml_string(xml_parcial, tem_protocolo=True, ambiente='1')
+        texto_parcial = pdf_text(pdf_parcial)
+        compacto_parcial = compact_pdf_text(texto_parcial)
+        self.assertIn('ICMSUFDESTINO', compacto_parcial)
+        self.assertIn('45,67', texto_parcial)
+        for label_omitido in ('VALORDOFCP', 'VALORDOFCPST', 'FCPUFDESTINO'):
+            self.assertNotIn(label_omitido, compacto_parcial)
+
     def test_08_multiplos_itens_nt2026_010_renderiza_e_pagina_sem_erro(self):
         itens = []
         for idx in range(1, 13):

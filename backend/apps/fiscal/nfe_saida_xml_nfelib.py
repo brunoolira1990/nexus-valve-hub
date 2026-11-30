@@ -214,6 +214,20 @@ def _build_icms_uf_dest(nfe_module: Any, snap: dict, linha: dict) -> tuple[Any |
     return item_cls(**kwargs), target
 
 
+def _icms_deson_item_xml(snap: dict[str, Any]) -> Decimal:
+    """Retorna vICMSDeson efetivamente serializado no XML para o item (mesma regra de _build_icms)."""
+    icms = get_icms_snapshot(snap)
+    cst = _text(icms.get('cst_icms') or icms.get('csosn')) or '00'
+    cst = cst.zfill(2)[:2]
+    if cst != '20':
+        return Decimal('0.00')
+    mot_des = _text(icms.get('motivo_desoneracao'))
+    v_icms_deson = _dec(icms.get('valor_icms_deson'))
+    if mot_des and v_icms_deson > 0:
+        return v_icms_deson.quantize(Decimal('0.01'))
+    return Decimal('0.00')
+
+
 def _build_icms(snap: dict, linha: dict):
     from nfelib.nfe.bindings.v4_0 import nfe_v4_00 as nfe
 
@@ -244,7 +258,7 @@ def _build_icms(snap: dict, linha: dict):
         if p_red_bc > 0:
             icms20_kwargs['pRedBC'] = p_red_bc
         mot_des = _text(icms.get('motivo_desoneracao'))
-        v_icms_deson = _dec(icms.get('valor_icms_deson'))
+        v_icms_deson = _icms_deson_item_xml(snap)
         if mot_des and v_icms_deson > 0:
             icms20_kwargs['vICMSDeson'] = v_icms_deson
             icms20_kwargs['motDesICMS'] = mot_des[:2]
@@ -337,13 +351,19 @@ def _build_det(linha: dict) -> Any:
         uCom=_text(linha.get('u_com'))[:6] or 'UN',
         qCom=q,
         vUnCom=_dec(linha.get('v_un_com')),
-        vProd=_dec(linha.get('v_prod')),
+        vProd=_dec(linha.get('v_prod')).quantize(Decimal('0.01')),
         uTrib=_text(linha.get('u_com'))[:6] or 'UN',
         qTrib=q,
         vUnTrib=_dec(linha.get('v_un_com')),
         cEANTrib='SEM GTIN',
         indTot='1',
     )
+    v_frete = _dec(linha.get('v_frete'))
+    if v_frete > 0:
+        prod.vFrete = v_frete.quantize(Decimal('0.01'))
+    v_desc = _dec(linha.get('v_desc'))
+    if v_desc > 0:
+        prod.vDesc = v_desc.quantize(Decimal('0.01'))
     cest = _digits(linha.get('cest'), max_len=7)
     if cest:
         prod.CEST = cest
@@ -541,10 +561,11 @@ def serializar_tnfe(tnfe: Any, *, pretty: bool = True) -> str:
 
 
 def _enriquecer_totais_impostos(dados: dict[str, Any]) -> None:
-    """Agrega totais de impostos a partir dos snapshots dos itens."""
+    """Agrega totais de impostos/descontos/frete/desoneração e mantém vNF coerente com SEFAZ W16."""
     from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
 
-    v_bc = v_icms = v_pis = v_cofins = v_ipi = Decimal('0')
+    v_bc = v_icms = v_icms_deson = v_pis = v_cofins = v_ipi = Decimal('0')
+    v_prod_itens = v_desc_itens = v_frete_itens = Decimal('0')
     for linha in dados.get('itens') or []:
         snap = linha.get('snapshot_fiscal') or {}
         icms = get_icms_snapshot(snap)
@@ -553,20 +574,54 @@ def _enriquecer_totais_impostos(dados: dict[str, Any]) -> None:
         ipi = get_ipi_snapshot(snap)
         v_bc += _dec(icms.get('base'))
         v_icms += _dec(icms.get('valor'))
+        v_icms_deson += _icms_deson_item_xml(snap)
         v_pis += _dec(pis.get('valor'))
         v_cofins += _dec(cof.get('valor'))
         v_ipi += _dec(ipi.get('valor'))
+        v_prod_itens += _dec(linha.get('v_prod'))
+        v_desc_itens += _dec(linha.get('v_desc'))
+        v_frete_itens += _dec(linha.get('v_frete'))
     tot = dict(dados.get('totais') or {})
     if v_bc:
         tot.setdefault('v_bc', f'{v_bc:.2f}')
     if v_icms:
         tot.setdefault('v_icms', f'{v_icms:.2f}')
+    if v_icms_deson:
+        tot['v_icms_deson'] = f'{v_icms_deson:.2f}'
     if v_pis:
         tot.setdefault('v_pis', f'{v_pis:.2f}')
     if v_cofins:
         tot.setdefault('v_cofins', f'{v_cofins:.2f}')
     if v_ipi:
         tot.setdefault('v_ipi', f'{v_ipi:.2f}')
+    if v_prod_itens > 0:
+        tot.setdefault('v_prod', f'{v_prod_itens:.2f}')
+    if v_desc_itens > 0:
+        tot['v_desc'] = f'{v_desc_itens:.2f}'
+    if v_frete_itens > 0:
+        tot['v_frete'] = f'{v_frete_itens:.2f}'
+
+    v_prod_tot = _dec(tot.get('v_prod'))
+    v_desc_tot = _dec(tot.get('v_desc'))
+    v_frete_tot = _dec(tot.get('v_frete'))
+    v_ipi_tot = _dec(tot.get('v_ipi'))
+    v_icms_deson_tot = _dec(tot.get('v_icms_deson'))
+    if v_prod_tot > 0 and (
+        v_desc_tot > 0 or v_frete_tot > 0 or v_ipi_tot > 0 or v_icms_deson_tot > 0
+    ):
+        v_nf_atual = _dec(tot.get('v_nf'))
+        v_liq_base = v_prod_tot - v_desc_tot
+        v_nf_sefaz = max(
+            v_prod_tot - v_desc_tot - v_icms_deson_tot + v_frete_tot + v_ipi_tot,
+            Decimal('0.00'),
+        )
+        if (
+            v_nf_atual == 0
+            or abs(v_nf_atual - v_liq_base) <= Decimal('0.05')
+            or abs(v_nf_atual - (v_liq_base + v_frete_tot)) <= Decimal('0.05')
+        ):
+            tot['v_nf'] = f'{v_nf_sefaz:.2f}'
+
     dados['totais'] = tot
     aplicar_totais_difal_em_dados(dados)
 

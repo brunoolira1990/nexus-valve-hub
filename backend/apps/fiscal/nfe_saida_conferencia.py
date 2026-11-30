@@ -75,10 +75,23 @@ def _origem_label(nf: NFeSaida) -> str:
 
 def _descricao_item(item: ItemNFeSaida) -> str:
     snap = item.snapshot_produto or {}
-    if snap.get('descricao'):
-        return str(snap['descricao'])
+    if snap.get('descricao_produto_snapshot') or snap.get('descricao'):
+        return str(snap.get('descricao_produto_snapshot') or snap.get('descricao'))
     if item.produto_id:
         return item.produto.descricao
+    return ''
+
+
+def _complemento_descricao_item(item: ItemNFeSaida) -> str:
+    snap = item.snapshot_produto or {}
+    comp = _text(snap.get('complemento_descricao_snapshot') or snap.get('complemento_descricao'))
+    if comp:
+        return comp
+    if item.produto_id and item.produto is not None:
+        get_comp = getattr(item.produto, 'get_complemento_descricao_efetivo', None)
+        if callable(get_comp):
+            return _text(get_comp())
+        return _text(getattr(item.produto, 'complemento_descricao', ''))
     return ''
 
 
@@ -215,8 +228,14 @@ def _montar_item_conferencia(nf: NFeSaida, item: ItemNFeSaida, idx: int) -> dict
         'n_item': idx,
         'item_id': item.pk,
         'produto_id': item.produto_id,
-        'produto_codigo': _text((item.snapshot_produto or {}).get('codigo_completo') or (item.snapshot_produto or {}).get('codigo')),
+        'produto_codigo': _text(
+            (item.snapshot_produto or {}).get('codigo_completo_snapshot')
+            or (item.snapshot_produto or {}).get('codigo_completo')
+            or (item.snapshot_produto or {}).get('codigo')
+            or (getattr(item.produto, 'codigo_completo', '') if item.produto_id else ''),
+        ),
         'descricao': _descricao_item(item),
+        'complemento_descricao': _complemento_descricao_item(item),
         'ncm': get_ncm_snapshot(snap_f) or _text((item.snapshot_produto or {}).get('ncm')),
         'cfop': cfop_from_snapshot_fiscal(snap_f),
         'unidade': _unidade_item(item),
@@ -699,7 +718,10 @@ def montar_conferencia_nfe_saida(
         nf = garantir_ambiente_emissao_nfe_saida(nf)
         itens_rows = [
             _montar_item_conferencia(nf, item, idx)
-            for idx, item in enumerate(listar_itens_por_inclusao(nf.itens.all()), start=1)
+            for idx, item in enumerate(
+                listar_itens_por_inclusao(nf.itens.select_related('produto__familia').all()),
+                start=1,
+            )
         ]
         totais_fiscais = _somar_totais_fiscais(itens_rows)
         soma_produtos = sum((_dec(i['valor_total']) for i in itens_rows), Decimal('0'))

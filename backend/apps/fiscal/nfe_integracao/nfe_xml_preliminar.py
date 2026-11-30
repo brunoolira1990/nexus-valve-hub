@@ -120,6 +120,8 @@ def validar_dados_para_xml_preliminar(nfe_saida: NFeSaida, dados: dict[str, Any]
     itens = dados.get('itens') or []
     if not itens:
         erros.append('NF-e sem itens.')
+    from apps.fiscal.nfe_saida_xml_nfelib import _icms_deson_item_xml
+
     soma_itens = Decimal('0')
     for idx, linha in enumerate(itens, start=1):
         if not _digits(linha.get('ncm'), max_len=8):
@@ -133,7 +135,14 @@ def validar_dados_para_xml_preliminar(nfe_saida: NFeSaida, dados: dict[str, Any]
         cst = _text(icms.get('cst_icms') or icms.get('csosn'))
         if not cst:
             erros.append(f'Item {idx}: CST/CSOSN ICMS obrigatório.')
-        soma_itens += _dec(linha.get('v_prod'))
+        ipi = get_ipi_snapshot(snap)
+        soma_itens += (
+            _dec(linha.get('v_prod'))
+            - _dec(linha.get('v_desc'))
+            - _icms_deson_item_xml(snap)
+            + _dec(linha.get('v_frete'))
+            + _dec(ipi.get('valor'))
+        )
 
     v_nf = _dec((dados.get('totais') or {}).get('v_nf'))
     if v_nf and abs(soma_itens - v_nf) > Decimal('0.05'):
@@ -374,11 +383,24 @@ def _xml_preliminar_cache_valido(nfe_saida: NFeSaida, xml_cache: str, *, tp_amb_
             _, n_item = resolver_xped_nitemped_item(item, pedido_cabecalho=ped_cab)
             if n_item:
                 tags_nitem.add(n_item)
+        from apps.fiscal.nfe_integracao.danfe_xml_adicionais import _complemento_descricao_item
+
+        comp_item = _complemento_descricao_item(item)
+        inf_ad_item = _text(getattr(item, 'informacao_adicional_item', ''))
+        if (comp_item or inf_ad_item) and not re.search(
+            r'<(?:[\w]{1,20}:)?infAdProd>',
+            xml_cache,
+            flags=re.IGNORECASE,
+        ):
+            return False
     for ped_tag in tags_xped:
         if not _xml_tem_tag_valor(xml_cache, 'xPed', ped_tag):
             return False
     for n_item in tags_nitem:
         if not _xml_tem_tag_valor(xml_cache, 'nItemPed', n_item):
+            return False
+    if _dec(getattr(nfe_saida, 'valor_frete', 0)) > Decimal('0'):
+        if not re.search(r'<(?:[\w]{1,20}:)?vFrete>', xml_cache, flags=re.IGNORECASE):
             return False
     return True
 
@@ -411,10 +433,6 @@ def gerar_xml_nfe_preliminar(nfe_saida: NFeSaida, *, persistir: bool | None = No
     if dados.get('bloqueado'):
         raise NFeXmlPreliminarError('Dados de prévia bloqueados para esta NF-e.')
 
-    erros = validar_dados_para_xml_preliminar(nfe_saida, dados)
-    if erros:
-        raise NFeXmlPreliminarError(' '.join(erros[:3]) + (f' (+{len(erros) - 3})' if len(erros) > 3 else ''))
-
     for linha in dados.get('itens') or []:
         item_pk = linha.get('item_id')
         if item_pk:
@@ -424,6 +442,10 @@ def gerar_xml_nfe_preliminar(nfe_saida: NFeSaida, *, persistir: bool | None = No
             except ItemNFeSaida.DoesNotExist:
                 linha['snapshot_fiscal'] = linha.get('snapshot_fiscal') or {}
     _enriquecer_totais_impostos(dados)
+
+    erros = validar_dados_para_xml_preliminar(nfe_saida, dados)
+    if erros:
+        raise NFeXmlPreliminarError(' '.join(erros[:3]) + (f' (+{len(erros) - 3})' if len(erros) > 3 else ''))
     try:
         preparar_dados_serializacao_xml(dados)
     except NFeXmlNfelibError as exc:

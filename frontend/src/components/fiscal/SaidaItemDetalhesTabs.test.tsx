@@ -136,4 +136,42 @@ describe('SaidaItemDetalhesTabs', () => {
     expect(resumoTab.className).not.toContain('border-b-2');
     expect(resumoTab.className).not.toContain('border-primary');
   });
+
+  it('exibe complemento_descricao herdado e permite editar informacao_adicional_item na aba Complementos', () => {
+    const onPatch = vi.fn();
+    render(
+      <SaidaItemDetalhesTabs
+        item={{
+          ...baseItem,
+          complemento_descricao: 'EXTREMIDADE MAIOR CHANFRADA SCH 40',
+          informacao_adicional_item: 'Certificado EN10204',
+        }}
+        modoTecnico={false}
+        origemComercialTravada={true}
+        complementosEditaveis={true}
+        podeAtualizarImpostos={true}
+        autorizada={false}
+        onPatchComplemento={onPatch}
+        onAplicarRegraVigente={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('saida-resumo-complemento-produto-501')).toHaveTextContent(
+      'EXTREMIDADE MAIOR CHANFRADA SCH 40',
+    );
+
+    fireEvent.click(screen.getByTestId('saida-tab-complementos-501'));
+    expect(screen.getByTestId('saida-complemento-produto-501')).toHaveTextContent(
+      'EXTREMIDADE MAIOR CHANFRADA SCH 40',
+    );
+
+    const textarea = screen.getByTestId('saida-input-inf-ad-item-501') as HTMLTextAreaElement;
+    expect(textarea.value).toBe('Certificado EN10204');
+    fireEvent.change(textarea, { target: { value: 'Lote 42 - Certificado EN10204' } });
+    expect(onPatch).toHaveBeenCalledWith(
+      501,
+      'informacao_adicional_item',
+      'Lote 42 - Certificado EN10204',
+    );
+  });
 });

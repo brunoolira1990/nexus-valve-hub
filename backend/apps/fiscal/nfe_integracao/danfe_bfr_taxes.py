@@ -6,6 +6,8 @@ A biblioteca usa uma única linha na célula estreita e corta o «S» final.
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
 from fpdf.enums import MethodReturnValue
 
 from brazilfiscalreport.danfe.danfe import extract_text, format_number
@@ -80,6 +82,19 @@ def _format_valor_nt2026(raw: str | None, precision: int = 2) -> str:
     return format_number(str(raw).strip(), precision=precision) or zero
 
 
+def _valor_positivo_nt2026(raw: str | None) -> bool:
+    """Retorna True somente quando o valor numérico da tag facultativa é estritamente maior que zero."""
+    if raw is None:
+        return False
+    texto = str(raw).strip()
+    if not texto:
+        return False
+    try:
+        return Decimal(texto.replace(',', '.')) > 0
+    except (InvalidOperation, ValueError):
+        return False
+
+
 def _extrair_facultativos_icms_nt2026(totais_node) -> list[BaseFieldInfo]:
     icms_tot = _find_child(totais_node, 'ICMSTot')
     if icms_tot is None:
@@ -87,7 +102,7 @@ def _extrair_facultativos_icms_nt2026(totais_node) -> list[BaseFieldInfo]:
     campos: list[BaseFieldInfo] = []
     for tag, label, precision in FACULTATIVOS_ICMS_NT2026:
         raw = _text_path(icms_tot, tag)
-        if raw is not None:
+        if _valor_positivo_nt2026(raw):
             campos.append(
                 BaseFieldInfo(
                     w=0,
@@ -100,7 +115,7 @@ def _extrair_facultativos_icms_nt2026(totais_node) -> list[BaseFieldInfo]:
 
 
 def _draw_totais_nt2026_010(danfe) -> None:
-    """Desenha facultativos ICMS (se presentes) e quadro TOTAL DO IBS/CBS/IS."""
+    """Desenha facultativos ICMS (se presentes com valor > 0) e quadro TOTAL DO IBS/CBS/IS."""
     totais = getattr(danfe, 'totais', None)
 
     facultativos = _extrair_facultativos_icms_nt2026(totais)
