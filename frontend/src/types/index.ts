@@ -216,6 +216,8 @@ export type TipoRegraCodigo =
   | 'BASE_SCHEDULE_DUAS_POLEGADAS'
   | 'BASE_ROSCA_SCHEDULE_POLEGADA'
   | 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'
+  | 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS'
+  | 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS'
   | 'UNDERSCORE_POLEGADA'
   | 'BASE_OD_MM_ESPESSURA'
   | 'BASE_OD_POLEGADA_ESPESSURA'
@@ -269,6 +271,7 @@ export type TipoDimensional =
 export type RequisitosProdutoDimensionais = {
   usa_rosca_conexao: boolean;
   usa_schedule: boolean;
+  usa_schedule_secundario?: boolean;
   usa_polegada_principal: boolean;
   usa_polegada_secundaria: boolean;
   exige_od_mm: boolean;
@@ -442,6 +445,8 @@ export interface Produto {
   rosca_conexao_detalhes?: ProdutoRoscaConexaoResumo | null;
   schedule_ref_id?: number | null;
   schedule_ref_detalhes?: ProdutoScheduleResumo | null;
+  schedule_secundario_ref_id?: number | null;
+  schedule_secundario_ref_detalhes?: ProdutoScheduleResumo | null;
   polegada_principal_ref_id?: number | null;
   polegada_principal_ref_detalhes?: ProdutoPolegadaResumo | null;
   polegada_secundaria_ref_id?: number | null;

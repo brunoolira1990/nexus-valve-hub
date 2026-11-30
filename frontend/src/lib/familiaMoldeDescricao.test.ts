@@ -60,7 +60,7 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
     expect(bloq.mensagem).toContain('infAdProd');
   });
 
-  it('corrige EXENTRICO/ESTREMIDADE, separa complemento || e sugere REDUCAO_NPS para niple redução com schedule', () => {
+  it('sugere regra de código com dois schedules para niple redução SCH40/SCH80 sem depender de complemento', () => {
     const ref =
       'NIPLE REDUÇÃO EXENTRICO AÇO CARBONO FORJADO,ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80 Ø2"X Ø1.1/2"';
     expect(normalizarOrtografiaMolde('NIPLE REDUCAO EXENTRICO ESTREMIDADE MAIOR')).toBe(
@@ -73,10 +73,29 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
       'EXTREMIDADE MAIOR CHANFRADA SCH40',
     );
 
+    // Dois schedules distintos na redução -> Regra 22 (BASE_DOIS_SCHEDULES_DUAS_POLEGADAS)
     const sug = sugerirConfiguracaoFamilia(ref);
     expect(sug.categoria_produto).toBe('PRODUTO_TECNICO');
     expect(sug.tipo_dimensional).toBe('REDUCAO_NPS');
-    expect(sug.tipo_regra_codigo).toBe('BASE_SCHEDULE_DUAS_POLEGADAS');
+    expect(sug.tipo_regra_codigo).toBe('BASE_DOIS_SCHEDULES_DUAS_POLEGADAS');
+    expect(sug.campos_obrigatorios_labels).toEqual(
+      expect.arrayContaining([
+        'Schedule maior (extremidade principal)',
+        'Schedule menor (extremidade secundária)',
+      ]),
+    );
+
+    // Dois schedules + SW/rosca -> Regra 23 (BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS)
+    const sugComSw2Sch = sugerirConfiguracaoFamilia(
+      'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO SW SCH40 X SCH80',
+    );
+    expect(sugComSw2Sch.tipo_dimensional).toBe('REDUCAO_NPS');
+    expect(sugComSw2Sch.tipo_regra_codigo).toBe('BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS');
+
+    // Um único schedule -> preserva regras 6 e 8
+    const sug1Sch = sugerirConfiguracaoFamilia('NIPLE REDUCAO CONCENTRICO ACO CARBONO SCH 40');
+    expect(sug1Sch.tipo_dimensional).toBe('REDUCAO_NPS');
+    expect(sug1Sch.tipo_regra_codigo).toBe('BASE_SCHEDULE_DUAS_POLEGADAS');
 
     const sugComSw = sugerirConfiguracaoFamilia('NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO SW SCH80');
     expect(sugComSw.tipo_dimensional).toBe('REDUCAO_NPS');
@@ -85,6 +104,8 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
     expect(regrasCodigoCompativeisComDimensional('REDUCAO_NPS')).toEqual([
       'BASE_SCHEDULE_DUAS_POLEGADAS',
       'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
+      'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+      'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
     ]);
     expect(
       exemploCodigoRegraFamilia({
@@ -93,6 +114,29 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
         tipoDimensional: 'REDUCAO_NPS',
         separador: '.',
       }),
-    ).toContain('015340.0908');
+    ).toBe('015340.0908');
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: '0153',
+        tipoRegraCodigo: 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+        tipoDimensional: 'REDUCAO_NPS',
+        separador: '.',
+      }),
+    ).toBe('015340X80.0908');
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: '0153',
+        tipoRegraCodigo: 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
+        tipoDimensional: 'REDUCAO_NPS',
+        separador: '.',
+      }),
+    ).toBe('0153S40X80.0908');
+
+    expect(
+      montarPreviaMoldeFamilia({
+        descricao_base: 'NIPLE REDUCAO EXCENTRICO [MATERIAL] [SCH1] X [SCH2] [P1] X [P2]',
+        material_nome: 'Aço Carbono Forjado',
+      }),
+    ).toBe('NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO [SCH1] X [SCH2] [P1] X [P2]');
   });
 });

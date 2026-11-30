@@ -259,6 +259,7 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
         'material_ref',
         'rosca_conexao',
         'schedule_ref',
+        'schedule_secundario_ref',
         'polegada_principal_ref',
         'polegada_secundaria_ref',
         'dim_aba_polegada_ref',

@@ -72,6 +72,18 @@ def flags_por_tipo_regra(tipo: str) -> FlagsFamilia:
             usa_polegada_principal=True,
             usa_polegada_secundaria=True,
         ),
+        t.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS: FlagsFamilia(
+            usa_rosca_conexao=False,
+            usa_schedule=True,
+            usa_polegada_principal=True,
+            usa_polegada_secundaria=True,
+        ),
+        t.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS: FlagsFamilia(
+            usa_rosca_conexao=True,
+            usa_schedule=True,
+            usa_polegada_principal=True,
+            usa_polegada_secundaria=True,
+        ),
         t.UNDERSCORE_POLEGADA: FlagsFamilia(
             usa_rosca_conexao=False,
             usa_schedule=False,
@@ -154,6 +166,17 @@ def flags_por_tipo_regra(tipo: str) -> FlagsFamilia:
     if tipo not in table:
         raise ValueError(f'tipo_regra_codigo desconhecido: {tipo!r}')
     return table[tipo]
+
+
+def regra_usa_schedule_secundario(tipo: str | None) -> bool:
+    """Indica se a regra de código exige dois schedules (extremidade maior × menor)."""
+    from apps.produtos.models import FamiliaProduto
+
+    t = FamiliaProduto.TipoRegraCodigo
+    return tipo in (
+        t.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+        t.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
+    )
 
 
 def aplicar_flags_derivadas_na_instancia(familia: FamiliaProduto) -> None:

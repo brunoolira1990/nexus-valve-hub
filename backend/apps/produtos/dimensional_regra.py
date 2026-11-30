@@ -8,7 +8,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import TYPE_CHECKING, TypedDict
 
-from apps.produtos.familia_regra import flags_por_tipo_regra
+from apps.produtos.familia_regra import flags_por_tipo_regra, regra_usa_schedule_secundario
 
 if TYPE_CHECKING:
     from apps.produtos.models import FamiliaProduto
@@ -34,6 +34,7 @@ class RequisitosEfetivosProduto(TypedDict):
 
     usa_rosca_conexao: bool
     usa_schedule: bool
+    usa_schedule_secundario: bool
     usa_polegada_principal: bool
     usa_polegada_secundaria: bool
     exige_od_mm: bool
@@ -54,6 +55,8 @@ def _schedule_code_rules():
             t.BASE_SCHEDULE_DUAS_POLEGADAS,
             t.BASE_ROSCA_SCHEDULE_POLEGADA,
             t.BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS,
+            t.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            t.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
         },
     )
 
@@ -91,13 +94,15 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
     sch_rules = _schedule_code_rules()
 
     if tipo_dimensional == Td.NPS_SCHEDULE and tipo_regra_codigo not in sch_rules:
-        return 'NPS/SCH exige uma regra de código com schedule (opções 5 a 8).'
+        return 'NPS/SCH exige uma regra de código com schedule (opções 5 a 8, 22 ou 23).'
 
     if tipo_dimensional == Td.REDUCAO_NPS and tipo_regra_codigo not in {
         Tr.BASE_SCHEDULE_DUAS_POLEGADAS,
         Tr.BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS,
+        Tr.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+        Tr.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
     }:
-        return 'Redução NPS/SCH exige regra 6 ou 8 (base + schedule + duas polegadas).'
+        return 'Redução NPS/SCH exige regra 6, 8, 22 ou 23 (base + schedule(s) + duas polegadas).'
 
     if tipo_dimensional in (Td.OD_POLEGADA, Td.OD_POLEGADA_X_ROSCA, Td.OD_POLEGADA_X_ESPESSURA) and tipo_regra_codigo in sch_rules:
         return 'OD não é NPS/SCH: use regra sem schedule no código (por exemplo 1 ou 4).'
@@ -191,6 +196,7 @@ def requisitos_efetivos_produto(familia: FamiliaProduto) -> RequisitosEfetivosPr
     r: RequisitosEfetivosProduto = {
         'usa_rosca_conexao': flags['usa_rosca_conexao'],
         'usa_schedule': flags['usa_schedule'],
+        'usa_schedule_secundario': regra_usa_schedule_secundario(familia.tipo_regra_codigo),
         'usa_polegada_principal': flags['usa_polegada_principal'],
         'usa_polegada_secundaria': flags['usa_polegada_secundaria'],
         'exige_od_mm': False,
@@ -339,6 +345,7 @@ def requisitos_efetivos_produto(familia: FamiliaProduto) -> RequisitosEfetivosPr
         Td.DIMENSIONAL_LIVRE_CONTROLADO,
     ):
         r['usa_schedule'] = False
+        r['usa_schedule_secundario'] = False
         r['incluir_schedule_na_descricao'] = False
 
     if td == Td.NPS_SCHEDULE:
@@ -421,6 +428,9 @@ def requisitos_efetivos_produto(familia: FamiliaProduto) -> RequisitosEfetivosPr
         r['usa_rosca_conexao'] = False
         r['usa_schedule'] = False
 
+    if not r['usa_schedule']:
+        r['usa_schedule_secundario'] = False
+
     return r
 
 
@@ -448,8 +458,11 @@ def validar_campos_obrigatorios_produto_interno(
     comprimento_mm_resolvido: Decimal | None,
     diametro_interno_mm: Decimal | None = None,
     diametro_mostrador_mm: Decimal | None = None,
+    schedule_secundario=None,
+    dimensoes: dict | None = None,
 ) -> dict[str, str]:
     """Retorna mapa campo -> mensagem (uma por campo). Vazio se OK."""
+    from apps.produtos.codigo_produto import tem_extremidade_duplo_schedule
     from apps.produtos.models import FamiliaProduto
 
     req = requisitos_efetivos_produto(familia)
@@ -459,9 +472,16 @@ def validar_campos_obrigatorios_produto_interno(
     errs: dict[str, str] = {}
 
     if req['usa_schedule'] and schedule is None:
-        errs['schedule_ref_id'] = 'Informe o schedule/espessura.'
+        errs['schedule_ref_id'] = (
+            'Informe o schedule/espessura da extremidade maior.'
+            if req['usa_schedule_secundario']
+            else 'Informe o schedule/espessura.'
+        )
+    if req['usa_schedule_secundario'] and schedule_secundario is None:
+        errs['schedule_secundario_ref_id'] = 'Informe o schedule/espessura da extremidade menor.'
     if req['usa_rosca_conexao'] and rosca is None:
-        errs['rosca_conexao_id'] = 'Informe a rosca/conexão.'
+        if not (req['usa_schedule_secundario'] and tem_extremidade_duplo_schedule(dimensoes)):
+            errs['rosca_conexao_id'] = 'Informe a rosca/conexão.'
     if req['usa_polegada_principal'] and polegada_principal is None:
         if espigao_x_flange_efetivo:
             errs['polegada_principal_ref_id'] = 'Informe a medida do espigão.'

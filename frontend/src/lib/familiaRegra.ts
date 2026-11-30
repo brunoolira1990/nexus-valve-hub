@@ -114,6 +114,14 @@ export const OPCOES_TIPO_REGRA: { value: TipoRegraCodigo; label: string }[] = [
   { value: 'BASE_OD_MM_X_ROSCA', label: '18) Base + OD mm + rosca/bitola — {figura}.{mm}{sufixo}' },
   { value: 'BASE_JUNTA_VEDACAO', label: '20) Base + ID mm × OD mm × espessura mm — {figura}.{id}X{od}X{esp} (ex.: 8016.015X030X003 | decimal com P: 8016.015P5X030X003)' },
   { value: 'BASE_JUNTA_EXPANSAO', label: '21) Base + polegada × comprimento mm — {figura}.{polegada}X{comprimento} (ex.: 8020.04X150)' },
+  {
+    value: 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+    label: '22) Base + dois schedules + duas polegadas — {figura}{sch1}X{sch2}.{id1}{id2} (ex.: 015340X80.0908)',
+  },
+  {
+    value: 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
+    label: '23) Base + rosca + dois schedules + duas polegadas — {figura}{rosca}{sch1}X{sch2}.{id1}{id2} (ex.: 0153S40X80.0908)',
+  },
 ];
 
 export const OPCOES_CATEGORIA_FAMILIA: { value: CategoriaProdutoSugestao; label: string }[] = [
@@ -189,6 +197,8 @@ const TABLE: Record<TipoRegraCodigo, FlagsFamilia> = {
   BASE_SCHEDULE_DUAS_POLEGADAS: { usa_rosca_conexao: false, usa_schedule: true, usa_polegada_principal: true, usa_polegada_secundaria: true },
   BASE_ROSCA_SCHEDULE_POLEGADA: { usa_rosca_conexao: true, usa_schedule: true, usa_polegada_principal: true, usa_polegada_secundaria: false },
   BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS: { usa_rosca_conexao: true, usa_schedule: true, usa_polegada_principal: true, usa_polegada_secundaria: true },
+  BASE_DOIS_SCHEDULES_DUAS_POLEGADAS: { usa_rosca_conexao: false, usa_schedule: true, usa_polegada_principal: true, usa_polegada_secundaria: true },
+  BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS: { usa_rosca_conexao: true, usa_schedule: true, usa_polegada_principal: true, usa_polegada_secundaria: true },
   UNDERSCORE_POLEGADA: { usa_rosca_conexao: false, usa_schedule: false, usa_polegada_principal: true, usa_polegada_secundaria: false },
   BASE_OD_MM_ESPESSURA: { usa_rosca_conexao: false, usa_schedule: false, usa_polegada_principal: false, usa_polegada_secundaria: false },
   BASE_OD_POLEGADA_ESPESSURA: { usa_rosca_conexao: false, usa_schedule: false, usa_polegada_principal: true, usa_polegada_secundaria: false },
@@ -222,6 +232,38 @@ export function normalizarTipoRegra(tipo: string | undefined | null): TipoRegraC
   return m ?? null;
 }
 
+export type ExtremidadeDuploSchedule =
+  | 'CHANFRADA'
+  | 'PLANA_LISA'
+  | 'PLANA_LISA_ENCAIXE_SOLDA'
+  | 'ROSCADA_NPT'
+  | 'ROSCADA_BSP';
+
+export const OPCOES_EXTREMIDADE_DUPLO_SCHEDULE: ReadonlyArray<{
+  value: ExtremidadeDuploSchedule;
+  label: string;
+}> = [
+  { value: 'CHANFRADA', label: 'Chanfrada (BW)' },
+  { value: 'PLANA_LISA', label: 'Plana/Lisa' },
+  {
+    value: 'PLANA_LISA_ENCAIXE_SOLDA',
+    label: 'Plana/Lisa preparado para encaixe solda (SW)',
+  },
+  { value: 'ROSCADA_NPT', label: 'Roscada NPT' },
+  { value: 'ROSCADA_BSP', label: 'Roscada BSP' },
+];
+
+export function labelExtremidadeDuploSchedule(valor: unknown): string {
+  const key = String(valor ?? '').trim().toUpperCase();
+  if (!key) return '—';
+  return OPCOES_EXTREMIDADE_DUPLO_SCHEDULE.find((o) => o.value === key)?.label ?? String(valor);
+}
+
+export function regraUsaScheduleSecundario(tipo: string | undefined | null): boolean {
+  const n = normalizarTipoRegra(tipo);
+  return n === 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS' || n === 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS';
+}
+
 export function flagsPorTipoRegra(tipo: string | undefined | null): FlagsFamilia {
   const n = normalizarTipoRegra(tipo);
   if (!n) {
@@ -230,10 +272,21 @@ export function flagsPorTipoRegra(tipo: string | undefined | null): FlagsFamilia
   return TABLE[n];
 }
 
-export function labelsCamposObrigatorios(flags: FlagsFamilia, td?: TipoDimensional | null): string[] {
+export function labelsCamposObrigatorios(
+  flags: FlagsFamilia,
+  td?: TipoDimensional | null,
+  tipoRegra?: string | null,
+): string[] {
   const r: string[] = [];
   if (flags.usa_rosca_conexao) r.push('Rosca / conexão');
-  if (flags.usa_schedule) r.push('Schedule / espessura');
+  if (flags.usa_schedule) {
+    if (regraUsaScheduleSecundario(tipoRegra)) {
+      r.push('Schedule maior (extremidade principal)');
+      r.push('Schedule menor (extremidade secundária)');
+    } else {
+      r.push('Schedule / espessura');
+    }
+  }
   if (flags.usa_polegada_principal) {
     r.push(
       td === 'ESPIGAO_X_FLANGE'
@@ -355,10 +408,17 @@ export function labelsCamposObrigatoriosProduto(familia: FamiliaProduto | null):
   const req: RequisitosProdutoDimensionais | undefined = familia.requisitos_produto;
   const td = familia.tipo_dimensional;
   if (!req) {
-    return labelsCamposObrigatorios(flagsPorTipoRegra(familia.tipo_regra_codigo), td);
+    return labelsCamposObrigatorios(flagsPorTipoRegra(familia.tipo_regra_codigo), td, familia.tipo_regra_codigo);
   }
   const r: string[] = [];
-  if (req.usa_schedule) r.push('Schedule / espessura');
+  if (req.usa_schedule) {
+    if (req.usa_schedule_secundario || regraUsaScheduleSecundario(familia.tipo_regra_codigo)) {
+      r.push('Schedule maior (extremidade principal)');
+      r.push('Schedule menor (extremidade secundária)');
+    } else {
+      r.push('Schedule / espessura');
+    }
+  }
   if (req.usa_rosca_conexao) r.push('Rosca / conexão');
   if (req.usa_polegada_principal) r.push(labelPolegadaPrincipal(td));
   if (req.usa_polegada_secundaria) r.push(labelPolegadaSecundaria(td));
@@ -622,7 +682,11 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
   const redu = _has(u, /\b(REDUÇÃO|REDUCAO|REDUTOR)\b/);
   const schKw =
     /\b(SCH\d*|CURVA|TE\s*90|TE\s*45|TE90|TE45|CAP\b|NIPLE\s+(?:REDU\w*\s+)?(?:CONC\w*|EXC\w*|EXEN\w*)|CHANFRAD[OA]|ENCAIXE\s+SOLDA|\bBW\b|PESTANA)\b/;
-  const soldaReducao = redu && _has(u, schKw);
+  const schedulesEncontrados = new Set(
+    Array.from(u.matchAll(/\bSCH(?:EDULE)?\s*([0-9]+[A-Z]*|STD|XS|XXS)\b/g)).map((m) => m[1]),
+  );
+  const doisSchedules = schedulesEncontrados.size >= 2;
+  const soldaReducao = redu && (_has(u, schKw) || doisSchedules);
   const roscaReducao = redu && _has(u, roscaKw);
   if (redu) {
     if (roscaReducao && !soldaReducao) {
@@ -632,24 +696,35 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
         categoria_produto: 'PRODUTO_TECNICO',
         tipo_dimensional: td,
         tipo_regra_codigo: tr,
-        campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td),
+        campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td, tr),
         observacao: 'Redução roscada — duas polegadas NPS + rosca.',
       };
     }
     const td: TipoDimensional = 'REDUCAO_NPS';
-    const tr: TipoRegraCodigo =
-      roscaReducao && soldaReducao
-        ? 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'
-        : sugerirTipoRegraPorDimensional(td);
+    let tr: TipoRegraCodigo;
+    let observacao: string;
+    if (doisSchedules && roscaReducao) {
+      tr = 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS';
+      observacao =
+        'Redução com rosca/extremidade + dois schedules — duas polegadas NPS + rosca/SW + schedule maior e menor (regra 23).';
+    } else if (doisSchedules) {
+      tr = 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS';
+      observacao =
+        'Redução com dois schedules — duas polegadas NPS + schedule maior e menor (regra 22).';
+    } else if (roscaReducao && soldaReducao) {
+      tr = 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS';
+      observacao =
+        'Redução com extremidade/rosca + schedule — duas polegadas NPS + rosca/SW + schedule (regra 8).';
+    } else {
+      tr = sugerirTipoRegraPorDimensional(td);
+      observacao = 'Redução com schedule — duas polegadas NPS + schedule (regra 6).';
+    }
     return {
       categoria_produto: 'PRODUTO_TECNICO',
       tipo_dimensional: td,
       tipo_regra_codigo: tr,
-      campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td),
-      observacao:
-        tr === 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'
-          ? 'Redução com extremidade/rosca + schedule — duas polegadas NPS + rosca/SW + schedule (regra 8).'
-          : 'Redução com schedule — duas polegadas NPS + schedule (regra 6).',
+      campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td, tr),
+      observacao,
     };
   }
 
@@ -952,13 +1027,20 @@ export function regrasCodigoCompativeisComDimensional(
 ): TipoRegraCodigo[] | null {
   switch (td) {
     case 'REDUCAO_NPS':
-      return ['BASE_SCHEDULE_DUAS_POLEGADAS', 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'];
+      return [
+        'BASE_SCHEDULE_DUAS_POLEGADAS',
+        'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
+        'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+        'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
+      ];
     case 'NPS_SCHEDULE':
       return [
         'BASE_SCHEDULE_POLEGADA',
         'BASE_SCHEDULE_DUAS_POLEGADAS',
         'BASE_ROSCA_SCHEDULE_POLEGADA',
         'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
+        'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+        'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
       ];
     case 'NPS_X_ROSCA':
     case 'MANOMETRO':
@@ -1021,11 +1103,15 @@ export function exemploCodigoRegraFamilia(params: {
     case 'BASE_SCHEDULE_POLEGADA':
       return `${fig}40${sep}09`;
     case 'BASE_SCHEDULE_DUAS_POLEGADAS':
-      return `${fig}40${sep}0908 (ou ${fig}40X80${sep}0908 com 2 schedules)`;
+      return `${fig}40${sep}0908`;
     case 'BASE_ROSCA_SCHEDULE_POLEGADA':
       return `${fig}S40${sep}09`;
     case 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS':
-      return `${fig}S40${sep}0908 (ou ${fig}S40X80${sep}0908 com 2 schedules)`;
+      return `${fig}S40${sep}0908`;
+    case 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS':
+      return `${fig}40X80${sep}0908`;
+    case 'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS':
+      return `${fig}S40X80${sep}0908`;
     case 'UNDERSCORE_POLEGADA':
       return `${fig}_006`;
     case 'BASE_OD_MM_ESPESSURA':

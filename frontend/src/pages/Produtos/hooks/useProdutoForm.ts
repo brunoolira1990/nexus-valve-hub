@@ -27,6 +27,7 @@ const emptyForm = (): ProdutoFormState => ({
   familia_id: null,
   rosca_conexao_id: null,
   schedule_ref_id: null,
+  schedule_secundario_ref_id: null,
   polegada_principal_ref_id: null,
   polegada_secundaria_ref_id: null,
   figura: '',
@@ -35,6 +36,7 @@ const emptyForm = (): ProdutoFormState => ({
   polegada_principal: '',
   polegada_secundaria: '',
   descricao: '',
+  complemento_descricao: '',
   // Material vem da FK material_ref; a string legada é só o espelhamento do nome,
   // gravado pelo onChange do dropdown. Vazio é vazio — sem default fabricado.
   material: '',
@@ -176,6 +178,8 @@ export function useProdutoForm(
   const [duplicateCodigo, setDuplicateCodigo] = useState<string | null>(null);
   const [duplicateProdutoId, setDuplicateProdutoId] = useState<number | null>(null);
   const previewRequestSeqRef = useRef(0);
+  const lastAutoDescRef = useRef('');
+  const lastAutoCompRef = useRef('');
   const [herdouFamilia, setHerdouFamilia] = useState<CampoHerancaVisivel[]>([]);
 
   // Espelho do form para o efeito de herança, que não pode listar `form` nas
@@ -190,6 +194,8 @@ export function useProdutoForm(
 
   // Carregar produto se id fornecido
   useEffect(() => {
+    lastAutoDescRef.current = '';
+    lastAutoCompRef.current = '';
     if (!id) {
       setForm(emptyForm());
       setEditing(null);
@@ -229,6 +235,33 @@ export function useProdutoForm(
       // Produto do banco tem código próprio: as medidas do molde não são dele.
       { escreverMedidas: !editing?.id },
     );
+    if (!editing?.id && ehInterno) {
+      const req = getFamReq(familiaSelecionada);
+      if (req) {
+        if (!req.usa_rosca_conexao) proximo.rosca_conexao_id = null;
+        if (!req.usa_schedule) proximo.schedule_ref_id = null;
+        if (!req.usa_schedule_secundario) {
+          proximo.schedule_secundario_ref_id = null;
+          if (
+            proximo.dimensoes_json &&
+            ('extremidade_maior' in proximo.dimensoes_json || 'extremidade_menor' in proximo.dimensoes_json)
+          ) {
+            const { extremidade_maior: _em, extremidade_menor: _en, ...resto } = proximo.dimensoes_json;
+            proximo.dimensoes_json = resto;
+          }
+        }
+        if (!req.usa_polegada_principal) proximo.polegada_principal_ref_id = null;
+        if (!req.usa_polegada_secundaria) proximo.polegada_secundaria_ref_id = null;
+      }
+      if (lastAutoDescRef.current && proximo.descricao === lastAutoDescRef.current) {
+        proximo.descricao = '';
+        lastAutoDescRef.current = '';
+      }
+      if (lastAutoCompRef.current && proximo.complemento_descricao === lastAutoCompRef.current) {
+        proximo.complemento_descricao = '';
+        lastAutoCompRef.current = '';
+      }
+    }
     setForm(proximo);
     setHerdouFamilia(herdou);
   }, [form.modo_codigo, familiaSelecionada, editing?.id]);
@@ -269,12 +302,18 @@ export function useProdutoForm(
     }
     const seq = ++previewRequestSeqRef.current;
     try {
+      const usaRosca = famReq ? !!famReq.usa_rosca_conexao : true;
+      const usaSch = famReq ? !!famReq.usa_schedule : true;
+      const usaSchSec = famReq ? !!famReq.usa_schedule_secundario : false;
+      const usaPol1 = famReq ? !!famReq.usa_polegada_principal : true;
+      const usaPol2 = famReq ? !!famReq.usa_polegada_secundaria : true;
       const res = await produtosService.previewCodigo({
         familia_id: form.familia_id,
-        rosca_conexao_id: form.rosca_conexao_id,
-        schedule_ref_id: form.schedule_ref_id,
-        polegada_principal_ref_id: form.polegada_principal_ref_id,
-        polegada_secundaria_ref_id: form.polegada_secundaria_ref_id,
+        rosca_conexao_id: usaRosca ? form.rosca_conexao_id : null,
+        schedule_ref_id: usaSch ? form.schedule_ref_id : null,
+        schedule_secundario_ref_id: usaSchSec ? form.schedule_secundario_ref_id : null,
+        polegada_principal_ref_id: usaPol1 ? form.polegada_principal_ref_id : null,
+        polegada_secundaria_ref_id: usaPol2 ? form.polegada_secundaria_ref_id : null,
         od_mm: form.od_mm ?? null,
         diametro_interno_mm: form.diametro_interno_mm ?? null,
         espessura_mm: form.espessura_mm ?? null,
@@ -308,6 +347,36 @@ export function useProdutoForm(
       setPreviewDescAlerta(res.descricao_alerta ?? '');
       setPreviewNcm(res.ncm_efetivo || '');
       setPreviewMsg(res.mensagem || '');
+      // No cadastro novo (/produtos/novo), aplica automaticamente descrição e complemento
+      // sugeridos enquanto o operador não tiver editado manualmente o campo.
+      if (!id) {
+        const descSug = (res.descricao_sugerida || '').trim();
+        const compSug = (res.complemento_sugerido || '').trim();
+        setForm((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          if (descSug && (!prev.descricao.trim() || prev.descricao === lastAutoDescRef.current)) {
+            if (prev.descricao !== descSug) {
+              next.descricao = descSug;
+              changed = true;
+            }
+            lastAutoDescRef.current = descSug;
+          }
+          const compAtual = (prev.complemento_descricao ?? '').trim();
+          if (compSug && (!compAtual || (prev.complemento_descricao ?? '') === lastAutoCompRef.current)) {
+            if ((prev.complemento_descricao ?? '') !== compSug) {
+              next.complemento_descricao = compSug;
+              changed = true;
+            }
+            lastAutoCompRef.current = compSug;
+          } else if (!compSug && lastAutoCompRef.current && (prev.complemento_descricao ?? '') === lastAutoCompRef.current) {
+            next.complemento_descricao = '';
+            lastAutoCompRef.current = '';
+            changed = true;
+          }
+          return changed ? next : prev;
+        });
+      }
     } catch {
       if (seq !== previewRequestSeqRef.current) return;
       setPreviewCodigo('');
@@ -316,10 +385,17 @@ export function useProdutoForm(
       setPreviewMsg('Não foi possível calcular a prévia.');
     }
   }, [
+    id,
+    famReq?.usa_rosca_conexao,
+    famReq?.usa_schedule,
+    famReq?.usa_schedule_secundario,
+    famReq?.usa_polegada_principal,
+    famReq?.usa_polegada_secundaria,
     form.familia_id,
     form.modo_codigo,
     form.rosca_conexao_id,
     form.schedule_ref_id,
+    form.schedule_secundario_ref_id,
     form.polegada_principal_ref_id,
     form.polegada_secundaria_ref_id,
     form.od_mm,
@@ -353,6 +429,7 @@ export function useProdutoForm(
     form.familia_id,
     form.rosca_conexao_id,
     form.schedule_ref_id,
+    form.schedule_secundario_ref_id,
     form.polegada_principal_ref_id,
     form.polegada_secundaria_ref_id,
     form.od_mm,
@@ -503,6 +580,7 @@ export function useProdutoForm(
     const body: Partial<Produto> = {
       modo_codigo: form.modo_codigo as ModoCodigoProduto,
       descricao: form.descricao,
+      complemento_descricao: form.complemento_descricao || '',
       material: form.material,
       material_ref: materialRefResolvido,
       tipo_peca: form.tipo_peca,
@@ -541,6 +619,7 @@ export function useProdutoForm(
       body.familia_id = null;
       body.rosca_conexao_id = null;
       body.schedule_ref_id = null;
+      body.schedule_secundario_ref_id = null;
       body.polegada_principal_ref_id = null;
       body.polegada_secundaria_ref_id = null;
       body.od_mm = null;
@@ -564,10 +643,14 @@ export function useProdutoForm(
       body.dimensoes_json = {};
     } else if (form.modo_codigo === 'INTERNO') {
       body.familia_id = form.familia_id;
-      body.rosca_conexao_id = form.rosca_conexao_id;
-      body.schedule_ref_id = form.schedule_ref_id;
-      body.polegada_principal_ref_id = form.polegada_principal_ref_id;
-      body.polegada_secundaria_ref_id = form.polegada_secundaria_ref_id;
+      body.rosca_conexao_id = famReq?.usa_rosca_conexao === false ? null : form.rosca_conexao_id;
+      body.schedule_ref_id = famReq?.usa_schedule === false ? null : form.schedule_ref_id;
+      body.schedule_secundario_ref_id =
+        famReq?.usa_schedule_secundario ? form.schedule_secundario_ref_id : null;
+      body.polegada_principal_ref_id =
+        famReq?.usa_polegada_principal === false ? null : form.polegada_principal_ref_id;
+      body.polegada_secundaria_ref_id =
+        famReq?.usa_polegada_secundaria === false ? null : form.polegada_secundaria_ref_id;
       body.od_mm = form.od_mm ?? null;
       body.diametro_interno_mm = form.diametro_interno_mm ?? null;
       body.espessura_mm = form.espessura_mm ?? null;
@@ -650,9 +733,11 @@ export function useProdutoForm(
       setErro(msg);
       return { sucesso: false };
     }
-  }, [form, id, familias, onSaveSuccess, materiais]);
+  }, [form, id, familias, famReq, onSaveSuccess, materiais]);
 
   const limpar = useCallback(() => {
+    lastAutoDescRef.current = '';
+    lastAutoCompRef.current = '';
     setForm(emptyForm());
     setErro(null);
     setDuplicateCodigo(null);

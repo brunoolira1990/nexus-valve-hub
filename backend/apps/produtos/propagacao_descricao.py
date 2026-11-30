@@ -51,6 +51,7 @@ def _queryset_skus_familia(familia: FamiliaProduto):
             'familia__material_base_ref',
             'rosca_conexao',
             'schedule_ref',
+            'schedule_secundario_ref',
             'polegada_principal_ref',
             'polegada_secundaria_ref',
         )
@@ -73,6 +74,7 @@ def calcular_previa_propagacao_familia(familia: FamiliaProduto) -> dict[str, Any
             familia_ref,
             rosca=produto.rosca_conexao,
             schedule=produto.schedule_ref,
+            schedule_secundario=produto.schedule_secundario_ref,
             polegada_principal=produto.polegada_principal_ref,
             polegada_secundaria=produto.polegada_secundaria_ref,
             od_mm=produto.od_mm,
@@ -88,7 +90,12 @@ def calcular_previa_propagacao_familia(familia: FamiliaProduto) -> dict[str, Any
         analise = analisar_limite_descricao_xprod(sugerida)
         comp_sug = montar_complemento_descricao_sugerido(
             familia_ref,
-            dimensoes={'complemento_descricao': produto.complemento_descricao} if produto.complemento_descricao else None,
+            schedule=produto.schedule_ref,
+            schedule_secundario=produto.schedule_secundario_ref,
+            dimensoes={
+                **_dimensoes_produto_para_molde(produto),
+                **({'complemento_descricao': produto.complemento_descricao} if produto.complemento_descricao else {}),
+            },
         )
         itens.append(
             {

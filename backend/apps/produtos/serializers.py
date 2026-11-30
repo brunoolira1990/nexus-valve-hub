@@ -733,6 +733,12 @@ class ProdutoSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    schedule_secundario_ref_id = serializers.PrimaryKeyRelatedField(
+        queryset=ScheduleEspessura.objects.filter(ativo=True),
+        source='schedule_secundario_ref',
+        allow_null=True,
+        required=False,
+    )
     polegada_principal_ref_id = serializers.PrimaryKeyRelatedField(
         queryset=Polegada.objects.all(),
         source='polegada_principal_ref',
@@ -760,6 +766,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             'familia_id',
             'rosca_conexao_id',
             'schedule_ref_id',
+            'schedule_secundario_ref_id',
             'polegada_principal_ref_id',
             'polegada_secundaria_ref_id',
             'figura',
@@ -947,6 +954,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
         req = requisitos_efetivos_produto(familia)
         rosca = pick('rosca_conexao')
         schedule = pick('schedule_ref')
+        schedule_sec = pick('schedule_secundario_ref')
         pp = pick('polegada_principal_ref')
         ps = pick('polegada_secundaria_ref')
         dim_aba_pol = pick('dim_aba_polegada_ref')
@@ -998,6 +1006,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             familia,
             rosca=rosca,
             schedule=schedule,
+            schedule_secundario=schedule_sec,
             polegada_principal=pp,
             polegada_secundaria=ps,
             od_mm=od_mm,
@@ -1005,6 +1014,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             comprimento_mm_resolvido=comp_resolved,
             diametro_interno_mm=id_mm,
             diametro_mostrador_mm=mostrador_mm,
+            dimensoes=dimensoes_manometro,
         )
         if ferr:
             raise serializers.ValidationError({k: [v] for k, v in ferr.items()})
@@ -1019,6 +1029,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'rosca_conexao_id': 'Esta família não utiliza rosca / conexão.'})
         if not req['usa_schedule'] and schedule is not None:
             raise serializers.ValidationError({'schedule_ref_id': 'Esta família não utiliza schedule (OD não é NPS/SCH).'})
+        if not req['usa_schedule_secundario'] and schedule_sec is not None:
+            raise serializers.ValidationError({'schedule_secundario_ref_id': 'Esta família não utiliza schedule secundário.'})
         if not req['usa_polegada_principal'] and pp is not None:
             raise serializers.ValidationError({'polegada_principal_ref_id': 'Esta família não utiliza esta medida como polegada principal.'})
         if not req['usa_polegada_secundaria'] and ps is not None:
@@ -1061,6 +1073,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             f,
             rosca=rosca,
             schedule=schedule,
+            schedule_secundario=schedule_sec,
             polegada_principal=pp_eff,
             polegada_secundaria=ps_eff,
             od_mm=od_mm,
@@ -1089,7 +1102,9 @@ class ProdutoSerializer(serializers.ModelSerializer):
         # espelha nos campos texto para listagens / legado futuro
         attrs['figura'] = (f.codigo_figura or '').strip()
         attrs['sufixo'] = (rosca.codigo or '').strip() if rosca else ''
-        attrs['schedule'] = (schedule.codigo_schedule or '').strip() if schedule else ''
+        sch1_txt = (schedule.codigo_schedule or '').strip() if schedule else ''
+        sch2_txt = (schedule_sec.codigo_schedule or '').strip() if schedule_sec else ''
+        attrs['schedule'] = f'{sch1_txt}X{sch2_txt}' if (sch1_txt and sch2_txt) else sch1_txt
         attrs['polegada_principal'] = pp.descricao if pp else ''
         attrs['polegada_secundaria'] = ps.descricao if ps else ''
 
@@ -1103,6 +1118,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
                     f,
                     rosca=rosca,
                     schedule=schedule,
+                    schedule_secundario=schedule_sec,
                     polegada_principal=pp_eff,
                     polegada_secundaria=ps_eff,
                     od_mm=od_mm,
@@ -1143,7 +1159,12 @@ class ProdutoSerializer(serializers.ModelSerializer):
             else (inst.complemento_descricao if inst else '')
         ) or ''
         if not comp_m.strip():
-            comp_sug = montar_complemento_descricao_sugerido(familia)
+            comp_sug = montar_complemento_descricao_sugerido(
+                familia,
+                schedule=schedule,
+                schedule_secundario=schedule_sec,
+                dimensoes=dimensoes_manometro,
+            )
             if comp_sug:
                 attrs['complemento_descricao'] = comp_sug
         elif 'complemento_descricao' in attrs and attrs['complemento_descricao']:
@@ -1312,6 +1333,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
         data['familia_id'] = instance.familia_id
         data['rosca_conexao_id'] = instance.rosca_conexao_id
         data['schedule_ref_id'] = instance.schedule_ref_id
+        data['schedule_secundario_ref_id'] = instance.schedule_secundario_ref_id
         data['polegada_principal_ref_id'] = instance.polegada_principal_ref_id
         data['polegada_secundaria_ref_id'] = instance.polegada_secundaria_ref_id
         # Rótulos read-only das FKs: os ids acima continuam sendo o contrato de escrita do formulário.
@@ -1322,6 +1344,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
         )
         data['rosca_conexao_detalhes'] = _rosca_resumo(instance.rosca_conexao)
         data['schedule_ref_detalhes'] = _schedule_resumo(instance.schedule_ref)
+        data['schedule_secundario_ref_detalhes'] = _schedule_resumo(instance.schedule_secundario_ref)
         data['polegada_principal_ref_detalhes'] = _polegada_resumo(instance.polegada_principal_ref)
         data['polegada_secundaria_ref_detalhes'] = _polegada_resumo(instance.polegada_secundaria_ref)
         data['dim_aba_polegada_ref_detalhes'] = _polegada_resumo(instance.dim_aba_polegada_ref)
@@ -1404,6 +1427,11 @@ class PreviewCodigoSerializer(serializers.Serializer):
         allow_null=True,
         required=False,
     )
+    schedule_secundario_ref_id = serializers.PrimaryKeyRelatedField(
+        queryset=ScheduleEspessura.objects.filter(ativo=True),
+        allow_null=True,
+        required=False,
+    )
     polegada_principal_ref_id = serializers.PrimaryKeyRelatedField(
         queryset=Polegada.objects.all(),
         allow_null=True,
@@ -1445,6 +1473,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
         req = requisitos_efetivos_produto(f)
         rosca = attrs.get('rosca_conexao_id')
         schedule = attrs.get('schedule_ref_id')
+        schedule_sec = attrs.get('schedule_secundario_ref_id')
         pp = attrs.get('polegada_principal_ref_id')
         ps = attrs.get('polegada_secundaria_ref_id')
         dim_aba_pol = attrs.get('dim_aba_polegada_ref_id')
@@ -1483,6 +1512,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
             f,
             rosca=rosca,
             schedule=schedule,
+            schedule_secundario=schedule_sec,
             polegada_principal=pp,
             polegada_secundaria=ps,
             od_mm=od_mm,
@@ -1490,6 +1520,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
             comprimento_mm_resolvido=comp_resolved,
             diametro_interno_mm=id_mm,
             diametro_mostrador_mm=mostrador_mm,
+            dimensoes=dimensoes_manometro,
         )
         if ferr:
             raise serializers.ValidationError({k: [v] for k, v in ferr.items()})
@@ -1501,6 +1532,8 @@ class PreviewCodigoSerializer(serializers.Serializer):
             raise serializers.ValidationError({'rosca_conexao_id': 'Esta família não utiliza rosca/conexão.'})
         if not req['usa_schedule'] and schedule is not None:
             raise serializers.ValidationError({'schedule_ref_id': 'Esta família não utiliza schedule.'})
+        if not req['usa_schedule_secundario'] and schedule_sec is not None:
+            raise serializers.ValidationError({'schedule_secundario_ref_id': 'Esta família não utiliza schedule secundário.'})
         if not req['usa_polegada_principal'] and pp is not None:
             raise serializers.ValidationError({'polegada_principal_ref_id': 'Polegada principal não aplicável.'})
         if not req['usa_polegada_secundaria'] and ps is not None:
@@ -1543,6 +1576,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
             f,
             rosca=rosca,
             schedule=schedule,
+            schedule_secundario=schedule_sec,
             polegada_principal=pp_eff,
             polegada_secundaria=ps_eff,
             od_mm=od_mm,
@@ -1555,6 +1589,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
         desc_kwargs = dict(
             rosca=rosca,
             schedule=schedule,
+            schedule_secundario=schedule_sec,
             polegada_principal=pp_eff,
             polegada_secundaria=ps_eff,
             od_mm=od_mm,
@@ -1567,7 +1602,12 @@ class PreviewCodigoSerializer(serializers.Serializer):
         desc_sug = normalizar_descricao_produto(
             montar_descricao_sugerida(f, validar_limite_xprod=False, **desc_kwargs),
         )
-        comp_sug = montar_complemento_descricao_sugerido(f, dimensoes=dimensoes_manometro)
+        comp_sug = montar_complemento_descricao_sugerido(
+            f,
+            schedule=schedule,
+            schedule_secundario=schedule_sec,
+            dimensoes=dimensoes_manometro,
+        )
         limite_info = analisar_limite_descricao_xprod(desc_sug)
         attrs['_descricao'] = desc_sug
         attrs['_complemento_sugerido'] = comp_sug

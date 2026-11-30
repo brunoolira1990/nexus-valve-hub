@@ -4,7 +4,7 @@
  */
 import type { FamiliaProduto, ModoCodigoProduto } from '@/types';
 import type { ProdutoFormState } from '../types';
-import { normalizarTipoRegra } from '@/lib/familiaRegra';
+import { flagsPorTipoRegra, normalizarTipoRegra } from '@/lib/familiaRegra';
 
 export function familiaEhManualFabricante(familia: FamiliaProduto): boolean {
   return (
@@ -116,10 +116,18 @@ export function aplicarHerancaFamiliaProduto(
   };
 
   if (modo === 'INTERNO' && escreverMedidas) {
-    if ((forcar || !next.rosca_conexao_id) && familia.rosca_padrao_id) {
+    const regraConhecida = normalizarTipoRegra(familia.tipo_regra_codigo);
+    const flags = familia.requisitos_produto ?? (regraConhecida ? flagsPorTipoRegra(regraConhecida) : null);
+    const podeRosca = flags ? !!flags.usa_rosca_conexao : true;
+    const podeSchedule = flags ? !!flags.usa_schedule : true;
+    if (!podeRosca) {
+      escrever('rosca_conexao_id', null);
+    } else if ((forcar || !next.rosca_conexao_id) && familia.rosca_padrao_id) {
       escrever('rosca_conexao_id', familia.rosca_padrao_id);
     }
-    if ((forcar || !next.schedule_ref_id) && familia.schedule_padrao_id) {
+    if (!podeSchedule) {
+      escrever('schedule_ref_id', null);
+    } else if ((forcar || !next.schedule_ref_id) && familia.schedule_padrao_id) {
       escrever('schedule_ref_id', familia.schedule_padrao_id);
     }
   }

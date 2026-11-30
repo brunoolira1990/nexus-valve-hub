@@ -73,8 +73,11 @@ import {
 import { campoId, classeErroCampo, type CampoFormProdutoInvalido } from '../lib/erroCampo';
 import { resolverTipoMedida } from '../lib/tipoMedidaPolegada';
 import {
+  OPCOES_EXTREMIDADE_DUPLO_SCHEDULE,
+  labelExtremidadeDuploSchedule,
   labelPolegadaPrincipal,
   labelPolegadaSecundaria,
+  regraUsaScheduleSecundario,
   tipoMedidaPrincipalPorDimensional,
   tipoMedidaSecundariaPorDimensional,
 } from '@/lib/familiaRegra';
@@ -318,6 +321,23 @@ export function ProdutoFormTab({
 
   const exigeRosca = !familiaEhMaterialDimensional && !!req?.usa_rosca_conexao;
   const exigeSchedule = !familiaEhMaterialDimensional && !!req?.usa_schedule;
+  const exigeScheduleSecundario =
+    exigeSchedule &&
+    !!(req?.usa_schedule_secundario || regraUsaScheduleSecundario(familiaSelecionada?.tipo_regra_codigo));
+  const extremidadeMaior = String(form.dimensoes_json?.extremidade_maior ?? '').trim();
+  const extremidadeMenor = String(form.dimensoes_json?.extremidade_menor ?? '').trim();
+  const temExtremidadeDuploSchedule = Boolean(extremidadeMaior || extremidadeMenor);
+  const atualizarExtremidade = (chave: 'extremidade_maior' | 'extremidade_menor', valor: string) => {
+    setForm((prev) => {
+      const nextDims = { ...(prev.dimensoes_json ?? {}) };
+      if (!valor || valor === '__none__') {
+        delete nextDims[chave];
+      } else {
+        nextDims[chave] = valor;
+      }
+      return { ...prev, dimensoes_json: nextDims };
+    });
+  };
   const exigeMedidasMm =
     mmDoProdutoVisiveis &&
     (!!req?.exige_diametro_interno_mm ||
@@ -439,27 +459,43 @@ export function ProdutoFormTab({
 
   // Schedule: option controlada (não fixa em null) — resolve o id salvo para exibir rótulo.
   const [scheduleOption, setScheduleOption] = useState<ScheduleEspessura | null>(null);
+  const [scheduleSecundarioOption, setScheduleSecundarioOption] = useState<ScheduleEspessura | null>(null);
   useEffect(() => {
     let ativo = true;
     const id = form.schedule_ref_id;
-    if (!id || somenteLeitura) {
+    const idSec = form.schedule_secundario_ref_id;
+    if ((!id && !idSec) || somenteLeitura) {
       setScheduleOption(null);
+      setScheduleSecundarioOption(null);
       return;
     }
-    if (scheduleOption?.id === id) return;
+    const precisaPrincipal = !!id && scheduleOption?.id !== id;
+    const precisaSecundario = !!idSec && scheduleSecundarioOption?.id !== idSec;
+    if (!id) setScheduleOption(null);
+    if (!idSec) setScheduleSecundarioOption(null);
+    if (!precisaPrincipal && !precisaSecundario) return;
     void schedulesEspessuraService
       .getAll()
       .then((list) => {
         if (!ativo) return;
-        setScheduleOption(list.find((s) => s.id === id) ?? null);
+        if (precisaPrincipal) setScheduleOption(list.find((s) => s.id === id) ?? null);
+        if (precisaSecundario) setScheduleSecundarioOption(list.find((s) => s.id === idSec) ?? null);
       })
       .catch(() => {
-        if (ativo) setScheduleOption(null);
+        if (!ativo) return;
+        if (precisaPrincipal) setScheduleOption(null);
+        if (precisaSecundario) setScheduleSecundarioOption(null);
       });
     return () => {
       ativo = false;
     };
-  }, [form.schedule_ref_id, scheduleOption?.id, somenteLeitura]);
+  }, [
+    form.schedule_ref_id,
+    form.schedule_secundario_ref_id,
+    scheduleOption?.id,
+    scheduleSecundarioOption?.id,
+    somenteLeitura,
+  ]);
 
   // Rosca/conexão: lista pequena e estática — carregada uma vez por montagem.
   const [roscas, setRoscas] = useState<RoscaConexao[]>([]);
@@ -489,6 +525,11 @@ export function ProdutoFormTab({
   })();
   const scheduleTexto = (() => {
     const s = produto?.schedule_ref_detalhes;
+    if (!s) return '—';
+    return `${s.codigo || s.codigo_schedule} — ${s.descricao || s.codigo_schedule}`;
+  })();
+  const scheduleSecundarioTexto = (() => {
+    const s = produto?.schedule_secundario_ref_detalhes;
     if (!s) return '—';
     return `${s.codigo || s.codigo_schedule} — ${s.descricao || s.codigo_schedule}`;
   })();
@@ -722,7 +763,7 @@ export function ProdutoFormTab({
             return (
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <CampoLabel>Complemento técnico (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
+                  <CampoLabel>Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
                   <span className="text-xs font-mono text-muted-foreground">
                     {compValor.length}/500
                   </span>
@@ -733,7 +774,7 @@ export function ProdutoFormTab({
                   value={form.complemento_descricao ?? ''}
                   disabled={somenteLeitura}
                   onChange={(e) => handleInputChange('complemento_descricao', e.target.value)}
-                  placeholder="Detalhes extensos (extremidades, preparação de solda, etc.) fora dos 120 chars do <xProd>"
+                  placeholder="Observação técnica excedente opcional (fora dos 120 chars do <xProd>; não exigida pela regra do código)"
                 />
                 {!somenteLeitura && compSugerido && compSugerido !== compValor && (
                   <button
@@ -888,29 +929,38 @@ export function ProdutoFormTab({
                 <div>
                   <CampoLabel>
                     Rosca / conexão
-                    {!leituraMedidas && !!req?.usa_rosca_conexao && <Obrigatorio />}
+                    {!leituraMedidas &&
+                      !!req?.usa_rosca_conexao &&
+                      !(exigeScheduleSecundario && temExtremidadeDuploSchedule) && <Obrigatorio />}
                   </CampoLabel>
                   {leituraMedidas ? (
                     <Input className="h-10 bg-muted/40" value={roscaTexto} disabled readOnly />
                   ) : (
-                    <Select
-                      value={form.rosca_conexao_id?.toString() ?? SEM_ROSCA}
-                      onValueChange={(v) =>
-                        handleInputChange('rosca_conexao_id', v === SEM_ROSCA ? null : Number(v))
-                      }
-                    >
-                      <SelectTrigger className="w-full h-10">
-                        <SelectValue placeholder="Selecione a rosca / conexão" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={SEM_ROSCA}>— {SEM_ROSCA_LABEL} —</SelectItem>
-                        {roscas.map((r) => (
-                          <SelectItem key={r.id} value={r.id.toString()}>
-                            {etiquetaRosca(r)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <>
+                      <Select
+                        value={form.rosca_conexao_id?.toString() ?? SEM_ROSCA}
+                        onValueChange={(v) =>
+                          handleInputChange('rosca_conexao_id', v === SEM_ROSCA ? null : Number(v))
+                        }
+                      >
+                        <SelectTrigger className="w-full h-10">
+                          <SelectValue placeholder="Selecione a rosca / conexão" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={SEM_ROSCA}>— {SEM_ROSCA_LABEL} —</SelectItem>
+                          {roscas.map((r) => (
+                            <SelectItem key={r.id} value={r.id.toString()}>
+                              {etiquetaRosca(r)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {exigeScheduleSecundario && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Opcional quando extremidade maior/menor for selecionada abaixo.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -969,7 +1019,9 @@ export function ProdutoFormTab({
                 <div>
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <Label className="text-sm font-medium">
-                      Espessura da parede (schedule)
+                      {exigeScheduleSecundario
+                        ? 'Schedule maior (extremidade principal)'
+                        : 'Espessura da parede (schedule)'}
                       {!leituraMedidas && <Obrigatorio />}
                     </Label>
                     <TooltipProvider>
@@ -1003,6 +1055,108 @@ export function ProdutoFormTab({
                     />
                   )}
                 </div>
+              )}
+
+              {exigeScheduleSecundario && (
+                <div>
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Label className="text-sm font-medium">
+                      Schedule menor (extremidade secundária)
+                      {!leituraMedidas && <Obrigatorio />}
+                    </Label>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          Schedule da extremidade menor na redução (ex.: SCH 80).
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+                  {leituraMedidas ? (
+                    <Input className="h-10 bg-muted/40" value={scheduleSecundarioTexto} disabled readOnly />
+                  ) : (
+                    <AsyncAutocomplete<ScheduleEspessura>
+                      value={form.schedule_secundario_ref_id ?? null}
+                      selectedOption={scheduleSecundarioOption}
+                      placeholder="Digite o schedule da extremidade menor (ex.: SCH 80)"
+                      search={async (term, limit) =>
+                        schedulesEspessuraService.search(term, limit ?? 20)}
+                      getOptionValue={(opt) => opt.id}
+                      getOptionLabel={(opt) =>
+                        `${opt.codigo || opt.codigo_schedule} — ${opt.descricao || opt.codigo_schedule}`}
+                      onChange={(val, opt) => {
+                        const id = typeof val === 'number' ? val : null;
+                        handleInputChange('schedule_secundario_ref_id', id);
+                        setScheduleSecundarioOption(opt ?? null);
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {exigeScheduleSecundario && (
+                <>
+                  <div>
+                    <CampoLabel>Extremidade maior</CampoLabel>
+                    {leituraMedidas ? (
+                      <Input
+                        className="h-10 bg-muted/40"
+                        value={labelExtremidadeDuploSchedule(extremidadeMaior)}
+                        disabled
+                        readOnly
+                      />
+                    ) : (
+                      <Select
+                        value={extremidadeMaior || '__none__'}
+                        onValueChange={(v) => atualizarExtremidade('extremidade_maior', v)}
+                      >
+                        <SelectTrigger className="w-full h-10" aria-label="Extremidade maior">
+                          <SelectValue placeholder="Selecione a extremidade maior" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">— Não informada —</SelectItem>
+                          {OPCOES_EXTREMIDADE_DUPLO_SCHEDULE.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+
+                  <div>
+                    <CampoLabel>Extremidade menor</CampoLabel>
+                    {leituraMedidas ? (
+                      <Input
+                        className="h-10 bg-muted/40"
+                        value={labelExtremidadeDuploSchedule(extremidadeMenor)}
+                        disabled
+                        readOnly
+                      />
+                    ) : (
+                      <Select
+                        value={extremidadeMenor || '__none__'}
+                        onValueChange={(v) => atualizarExtremidade('extremidade_menor', v)}
+                      >
+                        <SelectTrigger className="w-full h-10" aria-label="Extremidade menor">
+                          <SelectValue placeholder="Selecione a extremidade menor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">— Não informada —</SelectItem>
+                          {OPCOES_EXTREMIDADE_DUPLO_SCHEDULE.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </>
               )}
 
               {mmDoProdutoVisiveis && !!req?.exige_diametro_interno_mm && (

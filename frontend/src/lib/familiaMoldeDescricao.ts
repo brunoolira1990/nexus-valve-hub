@@ -24,8 +24,8 @@ const CORRECOES_ORTOGRAFICAS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:GAVALNIZADA|GALVANISADA|GALVANIADA|GAVANIZADA)\b/g, 'GALVANIZADA'],
   [/\b(?:CONCETRICA|CONCENCTRICA|CONCENTICA)\b/g, 'CONCENTRICA'],
   [/\b(?:CONCETRICO|CONCENCTRICO|CONCENTICO)\b/g, 'CONCENTRICO'],
-  [/\b(?:EXENTRICA|EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b/g, 'EXCENTRICA'],
-  [/\b(?:EXENTRICO|EXCETRICO|ESCENTRICO|EXCENCTRICO|EXCENTICO)\b/g, 'EXCENTRICO'],
+  [/\b(?:EXENTRICA|EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA|EXECENTRICA)\b/g, 'EXCENTRICA'],
+  [/\b(?:EXENTRICO|EXCETRICO|ESCENTRICO|EXCENCTRICO|EXCENTICO|EXECENTRICO)\b/g, 'EXCENTRICO'],
   [/\bESTREMIDADE\b/g, 'EXTREMIDADE'],
   [/\bESTREMIDADES\b/g, 'EXTREMIDADES'],
   [/\bFORJADDO\b/g, 'FORJADO'],
@@ -76,6 +76,8 @@ const TOKENS_FAMILIA = [
   '[CONEXAO]',
   '[ROSCA]',
   '[SCHEDULE]',
+  '[SCH1]',
+  '[SCH2]',
   '[P1]',
   '[P2]',
 ] as const;
@@ -162,6 +164,8 @@ export function montarPreviaMoldeFamilia(input: MoldeFamiliaPreviewInput): strin
       '[CONEXAO]': conexao,
       '[ROSCA]': conexao || '[ROSCA]',
       '[SCHEDULE]': '[SCHEDULE]',
+      '[SCH1]': '[SCH1]',
+      '[SCH2]': '[SCH2]',
       '[P1]': '[P1]',
       '[P2]': '[P2]',
     };

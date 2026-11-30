@@ -256,19 +256,27 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     expect(await screen.findByText(/já estão alinhados ao molde atual/)).toBeInTheDocument();
   });
 
-  it('exibe resumo do código e grava complemento técnico fora do <xProd>', async () => {
+  it('sugere regra de dois schedules para niple de redução sem exigir complemento técnico', async () => {
     renderEdicao();
     await screen.findByDisplayValue('0007');
 
     expect(screen.getByTestId('familia-codigo-resumo')).toHaveTextContent('0007.06');
 
-    const compInput = screen.getByPlaceholderText(/EXTREMIDADE MAIOR CHANFRADA/);
-    fireEvent.change(compInput, {
-      target: { value: 'ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA SW SCH80' },
+    const descInput = screen.getByDisplayValue('VÁLVULA DE ESFERA INOX 316L 2 POL');
+    fireEvent.change(descInput, {
+      target: {
+        value:
+          'NIPLE REDUÇÃO EXENTRICO AÇO CARBONO FORJADO,ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80 Ø2"X Ø1.1/2"',
+      },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Sugerir configuração pela descrição/ }));
 
-    expect(screen.getByTestId('familia-complemento-preview')).toHaveTextContent(
-      'EXTREMIDADE MAIOR CHANFRADA SCH40, EXTREMIDADE MENOR PLANA/LISA SW SCH80',
+    expect(screen.getByTestId('familia-codigo-resumo')).toHaveTextContent('000740X80.0908');
+    expect(screen.getByTestId('familia-codigo-resumo')).toHaveTextContent(
+      'Schedule maior (extremidade principal)',
+    );
+    expect(screen.getByTestId('familia-codigo-resumo')).toHaveTextContent(
+      'Schedule menor (extremidade secundária)',
     );
 
     fireEvent.click(salvarDoCabecalho());
@@ -278,8 +286,9 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
       return vi.mocked(familiasProdutoService.update).mock.calls[0];
     });
     expect(payload).toMatchObject({
-      complemento_descricao_padrao:
-        'ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA SW SCH80',
+      tipo_dimensional: 'REDUCAO_NPS',
+      tipo_regra_codigo: 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+      complemento_descricao_padrao: '',
     });
   });
 

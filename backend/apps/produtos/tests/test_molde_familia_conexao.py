@@ -12,6 +12,10 @@ from apps.produtos.codigo_produto import (
     montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
 )
+from apps.produtos.dimensional_regra import (
+    requisitos_efetivos_produto,
+    validar_tipo_dimensional_x_regra,
+)
 from apps.produtos.models import (
     FamiliaProduto,
     Material,
@@ -199,7 +203,7 @@ class MoldeFamiliaConexaoTests(TestCase):
         )
         self.assertEqual(desc, 'NIPLE REDUCAO LATAO BSP 1" X 1/2"')
 
-    def test_niple_reducao_excentrico_duplo_schedule_e_complemento_fora_xprod(self):
+    def test_regra_dois_schedules_duas_polegadas_sem_dependencia_de_complemento(self):
         mat_forjado = Material.objects.create(
             nome='Aço Carbono Forjado',
             nome_curto='FORJADO',
@@ -219,38 +223,65 @@ class MoldeFamiliaConexaoTests(TestCase):
             descricao='1.1/2"',
             valor_decimal=Decimal('1.5'),
         )
-        familia = FamiliaProduto.objects.create(
+        rosca_sw = RoscaConexao.objects.create(codigo='SW', descricao='SW')
+
+        # Validação dimensional × regra aceita as regras 22 e 23 em REDUCAO_NPS e bloqueia em OD_POLEGADA
+        self.assertIsNone(
+            validar_tipo_dimensional_x_regra(
+                tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+                tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            ),
+        )
+        self.assertIsNone(
+            validar_tipo_dimensional_x_regra(
+                tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+                tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            ),
+        )
+        self.assertIsNotNone(
+            validar_tipo_dimensional_x_regra(
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_POLEGADA,
+                tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            ),
+        )
+
+        # Regra 22: Base + dois schedules + duas polegadas — SEM complemento_descricao_padrao
+        familia_2sch = FamiliaProduto.objects.create(
             codigo_figura='H107',
             descricao_base='NIPLE REDUCAO',
             tipo_peca='EXENTRICO',
             material_base_ref=mat_forjado,
             conexao_base='BW X SW',
-            complemento_descricao_padrao=(
-                'ESTREMIDADE MAIOR CHANFRADA SCH40, '
-                'ESTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80'
-            ),
-            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_SCHEDULE_DUAS_POLEGADAS,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
             tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
         )
+        req = requisitos_efetivos_produto(familia_2sch)
+        self.assertTrue(req['usa_schedule'])
+        self.assertTrue(req['usa_schedule_secundario'])
+        self.assertTrue(req['usa_polegada_principal'])
+        self.assertTrue(req['usa_polegada_secundaria'])
+        self.assertFalse(req['usa_rosca_conexao'])
 
-        # Sem schedule secundário: código padrão preservado
-        cod_simples = montar_codigo_interno(
-            familia,
-            rosca=None,
-            schedule=self.sch_40,
-            polegada_principal=pol_2,
-            polegada_secundaria=pol_1_meia,
-        )
-        self.assertEqual(cod_simples, 'H10740.0908')
-
-        # Com schedule secundário (SCH 80 na ponta menor): código distinto + <xProd> <= 120 + complemento fora do <xProd>
-        preview = PreviewCodigoSerializer(
+        # Falta schedule secundário -> bloqueia na validação da regra
+        preview_sem_sch2 = PreviewCodigoSerializer(
             data={
-                'familia_id': familia.id,
+                'familia_id': familia_2sch.id,
                 'schedule_ref_id': self.sch_40.id,
                 'polegada_principal_ref_id': pol_2.id,
                 'polegada_secundaria_ref_id': pol_1_meia.id,
-                'dimensoes_json': {'schedule_secundario': 'SCH 80'},
+            },
+        )
+        self.assertFalse(preview_sem_sch2.is_valid())
+        self.assertIn('schedule_secundario_ref_id', preview_sem_sch2.errors)
+
+        # Com ambos schedules (SCH 40 e SCH 80) via FK: monta código e <xProd> <= 120 sem complemento
+        preview = PreviewCodigoSerializer(
+            data={
+                'familia_id': familia_2sch.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
             },
         )
         self.assertTrue(preview.is_valid(), preview.errors)
@@ -261,21 +292,17 @@ class MoldeFamiliaConexaoTests(TestCase):
         )
         self.assertLessEqual(len(preview.validated_data['_descricao']), 120)
         self.assertEqual(preview.validated_data['_descricao_status'], 'ok')
-        self.assertEqual(
-            preview.validated_data['_complemento_sugerido'],
-            'EXTREMIDADE MAIOR CHANFRADA SCH40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80',
-        )
+        self.assertEqual(preview.validated_data['_complemento_sugerido'], '')
 
-        # Persistência via ProdutoSerializer herda o complemento fora do <xProd> sem estourar 120 chars
         prod_ser = ProdutoSerializer(
             data={
                 'modo_codigo': Produto.ModoCodigo.INTERNO,
-                'familia_id': familia.id,
+                'familia_id': familia_2sch.id,
                 'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
                 'polegada_principal_ref_id': pol_2.id,
                 'polegada_secundaria_ref_id': pol_1_meia.id,
                 'descricao': preview.validated_data['_descricao'],
-                'dimensoes_json': {'schedule_secundario': 'SCH 80'},
                 'preco_custo': '0',
                 'preco_venda': '0',
                 'estoque_minimo': '0',
@@ -284,26 +311,248 @@ class MoldeFamiliaConexaoTests(TestCase):
         self.assertTrue(prod_ser.is_valid(), prod_ser.errors)
         prod = prod_ser.save()
         self.assertEqual(prod.codigo_completo, 'H10740X80.0908')
+        self.assertEqual(prod.schedule_secundario_ref_id, self.sch_80.id)
+        self.assertEqual(prod.schedule, '40X80')
         self.assertLessEqual(len(prod.descricao), 120)
-        self.assertIn('EXTREMIDADE MAIOR CHANFRADA', prod.complemento_descricao)
-        self.assertNotIn('ESTREMIDADE', prod.complemento_descricao)
+        self.assertEqual(prod.complemento_descricao, '')
 
-        # Separador || no molde separa <xProd> do complemento
-        fam_pipe = FamiliaProduto.objects.create(
+        # Regra 23: Base + rosca/SW + dois schedules + duas polegadas + placeholders [SCH1]/[SCH2]
+        familia_rosca_2sch = FamiliaProduto.objects.create(
             codigo_figura='H108',
-            descricao_base='NIPLE REDUCAO EXENTRICO ACO CARBONO FORJADO || ESTREMIDADE MAIOR CHANFRADA SCH40',
-            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_SCHEDULE_DUAS_POLEGADAS,
+            descricao_base='NIPLE REDUCAO EXENTRICO [MATERIAL] CHANFRADA [SCH1] X [ROSCA] [SCH2] [P1] X [P2]',
+            material_base_ref=mat_forjado,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
             tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
         )
-        desc_pipe = montar_descricao_sugerida(
-            fam_pipe,
-            rosca=None,
+        cod_r23 = montar_codigo_interno(
+            familia_rosca_2sch,
+            rosca=rosca_sw,
             schedule=self.sch_40,
+            schedule_secundario=self.sch_80,
             polegada_principal=pol_2,
             polegada_secundaria=pol_1_meia,
         )
-        self.assertEqual(desc_pipe, 'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO SCH 40 2" X 1.1/2"')
-        self.assertEqual(
-            montar_complemento_descricao_sugerido(fam_pipe),
-            'EXTREMIDADE MAIOR CHANFRADA SCH40',
+        self.assertEqual(cod_r23, 'H108S40X80.0908')
+        desc_r23 = montar_descricao_sugerida(
+            familia_rosca_2sch,
+            rosca=rosca_sw,
+            schedule=self.sch_40,
+            schedule_secundario=self.sch_80,
+            polegada_principal=pol_2,
+            polegada_secundaria=pol_1_meia,
         )
+        self.assertEqual(
+            desc_r23,
+            'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO CHANFRADA SCH 40 X SW SCH 80 2" X 1.1/2"',
+        )
+        self.assertLessEqual(len(desc_r23), 120)
+
+        # Regra 6 continua de schedule único e rejeita schedule_secundario_ref_id
+        familia_1sch = FamiliaProduto.objects.create(
+            codigo_figura='H109',
+            descricao_base='NIPLE REDUCAO CONCENTRICO ACO CARBONO',
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_SCHEDULE_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+        self.assertFalse(requisitos_efetivos_produto(familia_1sch)['usa_schedule_secundario'])
+        self.assertEqual(
+            montar_codigo_interno(
+                familia_1sch,
+                rosca=None,
+                schedule=self.sch_40,
+                polegada_principal=pol_2,
+                polegada_secundaria=pol_1_meia,
+            ),
+            'H10940.0908',
+        )
+        preview_rejeita_sch2 = PreviewCodigoSerializer(
+            data={
+                'familia_id': familia_1sch.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+            },
+        )
+        self.assertFalse(preview_rejeita_sch2.is_valid())
+        self.assertIn('schedule_secundario_ref_id', preview_rejeita_sch2.errors)
+
+        # Complemento opcional continua disponível como recurso auxiliar fora do <xProd>
+        familia_aux = FamiliaProduto.objects.create(
+            codigo_figura='H110',
+            descricao_base='NIPLE REDUCAO EXENTRICO ACO CARBONO FORJADO',
+            complemento_descricao_padrao='ESTREMIDADE MAIOR CHANFRADA, MENOR PLANA/LISA',
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+        self.assertEqual(
+            montar_complemento_descricao_sugerido(familia_aux),
+            'EXTREMIDADE MAIOR CHANFRADA, MENOR PLANA/LISA',
+        )
+
+    def test_regra_dois_schedules_com_extremidades_chanfrada_e_plana_lisa_sem_travar_rosca(self):
+        mat_forjado = Material.objects.create(
+            nome='Aço Carbono Forjado',
+            nome_curto='FORJADO',
+            categoria=Material.Categoria.ACO_CARBONO,
+        )
+        pol_2 = Polegada.objects.create(
+            tipo_medida=Polegada.TipoMedida.NPS,
+            codigo='09',
+            codigo_oficial='09',
+            descricao='2"',
+            valor_decimal=Decimal('2'),
+        )
+        pol_1_meia = Polegada.objects.create(
+            tipo_medida=Polegada.TipoMedida.NPS,
+            codigo='08',
+            codigo_oficial='08',
+            descricao='1.1/2"',
+            valor_decimal=Decimal('1.5'),
+        )
+        rosca_sw = RoscaConexao.objects.create(codigo='SW', descricao='SW')
+
+        # 1) Regra 22 (sem rosca): extremidade maior Chanfrada + menor Plana/Lisa preparado p/ encaixe solda
+        fam_r22 = FamiliaProduto.objects.create(
+            codigo_figura='H111',
+            descricao_base='NIPLE REDUCAO EXENTRICO',
+            material_base_ref=mat_forjado,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+        prev_r22 = PreviewCodigoSerializer(
+            data={
+                'familia_id': fam_r22.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'dimensoes_json': {
+                    'extremidade_maior': 'CHANFRADA',
+                    'extremidade_menor': 'PLANA_LISA_ENCAIXE_SOLDA',
+                },
+            },
+        )
+        self.assertTrue(prev_r22.is_valid(), prev_r22.errors)
+        self.assertEqual(prev_r22.validated_data['_codigo'], 'H11140X80.0908')
+        self.assertEqual(
+            prev_r22.validated_data['_descricao'],
+            'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO CHANFRADA SCH 40 X PLANA/LISA SW SCH 80 2" X 1.1/2"',
+        )
+        self.assertLessEqual(len(prev_r22.validated_data['_descricao']), 120)
+        self.assertEqual(
+            prev_r22.validated_data['_complemento_sugerido'],
+            'EXTREMIDADE MAIOR CHANFRADA SCH 40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH 80',
+        )
+
+        # 2) Regra 23 (rosca + 2 schedules) com extremidades selecionadas e sem rosca:
+        #    NÃO trava em "Informe a rosca/conexão.", corrige EXECENTRICO -> EXCENTRICO e gera código + descrição
+        fam_r23 = FamiliaProduto.objects.create(
+            codigo_figura='H112',
+            descricao_base='NIPLE REDUCAO EXECENTRICO ACO CARBONO',
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.SIMPLES,
+        )
+        prev_r23_sem_rosca_sem_ext = PreviewCodigoSerializer(
+            data={
+                'familia_id': fam_r23.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+            },
+        )
+        self.assertFalse(prev_r23_sem_rosca_sem_ext.is_valid())
+        self.assertIn('rosca_conexao_id', prev_r23_sem_rosca_sem_ext.errors)
+
+        prev_r23_ext = PreviewCodigoSerializer(
+            data={
+                'familia_id': fam_r23.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'dimensoes_json': {
+                    'extremidade_maior': 'CHANFRADA',
+                    'extremidade_menor': 'PLANA_LISA_ENCAIXE_SOLDA',
+                },
+            },
+        )
+        self.assertTrue(prev_r23_ext.is_valid(), prev_r23_ext.errors)
+        self.assertEqual(prev_r23_ext.validated_data['_codigo'], 'H112S40X80.0908')
+        self.assertEqual(
+            prev_r23_ext.validated_data['_descricao'],
+            'NIPLE REDUCAO EXCENTRICO ACO CARBONO CHANFRADA SCH 40 X PLANA/LISA SW SCH 80 2" X 1.1/2"',
+        )
+        self.assertLessEqual(len(prev_r23_ext.validated_data['_descricao']), 120)
+        self.assertEqual(
+            prev_r23_ext.validated_data['_complemento_sugerido'],
+            'EXTREMIDADE MAIOR CHANFRADA SCH 40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH 80',
+        )
+
+        # Com rosca SW explícita + extremidade SW: não duplica SW na descrição nem S no código
+        prev_r23_sw = PreviewCodigoSerializer(
+            data={
+                'familia_id': fam_r23.id,
+                'rosca_conexao_id': rosca_sw.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'dimensoes_json': {
+                    'extremidade_maior': 'CHANFRADA',
+                    'extremidade_menor': 'PLANA_LISA_ENCAIXE_SOLDA',
+                },
+            },
+        )
+        self.assertTrue(prev_r23_sw.is_valid(), prev_r23_sw.errors)
+        self.assertEqual(prev_r23_sw.validated_data['_codigo'], 'H112S40X80.0908')
+        self.assertEqual(prev_r23_sw.validated_data['_descricao'].count('SW'), 1)
+
+        # Persistência via ProdutoSerializer salva normalmente <= 120 chars + complemento detalhado
+        prod_ser = ProdutoSerializer(
+            data={
+                'modo_codigo': Produto.ModoCodigo.INTERNO,
+                'familia_id': fam_r23.id,
+                'schedule_ref_id': self.sch_40.id,
+                'schedule_secundario_ref_id': self.sch_80.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'descricao': prev_r23_ext.validated_data['_descricao'],
+                'dimensoes_json': {
+                    'extremidade_maior': 'CHANFRADA',
+                    'extremidade_menor': 'PLANA_LISA_ENCAIXE_SOLDA',
+                },
+                'preco_custo': '0',
+                'preco_venda': '0',
+                'estoque_minimo': '0',
+            },
+        )
+        self.assertTrue(prod_ser.is_valid(), prod_ser.errors)
+        prod = prod_ser.save()
+        self.assertEqual(prod.codigo_completo, 'H112S40X80.0908')
+        self.assertLessEqual(len(prod.descricao), 120)
+        self.assertIn('EXTREMIDADE MAIOR CHANFRADA SCH 40', prod.complemento_descricao)
+        self.assertIn('PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH 80', prod.complemento_descricao)
+
+        # 3) Base curta onde o detalhado cabe em <= 120 chars: vai direto para <xProd>
+        fam_curta = FamiliaProduto.objects.create(
+            codigo_figura='H113',
+            descricao_base='NIPLE REDUCAO',
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_DOIS_SCHEDULES_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+        desc_curta = montar_descricao_sugerida(
+            fam_curta,
+            rosca=None,
+            schedule=self.sch_40,
+            schedule_secundario=self.sch_80,
+            polegada_principal=pol_2,
+            polegada_secundaria=pol_1_meia,
+            dimensoes={'extremidade_maior': 'CHANFRADA', 'extremidade_menor': 'PLANA_LISA'},
+        )
+        self.assertEqual(
+            desc_curta,
+            'NIPLE REDUCAO EXTREMIDADE MAIOR CHANFRADA SCH 40, EXTREMIDADE MENOR PLANA/LISA SCH 80 2" X 1.1/2"',
+        )
+        self.assertLessEqual(len(desc_curta), 120)

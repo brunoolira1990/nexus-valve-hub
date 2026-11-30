@@ -179,6 +179,14 @@ class FamiliaProduto(models.Model):
             'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
             'Base + rosca + schedule + duas polegadas',
         )
+        BASE_DOIS_SCHEDULES_DUAS_POLEGADAS = (
+            'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+            'Base + dois schedules + duas polegadas (ex.: 015340X80.0908)',
+        )
+        BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS = (
+            'BASE_ROSCA_DOIS_SCHEDULES_DUAS_POLEGADAS',
+            'Base + rosca + dois schedules + duas polegadas (ex.: 0153S40X80.0908)',
+        )
         UNDERSCORE_POLEGADA = 'UNDERSCORE_POLEGADA', 'Base + underscore + ID polegada (3 dígitos)'
         BASE_OD_MM_ESPESSURA = 'BASE_OD_MM_ESPESSURA', 'Base + OD mm + espessura mm (ex.: 6119OD.1002)'
         BASE_OD_POLEGADA_ESPESSURA = (
@@ -350,6 +358,7 @@ class FamiliaProduto(models.Model):
             self,
             rosca=produto.rosca_conexao,
             schedule=produto.schedule_ref,
+            schedule_secundario=produto.schedule_secundario_ref,
             polegada_principal=produto.polegada_principal_ref,
             polegada_secundaria=produto.polegada_secundaria_ref,
             od_mm=produto.od_mm,
@@ -420,6 +429,13 @@ class Produto(models.Model):
         null=True,
         blank=True,
         related_name='produtos',
+    )
+    schedule_secundario_ref = models.ForeignKey(
+        ScheduleEspessura,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='produtos_schedule_secundario',
     )
     polegada_principal_ref = models.ForeignKey(
         Polegada,

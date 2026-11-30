@@ -7,7 +7,7 @@
  * para preservar a memoização que o modal já tinha.
  */
 import type { FamiliaProduto, RequisitosProdutoDimensionais } from '@/types';
-import { flagsPorTipoRegra, normalizarTipoRegra } from '@/lib/familiaRegra';
+import { flagsPorTipoRegra, normalizarTipoRegra, regraUsaScheduleSecundario } from '@/lib/familiaRegra';
 import {
   DESCRICAO_TOKENS_TECNICOS,
   tokensDescricaoTecnicaConfigurados,
@@ -24,6 +24,7 @@ export function getFamReq(
   return {
     usa_rosca_conexao: fl.usa_rosca_conexao,
     usa_schedule: fl.usa_schedule,
+    usa_schedule_secundario: regraUsaScheduleSecundario(familiaSel.tipo_regra_codigo),
     usa_polegada_principal: fl.usa_polegada_principal,
     usa_polegada_secundaria: fl.usa_polegada_secundaria,
     exige_od_mm: false,

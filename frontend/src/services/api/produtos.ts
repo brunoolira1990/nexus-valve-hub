@@ -36,6 +36,7 @@ export type PreviewCodigoPayload = {
   familia_id: number;
   rosca_conexao_id?: number | null;
   schedule_ref_id?: number | null;
+  schedule_secundario_ref_id?: number | null;
   polegada_principal_ref_id?: number | null;
   polegada_secundaria_ref_id?: number | null;
   od_mm?: number | null;

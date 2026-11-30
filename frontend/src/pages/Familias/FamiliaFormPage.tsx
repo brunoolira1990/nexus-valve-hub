@@ -648,7 +648,7 @@ const FamiliaFormPage = () => {
                 </div>
                 <p className="font-mono text-xs text-foreground break-words">{previaMoldeBase}</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Placeholders opcionais no molde: [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [ROSCA], [SCHEDULE], [P1] X [P2].
+                  Placeholders opcionais no molde: [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [ROSCA], [SCHEDULE], [SCH1], [SCH2], [P1] X [P2].
                 </p>
                 {analiseMoldeBase.mensagem && (
                   <p
@@ -788,7 +788,7 @@ const FamiliaFormPage = () => {
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] text-muted-foreground mr-1">Campos exigidos no SKU:</span>
-                {labelsCamposObrigatorios(flagsRegraAtual, form.tipo_dimensional).map((lbl) => (
+                {labelsCamposObrigatorios(flagsRegraAtual, form.tipo_dimensional, form.tipo_regra_codigo).map((lbl) => (
                   <Badge key={lbl} variant="neutral" className="text-[10px]">
                     {lbl}
                   </Badge>
@@ -896,30 +896,34 @@ const FamiliaFormPage = () => {
             </div>
 
             <div className="mt-5">
-              <div className="flex items-center justify-between gap-2">
-                <CampoLabel>Complemento técnico (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
-                <span className="text-xs font-mono text-muted-foreground">
-                  {form.complemento_descricao_padrao.trim().length}/{LIMITE_COMPLEMENTO_INF_AD_PROD}
-                </span>
-              </div>
-              <Textarea
-                className="min-h-[72px] text-sm"
-                maxLength={LIMITE_COMPLEMENTO_INF_AD_PROD}
-                value={form.complemento_descricao_padrao}
-                onChange={(e) => handleField('complemento_descricao_padrao', e.target.value)}
-                placeholder="Ex.: EXTREMIDADE MAIOR CHANFRADA SCH 40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH 80"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Detalhes extensos ficam aqui (fora dos 120 caracteres do &lt;xProd&gt;) e são herdados pelo SKU para compor o complemento técnico / infAdProd.
-              </p>
-              {form.complemento_descricao_padrao.trim() && (
-                <p
-                  data-testid="familia-complemento-preview"
-                  className="mt-1.5 font-mono text-[11px] text-muted-foreground break-words"
-                >
-                  Normalizado: {normalizarComplementoTecnico(form.complemento_descricao_padrao)}
-                </p>
-              )}
+              <PainelAvancado>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <CampoLabel>Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
+                    <span className="text-xs font-mono text-muted-foreground">
+                      {form.complemento_descricao_padrao.trim().length}/{LIMITE_COMPLEMENTO_INF_AD_PROD}
+                    </span>
+                  </div>
+                  <Textarea
+                    className="min-h-[72px] text-sm"
+                    maxLength={LIMITE_COMPLEMENTO_INF_AD_PROD}
+                    value={form.complemento_descricao_padrao}
+                    onChange={(e) => handleField('complemento_descricao_padrao', e.target.value)}
+                    placeholder="Observação técnica opcional excedente (fora dos 120 caracteres do <xProd>; não exigida pela regra do código)"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Recurso auxiliar para informações excedentes fora do &lt;xProd&gt; (destino infAdProd). A montagem do código e da descrição segue exclusivamente a regra do código.
+                  </p>
+                  {form.complemento_descricao_padrao.trim() && (
+                    <p
+                      data-testid="familia-complemento-preview"
+                      className="mt-1.5 font-mono text-[11px] text-muted-foreground break-words"
+                    >
+                      Normalizado: {normalizarComplementoTecnico(form.complemento_descricao_padrao)}
+                    </p>
+                  )}
+                </div>
+              </PainelAvancado>
             </div>
           </CardContent>
         </Card>

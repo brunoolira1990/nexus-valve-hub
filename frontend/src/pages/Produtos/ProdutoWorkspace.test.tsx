@@ -839,4 +839,44 @@ describe('ProdutoFormTab (Edição) — medidas travadas em produto salvo (Sprin
     expect(medidas.queryByText(AVISO_MEDIDAS_TRAVADAS)).toBeNull();
     expect(medidas.queryByRole('button', { name: /Liberar edição de medidas/ })).toBeNull();
   });
+
+  it('exibe Schedule maior, Schedule menor e seletores de Extremidade maior/menor na regra de dois schedules', () => {
+    const familiaDoisSch = familiaComMolde({
+      tipo_dimensional: 'REDUCAO_NPS',
+      tipo_regra_codigo: 'BASE_DOIS_SCHEDULES_DUAS_POLEGADAS',
+      requisitos_produto: {
+        usa_rosca_conexao: false,
+        usa_schedule: true,
+        usa_schedule_secundario: true,
+        usa_polegada_principal: true,
+        usa_polegada_secundaria: true,
+        exige_od_mm: false,
+        exige_espessura_mm: false,
+        exige_comprimento_mm: false,
+        exige_diametro_interno_mm: false,
+        exige_diametro_mostrador_mm: false,
+        incluir_schedule_na_descricao: true,
+      },
+    });
+    renderEdicao(
+      formDeEdicao({
+        rosca_conexao_id: null,
+        dimensoes_json: {
+          extremidade_maior: 'CHANFRADA',
+          extremidade_menor: 'PLANA_LISA_ENCAIXE_SOLDA',
+        },
+      }),
+      familiaDoisSch,
+      { produto: null },
+    );
+
+    const medidas = cardPorTitulo('Medidas');
+    expect(medidas.queryByText('Rosca / conexão')).toBeNull();
+    expect(medidas.getByText('Schedule maior (extremidade principal)')).toBeInTheDocument();
+    expect(medidas.getByText('Schedule menor (extremidade secundária)')).toBeInTheDocument();
+    expect(medidas.getByLabelText('Extremidade maior')).toHaveTextContent('Chanfrada (BW)');
+    expect(medidas.getByLabelText('Extremidade menor')).toHaveTextContent(
+      'Plana/Lisa preparado para encaixe solda (SW)',
+    );
+  });
 });
