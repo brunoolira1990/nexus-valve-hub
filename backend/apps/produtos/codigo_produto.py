@@ -14,6 +14,101 @@ def _normalize_spaces(text: str) -> str:
     return re.sub(r'\s+', ' ', (text or '').strip())
 
 
+# Limite fiscal de <xProd> no XSD NF-e 4.00 (NT 2026.010 §3).
+# O truncamento [:120] em apps/fiscal/nfe_saida_xml_nfelib.py permanece como
+# rede de segurança na serialização XML; esta guarda atua na origem (cadastro).
+LIMITE_DESCRICAO_XPROD = 120
+ALERTA_DESCRICAO_XPROD = 100
+
+
+class DescricaoExcedeLimiteXProdError(ValueError):
+    """Bloqueio quando a descrição final ultrapassa 120 caracteres de <xProd>."""
+
+    def __init__(self, descricao: str, *, limite: int = LIMITE_DESCRICAO_XPROD):
+        texto = (descricao or '').strip()
+        self.descricao = texto
+        self.tamanho = len(texto)
+        self.limite = limite
+        self.mensagem = (
+            f'Descrição excede {limite} chars do <xProd> ({self.tamanho}/{limite}); '
+            'reduza atributos ou use infAdProd.'
+        )
+        super().__init__(self.mensagem)
+
+
+def analisar_limite_descricao_xprod(descricao: str | None) -> dict[str, object]:
+    """Avalia contagem e faixa fiscal (<=100 ok, 101..120 aviso, >120 bloqueio)."""
+    texto = (descricao or '').strip()
+    tamanho = len(texto)
+    contagem = f'{tamanho}/{LIMITE_DESCRICAO_XPROD}'
+    if tamanho > LIMITE_DESCRICAO_XPROD:
+        return {
+            'tamanho': tamanho,
+            'limite': LIMITE_DESCRICAO_XPROD,
+            'contagem': contagem,
+            'nivel': 'bloqueio',
+            'excede_limite': True,
+            'mensagem': (
+                f'Descrição excede {LIMITE_DESCRICAO_XPROD} chars do <xProd> ({contagem}); '
+                'reduza atributos ou use infAdProd.'
+            ),
+        }
+    if tamanho > ALERTA_DESCRICAO_XPROD:
+        return {
+            'tamanho': tamanho,
+            'limite': LIMITE_DESCRICAO_XPROD,
+            'contagem': contagem,
+            'nivel': 'aviso',
+            'excede_limite': False,
+            'mensagem': (
+                f'Descrição próxima do limite fiscal de {LIMITE_DESCRICAO_XPROD} chars '
+                f'do <xProd> ({contagem}).'
+            ),
+        }
+    return {
+        'tamanho': tamanho,
+        'limite': LIMITE_DESCRICAO_XPROD,
+        'contagem': contagem,
+        'nivel': 'ok',
+        'excede_limite': False,
+        'mensagem': '',
+    }
+
+
+def validar_limite_descricao_xprod(descricao: str | None) -> str:
+    """Bloqueia descrições >120 chars na origem (nunca trunca silenciosamente)."""
+    texto = (descricao or '').strip()
+    if len(texto) > LIMITE_DESCRICAO_XPROD:
+        raise DescricaoExcedeLimiteXProdError(texto)
+    return texto
+
+
+# Normalização ortográfica centralizada aplicada no molde (após uppercase/sem acento).
+_CORRECOES_ORTOGRAFICAS_MOLDE: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r'\b(?:GAVALNIZADO|GALVANISADO|GALVANIADO|GAVANIZADO)\b'), 'GALVANIZADO'),
+    (re.compile(r'\b(?:GAVALNIZADA|GALVANISADA|GALVANIADA|GAVANIZADA)\b'), 'GALVANIZADA'),
+    (re.compile(r'\b(?:CONCETRICA|CONCENCTRICA|CONCENTICA)\b'), 'CONCENTRICA'),
+    (re.compile(r'\b(?:EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b'), 'EXCENTRICA'),
+    (re.compile(r'\bNIPEL\b'), 'NIPLE'),
+    (re.compile(r'\b(?:REDUCCAO|REDUCAOO)\b'), 'REDUCAO'),
+    (re.compile(r'\bSEXTAVDO\b'), 'SEXTAVADO'),
+    (re.compile(r'\bSEXTAVDA\b'), 'SEXTAVADA'),
+    (re.compile(r'\bCARBONNO\b'), 'CARBONO'),
+)
+
+
+def corrigir_ortografia_descricao_molde(texto: str | None) -> str:
+    """Normaliza caixa/acentos e aplica correções ortográficas centralizadas do molde."""
+    from apps.produtos.descricao_norm import normalizar_descricao_produto
+
+    normalizado = normalizar_descricao_produto(_normalize_spaces(texto or ''))
+    if not normalizado:
+        return ''
+    for pattern, repl in _CORRECOES_ORTOGRAFICAS_MOLDE:
+        normalizado = pattern.sub(repl, normalizado)
+    return _normalize_spaces(normalizado)
+
+
 DESCRICAO_TOKEN_POLEGADA_PRINCIPAL = '[P]'
 DESCRICAO_TOKEN_ESCALA = '[ESCALA]'
 DESCRICAO_TOKEN_UNIDADE_ESCALA = '[UNIDADE]'
@@ -23,7 +118,7 @@ DESCRICAO_TOKEN_CLASSE = '[CLASSE]'
 DESCRICAO_TOKEN_FLUIDO = '[FLUIDO]'
 DESCRICAO_TOKEN_CERTIFICACAO = '[CERTIFICACAO]'
 
-# Conjunto fechado desta etapa. Não é um motor universal de atributos.
+# Conjunto fechado desta etapa (Manômetro). Mantido intocado para retrocompatibilidade.
 DESCRICAO_TOKENS_TECNICOS = {
     DESCRICAO_TOKEN_ESCALA: 'escala',
     DESCRICAO_TOKEN_UNIDADE_ESCALA: 'unidade_escala',
@@ -33,6 +128,46 @@ DESCRICAO_TOKENS_TECNICOS = {
     DESCRICAO_TOKEN_FLUIDO: 'fluido',
     DESCRICAO_TOKEN_CERTIFICACAO: 'certificacao',
 }
+
+# Placeholders estruturados da família (H1 — conexões, reduções e demais famílias).
+DESCRICAO_TOKENS_FAMILIA = {
+    '[TIPO_PECA]': 'tipo_peca',
+    '[MATERIAL]': 'material',
+    '[PRESSAO]': 'pressao',
+    '[NORMA]': 'norma',
+    '[CONEXAO]': 'conexao',
+    '[ROSCA]': 'rosca',
+    '[SCHEDULE]': 'schedule',
+    '[P1]': 'p1',
+    '[P2]': 'p2',
+}
+
+_TIPOS_PECA_GENERICOS = frozenset({'CONEXAO', 'OUTRO'})
+_MODIFICADORES_GEOMETRIA_PECA = frozenset(
+    {
+        'CONCENTRICA',
+        'EXCENTRICA',
+        'SEXTAVADO',
+        'SEXTAVADA',
+        'DUPLO',
+        'LONGO',
+        'CURTO',
+        'MACHO',
+        'FEMEA',
+    },
+)
+
+
+def familia_usa_molde_manometro_legado(familia: 'FamiliaProduto | None') -> bool:
+    """Identifica famílias de manômetro cujo molde legado (test_descricao_posicionavel) é preservado."""
+    if familia is None:
+        return False
+    from apps.produtos.models import FamiliaProduto
+
+    if getattr(familia, 'tipo_dimensional', None) == FamiliaProduto.TipoDimensional.MANOMETRO:
+        return True
+    base_upper = (getattr(familia, 'descricao_base', '') or '').upper()
+    return any(token in base_upper for token in DESCRICAO_TOKENS_TECNICOS)
 
 # Frases que só fazem sentido completas. Se faltar qualquer parte, a frase
 # inteira é removida para não gerar textos como "ESCALA BAR" ou "C/".
@@ -148,11 +283,135 @@ def expandir_siglas_valvula_descricao_base(text: str) -> str:
     return raw
 
 
-def _base_descricao_comercial(familia: 'FamiliaProduto') -> str:
-    from apps.produtos.descricao_norm import normalizar_descricao_produto
+def _base_descricao_bruta(familia: 'FamiliaProduto') -> str:
+    raw = expandir_siglas_valvula_descricao_base(getattr(familia, 'descricao_base', '') or '')
+    return corrigir_ortografia_descricao_molde(raw)
 
-    raw = expandir_siglas_valvula_descricao_base(familia.descricao_base or '')
-    return normalizar_descricao_produto(_normalize_spaces(raw))
+
+def _tem_tokens_familia(texto: str) -> bool:
+    upper = (texto or '').upper()
+    return any(token in upper for token in DESCRICAO_TOKENS_FAMILIA)
+
+
+def _resolver_material_familia_para_molde(
+    familia: 'FamiliaProduto',
+    *,
+    permitir_fallback_legado: bool = False,
+) -> str:
+    mat_ref = getattr(familia, 'material_base_ref', None) if getattr(familia, 'material_base_ref_id', None) else None
+    if mat_ref is not None and (getattr(mat_ref, 'nome', '') or '').strip():
+        return corrigir_ortografia_descricao_molde(mat_ref.nome)
+    if permitir_fallback_legado and (getattr(familia, 'material_base', '') or '').strip():
+        return corrigir_ortografia_descricao_molde(familia.material_base)
+    return ''
+
+
+def _material_ja_presente_no_texto(texto: str, familia: 'FamiliaProduto', mat_norm: str) -> bool:
+    if not texto or not mat_norm:
+        return False
+    if _token_in_text(texto, mat_norm):
+        return True
+    mat_ref = getattr(familia, 'material_base_ref', None) if getattr(familia, 'material_base_ref_id', None) else None
+    if mat_ref is not None:
+        nome_curto = corrigir_ortografia_descricao_molde(getattr(mat_ref, 'nome_curto', '') or '')
+        if nome_curto and _token_in_text(texto, nome_curto):
+            return True
+        for alias in getattr(mat_ref, 'aliases', None) or []:
+            alias_norm = corrigir_ortografia_descricao_molde(str(alias))
+            if alias_norm and _token_in_text(texto, alias_norm):
+                return True
+    # Evita duplicar "ACO CARBONO" + "ACO CARBONO A105" quando a base legada já traz a classe principal.
+    palavras = mat_norm.split()
+    if len(palavras) >= 2:
+        prefixo2 = ' '.join(palavras[:2])
+        if prefixo2 in ('ACO CARBONO', 'ACO INOX', 'FERRO FUNDIDO', 'ACO LIGA') and _token_in_text(texto, prefixo2):
+            return True
+    return False
+
+
+def _combinar_base_e_tipo_peca(base: str, tipo_peca: str) -> str:
+    if not tipo_peca:
+        return base
+    if not base:
+        return tipo_peca
+    if _token_in_text(base, tipo_peca):
+        return base
+    if _token_in_text(tipo_peca, base):
+        return tipo_peca
+    if tipo_peca in _MODIFICADORES_GEOMETRIA_PECA:
+        return _normalize_spaces(f'{base} {tipo_peca}')
+    return _normalize_spaces(f'{tipo_peca} {base}')
+
+
+def _base_descricao_comercial(familia: 'FamiliaProduto') -> str:
+    """Resolve a base do molde usando atributos estruturados da família com retrocompatibilidade.
+
+    Ordem dos atributos fixos: [tipo_peca/geometria] [material] [pressao] [norma].
+    Se descricao_base usar placeholders explícitos ([TIPO_PECA], [MATERIAL], ...), preserva
+    o molde bruto para substituição posicional em montar_descricao_sugerida().
+    """
+    base_bruta = _base_descricao_bruta(familia)
+    if _tem_tokens_familia(base_bruta) or familia_usa_molde_manometro_legado(familia):
+        return base_bruta
+
+    tipo_peca = corrigir_ortografia_descricao_molde(getattr(familia, 'tipo_peca', '') or '')
+    if tipo_peca in _TIPOS_PECA_GENERICOS:
+        tipo_peca = ''
+
+    texto = _combinar_base_e_tipo_peca(base_bruta, tipo_peca)
+
+    material = _resolver_material_familia_para_molde(familia, permitir_fallback_legado=False)
+    if material and not _material_ja_presente_no_texto(texto, familia, material):
+        texto = _normalize_spaces(f'{texto} {material}')
+
+    pressao = corrigir_ortografia_descricao_molde(getattr(familia, 'pressao_base', '') or '')
+    if pressao and not _token_in_text(texto, pressao):
+        texto = _normalize_spaces(f'{texto} {pressao}')
+
+    norma = corrigir_ortografia_descricao_molde(getattr(familia, 'norma_base', '') or '')
+    if norma and not _token_in_text(texto, norma):
+        texto = _normalize_spaces(f'{texto} {norma}')
+
+    return texto
+
+
+def _renderizar_tokens_familia(
+    molde: str,
+    familia: 'FamiliaProduto',
+    *,
+    rosca_text: str,
+    schedule_text: str,
+    p1_text: str,
+    p2_text: str,
+) -> tuple[str, set[str]]:
+    """Substitui placeholders [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [CONEXAO], [ROSCA], [SCHEDULE], [P1], [P2]."""
+    conexao_norm = corrigir_ortografia_descricao_molde(getattr(familia, 'conexao_base', '') or '')
+    valores = {
+        '[TIPO_PECA]': corrigir_ortografia_descricao_molde(getattr(familia, 'tipo_peca', '') or ''),
+        '[MATERIAL]': _resolver_material_familia_para_molde(familia, permitir_fallback_legado=True),
+        '[PRESSAO]': corrigir_ortografia_descricao_molde(getattr(familia, 'pressao_base', '') or ''),
+        '[NORMA]': corrigir_ortografia_descricao_molde(getattr(familia, 'norma_base', '') or ''),
+        '[CONEXAO]': conexao_norm,
+        '[ROSCA]': corrigir_ortografia_descricao_molde(rosca_text) or conexao_norm,
+        '[SCHEDULE]': corrigir_ortografia_descricao_molde(schedule_text),
+        '[P1]': _normalize_spaces(p1_text),
+        '[P2]': _normalize_spaces(p2_text),
+    }
+    consumidos: set[str] = set()
+    texto = molde
+    # Se o molde tem "[P1] X [P2]" mas falta uma das pontas, remove o "X" órfão.
+    if '[P1]' in texto and '[P2]' in texto:
+        if not valores['[P2]']:
+            texto = re.sub(r'\[P1\]\s+X\s+\[P2\]', '[P1]', texto, flags=re.IGNORECASE)
+            consumidos.add('p2')
+        elif not valores['[P1]']:
+            texto = re.sub(r'\[P1\]\s+X\s+\[P2\]', '[P2]', texto, flags=re.IGNORECASE)
+            consumidos.add('p1')
+    for token, chave in DESCRICAO_TOKENS_FAMILIA.items():
+        if token in texto:
+            consumidos.add(chave)
+            texto = texto.replace(token, valores[token])
+    return _normalize_spaces(texto), consumidos
 
 
 def _token_in_text(text: str, token: str) -> bool:
@@ -532,15 +791,20 @@ def montar_descricao_sugerida(
     diametro_interno_mm: Decimal | None = None,
     diametro_mostrador_mm: Decimal | None = None,
     dimensoes: dict | None = None,
+    validar_limite_xprod: bool = True,
 ) -> str:
     from apps.produtos.descricao_norm import normalizar_descricao_produto
     from apps.produtos.dimensional_regra import familia_espigao_x_flange_nps, requisitos_efetivos_produto
     from apps.produtos.models import FamiliaProduto
 
     def _fin(texto: str) -> str:
-        return normalizar_descricao_produto(_normalize_spaces(texto))
+        resultado = corrigir_ortografia_descricao_molde(texto)
+        if validar_limite_xprod and not familia_usa_molde_manometro_legado(familia):
+            validar_limite_descricao_xprod(resultado)
+        return resultado
 
     p_desc = _normalize_spaces((polegada_principal.descricao or '').strip()) if polegada_principal else ''
+    p2_desc = _normalize_spaces((polegada_secundaria.descricao or '').strip()) if polegada_secundaria else ''
     base_template = _base_descricao_comercial(familia)
     td = familia.tipo_dimensional or FamiliaProduto.TipoDimensional.SIMPLES
     legacy_tokens = (
@@ -558,15 +822,27 @@ def montar_descricao_sugerida(
             ),
         )
 
+    req = requisitos_efetivos_produto(familia)
+    Td = FamiliaProduto.TipoDimensional
+    schedule_eff = schedule if req['incluir_schedule_na_descricao'] else None
+
+    tokens_fam_consumidos: set[str] = set()
+    if _tem_tokens_familia(base_template):
+        base_template, tokens_fam_consumidos = _renderizar_tokens_familia(
+            base_template,
+            familia,
+            rosca_text=_descricao_rosca_comercial(rosca),
+            schedule_text=_descricao_schedule_comercial(schedule_eff),
+            p1_text=p_desc,
+            p2_text=p2_desc,
+        )
+
     p_token_consumed = DESCRICAO_TOKEN_POLEGADA_PRINCIPAL in base_template
     if p_token_consumed:
         base_template = base_template.replace(DESCRICAO_TOKEN_POLEGADA_PRINCIPAL, p_desc)
     base_template = _renderizar_tokens_descricao_tecnica(base_template, dimensoes)
-    principal_desc_for_append = '' if p_token_consumed else p_desc
-
-    req = requisitos_efetivos_produto(familia)
-    Td = FamiliaProduto.TipoDimensional
-    schedule_eff = schedule if req['incluir_schedule_na_descricao'] else None
+    principal_desc_for_append = '' if (p_token_consumed or 'p1' in tokens_fam_consumidos) else p_desc
+    secundaria_desc_for_append = '' if 'p2' in tokens_fam_consumidos else p2_desc
 
     if td == Td.OD_POLEGADA_X_ROSCA:
         partes_od: list[str] = []
@@ -753,27 +1029,23 @@ def montar_descricao_sugerida(
     base_upper = base.upper()
     if base:
         partes.append(base)
-    rosca_text = _descricao_rosca_comercial(rosca)
+    rosca_text = _descricao_rosca_comercial(rosca) if 'rosca' not in tokens_fam_consumidos else ''
     if rosca_text and not _token_in_text(base_upper, rosca_text):
         partes.append(rosca_text)
-    schedule_text = _descricao_schedule_comercial(schedule_eff)
+    elif 'rosca' not in tokens_fam_consumidos and 'conexao' not in tokens_fam_consumidos:
+        conexao_text = corrigir_ortografia_descricao_molde(getattr(familia, 'conexao_base', '') or '')
+        if conexao_text and not _token_in_text(base_upper, conexao_text):
+            partes.append(conexao_text)
+    schedule_text = _descricao_schedule_comercial(schedule_eff) if 'schedule' not in tokens_fam_consumidos else ''
     if schedule_text and not _token_in_text(base_upper, schedule_text):
         partes.append(schedule_text)
-    if td == Td.REDUCAO_NPS and polegada_principal and polegada_secundaria:
-        p1 = principal_desc_for_append
-        p2 = _normalize_spaces(polegada_secundaria.descricao)
-
-        if p1 and p2:
-            partes.append(f'{p1} X {p2}')
-        elif p1:
-            partes.append(p1)
-        elif p2:
-            partes.append(p2)
+    if principal_desc_for_append and secundaria_desc_for_append:
+        partes.append(f'{principal_desc_for_append} X {secundaria_desc_for_append}')
     else:
         if principal_desc_for_append:
             partes.append(principal_desc_for_append)
-        if polegada_secundaria and (polegada_secundaria.descricao or '').strip():
-            partes.append(f'x {_normalize_spaces(polegada_secundaria.descricao)}')
+        if secundaria_desc_for_append:
+            partes.append(f'X {secundaria_desc_for_append}')
     return _fin(' '.join(partes))
 
 

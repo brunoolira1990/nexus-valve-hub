@@ -78,6 +78,7 @@ class FamiliaProdutoViewSet(viewsets.ModelViewSet):
         'schedules_permitidos__schedule',
     ).select_related(
         'ncm_padrao',
+        'material_base_ref',
     ).all()
     serializer_class = FamiliaProdutoSerializer
 
@@ -137,6 +138,28 @@ class FamiliaProdutoViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+    @action(detail=True, methods=['post'], url_path='propagar-descricoes')
+    def propagar_descricoes(self, request, pk=None):
+        """Prévia (confirm=false) ou aplicação explícita (confirm=true) de Produto.descricao."""
+        from apps.produtos.codigo_produto import DescricaoExcedeLimiteXProdError
+        from apps.produtos.propagacao_descricao import (
+            aplicar_propagacao_familia,
+            calcular_previa_propagacao_familia,
+        )
+
+        familia = self.get_object()
+        raw_confirm = request.data.get('confirm', False) if hasattr(request, 'data') else False
+        confirm = raw_confirm is True or str(raw_confirm).strip().lower() in ('true', '1', 'yes')
+        if not confirm:
+            return Response(calcular_previa_propagacao_familia(familia))
+
+        usuario = request.user if getattr(request.user, 'is_authenticated', False) else None
+        try:
+            resultado = aplicar_propagacao_familia(familia, usuario=usuario)
+        except DescricaoExcedeLimiteXProdError as exc:
+            return Response({'detail': exc.mensagem, 'descricao': [exc.mensagem]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(resultado)
 
 
 class RoscaConexaoViewSet(viewsets.ModelViewSet):
@@ -320,7 +343,18 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
                             if isinstance(w, (list, tuple)) and w:
                                 msg = str(w[0])
                                 break
-            return Response({'codigo': '', 'descricao_sugerida': '', 'mensagem': msg})
+            return Response(
+                {
+                    'codigo': '',
+                    'descricao_sugerida': '',
+                    'descricao_tamanho': 0,
+                    'descricao_limite': 120,
+                    'descricao_contagem': '0/120',
+                    'descricao_status': 'ok',
+                    'descricao_alerta': '',
+                    'mensagem': msg,
+                },
+            )
         v = ser.validated_data
         return Response(
             {
@@ -328,6 +362,11 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
                 'codigo_base': v.get('_codigo_base', v.get('_codigo', '')),
                 'sequencia_tecnica': bool(v.get('_sequencia_tecnica', False)),
                 'descricao_sugerida': v.get('_descricao', ''),
+                'descricao_tamanho': v.get('_descricao_tamanho', len(v.get('_descricao', '') or '')),
+                'descricao_limite': v.get('_descricao_limite', 120),
+                'descricao_contagem': v.get('_descricao_contagem', f"{len(v.get('_descricao', '') or '')}/120"),
+                'descricao_status': v.get('_descricao_status', 'ok'),
+                'descricao_alerta': v.get('_descricao_alerta', ''),
                 'mensagem': v.get('_mensagem', ''),
                 'ncm_efetivo': v.get('_ncm_efetivo', ''),
                 'unidade_efetiva': v.get('_unidade_efetiva', ''),

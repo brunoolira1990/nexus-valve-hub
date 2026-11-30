@@ -407,4 +407,9 @@ urlpatterns = [
     path('fiscal/apuracao/', ApuracaoView.as_view(), name='fiscal-apuracao'),
     path('apuracao/', ApuracaoView.as_view(), name='apuracao'),
     path('balancete/', BalanceteView.as_view(), name='balancete'),
+    path(
+        'familias/<int:pk>/propagar-descricoes/',
+        FamiliaProdutoViewSet.as_view({'post': 'propagar_descricoes'}),
+        name='familia-propagar-descricoes',
+    ),
 ]

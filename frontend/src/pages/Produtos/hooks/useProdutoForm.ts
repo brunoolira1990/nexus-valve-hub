@@ -118,7 +118,17 @@ interface UseProdutoFormReturn {
   setForm: React.Dispatch<React.SetStateAction<ProdutoFormState>>;
   salvando: boolean;
   erro: string | null;
-  preview: { codigo?: string; descricao?: string; ncm?: string; mensagem?: string };
+  preview: {
+    codigo?: string;
+    descricao?: string;
+    descricaoTamanho?: number;
+    descricaoLimite?: number;
+    descricaoContagem?: string;
+    descricaoStatus?: 'ok' | 'aviso' | 'bloqueio';
+    descricaoAlerta?: string;
+    ncm?: string;
+    mensagem?: string;
+  };
   carregando: boolean;
   salvar: () => Promise<{
     sucesso: boolean;
@@ -153,6 +163,11 @@ export function useProdutoForm(
   const [carregando, setCarregando] = useState(false);
   const [previewCodigo, setPreviewCodigo] = useState('');
   const [previewDesc, setPreviewDesc] = useState('');
+  const [previewDescTamanho, setPreviewDescTamanho] = useState(0);
+  const [previewDescLimite, setPreviewDescLimite] = useState(120);
+  const [previewDescContagem, setPreviewDescContagem] = useState('0/120');
+  const [previewDescStatus, setPreviewDescStatus] = useState<'ok' | 'aviso' | 'bloqueio'>('ok');
+  const [previewDescAlerta, setPreviewDescAlerta] = useState('');
   const [previewNcm, setPreviewNcm] = useState('');
   const [previewMsg, setPreviewMsg] = useState('');
   const [editing, setEditing] = useState<Produto | null>(null);
@@ -240,6 +255,11 @@ export function useProdutoForm(
       previewRequestSeqRef.current += 1;
       setPreviewCodigo('');
       setPreviewDesc('');
+      setPreviewDescTamanho(0);
+      setPreviewDescLimite(120);
+      setPreviewDescContagem('0/120');
+      setPreviewDescStatus('ok');
+      setPreviewDescAlerta('');
       setPreviewNcm('');
       setPreviewMsg('');
       return;
@@ -275,6 +295,13 @@ export function useProdutoForm(
       if (seq !== previewRequestSeqRef.current) return;
       setPreviewCodigo(res.codigo);
       setPreviewDesc(res.descricao_sugerida);
+      const tam = res.descricao_tamanho ?? (res.descricao_sugerida || '').length;
+      const lim = res.descricao_limite ?? 120;
+      setPreviewDescTamanho(tam);
+      setPreviewDescLimite(lim);
+      setPreviewDescContagem(res.descricao_contagem ?? `${tam}/${lim}`);
+      setPreviewDescStatus(res.descricao_status ?? (tam > lim ? 'bloqueio' : tam > 100 ? 'aviso' : 'ok'));
+      setPreviewDescAlerta(res.descricao_alerta ?? '');
       setPreviewNcm(res.ncm_efetivo || '');
       setPreviewMsg(res.mensagem || '');
     } catch {
@@ -628,6 +655,11 @@ export function useProdutoForm(
     setDuplicateProdutoId(null);
     setPreviewCodigo('');
     setPreviewDesc('');
+    setPreviewDescTamanho(0);
+    setPreviewDescLimite(120);
+    setPreviewDescContagem('0/120');
+    setPreviewDescStatus('ok');
+    setPreviewDescAlerta('');
     setPreviewNcm('');
     setPreviewMsg('');
     setEditing(null);
@@ -639,7 +671,17 @@ export function useProdutoForm(
     setForm,
     salvando,
     erro,
-    preview: { codigo: previewCodigo, descricao: previewDesc, ncm: previewNcm, mensagem: previewMsg },
+    preview: {
+      codigo: previewCodigo,
+      descricao: previewDesc,
+      descricaoTamanho: previewDescTamanho,
+      descricaoLimite: previewDescLimite,
+      descricaoContagem: previewDescContagem,
+      descricaoStatus: previewDescStatus,
+      descricaoAlerta: previewDescAlerta,
+      ncm: previewNcm,
+      mensagem: previewMsg,
+    },
     carregando,
     salvar,
     limpar,

@@ -79,6 +79,7 @@ import {
   tipoMedidaSecundariaPorDimensional,
 } from '@/lib/familiaRegra';
 import { etiquetaRosca } from '@/lib/roscaLabel';
+import { analisarLimiteDescricaoXProd } from '@/lib/familiaMoldeDescricao';
 
 /* -------------------------------------------------------------------------- */
 /* Rótulos e helpers de apresentação                                          */
@@ -192,7 +193,17 @@ const ROTULO_HERANCA: Record<CampoHerancaVisivel, string> = {
 interface ProdutoFormTabProps {
   form: ProdutoFormState;
   setForm: (updater: (prev: ProdutoFormState) => ProdutoFormState) => void;
-  preview?: { codigo?: string; descricao?: string; ncm?: string; mensagem?: string };
+  preview?: {
+    codigo?: string;
+    descricao?: string;
+    descricaoTamanho?: number;
+    descricaoLimite?: number;
+    descricaoContagem?: string;
+    descricaoStatus?: 'ok' | 'aviso' | 'bloqueio';
+    descricaoAlerta?: string;
+    ncm?: string;
+    mensagem?: string;
+  };
   familiaSelecionada?: FamiliaProduto | null;
   famReq?: RequisitosProdutoDimensionais | null;
   /** Catálogo de famílias do container: a busca do autocomplete é client-side. */
@@ -618,28 +629,86 @@ export function ProdutoFormTab({
           )}
 
           {/* Descrição */}
-          <div id={campoId('descricao')} className={classeErroCampo(campoErro, 'descricao')}>
-            <CampoLabel>
-              Descrição
-              <Obrigatorio />
-            </CampoLabel>
-            <Input
-              className="h-10"
-              value={form.descricao}
-              disabled={somenteLeitura}
-              onChange={(e) => handleInputChange('descricao', e.target.value)}
-              placeholder="Descrição do produto"
-            />
-            {!somenteLeitura && preview.descricao && preview.descricao !== form.descricao && (
-              <button
-                type="button"
-                className="text-sm text-primary hover:underline mt-1 inline-block"
-                onClick={() => handleInputChange('descricao', preview.descricao!)}
-              >
-                Usar descrição sugerida: {preview.descricao}
-              </button>
-            )}
-          </div>
+          {(() => {
+            const analiseDesc = analisarLimiteDescricaoXProd(form.descricao);
+            const analisePreview = preview.descricao
+              ? analisarLimiteDescricaoXProd(preview.descricao)
+              : null;
+            const contagemPreview = preview.descricaoContagem ?? analisePreview?.contagem;
+            const statusPreview = preview.descricaoStatus ?? analisePreview?.nivel ?? 'ok';
+            return (
+              <div id={campoId('descricao')} className={classeErroCampo(campoErro, 'descricao')}>
+                <div className="flex items-center justify-between gap-2">
+                  <CampoLabel>
+                    Descrição
+                    <Obrigatorio />
+                  </CampoLabel>
+                  <span
+                    data-testid="produto-descricao-contagem"
+                    className={cn(
+                      'text-xs font-mono',
+                      analiseDesc.nivel === 'bloqueio'
+                        ? 'font-semibold text-destructive'
+                        : analiseDesc.nivel === 'aviso'
+                          ? 'font-semibold text-amber-700 dark:text-amber-300'
+                          : 'text-muted-foreground',
+                    )}
+                  >
+                    {analiseDesc.contagem}
+                  </span>
+                </div>
+                <Input
+                  className={cn(
+                    'h-10',
+                    analiseDesc.nivel === 'bloqueio' && 'border-destructive focus-visible:ring-destructive',
+                  )}
+                  value={form.descricao}
+                  disabled={somenteLeitura}
+                  onChange={(e) => handleInputChange('descricao', e.target.value)}
+                  placeholder="Descrição do produto"
+                />
+                {analiseDesc.mensagem && (
+                  <p
+                    role={analiseDesc.nivel === 'bloqueio' ? 'alert' : undefined}
+                    data-testid="produto-descricao-alerta-xprod"
+                    className={cn(
+                      'text-xs mt-1',
+                      analiseDesc.nivel === 'bloqueio'
+                        ? 'font-medium text-destructive'
+                        : 'text-amber-700 dark:text-amber-300',
+                    )}
+                  >
+                    {analiseDesc.mensagem}
+                  </p>
+                )}
+                {!somenteLeitura && preview.descricao && preview.descricao !== form.descricao && (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="text-sm text-primary hover:underline inline-block text-left"
+                      onClick={() => handleInputChange('descricao', preview.descricao!)}
+                    >
+                      Usar descrição sugerida: {preview.descricao}
+                    </button>
+                    {contagemPreview && (
+                      <span
+                        className={cn(
+                          'text-xs font-mono',
+                          statusPreview === 'bloqueio'
+                            ? 'font-semibold text-destructive'
+                            : statusPreview === 'aviso'
+                              ? 'font-semibold text-amber-700 dark:text-amber-300'
+                              : 'text-muted-foreground',
+                        )}
+                      >
+                        ({contagemPreview})
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 

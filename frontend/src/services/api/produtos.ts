@@ -64,12 +64,47 @@ export type PreviewCodigoResponse = {
   codigo_base?: string;
   sequencia_tecnica?: boolean;
   descricao_sugerida: string;
+  descricao_tamanho?: number;
+  descricao_limite?: number;
+  descricao_contagem?: string;
+  descricao_status?: 'ok' | 'aviso' | 'bloqueio';
+  descricao_alerta?: string;
   mensagem: string;
   ncm_efetivo?: string;
   unidade_efetiva?: string;
   origem_ncm?: 'familia' | 'produto';
   origem_unidade?: 'familia' | 'produto';
   mensagens?: string[];
+};
+
+export type PropagacaoDescricaoSkuItem = {
+  produto_id: number;
+  sku: string;
+  descricao_atual: string;
+  descricao_sugerida: string;
+  diverge: boolean;
+  tamanho: number;
+  limite: number;
+  contagem: string;
+  status_xprod: 'ok' | 'aviso' | 'bloqueio';
+  excede_limite_xprod: boolean;
+  alerta_xprod: string;
+};
+
+export type PropagacaoDescricaoResponse = {
+  familia_id: number;
+  codigo_figura: string;
+  descricao_base: string;
+  molde_base_resolvido: string;
+  confirmado: boolean;
+  aplicado: boolean;
+  total_skus: number;
+  total_divergentes: number;
+  total_bloqueados_120: number;
+  atualizados: number;
+  usuario?: string;
+  itens: PropagacaoDescricaoSkuItem[];
+  divergentes: PropagacaoDescricaoSkuItem[];
 };
 
 export type ConverterMedidaPayload = {
@@ -147,6 +182,8 @@ export const familiasProdutoService = {
     const response = await api.get<ListResponse<FamiliaProduto>>(famPath, { params: { search: term, limit, apenas_ativas: '1' } });
     return unwrapList(response.data);
   },
+  propagarDescricoes: async (id: number, confirm = false) =>
+    (await api.post<PropagacaoDescricaoResponse>(`${famPath}${id}/propagar-descricoes/`, { confirm })).data,
 };
 
 export const roscasConexaoService = {

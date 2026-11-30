@@ -4,9 +4,13 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from apps.produtos.codigo_produto import (
+    DescricaoExcedeLimiteXProdError,
+    analisar_limite_descricao_xprod,
     codigo_interno_valido,
+    familia_usa_molde_manometro_legado,
     montar_codigo_interno,
     montar_descricao_sugerida,
+    validar_limite_descricao_xprod,
 )
 from apps.produtos.dimensional_regra import (
     comprimento_mm_efetivo,
@@ -903,12 +907,14 @@ class ProdutoSerializer(serializers.ModelSerializer):
             attrs['codigo_completo'] = codigo_in
             if attrs.get('descricao'):
                 attrs['descricao'] = normalizar_descricao_produto(attrs['descricao'])
+            self._validar_limite_descricao_xprod(attrs, inst, familia)
             self._validar_composicao_fisica_produto(attrs, inst)
             return attrs
 
         if modo == Produto.ModoCodigo.LEGADO:
             if attrs.get('descricao'):
                 attrs['descricao'] = normalizar_descricao_produto(attrs['descricao'])
+            self._validar_limite_descricao_xprod(attrs, inst, familia)
             self._validar_composicao_fisica_produto(attrs, inst)
             return attrs
 
@@ -1081,19 +1087,22 @@ class ProdutoSerializer(serializers.ModelSerializer):
             desc_merged = inst.descricao
         desc_merged = (desc_merged or '').strip()
         if not desc_merged:
-            sug = montar_descricao_sugerida(
-                f,
-                rosca=rosca,
-                schedule=schedule,
-                polegada_principal=pp_eff,
-                polegada_secundaria=ps_eff,
-                od_mm=od_mm,
-                espessura_mm=esp_mm,
-                comprimento_mm=comp_resolved,
-                diametro_interno_mm=id_mm,
-                diametro_mostrador_mm=mostrador_mm,
-                dimensoes=dimensoes_manometro,
-            )
+            try:
+                sug = montar_descricao_sugerida(
+                    f,
+                    rosca=rosca,
+                    schedule=schedule,
+                    polegada_principal=pp_eff,
+                    polegada_secundaria=ps_eff,
+                    od_mm=od_mm,
+                    espessura_mm=esp_mm,
+                    comprimento_mm=comp_resolved,
+                    diametro_interno_mm=id_mm,
+                    diametro_mostrador_mm=mostrador_mm,
+                    dimensoes=dimensoes_manometro,
+                )
+            except DescricaoExcedeLimiteXProdError as exc:
+                raise serializers.ValidationError({'descricao': exc.mensagem}) from exc
             if sug:
                 attrs['descricao'] = sug
 
@@ -1161,6 +1170,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             eff_desc = (getattr(inst, 'descricao', None) or '').strip()
         if eff_desc:
             attrs['descricao'] = normalizar_descricao_produto(eff_desc)
+        self._validar_limite_descricao_xprod(attrs, inst, familia)
         eff_dim = (attrs.get('dimensao_descricao') or '').strip()
         if not eff_dim and inst:
             eff_dim = (getattr(inst, 'dimensao_descricao', None) or '').strip()
@@ -1169,6 +1179,26 @@ class ProdutoSerializer(serializers.ModelSerializer):
 
         self._validar_composicao_fisica_produto(attrs, inst)
         return attrs
+
+    @staticmethod
+    def _validar_limite_descricao_xprod(attrs: dict, inst, familia: FamiliaProduto | None) -> None:
+        """Guarda fiscal de 120 chars de <xProd> na origem (cadastro).
+
+        O corte [:120] em apps/fiscal/nfe_saida_xml_nfelib.py permanece como rede de segurança.
+        Famílias de manômetro legado (test_descricao_posicionavel) mantêm retrocompatibilidade aqui
+        e seguem sinalizadas pelo preview e pela auditoria/propagação.
+        """
+        if inst is not None and 'descricao' not in attrs:
+            return
+        if familia_usa_molde_manometro_legado(familia):
+            return
+        desc = (attrs.get('descricao') or '').strip()
+        if not desc:
+            return
+        try:
+            validar_limite_descricao_xprod(desc)
+        except DescricaoExcedeLimiteXProdError as exc:
+            raise serializers.ValidationError({'descricao': exc.mensagem}) from exc
 
     @staticmethod
     def _validar_composicao_fisica_produto(attrs: dict, inst) -> None:
@@ -1509,15 +1539,28 @@ class PreviewCodigoSerializer(serializers.Serializer):
             diametro_mostrador_mm=mostrador_mm,
             dimensoes=dimensoes_manometro,
         )
+        desc_sug = normalizar_descricao_produto(
+            montar_descricao_sugerida(f, validar_limite_xprod=False, **desc_kwargs),
+        )
+        limite_info = analisar_limite_descricao_xprod(desc_sug)
+        attrs['_descricao'] = desc_sug
+        attrs['_descricao_tamanho'] = limite_info['tamanho']
+        attrs['_descricao_limite'] = limite_info['limite']
+        attrs['_descricao_contagem'] = limite_info['contagem']
+        attrs['_descricao_status'] = limite_info['nivel']
+        attrs['_descricao_alerta'] = limite_info['mensagem']
+
         if not codigo_interno_valido(codigo):
             attrs['_codigo'] = ''
-            attrs['_descricao'] = normalizar_descricao_produto(montar_descricao_sugerida(f, **desc_kwargs))
             attrs['_mensagem'] = 'Código será gerado após preencher os campos obrigatórios da família.'
             attrs['_ncm_efetivo'] = (f.ncm_padrao.codigo if f.ncm_padrao_id else '')
             attrs['_unidade_efetiva'] = (f.unidade_padrao or '').strip()
             attrs['_origem_ncm'] = 'familia'
             attrs['_origem_unidade'] = 'familia'
-            attrs['_mensagens'] = [attrs['_mensagem']]
+            mensagens = [attrs['_mensagem']]
+            if limite_info['mensagem']:
+                mensagens.append(str(limite_info['mensagem']))
+            attrs['_mensagens'] = mensagens
             return attrs
 
         codigo_base = codigo
@@ -1528,13 +1571,12 @@ class PreviewCodigoSerializer(serializers.Serializer):
         attrs['_codigo'] = codigo
         attrs['_codigo_base'] = codigo_base
         attrs['_sequencia_tecnica'] = sequencia_tecnica
-        attrs['_descricao'] = normalizar_descricao_produto(montar_descricao_sugerida(f, **desc_kwargs))
-        attrs['_mensagem'] = ''
+        attrs['_mensagem'] = str(limite_info['mensagem'] or '')
         attrs['_ncm_efetivo'] = (f.ncm_padrao.codigo if f.ncm_padrao_id else '')
         attrs['_unidade_efetiva'] = (f.unidade_padrao or '').strip()
         attrs['_origem_ncm'] = 'familia'
         attrs['_origem_unidade'] = 'familia'
-        attrs['_mensagens'] = []
+        attrs['_mensagens'] = [str(limite_info['mensagem'])] if limite_info['mensagem'] else []
         return attrs
 
 

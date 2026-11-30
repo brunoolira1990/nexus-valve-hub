@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Boxes, Layers, Loader2, Receipt, Ruler, Save, ShieldCheck, Sparkles, Trash2, Wrench } from 'lucide-react';
+import { Boxes, Layers, Loader2, Receipt, RefreshCw, Ruler, Save, ShieldCheck, Sparkles, Trash2, Wrench } from 'lucide-react';
 import { Badge, NexusButton } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
 import { Chatter } from '@/components/layout/Chatter';
@@ -23,7 +23,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { DecimalPtBrInput } from '@/components/produtos/DecimalPtBrInput';
-import { familiasProdutoService, ncmApiService } from '@/services/api/produtos';
+import {
+  familiasProdutoService,
+  ncmApiService,
+  type PropagacaoDescricaoResponse,
+} from '@/services/api/produtos';
+import { analisarLimiteDescricaoXProd, montarPreviaMoldeFamilia } from '@/lib/familiaMoldeDescricao';
 import { materiaisService } from '@/services/api/materiais';
 import { apiErrorMessage } from '@/services/api/config';
 import { Textarea } from '@/components/ui/textarea';
@@ -191,6 +196,10 @@ const FamiliaFormPage = () => {
     schedules: 0,
     polegadas: 0,
   });
+  const [previaPropagacao, setPreviaPropagacao] = useState<PropagacaoDescricaoResponse | null>(null);
+  const [carregandoPropagacao, setCarregandoPropagacao] = useState(false);
+  const [aplicandoPropagacao, setAplicandoPropagacao] = useState(false);
+  const [erroPropagacao, setErroPropagacao] = useState<string | null>(null);
 
   // O "Salvar" da tela (cabeçalho, e o rodapé mobile que o FormShell replica) grava o domínio por aqui.
   const dominioRef = useRef<FamiliaDominioHandle | null>(null);
@@ -427,6 +436,44 @@ const FamiliaFormPage = () => {
 
   const handleCancel = () => navigate('/familias');
 
+  const handleCarregarPreviaPropagacao = async () => {
+    if (!familiaId) return;
+    setErroPropagacao(null);
+    setCarregandoPropagacao(true);
+    try {
+      const res = await familiasProdutoService.propagarDescricoes(familiaId, false);
+      setPreviaPropagacao(res);
+    } catch (e) {
+      const msg = apiErrorMessage(e, { fallback: 'Não foi possível calcular a prévia das descrições.' });
+      setErroPropagacao(msg);
+      toast.error(msg);
+    } finally {
+      setCarregandoPropagacao(false);
+    }
+  };
+
+  const handleConfirmarPropagacao = async () => {
+    if (!familiaId) return;
+    setErroPropagacao(null);
+    setAplicandoPropagacao(true);
+    try {
+      const res = await familiasProdutoService.propagarDescricoes(familiaId, true);
+      toast.success(
+        res.atualizados > 0
+          ? `${res.atualizados} SKU(s) tiveram a descrição atualizada.`
+          : 'Nenhum SKU precisava de atualização.',
+      );
+      const atualizada = await familiasProdutoService.propagarDescricoes(familiaId, false);
+      setPreviaPropagacao(atualizada);
+    } catch (e) {
+      const msg = apiErrorMessage(e, { fallback: 'Não foi possível atualizar as descrições dos SKUs.' });
+      setErroPropagacao(msg);
+      toast.error(msg);
+    } finally {
+      setAplicandoPropagacao(false);
+    }
+  };
+
   if (carregando) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -445,6 +492,17 @@ const FamiliaFormPage = () => {
     SEM_MATERIAL,
   );
   const exibirPesos = form.usa_conversao_dimensional || form.controla_composicao_fisica;
+
+  const materialSelecionado = materiais.find((m) => m.id === form.material_base_ref) ?? null;
+  const previaMoldeBase = montarPreviaMoldeFamilia({
+    descricao_base: form.descricao_base,
+    tipo_peca: form.tipo_peca,
+    material_nome: materialSelecionado?.nome ?? '',
+    pressao_base: form.pressao_base,
+    norma_base: form.norma_base,
+    conexao_base: form.conexao_base,
+  });
+  const analiseMoldeBase = analisarLimiteDescricaoXProd(previaMoldeBase);
 
   const titulo = isEdit
     ? `${form.codigo_figura} — ${form.descricao_base}`
@@ -554,6 +612,45 @@ const FamiliaFormPage = () => {
                 </Label>
               </div>
             </div>
+
+            {previaMoldeBase && (
+              <div
+                data-testid="familia-molde-preview"
+                className="rounded-md border border-border bg-muted/30 px-3.5 py-2.5 space-y-1"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Prévia do molde da descrição (atributos fixos + normalização)
+                  </span>
+                  <span
+                    className={
+                      analiseMoldeBase.nivel === 'bloqueio'
+                        ? 'text-xs font-mono font-semibold text-destructive'
+                        : analiseMoldeBase.nivel === 'aviso'
+                          ? 'text-xs font-mono font-semibold text-amber-700 dark:text-amber-300'
+                          : 'text-xs font-mono text-muted-foreground'
+                    }
+                  >
+                    {analiseMoldeBase.contagem}
+                  </span>
+                </div>
+                <p className="font-mono text-xs text-foreground break-words">{previaMoldeBase}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Placeholders opcionais no molde: [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [ROSCA], [SCHEDULE], [P1] X [P2].
+                </p>
+                {analiseMoldeBase.mensagem && (
+                  <p
+                    className={
+                      analiseMoldeBase.nivel === 'bloqueio'
+                        ? 'text-xs font-medium text-destructive'
+                        : 'text-xs text-amber-700 dark:text-amber-300'
+                    }
+                  >
+                    {analiseMoldeBase.mensagem}
+                  </p>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -750,6 +847,147 @@ const FamiliaFormPage = () => {
             </div>
           </CardContent>
         </Card>
+
+        {/* ===== 3B. Propagação explícita de descrições dos SKUs ===== */}
+        {isEdit && familiaId ? (
+          <Card data-testid="familia-propagacao-card">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-base">Descrições dos SKUs desta família</CardTitle>
+                </div>
+                <NexusButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={carregandoPropagacao}
+                  onClick={handleCarregarPreviaPropagacao}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Atualizar descrições dos SKUs
+                </NexusButton>
+              </div>
+              <CardDescription className="text-xs">
+                Salvar a família nunca altera SKUs automaticamente. Clique acima para gerar a prévia de divergências e confirmar a atualização em lote.
+              </CardDescription>
+            </CardHeader>
+            {(erroPropagacao || previaPropagacao) && (
+              <CardContent className="space-y-4">
+                {erroPropagacao && (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  >
+                    {erroPropagacao}
+                  </div>
+                )}
+
+                {previaPropagacao && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <span>
+                        SKUs analisados: <strong className="text-foreground">{previaPropagacao.total_skus}</strong>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Divergentes:{' '}
+                        <strong className="text-foreground">{previaPropagacao.total_divergentes}</strong>
+                      </span>
+                      {previaPropagacao.total_bloqueados_120 > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-destructive">
+                            Bloqueados (&gt;120 chars): {previaPropagacao.total_bloqueados_120}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {previaPropagacao.divergentes.length === 0 ? (
+                      <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
+                        Todos os {previaPropagacao.total_skus} SKU(s) desta família já estão alinhados ao molde atual.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-md border border-border">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-muted/50 text-muted-foreground">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">SKU</th>
+                              <th className="px-3 py-2 font-medium">Descrição atual</th>
+                              <th className="px-3 py-2 font-medium">Descrição sugerida</th>
+                              <th className="px-3 py-2 font-medium text-right">&lt;xProd&gt;</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {previaPropagacao.divergentes.map((item) => (
+                              <tr key={item.produto_id} className="align-top">
+                                <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">
+                                  {item.sku || `#${item.produto_id}`}
+                                </td>
+                                <td className="px-3 py-2 text-muted-foreground">{item.descricao_atual || '—'}</td>
+                                <td className="px-3 py-2 font-medium text-foreground">
+                                  {item.descricao_sugerida}
+                                  {item.alerta_xprod && (
+                                    <p
+                                      className={
+                                        item.excede_limite_xprod
+                                          ? 'mt-1 text-[11px] font-semibold text-destructive'
+                                          : 'mt-1 text-[11px] text-amber-700 dark:text-amber-300'
+                                      }
+                                    >
+                                      {item.alerta_xprod}
+                                    </p>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                                  <span
+                                    className={
+                                      item.excede_limite_xprod
+                                        ? 'font-semibold text-destructive'
+                                        : item.status_xprod === 'aviso'
+                                          ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                          : 'text-muted-foreground'
+                                    }
+                                  >
+                                    {item.contagem}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <NexusButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPreviaPropagacao(null)}
+                      >
+                        Fechar prévia
+                      </NexusButton>
+                      {previaPropagacao.total_divergentes > 0 && (
+                        <NexusButton
+                          type="button"
+                          variant="default"
+                          size="sm"
+                          loading={aplicandoPropagacao}
+                          disabled={previaPropagacao.total_bloqueados_120 > 0}
+                          onClick={handleConfirmarPropagacao}
+                        >
+                          Confirmar atualização ({previaPropagacao.total_divergentes})
+                        </NexusButton>
+                      )}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            )}
+          </Card>
+        ) : null}
 
         {/* ===== 4. Domínio ===== */}
         {isEdit && familiaId ? (

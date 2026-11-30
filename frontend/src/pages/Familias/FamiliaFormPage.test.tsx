@@ -18,6 +18,7 @@ vi.mock('@/services/api/produtos', () => ({
     getById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    propagarDescricoes: vi.fn(),
   },
   ncmApiService: { search: vi.fn().mockResolvedValue([]) },
   roscasConexaoService: { getAll: vi.fn() },
@@ -176,6 +177,83 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     expect(screen.queryByRole('button', { name: /Salvar domínio/ })).toBeNull();
     expect(screen.getByText('Medidas, roscas e espessuras desta família')).toBeInTheDocument();
     expect(screen.getByText(/salvas junto com a família/)).toBeInTheDocument();
+  });
+
+  it('exibe prévia de divergências e confirma propagação explícita das descrições dos SKUs', async () => {
+    vi.mocked(familiasProdutoService.propagarDescricoes)
+      .mockResolvedValueOnce({
+        familia_id: 7,
+        codigo_figura: '0007',
+        descricao_base: 'NIPLE REDUCAO',
+        molde_base_resolvido: 'NIPLE REDUCAO ACO INOX 316 3000#',
+        confirmado: false,
+        aplicado: false,
+        total_skus: 2,
+        total_divergentes: 1,
+        total_bloqueados_120: 0,
+        atualizados: 0,
+        itens: [],
+        divergentes: [
+          {
+            produto_id: 101,
+            sku: '0007N.0604',
+            descricao_atual: 'NIPEL REDUCAO ANTIGO 1 X 1/2',
+            descricao_sugerida: 'NIPLE REDUCAO ACO INOX 316 3000# NPT 1" X 1/2"',
+            diverge: true,
+            tamanho: 46,
+            limite: 120,
+            contagem: '46/120',
+            status_xprod: 'ok',
+            excede_limite_xprod: false,
+            alerta_xprod: '',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        familia_id: 7,
+        codigo_figura: '0007',
+        descricao_base: 'NIPLE REDUCAO',
+        molde_base_resolvido: 'NIPLE REDUCAO ACO INOX 316 3000#',
+        confirmado: true,
+        aplicado: true,
+        total_skus: 2,
+        total_divergentes: 1,
+        total_bloqueados_120: 0,
+        atualizados: 1,
+        itens: [],
+        divergentes: [],
+      })
+      .mockResolvedValueOnce({
+        familia_id: 7,
+        codigo_figura: '0007',
+        descricao_base: 'NIPLE REDUCAO',
+        molde_base_resolvido: 'NIPLE REDUCAO ACO INOX 316 3000#',
+        confirmado: false,
+        aplicado: false,
+        total_skus: 2,
+        total_divergentes: 0,
+        total_bloqueados_120: 0,
+        atualizados: 0,
+        itens: [],
+        divergentes: [],
+      });
+
+    renderEdicao();
+    await screen.findByDisplayValue('0007');
+
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar descrições dos SKUs/ }));
+
+    expect(await screen.findByText('0007N.0604')).toBeInTheDocument();
+    expect(screen.getByText('NIPEL REDUCAO ANTIGO 1 X 1/2')).toBeInTheDocument();
+    expect(screen.getByText('NIPLE REDUCAO ACO INOX 316 3000# NPT 1" X 1/2"')).toBeInTheDocument();
+    expect(familiasProdutoService.propagarDescricoes).toHaveBeenCalledWith(7, false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar atualização \(1\)/ }));
+
+    await waitFor(() => {
+      expect(familiasProdutoService.propagarDescricoes).toHaveBeenCalledWith(7, true);
+    });
+    expect(await screen.findByText(/já estão alinhados ao molde atual/)).toBeInTheDocument();
   });
 
   it('mostra o aviso quando a regra usa medidas e nenhuma está marcada', async () => {

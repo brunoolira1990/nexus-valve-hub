@@ -330,6 +330,44 @@ class FamiliaProduto(models.Model):
         aplicar_flags_derivadas_na_instancia(self)
         super().save(*args, **kwargs)
 
+    def montar_descricao_molde_base(self) -> str:
+        """Retorna a base comercial do molde já resolvida com os atributos estruturados."""
+        from apps.produtos.codigo_produto import _base_descricao_comercial
+
+        return _base_descricao_comercial(self)
+
+    def gerar_descricao_para_produto(self, produto: 'Produto', *, validar_limite_xprod: bool = True) -> str:
+        """Gera a descrição padronizada de um SKU a partir do molde estruturado desta família."""
+        from apps.produtos.codigo_produto import montar_descricao_sugerida
+
+        return montar_descricao_sugerida(
+            self,
+            rosca=produto.rosca_conexao,
+            schedule=produto.schedule_ref,
+            polegada_principal=produto.polegada_principal_ref,
+            polegada_secundaria=produto.polegada_secundaria_ref,
+            od_mm=produto.od_mm,
+            espessura_mm=produto.espessura_mm,
+            comprimento_mm=produto.comprimento_mm,
+            diametro_interno_mm=produto.diametro_interno_mm,
+            diametro_mostrador_mm=produto.diametro_mostrador_mm,
+            dimensoes={
+                **(produto.dimensoes_json or {}),
+                'espessura_mm': produto.dim_espessura_mm,
+                'largura_mm': produto.dim_largura_mm,
+                'comprimento_mm': produto.dim_comprimento_mm,
+                'altura_mm': produto.dim_altura_mm,
+                'furo_mm': produto.dim_furo_mm,
+                'aba_mm': produto.dim_aba_mm,
+                'dimensao_codigo': produto.dimensao_codigo,
+                'dimensao_descricao': produto.dimensao_descricao,
+                'escala': produto.escala,
+                'unidade_escala': produto.unidade_escala,
+                'fluido': produto.fluido,
+            },
+            validar_limite_xprod=validar_limite_xprod,
+        )
+
 
 class Produto(models.Model):
     """Produto comercial; código por regra da família, legado ou manual."""
