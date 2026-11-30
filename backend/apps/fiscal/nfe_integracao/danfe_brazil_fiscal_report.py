@@ -9,7 +9,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from lxml import etree
 
@@ -207,8 +207,28 @@ def _resolver_aliquota_reforma_item(
     return _format_aliq_nt2026(raw)
 
 
-def _enriquecer_produto_nt2026_010(product, det):
-    """Aplica formatação de item NT 2026.010 (NCM/cClassTrib + 3 sub-linhas tributárias)."""
+class ProductInfoNt2026(NamedTuple):
+    """Linha de item NT 2026.010: 12 colunas com ordem BASES -> ALÍQUOTAS -> VALOR."""
+
+    code: str
+    description: str
+    ncm_sh: str
+    cst: str
+    cfop: str
+    unid: str
+    qty: str
+    unit_price: str
+    total_price: str
+    bases: str
+    aliquotas: str
+    valores: str
+
+
+def _enriquecer_produto_nt2026_010(product, det) -> ProductInfoNt2026:
+    """Aplica geometria de item NT 2026.010:
+    - Descrição: linha 1 = nome + [info adicionais]; linha 2 = [NCM xxx] [cClassTrib UB14 xxx]
+    - Colunas tributárias na ordem BASES (4 linhas) -> ALÍQUOTAS (3 pareadas) -> VALOR (3 pareadas).
+    """
     el_prod = _et_find_child(det, 'prod')
     el_imp = _et_find_child(det, 'imposto')
     el_ipi = _et_find_child(el_imp, 'IPI')
@@ -218,44 +238,67 @@ def _enriquecer_produto_nt2026_010(product, det):
 
     ncm = _et_text_path(el_prod, 'NCM') or (product.ncm_sh or '').strip() or '-'
     c_class_trib = _et_text_path(el_ibscbs, 'cClassTrib') or '-'
+    partes_desc = [ln.strip() for ln in (product.description or '').splitlines() if ln.strip()]
+    if len(partes_desc) > 1:
+        linha_1 = f'{partes_desc[0]} [{" ".join(partes_desc[1:])}]'
+    elif partes_desc:
+        linha_1 = partes_desc[0]
+    else:
+        linha_1 = _et_text_path(el_prod, 'xProd') or ''
     linha_meta = f'[NCM {ncm}] [cClassTrib UB14 {c_class_trib}]'
-    desc_base = (product.description or '').strip()
-    nova_desc = f'{desc_base}\n{linha_meta}' if desc_base else linha_meta
+    nova_desc = f'{linha_1}\n{linha_meta}' if linha_1 else linha_meta
 
-    # BASES (ICMS / IBS-CBS / IS / IPI) — 3 sub-linhas alinhadas às colunas de valores/alíquotas
+    # 1. BASES (4 linhas rotuladas: ICMS / IBS-CBS / IS / IPI)
     bc_icms = (product.bs_icms or '').strip() or '0,00'
     bc_ibscbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'vBC'))
     bc_is = _format_num_nt2026(_et_text_path(el_is, 'vBCIS'))
     bc_ipi = _format_num_nt2026(_et_text_descendant(el_ipi, 'vBC'))
-    bases_texto = f'{bc_icms}\n{bc_ibscbs}\n{bc_is} / {bc_ipi}'
+    bases_texto = (
+        f'ICMS: {bc_icms}\n'
+        f'IBS-CBS: {bc_ibscbs}\n'
+        f'IS: {bc_is}\n'
+        f'IPI: {bc_ipi}'
+    )
 
-    # VALORES (ICMS·CBS / IBS UF·IPI / IBS MUN·IS)
-    v_icms = (product.icms_value or '').strip() or '0,00'
-    v_ibs_uf = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSUF', 'vIBSUF'))
-    v_ibs_mun = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSMun', 'vIBSMun'))
-    v_cbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'gCBS', 'vCBS'))
-    v_ipi = (product.ipi_value or '').strip() or '0,00'
-    v_is = _format_num_nt2026(_et_text_path(el_is, 'vIS'))
-    valores_col1 = f'{v_icms}\n{v_ibs_uf}\n{v_ibs_mun}'
-    valores_col2 = f'{v_cbs}\n{v_ipi}\n{v_is}'
-
-    # ALÍQUOTAS (ICMS·CBS / IBS UF·IPI / IBS MUN·IS)
+    # 2. ALÍQUOTAS (3 linhas pareadas: ICMS-CBS / IBS UF-IPI / IBS MUN-IS)
     p_icms = (product.icms_rate or '').strip() or '0,00'
     p_ibs_uf = _resolver_aliquota_reforma_item(g_ibscbs, 'gIBSUF', 'pIBSUF', 'pAliqIBSUF')
     p_ibs_mun = _resolver_aliquota_reforma_item(g_ibscbs, 'gIBSMun', 'pIBSMun', 'pAliqIBSMun')
     p_cbs = _resolver_aliquota_reforma_item(g_ibscbs, 'gCBS', 'pCBS', 'pAliqCBS')
     p_ipi = (product.ipi_rate or '').strip() or '0,00'
     p_is = _format_aliq_nt2026(_et_text_path(el_is, 'pIS'))
-    aliq_col1 = f'{p_icms}\n{p_ibs_uf}\n{p_ibs_mun}'
-    aliq_col2 = f'{p_cbs}\n{p_ipi}\n{p_is}'
+    aliquotas_texto = (
+        f'ICMS {p_icms} / CBS {p_cbs}\n'
+        f'IBS UF {p_ibs_uf} / IPI {p_ipi}\n'
+        f'IBS MUN {p_ibs_mun} / IS {p_is}'
+    )
 
-    return product._replace(
+    # 3. VALOR (3 linhas pareadas: ICMS-CBS / IBS UF-IPI / IBS MUN-IS)
+    v_icms = (product.icms_value or '').strip() or '0,00'
+    v_ibs_uf = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSUF', 'vIBSUF'))
+    v_ibs_mun = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSMun', 'vIBSMun'))
+    v_cbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'gCBS', 'vCBS'))
+    v_ipi = (product.ipi_value or '').strip() or '0,00'
+    v_is = _format_num_nt2026(_et_text_path(el_is, 'vIS'))
+    valores_texto = (
+        f'ICMS {v_icms} / CBS {v_cbs}\n'
+        f'IBS UF {v_ibs_uf} / IPI {v_ipi}\n'
+        f'IBS MUN {v_ibs_mun} / IS {v_is}'
+    )
+
+    return ProductInfoNt2026(
+        code=product.code,
         description=nova_desc,
-        bs_icms=bases_texto,
-        icms_value=valores_col1,
-        ipi_value=valores_col2,
-        icms_rate=aliq_col1,
-        ipi_rate=aliq_col2,
+        ncm_sh=product.ncm_sh,
+        cst=product.cst,
+        cfop=product.cfop,
+        unid=product.unid,
+        qty=product.qty,
+        unit_price=product.unit_price,
+        total_price=product.total_price,
+        bases=bases_texto,
+        aliquotas=aliquotas_texto,
+        valores=valores_texto,
     )
 
 
@@ -443,8 +486,8 @@ class DanfeNexus:
 
                 if getattr(self, 'leiaute_nt2026_010', False):
                     if self.default_font_factor is FontSize.SMALL.value:
-                        return (20, None, 10, cst_width, 9, 6, 10, 11, 12, 15, 10, 10, 9, 9)
-                    return (15, None, 11, 8, 8, 7, 11, 12, 13, 16, 11, 11, 10, 10)
+                        return (15, None, 10.5, cst_width, 7.5, 5.5, 9, 10, 11, 23.5, 28, 28)
+                    return (15, None, 11, 8, 8, 6, 10, 11, 12, 24, 28, 28)
                 if self.default_font_factor is FontSize.SMALL.value:
                     return (22, None, 11, cst_width, 9, 6, 10, 12, 12, 12, 9, 9, 8, 8)
                 return (15, None, 14, 8, 8, 8, 12, 13, 15, 14, 13, 10, 9, 9)
@@ -479,13 +522,11 @@ class DanfeNexus:
                     'QTD.',
                     'V.UNIT.',
                     'V.TOTAL',
-                    'BASES\nICMS/IBS-CBS\nIS / IPI',
-                    'V.ICMS\nV.IBS UF\nV.IBS MUN',
-                    'V.CBS\nV.IPI\nV.IS',
-                    '%ICMS\n%IBS UF\n%IBS MUN',
-                    '%CBS\n%IPI\n%IS',
+                    'BASES\nICMS / IBS-CBS\nIS / IPI',
+                    'ALÍQUOTAS (%)\n%ICMS / %CBS\n%IBS UF / %IPI\n%IBS MUN / %IS',
+                    'VALOR (R$)\nV.ICMS / V.CBS\nV.IBS UF / V.IPI\nV.IBS MUN / V.IS',
                 ]
-                monetary_fields_index = [6, 7, 8, 9, 10, 11, 12, 13]
+                monetary_fields_index = [6, 7, 8, 9, 10, 11]
                 col_widths = self._product_col_widths(cst_width)
                 defined_width = sum(filter(None, col_widths))
                 none_width = self.edw - defined_width

@@ -176,14 +176,19 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         for esperado in ('8,80', '1,20', '0,30', '2,50', '3,10', '4,20', '5,30', '6,40'):
             self.assertIn(esperado, texto)
 
-        # 4. Itens: [NCM xxx] [cClassTrib UB14 xxx] + 3 sub-linhas
+        # 4. Itens: [NCM xxx] [cClassTrib UB14 xxx] + BASES (4 linhas) -> ALÍQUOTAS (3) -> VALOR (3)
         self.assertIn('[NCM84818099][CCLASSTRIBUB14000001]', compacto)
         self.assertIn('BASES', compacto)
+        self.assertIn('ALIQUOTAS', compacto)
+        self.assertIn('VALOR(R$)', compacto)
         self.assertIn('VIBSUF', compacto)
         self.assertIn('VIBSMUN', compacto)
         self.assertIn('VCBS', compacto)
         self.assertIn('VIS', compacto)
-        self.assertIn('50,00/80,00', compacto)
+        self.assertIn('ICMS100,00', compacto)
+        self.assertIn('IBSCBS100,00', compacto)
+        self.assertIn('IS50,00', compacto)
+        self.assertIn('IPI80,00', compacto)
         self.assertIn('7,50', texto)
         self.assertIn('3,75', texto)
 
