@@ -5,6 +5,8 @@
 
 export const LIMITE_DESCRICAO_XPROD = 120;
 export const ALERTA_DESCRICAO_XPROD = 100;
+export const LIMITE_COMPLEMENTO_INF_AD_PROD = 500;
+export const SEPARADOR_COMPLEMENTO_MOLDE = '||';
 
 export type NivelLimiteXProd = 'ok' | 'aviso' | 'bloqueio';
 
@@ -21,7 +23,12 @@ const CORRECOES_ORTOGRAFICAS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:GAVALNIZADO|GALVANISADO|GALVANIADO|GAVANIZADO)\b/g, 'GALVANIZADO'],
   [/\b(?:GAVALNIZADA|GALVANISADA|GALVANIADA|GAVANIZADA)\b/g, 'GALVANIZADA'],
   [/\b(?:CONCETRICA|CONCENCTRICA|CONCENTICA)\b/g, 'CONCENTRICA'],
-  [/\b(?:EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b/g, 'EXCENTRICA'],
+  [/\b(?:CONCETRICO|CONCENCTRICO|CONCENTICO)\b/g, 'CONCENTRICO'],
+  [/\b(?:EXENTRICA|EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b/g, 'EXCENTRICA'],
+  [/\b(?:EXENTRICO|EXCETRICO|ESCENTRICO|EXCENCTRICO|EXCENTICO)\b/g, 'EXCENTRICO'],
+  [/\bESTREMIDADE\b/g, 'EXTREMIDADE'],
+  [/\bESTREMIDADES\b/g, 'EXTREMIDADES'],
+  [/\bFORJADDO\b/g, 'FORJADO'],
   [/\bNIPEL\b/g, 'NIPLE'],
   [/\b(?:REDUCCAO|REDUCAOO)\b/g, 'REDUCAO'],
   [/\bSEXTAVDO\b/g, 'SEXTAVADO'],
@@ -32,7 +39,11 @@ const CORRECOES_ORTOGRAFICAS: ReadonlyArray<readonly [RegExp, string]> = [
 const TIPOS_PECA_GENERICOS = new Set(['CONEXAO', 'OUTRO']);
 const MODIFICADORES_GEOMETRIA = new Set([
   'CONCENTRICA',
+  'CONCENTRICO',
   'EXCENTRICA',
+  'EXCENTRICO',
+  'FORJADO',
+  'FORJADA',
   'SEXTAVADO',
   'SEXTAVADA',
   'DUPLO',
@@ -41,6 +52,21 @@ const MODIFICADORES_GEOMETRIA = new Set([
   'MACHO',
   'FEMEA',
 ]);
+
+export function separarBaseEComplementoMolde(texto: string | null | undefined): [string, string] {
+  const raw = (texto ?? '').trim();
+  if (!raw) return ['', ''];
+  const idx = raw.indexOf(SEPARADOR_COMPLEMENTO_MOLDE);
+  if (idx < 0) return [raw, ''];
+  return [
+    raw.slice(0, idx).trim(),
+    raw.slice(idx + SEPARADOR_COMPLEMENTO_MOLDE.length).trim(),
+  ];
+}
+
+export function normalizarComplementoTecnico(texto: string | null | undefined): string {
+  return normalizarOrtografiaMolde(texto).slice(0, LIMITE_COMPLEMENTO_INF_AD_PROD);
+}
 
 const TOKENS_FAMILIA = [
   '[TIPO_PECA]',
@@ -119,7 +145,8 @@ export interface MoldeFamiliaPreviewInput {
 }
 
 export function montarPreviaMoldeFamilia(input: MoldeFamiliaPreviewInput): string {
-  const base = normalizarOrtografiaMolde(input.descricao_base);
+  const [baseSemComp] = separarBaseEComplementoMolde(input.descricao_base);
+  const base = normalizarOrtografiaMolde(baseSemComp);
   const tipoPecaRaw = normalizarOrtografiaMolde(input.tipo_peca);
   const material = normalizarOrtografiaMolde(input.material_nome);
   const pressao = normalizarOrtografiaMolde(input.pressao_base);

@@ -118,7 +118,7 @@ describe('ERP 4.0.13.1 — Atendimentos Operacionais', () => {
       screen.getByPlaceholderText(/Buscar por PV, cliente, produto, fornecedor/i),
     ).toBeInTheDocument();
     expect(screen.getByText('Tipo de atendimento')).toBeInTheDocument();
-    expect(screen.getByText('Entrada fiscal')).toBeInTheDocument();
+    expect(screen.getByText('Status fiscal')).toBeInTheDocument();
     expect(screen.getByTestId('filtro-cliente')).toBeInTheDocument();
     expect(screen.getByTestId('filtro-produto')).toBeInTheDocument();
   });

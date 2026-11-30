@@ -80,7 +80,11 @@ describe('ERP 4.0.9.2 — migração visual Nexus (Qualidade/Cadastros)', () => 
   });
 
   it('Corridas renderiza PageHeader', () => {
-    render(<Corridas />);
+    render(
+      <MemoryRouter>
+        <Corridas />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('heading', { name: 'Corridas / Lotes Técnicos' })).toBeInTheDocument();
     expect(screen.getByText(/lote técnico encontrado/i)).toBeInTheDocument();
   });
@@ -99,14 +103,22 @@ describe('ERP 4.0.9.2 — migração visual Nexus (Qualidade/Cadastros)', () => 
   });
 
   it('Certificados de Qualidade renderiza DataTable e EmptyState', () => {
-    render(<Certificados />);
+    render(
+      <MemoryRouter>
+        <Certificados />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('heading', { name: 'Certificados de Qualidade' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Número' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum certificado de qualidade encontrado.')).toBeInTheDocument();
   });
 
   it('Certificados de Fornecedor renderiza DataTable e StatusBadge na listagem', () => {
-    render(<CertificadosFornecedor />);
+    render(
+      <MemoryRouter>
+        <CertificadosFornecedor />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('heading', { name: 'Certificados de Fornecedor' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum certificado de fornecedor encontrado.')).toBeInTheDocument();

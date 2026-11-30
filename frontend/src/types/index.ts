@@ -309,6 +309,7 @@ export interface FamiliaProduto {
   conexao_base?: string;
   tipo_peca?: string;
   material_vedacao?: string;
+  complemento_descricao_padrao?: string;
   tipo_fisico?: TipoFisicoProduto;
   tipo_controle_unidade?: TipoControleUnidade;
   unidade_estoque_padrao?: string;
@@ -451,6 +452,8 @@ export interface Produto {
   polegada_principal: string;
   polegada_secundaria: string;
   descricao: string;
+  complemento_descricao?: string;
+  complemento_descricao_efetivo?: string;
   material: string;
   material_label?: string | null;
   material_ref?: number | null;
@@ -544,6 +547,8 @@ export interface ProdutoPainelResumoProduto {
   id: number;
   codigo: string;
   descricao: string;
+  complemento_descricao?: string;
+  complemento_descricao_efetivo?: string;
   material: string;
   norma: string;
   polegada: string;

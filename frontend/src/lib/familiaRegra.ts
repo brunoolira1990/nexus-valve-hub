@@ -620,7 +620,8 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
   }
 
   const redu = _has(u, /\b(REDUÇÃO|REDUCAO|REDUTOR)\b/);
-  const schKw = /\b(SCH\d*|CURVA|TE\s*90|TE\s*45|TE90|TE45|CAP\b|NIPLE\s+CONC|NIPLE\s+EXC|PESTANA)\b/;
+  const schKw =
+    /\b(SCH\d*|CURVA|TE\s*90|TE\s*45|TE90|TE45|CAP\b|NIPLE\s+(?:REDU\w*\s+)?(?:CONC\w*|EXC\w*|EXEN\w*)|CHANFRAD[OA]|ENCAIXE\s+SOLDA|\bBW\b|PESTANA)\b/;
   const soldaReducao = redu && _has(u, schKw);
   const roscaReducao = redu && _has(u, roscaKw);
   if (redu) {
@@ -636,13 +637,19 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
       };
     }
     const td: TipoDimensional = 'REDUCAO_NPS';
-    const tr = sugerirTipoRegraPorDimensional(td);
+    const tr: TipoRegraCodigo =
+      roscaReducao && soldaReducao
+        ? 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'
+        : sugerirTipoRegraPorDimensional(td);
     return {
       categoria_produto: 'PRODUTO_TECNICO',
       tipo_dimensional: td,
       tipo_regra_codigo: tr,
       campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td),
-      observacao: 'Redução com schedule — duas polegadas NPS + schedule.',
+      observacao:
+        tr === 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'
+          ? 'Redução com extremidade/rosca + schedule — duas polegadas NPS + rosca/SW + schedule (regra 8).'
+          : 'Redução com schedule — duas polegadas NPS + schedule (regra 6).',
     };
   }
 
@@ -937,6 +944,117 @@ export function tipoMedidaSecundariaPorDimensional(td: TipoDimensional | undefin
   )
     return 'NPS';
   return undefined;
+}
+
+/** Regras de código válidas para o tipo dimensional (espelha validar_tipo_dimensional_x_regra no backend). */
+export function regrasCodigoCompativeisComDimensional(
+  td: TipoDimensional | undefined | null,
+): TipoRegraCodigo[] | null {
+  switch (td) {
+    case 'REDUCAO_NPS':
+      return ['BASE_SCHEDULE_DUAS_POLEGADAS', 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS'];
+    case 'NPS_SCHEDULE':
+      return [
+        'BASE_SCHEDULE_POLEGADA',
+        'BASE_SCHEDULE_DUAS_POLEGADAS',
+        'BASE_ROSCA_SCHEDULE_POLEGADA',
+        'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
+      ];
+    case 'NPS_X_ROSCA':
+    case 'MANOMETRO':
+      return ['BASE_ROSCA_POLEGADA'];
+    case 'ROSCA_X_ROSCA':
+    case 'OD_POLEGADA_X_ROSCA':
+      return ['BASE_ROSCA_DUAS_POLEGADAS'];
+    case 'OD_POLEGADA':
+      return ['BASE_POLEGADA', 'UNDERSCORE_POLEGADA'];
+    case 'OD_POLEGADA_X_ESPESSURA':
+      return ['BASE_OD_POLEGADA_ESPESSURA'];
+    case 'DN_MM':
+      return ['BASE_DN_MM'];
+    case 'DN_MM_REDUCAO':
+      return ['BASE_DN_MM_REDUCAO'];
+    case 'BITOLA_POLEGADA':
+      return ['BASE_BITOLA_POLEGADA'];
+    case 'OD_MM':
+      return ['BASE_OD_MM', 'BASE_OD_MM_ESPESSURA'];
+    case 'OD_MM_REDUCAO':
+      return ['BASE_OD_MM_REDUCAO'];
+    case 'OD_MM_X_ROSCA':
+      return ['BASE_OD_MM_X_ROSCA'];
+    case 'OD_MM_X_ESPESSURA':
+    case 'OD_MM_X_ESPESSURA_X_COMPRIMENTO':
+      return ['BASE_OD_MM_ESPESSURA'];
+    case 'ESPIGAO_X_FLANGE':
+      return ['BASE_ESPIGAO_FLANGE_NPS'];
+    case 'JUNTA_VEDACAO':
+      return ['BASE_JUNTA_VEDACAO'];
+    case 'JUNTA_EXPANSAO':
+      return ['BASE_JUNTA_EXPANSAO'];
+    case 'MANUAL':
+      return ['MANUAL_FABRICANTE'];
+    default:
+      return null;
+  }
+}
+
+/** Exemplo legível do código gerado pela combinação atual da seção "Como o código é montado". */
+export function exemploCodigoRegraFamilia(params: {
+  codigoFigura?: string | null;
+  tipoRegraCodigo: TipoRegraCodigo;
+  tipoDimensional?: TipoDimensional | null;
+  separador?: string | null;
+}): string {
+  const fig = (params.codigoFigura || '').trim() || '0153';
+  const sep = (params.separador || '.').slice(0, 1) || '.';
+  const td = params.tipoDimensional;
+  if (td === 'MANOMETRO') return `${fig}BSPM100${sep}04`;
+  switch (params.tipoRegraCodigo) {
+    case 'BASE_POLEGADA':
+      return `${fig}${sep}06`;
+    case 'BASE_ROSCA_POLEGADA':
+      return `${fig}N${sep}06`;
+    case 'BASE_DUAS_POLEGADAS':
+      return `${fig}${sep}0908`;
+    case 'BASE_ROSCA_DUAS_POLEGADAS':
+      return `${fig}N${sep}0908`;
+    case 'BASE_SCHEDULE_POLEGADA':
+      return `${fig}40${sep}09`;
+    case 'BASE_SCHEDULE_DUAS_POLEGADAS':
+      return `${fig}40${sep}0908 (ou ${fig}40X80${sep}0908 com 2 schedules)`;
+    case 'BASE_ROSCA_SCHEDULE_POLEGADA':
+      return `${fig}S40${sep}09`;
+    case 'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS':
+      return `${fig}S40${sep}0908 (ou ${fig}S40X80${sep}0908 com 2 schedules)`;
+    case 'UNDERSCORE_POLEGADA':
+      return `${fig}_006`;
+    case 'BASE_OD_MM_ESPESSURA':
+      return `${fig}OD${sep}1002`;
+    case 'BASE_OD_POLEGADA_ESPESSURA':
+      return `${fig}OD${sep}040150`;
+    case 'BASE_ESPIGAO_FLANGE_NPS':
+      return `${fig}${sep}E06F04`;
+    case 'BASE_DN_MM':
+      return `${fig}${sep}050`;
+    case 'BASE_DN_MM_REDUCAO':
+      return `${fig}${sep}050025`;
+    case 'BASE_BITOLA_POLEGADA':
+      return `${fig}${sep}05`;
+    case 'BASE_OD_MM':
+      return `${fig}${sep}008`;
+    case 'BASE_OD_MM_REDUCAO':
+      return `${fig}${sep}010006`;
+    case 'BASE_OD_MM_X_ROSCA':
+      return `${fig}${sep}008N04`;
+    case 'BASE_JUNTA_VEDACAO':
+      return `${fig}${sep}015X030X003`;
+    case 'BASE_JUNTA_EXPANSAO':
+      return `${fig}${sep}04X150`;
+    case 'MANUAL_FABRICANTE':
+      return 'Código manual informado no Produto';
+    default:
+      return `${fig}${sep}01`;
+  }
 }
 
 /** Exemplo de código dimensional para prévia no modal de família. */

@@ -120,7 +120,19 @@ export const PageHeader = ({
               'lg:justify-end lg:shrink-0',
             )}
           >
-            {actions ?? defaultActions}
+            {actions ? (
+              <>
+                {actions}
+                {onSearch && (
+                  <SearchInput
+                    value={searchValue}
+                    onChange={onSearch}
+                    placeholder={searchPlaceholder}
+                    className="w-full sm:w-[22rem] md:w-96 md:max-w-md grow basis-full sm:basis-auto sm:grow-0"
+                  />
+                )}
+              </>
+            ) : defaultActions}
           </div>
         ) : null}
       </div>

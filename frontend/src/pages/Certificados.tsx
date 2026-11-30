@@ -113,6 +113,7 @@ const Certificados = () => {
   const [pdfBusy, setPdfBusy] = useState<PdfBusy>(null);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewPdfTitulo, setPreviewPdfTitulo] = useState('Prévia PDF');
+  const [nfHistoricas, setNfHistoricas] = useState<NFeSaidaHistoricaList[]>([]);
   useEffect(() => {
     nfeHistoricaImportadaService.list().then((r) => setNfHistoricas(r)).catch(() => setNfHistoricas([]));
   }, []);

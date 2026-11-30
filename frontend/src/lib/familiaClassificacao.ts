@@ -11,6 +11,8 @@ export const OPCOES_TIPO_PECA_FAMILIA = [
   'Flange',
   'Niple',
   'Niple Redução',
+  'Niple Redução Concêntrico',
+  'Niple Redução Excêntrico',
   'Niple Redução Concêntrica',
   'Niple Redução Excêntrica',
   'Redução Concêntrica',

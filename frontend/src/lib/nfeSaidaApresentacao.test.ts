@@ -59,7 +59,7 @@ describe('nfeSaidaApresentacao', () => {
 
   it('mensagem cabeçalho sem texto de nenhuma transmissão', () => {
     const msg = mensagemCabecalhoNfeAutorizadaHomolog();
-    expect(msg).toContain('SEFAZ');
+    expect(msg).toContain('homologação');
     expect(msg).not.toMatch(/nenhuma transmiss/i);
   });
 });

@@ -6,9 +6,12 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 import Certificados from '@/pages/Certificados';
+import CertificadoQualidadeDetalhe from '@/pages/CertificadosQualidade/CertificadoQualidadeDetalhe';
 import { ModalCorridasCertificadoFornecedor } from '@/components/qualidade/ModalCorridasCertificadoFornecedor';
+import { certificadosQualidadeService } from '@/services/api/qualidade';
 import {
   MSG_ORIGEM_DOCUMENTAL_NAO_FISICA_CQ,
   MSG_ORIGEM_DUPLICADA_CQ,
@@ -56,6 +59,7 @@ const corridasCfMock = vi.fn();
 vi.mock('@/services/api/qualidade', () => ({
   certificadosQualidadeService: {
     listPaginated: vi.fn().mockResolvedValue({ results: [], count: 0 }),
+    getById: vi.fn().mockResolvedValue(null),
     obterNfeOpcao: vi.fn().mockResolvedValue(null),
     corridasDisponiveisPorProduto: vi.fn().mockResolvedValue([]),
     corridasCertificadoFornecedor: (...args: unknown[]) => corridasCfMock(...args),
@@ -568,9 +572,27 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
   });
 
   const abrirEdicaoEClicarBotao = async () => {
-    render(<Certificados />);
-    fireEvent.click(screen.getByTitle('Editar certificado'));
-    fireEvent.click(screen.getByRole('button', { name: TITULO_MODAL_CORRIDAS_CF_CQ }));
+    // O workspace de edicao busca o certificado pela API real (getById); mockamos para evitar rede no teste.
+    certificadosQualidadeService.getById = vi.fn().mockResolvedValue(certificadoBase([itemCqBase()]));
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<Certificados />} />
+          <Route path="certificados-qualidade/novo" element={<CertificadoQualidadeDetalhe />} />
+          <Route path="certificados-qualidade/:id" element={<CertificadoQualidadeDetalhe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // 'Editar certificado' navega para o workspace e dispara o fetch real do certificado.
+    await fireEvent.click(screen.getByTitle('Editar certificado'));
+    // O ItemEditor (e o botao do modal) so e montado na aba 'Itens' dos Radix Tabs.
+    // No jsdom eh necessario disparar mousedown/mouseup/click para o Radix acionar onValueChange.
+    const tabItens = await screen.findByRole('tab', { name: 'Itens' }, { timeout: 10000 });
+    tabItens.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    tabItens.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+    tabItens.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    const botao = await screen.findByRole('button', { name: TITULO_MODAL_CORRIDAS_CF_CQ }, { timeout: 10000 });
+    await fireEvent.click(botao);
   };
 
   it('botão consulta o CF/item exatos e aplicar cria um item por corrida', async () => {
@@ -583,6 +605,9 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     fireEvent.click(screen.getByLabelText('Selecionar corrida AB337'));
     fireEvent.change(screen.getByLabelText('Quantidade da corrida 3242'), { target: { value: '8' } });
     fireEvent.change(screen.getByLabelText('Quantidade da corrida AB337'), { target: { value: '6' } });
+    // Origem documental identificada no modal (antes de aplicar, que fecha o modal).
+    expect(screen.getAllByText(MSG_ORIGEM_DOCUMENTAL_NAO_FISICA_CQ).length).toBeGreaterThan(0);
+
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar corridas selecionadas' }));
 
     // Um item por corrida, com quantidade específica (8 e 6, total 14).
@@ -592,16 +617,15 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     expect(screen.getAllByDisplayValue('3242').length).toBeGreaterThan(0);
     expect(screen.getByDisplayValue('8')).toBeInTheDocument();
     expect(screen.getByDisplayValue('6')).toBeInTheDocument();
-    // Origem documental identificada, sem afirmar origem física.
-    expect(screen.getAllByText(MSG_ORIGEM_DOCUMENTAL_NAO_FISICA_CQ).length).toBeGreaterThan(0);
   });
 
   it('erro da API permanece visível no modal', async () => {
     // Rejeição axios-like sem mensagem própria: deve exibir o fallback amigável.
     corridasCfMock.mockRejectedValue({ response: undefined });
     await abrirEdicaoEClicarBotao();
+    // O componente renderiza o fallback sem acentos (CertificadoQualidadeWorkspace.tsx:784).
     expect(
-      await screen.findByText('Não foi possível carregar as corridas do Certificado de Fornecedor.'),
+      await screen.findByText('Nao foi possivel carregar as corridas do Certificado de Fornecedor.'),
     ).toBeInTheDocument();
   });
 

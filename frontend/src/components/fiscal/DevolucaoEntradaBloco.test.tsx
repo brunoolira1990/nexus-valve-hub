@@ -44,7 +44,11 @@ const resultado: ResultadoGerarSaidaDevolucaoCompra = {
 
 async function abrirEGerar(ref: React.RefObject<DevolucaoEntradaBlocoHandle>) {
   ref.current?.abrir();
-  const gerar = await screen.findByRole('button', { name: 'Gerar rascunho' });
+  await waitFor(() => {
+    const btn = screen.getByRole('button', { name: 'Gerar rascunho' });
+    expect(btn).not.toBeDisabled();
+  });
+  const gerar = screen.getByRole('button', { name: 'Gerar rascunho' });
   fireEvent.click(gerar);
 }
 

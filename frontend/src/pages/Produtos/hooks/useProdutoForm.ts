@@ -121,6 +121,7 @@ interface UseProdutoFormReturn {
   preview: {
     codigo?: string;
     descricao?: string;
+    complementoSugerido?: string;
     descricaoTamanho?: number;
     descricaoLimite?: number;
     descricaoContagem?: string;
@@ -163,6 +164,7 @@ export function useProdutoForm(
   const [carregando, setCarregando] = useState(false);
   const [previewCodigo, setPreviewCodigo] = useState('');
   const [previewDesc, setPreviewDesc] = useState('');
+  const [previewComp, setPreviewComp] = useState('');
   const [previewDescTamanho, setPreviewDescTamanho] = useState(0);
   const [previewDescLimite, setPreviewDescLimite] = useState(120);
   const [previewDescContagem, setPreviewDescContagem] = useState('0/120');
@@ -255,6 +257,7 @@ export function useProdutoForm(
       previewRequestSeqRef.current += 1;
       setPreviewCodigo('');
       setPreviewDesc('');
+      setPreviewComp('');
       setPreviewDescTamanho(0);
       setPreviewDescLimite(120);
       setPreviewDescContagem('0/120');
@@ -295,6 +298,7 @@ export function useProdutoForm(
       if (seq !== previewRequestSeqRef.current) return;
       setPreviewCodigo(res.codigo);
       setPreviewDesc(res.descricao_sugerida);
+      setPreviewComp(res.complemento_sugerido ?? '');
       const tam = res.descricao_tamanho ?? (res.descricao_sugerida || '').length;
       const lim = res.descricao_limite ?? 120;
       setPreviewDescTamanho(tam);
@@ -655,6 +659,7 @@ export function useProdutoForm(
     setDuplicateProdutoId(null);
     setPreviewCodigo('');
     setPreviewDesc('');
+    setPreviewComp('');
     setPreviewDescTamanho(0);
     setPreviewDescLimite(120);
     setPreviewDescContagem('0/120');
@@ -674,6 +679,7 @@ export function useProdutoForm(
     preview: {
       codigo: previewCodigo,
       descricao: previewDesc,
+      complementoSugerido: previewComp,
       descricaoTamanho: previewDescTamanho,
       descricaoLimite: previewDescLimite,
       descricaoContagem: previewDescContagem,

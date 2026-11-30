@@ -168,8 +168,8 @@ const nfeMock = {
   cliente_nome: 'Cliente Teste',
   data: '2026-05-22',
   valor_total: 5000,
-  status: 'AUTORIZADA_HOMOLOGACAO',
-  status_emissao_sefaz: 'AUTORIZADA_HOMOLOGACAO',
+  status: 'RASCUNHO',
+  status_emissao_sefaz: null,
   listagem_resumo: {
     titulo: 'NF-e Homologação nº 000000002 — Série 0',
     subtitulo: 'FAT-1 · PV-1',
@@ -297,16 +297,16 @@ describe('NFeSaidaDetalheDrawer checklist', () => {
   it('mostra botão Validar', async () => {
     render(<NFeSaidaDetalheDrawer nfeId={1} open onClose={() => undefined} />);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Validar pré-homologação' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument();
     });
   });
 
   it('clique em Validar chama endpoint e exibe badge no drawer', async () => {
     render(<NFeSaidaDetalheDrawer nfeId={1} open onClose={() => undefined} />);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Validar pré-homologação' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pré-homologação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Validar' }));
     await waitFor(() => {
       expect(nfeSaidasService.checklistHomologacao).toHaveBeenCalledWith(1);
       expect(screen.getByText('Checklist fiscal de homologação')).toBeInTheDocument();

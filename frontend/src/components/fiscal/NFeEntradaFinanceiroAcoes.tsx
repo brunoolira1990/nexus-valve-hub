@@ -10,6 +10,8 @@ type FinanceiroFlags = {
   aviso_pendencias_operacionais?: string;
   contas_pagar_vinculadas?: Array<{ id: number; numero: string }>;
   nfe_entrada_cancelada_com_financeiro?: boolean;
+  processo_estado?: Array<string>;
+  pedido_aviso?: Array<string>;
 };
 
 type Props = {
@@ -100,6 +102,24 @@ export function NFeEntradaFinanceiroAcoes({
       </button>
       {flags.motivo_bloqueio_financeiro ? (
         <p className="text-xs text-muted-foreground mt-1">{flags.motivo_bloqueio_financeiro}</p>
+      ) : null}
+      {flags.processo_estado?.length > 0 ? (
+        <p className="text-xs text-muted-foreground mt-1">
+          {flags.processo_estado.map((m, i) => (
+            <span key={i} className="erp-badge-info text-[9px] mr-1">
+              {m}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {flags.pedido_aviso?.length > 0 ? (
+        <p className="text-xs text-amber-700 mt-1">
+          {flags.pedido_aviso.map((m, i) => (
+            <span key={i} className="erp-badge-warning text-[9px] mr-1">
+              {m}
+            </span>
+          ))}
+        </p>
       ) : null}
     </div>
   );

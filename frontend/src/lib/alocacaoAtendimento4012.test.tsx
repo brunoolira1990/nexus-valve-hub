@@ -92,7 +92,7 @@ describe('ERP 4.0.12 — alocação atendimento', () => {
     fireEvent.click(screen.getByRole('button', { name: /Adicionar alocação/i }));
     expect(screen.getByText(/Tipo de atendimento/i)).toBeInTheDocument();
     expect(screen.getByText(/Status entrada fiscal/i)).toBeInTheDocument();
-    expect(screen.getByText(/Retirada no fornecedor/i)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Retirada no fornecedor' })).toBeInTheDocument();
   });
 
   it('resumo null não quebra painel NF-e', async () => {

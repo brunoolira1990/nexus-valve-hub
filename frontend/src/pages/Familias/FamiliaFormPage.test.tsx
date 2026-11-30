@@ -256,6 +256,33 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     expect(await screen.findByText(/já estão alinhados ao molde atual/)).toBeInTheDocument();
   });
 
+  it('exibe resumo do código e grava complemento técnico fora do <xProd>', async () => {
+    renderEdicao();
+    await screen.findByDisplayValue('0007');
+
+    expect(screen.getByTestId('familia-codigo-resumo')).toHaveTextContent('0007.06');
+
+    const compInput = screen.getByPlaceholderText(/EXTREMIDADE MAIOR CHANFRADA/);
+    fireEvent.change(compInput, {
+      target: { value: 'ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA SW SCH80' },
+    });
+
+    expect(screen.getByTestId('familia-complemento-preview')).toHaveTextContent(
+      'EXTREMIDADE MAIOR CHANFRADA SCH40, EXTREMIDADE MENOR PLANA/LISA SW SCH80',
+    );
+
+    fireEvent.click(salvarDoCabecalho());
+
+    const [, payload] = await waitFor(() => {
+      expect(familiasProdutoService.update).toHaveBeenCalled();
+      return vi.mocked(familiasProdutoService.update).mock.calls[0];
+    });
+    expect(payload).toMatchObject({
+      complemento_descricao_padrao:
+        'ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA SW SCH80',
+    });
+  });
+
   it('mostra o aviso quando a regra usa medidas e nenhuma está marcada', async () => {
     renderEdicao();
     await screen.findByDisplayValue('0007');

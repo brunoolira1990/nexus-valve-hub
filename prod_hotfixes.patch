@@ -1,0 +1,84 @@
+diff --git a/backend/apps/fiscal/nfe_difal_calculo.py b/backend/apps/fiscal/nfe_difal_calculo.py
+index cc68f2e..9783955 100644
+--- a/backend/apps/fiscal/nfe_difal_calculo.py
++++ b/backend/apps/fiscal/nfe_difal_calculo.py
+@@ -519,15 +519,6 @@ def validar_consistencia_difal_tnfe(tnfe) -> None:
+ 
+ 
+ def texto_difal_inf_complementar(totais_difal: dict[str, str]) -> str:
+-    if not totais_difal:
+-        return ''
+-    v_dest = _dec(totais_difal.get('v_icms_uf_dest'))
+-    v_fcp = _dec(totais_difal.get('v_fcp_uf_dest'))
+-    if v_dest <= 0 and v_fcp <= 0:
+-        return ''
+-    partes: list[str] = []
+-    if v_dest > 0:
+-        partes.append(f'VALOR ICMS UF DESTINO R$ {_q2(v_dest)}')
+-    if v_fcp > 0:
+-        partes.append(f'VALOR FCP UF DESTINO R$ {_q2(v_fcp)}')
+-    return ' — '.join(partes)
++    """Resumo redundante removido: a memória A4 (linhas_memoria_difal) já apresenta o total."""
++    return ""
++
+diff --git a/backend/apps/fiscal/nfe_entrada_emissao/validacao.py b/backend/apps/fiscal/nfe_entrada_emissao/validacao.py
+index bdee797..7c1cf49 100644
+--- a/backend/apps/fiscal/nfe_entrada_emissao/validacao.py
++++ b/backend/apps/fiscal/nfe_entrada_emissao/validacao.py
+@@ -52,11 +52,15 @@ def validar_destinatario_entrada_propria_emitida(nf: NFeEntrada) -> None:
+     elif tem_fornecedor and nf.fornecedor_id:
+         ie_cadastro = ie_apenas_digitos(getattr(nf.fornecedor, 'ie', None))
+     ie_ok = ie_cadastro or ie_apenas_digitos(_ie_from_origem(nf))
+-    if not ie_ok:
++    # IE só é obrigatória quando o destinatário é contribuinte (indIEDest=1).
++    # Sem IE (cadastro e origem), o XML oficial deriva indIEDest=9 (não contribuinte)
++    # e a SEFAZ NÃO exige a tag <IE> — ver xml_oficial.py:
++    # 'indIEDest': _text(dest.get('ind_ie_dest')) or ('1' if dest_ie else '9').
++    ind_ie_dest = '1' if ie_ok else '9'
++    if ind_ie_dest == '1' and not ie_ok:
+         raise NFeEntradaEmissaoValidationError(
+-            'Destinatário sem IE. Informe a Inscrição Estadual no cadastro do cliente '
+-            '(ou garanta a IE na NF-e de origem). A SEFAZ rejeita NF-e sem IE do destinatário '
+-            'quando indIEDest=1.',
++            'Destinatário contribuinte (indIEDest=1) sem IE. Informe a Inscrição '
++            'Estadual no cadastro do cliente (ou garanta a IE na NF-e de origem).',
+         )
+ 
+ 
+diff --git a/backend/apps/fiscal/nfe_informacoes_adicionais.py b/backend/apps/fiscal/nfe_informacoes_adicionais.py
+index f594890..af24ac5 100644
+--- a/backend/apps/fiscal/nfe_informacoes_adicionais.py
++++ b/backend/apps/fiscal/nfe_informacoes_adicionais.py
+@@ -329,13 +329,16 @@ def linha_memoria_difal_item(n_item: str | int, memoria: dict) -> str:
+         base_tipo = 'base dupla'
+     elif memoria['tipo_base'] == 'UNICA':
+         base_tipo = 'base unica'
+-    if memoria['fcp_pendente'] or _q2_txt(memoria['p_fcp_uf_dest']) == '0.00':
++    v_fcp = _q2_txt(memoria.get('v_fcp_uf_dest', '0.00'))
++    p_fcp = _q2_txt(memoria.get('p_fcp_uf_dest', '0.00'))
++    
++    if memoria.get('fcp_pendente'):
+         fcp = 'FCP nao configurado (confirmar)'
++    elif v_fcp and v_fcp != '0.00':
++        fcp = f'FCP {p_fcp}% R$ {v_fcp}'
+     else:
+-        fcp = (
+-            f'FCP {_q2_txt(memoria["p_fcp_uf_dest"])}% '
+-            f'R$ {_q2_txt(memoria["v_fcp_uf_dest"])}'
+-        )
++        fcp = ''  # Não aplicável, não mostra nada (regra do PO)
++
+     partes = [
+         f'DIFAL item {n_item}: destino {memoria["uf_destino"]} ({fundamento})',
+         base_tipo,
+@@ -343,8 +346,9 @@ def linha_memoria_difal_item(n_item: str | int, memoria: dict) -> str:
+         f'pICMSUFDest {_q2_txt(memoria["p_icms_uf_dest"])}',
+         f'pICMSInter {_q2_txt(memoria["p_icms_inter"])}',
+         f'vICMSUFDest {_q2_txt(memoria["v_icms_uf_dest"])}',
+-        fcp,
+     ]
++    if fcp:
++        partes.append(fcp)
+     if memoria['vigencia_usada']:
+         partes.append(f'vigencia {memoria["vigencia_usada"]}')
+     return ', '.join(partes)

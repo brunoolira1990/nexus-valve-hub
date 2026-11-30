@@ -28,7 +28,12 @@ import {
   ncmApiService,
   type PropagacaoDescricaoResponse,
 } from '@/services/api/produtos';
-import { analisarLimiteDescricaoXProd, montarPreviaMoldeFamilia } from '@/lib/familiaMoldeDescricao';
+import {
+  LIMITE_COMPLEMENTO_INF_AD_PROD,
+  analisarLimiteDescricaoXProd,
+  montarPreviaMoldeFamilia,
+  normalizarComplementoTecnico,
+} from '@/lib/familiaMoldeDescricao';
 import { materiaisService } from '@/services/api/materiais';
 import { apiErrorMessage } from '@/services/api/config';
 import { Textarea } from '@/components/ui/textarea';
@@ -56,7 +61,10 @@ import { MENSAGEM_CODIGO_FIGURA_AUTO, validarDescricaoBaseLocal } from '@/lib/fa
 import {
   OPCOES_CATEGORIA_FAMILIA,
   OPCOES_TIPO_REGRA,
+  exemploCodigoRegraFamilia,
   hintTipoDimensional,
+  labelsCamposObrigatorios,
+  regrasCodigoCompativeisComDimensional,
   sugerirConfiguracaoFamilia,
   sugerirTipoRegraPorDimensional,
   tiposDimensionaisPorCategoria,
@@ -103,6 +111,7 @@ type FamiliaFormState = {
   material_base_ref: number | null;
   tipo_peca: string;
   material_vedacao: string;
+  complemento_descricao_padrao: string;
   norma_base: string;
   pressao_base: string;
   conexao_base: string;
@@ -139,6 +148,7 @@ const emptyForm = (): FamiliaFormState => ({
   material_base_ref: null,
   tipo_peca: '',
   material_vedacao: '',
+  complemento_descricao_padrao: '',
   norma_base: '',
   pressao_base: '',
   conexao_base: '',
@@ -260,6 +270,7 @@ const FamiliaFormPage = () => {
           material_base_ref: fam.material_base_ref ?? null,
           tipo_peca: fam.tipo_peca ?? '',
           material_vedacao: fam.material_vedacao ?? '',
+          complemento_descricao_padrao: fam.complemento_descricao_padrao ?? '',
           norma_base: fam.norma_base ?? '',
           pressao_base: fam.pressao_base ?? '',
           conexao_base: fam.conexao_base ?? '',
@@ -398,6 +409,7 @@ const FamiliaFormPage = () => {
       material_base_ref: form.material_base_ref,
       tipo_peca: form.tipo_peca,
       material_vedacao: form.material_vedacao,
+      complemento_descricao_padrao: form.complemento_descricao_padrao.trim(),
       norma_base: form.norma_base,
       pressao_base: form.pressao_base,
       conexao_base: form.conexao_base,
@@ -729,21 +741,58 @@ const FamiliaFormPage = () => {
                   Regra do código
                   <Obrigatorio />
                 </CampoLabel>
-                <Select
-                  value={form.tipo_regra_codigo}
-                  onValueChange={(v) => handleField('tipo_regra_codigo', v as TipoRegraCodigo)}
-                >
-                  <SelectTrigger className="h-10 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {OPCOES_TIPO_REGRA.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>
-                        {r.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {(() => {
+                  const compativeis = regrasCodigoCompativeisComDimensional(form.tipo_dimensional);
+                  const opcoesRegra = compativeis
+                    ? OPCOES_TIPO_REGRA.filter(
+                        (r) => compativeis.includes(r.value) || r.value === form.tipo_regra_codigo,
+                      )
+                    : OPCOES_TIPO_REGRA;
+                  return (
+                    <Select
+                      value={form.tipo_regra_codigo}
+                      onValueChange={(v) => handleField('tipo_regra_codigo', v as TipoRegraCodigo)}
+                    >
+                      <SelectTrigger className="h-10 w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {opcoesRegra.map((r) => (
+                          <SelectItem key={r.value} value={r.value}>
+                            {r.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  );
+                })()}
+              </div>
+            </div>
+
+            <div
+              data-testid="familia-codigo-resumo"
+              className="rounded-md border border-border bg-muted/30 px-3.5 py-2.5 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Exemplo de código gerado por esta configuração
+                </span>
+                <span className="font-mono text-xs font-semibold text-foreground">
+                  {exemploCodigoRegraFamilia({
+                    codigoFigura: form.codigo_figura,
+                    tipoRegraCodigo: form.tipo_regra_codigo,
+                    tipoDimensional: form.tipo_dimensional,
+                    separador: form.separador_base_medidas,
+                  })}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground mr-1">Campos exigidos no SKU:</span>
+                {labelsCamposObrigatorios(flagsRegraAtual, form.tipo_dimensional).map((lbl) => (
+                  <Badge key={lbl} variant="neutral" className="text-[10px]">
+                    {lbl}
+                  </Badge>
+                ))}
               </div>
             </div>
 
@@ -841,9 +890,36 @@ const FamiliaFormPage = () => {
                   maxLength={50}
                   value={form.conexao_base}
                   onChange={(e) => handleField('conexao_base', e.target.value)}
-                  placeholder="Ex.: Solda BW"
+                  placeholder="Ex.: BW X SW ou Solda BW"
                 />
               </div>
+            </div>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between gap-2">
+                <CampoLabel>Complemento técnico (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
+                <span className="text-xs font-mono text-muted-foreground">
+                  {form.complemento_descricao_padrao.trim().length}/{LIMITE_COMPLEMENTO_INF_AD_PROD}
+                </span>
+              </div>
+              <Textarea
+                className="min-h-[72px] text-sm"
+                maxLength={LIMITE_COMPLEMENTO_INF_AD_PROD}
+                value={form.complemento_descricao_padrao}
+                onChange={(e) => handleField('complemento_descricao_padrao', e.target.value)}
+                placeholder="Ex.: EXTREMIDADE MAIOR CHANFRADA SCH 40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH 80"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Detalhes extensos ficam aqui (fora dos 120 caracteres do &lt;xProd&gt;) e são herdados pelo SKU para compor o complemento técnico / infAdProd.
+              </p>
+              {form.complemento_descricao_padrao.trim() && (
+                <p
+                  data-testid="familia-complemento-preview"
+                  className="mt-1.5 font-mono text-[11px] text-muted-foreground break-words"
+                >
+                  Normalizado: {normalizarComplementoTecnico(form.complemento_descricao_padrao)}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>

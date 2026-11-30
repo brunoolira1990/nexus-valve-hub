@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   analisarLimiteDescricaoXProd,
   montarPreviaMoldeFamilia,
+  normalizarComplementoTecnico,
   normalizarOrtografiaMolde,
+  separarBaseEComplementoMolde,
 } from './familiaMoldeDescricao';
+import {
+  exemploCodigoRegraFamilia,
+  regrasCodigoCompativeisComDimensional,
+  sugerirConfiguracaoFamilia,
+} from './familiaRegra';
 
 describe('familiaMoldeDescricao (SPEC H)', () => {
   it('corrige ortografia centralizada (GAVALNIZADO, CONCETRICA, EXCETRICA, NIPEL)', () => {
@@ -51,5 +58,41 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
     expect(bloq.contagem).toBe('121/120');
     expect(bloq.excedeLimite).toBe(true);
     expect(bloq.mensagem).toContain('infAdProd');
+  });
+
+  it('corrige EXENTRICO/ESTREMIDADE, separa complemento || e sugere REDUCAO_NPS para niple redução com schedule', () => {
+    const ref =
+      'NIPLE REDUÇÃO EXENTRICO AÇO CARBONO FORJADO,ESTREMIDADE MAIOR CHANFRADA SCH40, ESTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80 Ø2"X Ø1.1/2"';
+    expect(normalizarOrtografiaMolde('NIPLE REDUCAO EXENTRICO ESTREMIDADE MAIOR')).toBe(
+      'NIPLE REDUCAO EXCENTRICO EXTREMIDADE MAIOR',
+    );
+    expect(
+      separarBaseEComplementoMolde('NIPLE REDUCAO EXENTRICO || ESTREMIDADE MAIOR CHANFRADA SCH40'),
+    ).toEqual(['NIPLE REDUCAO EXENTRICO', 'ESTREMIDADE MAIOR CHANFRADA SCH40']);
+    expect(normalizarComplementoTecnico('ESTREMIDADE MAIOR CHANFRADA SCH40')).toBe(
+      'EXTREMIDADE MAIOR CHANFRADA SCH40',
+    );
+
+    const sug = sugerirConfiguracaoFamilia(ref);
+    expect(sug.categoria_produto).toBe('PRODUTO_TECNICO');
+    expect(sug.tipo_dimensional).toBe('REDUCAO_NPS');
+    expect(sug.tipo_regra_codigo).toBe('BASE_SCHEDULE_DUAS_POLEGADAS');
+
+    const sugComSw = sugerirConfiguracaoFamilia('NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO SW SCH80');
+    expect(sugComSw.tipo_dimensional).toBe('REDUCAO_NPS');
+    expect(sugComSw.tipo_regra_codigo).toBe('BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS');
+
+    expect(regrasCodigoCompativeisComDimensional('REDUCAO_NPS')).toEqual([
+      'BASE_SCHEDULE_DUAS_POLEGADAS',
+      'BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS',
+    ]);
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: '0153',
+        tipoRegraCodigo: 'BASE_SCHEDULE_DUAS_POLEGADAS',
+        tipoDimensional: 'REDUCAO_NPS',
+        separador: '.',
+      }),
+    ).toContain('015340.0908');
   });
 });

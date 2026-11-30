@@ -281,6 +281,12 @@ class FamiliaProduto(models.Model):
     conexao_base = models.CharField(max_length=128, blank=True)
     tipo_peca = models.CharField(max_length=50, blank=True, default='')
     material_vedacao = models.CharField(max_length=50, blank=True, default='')
+    complemento_descricao_padrao = models.CharField(
+        max_length=500,
+        blank=True,
+        default='',
+        help_text='Detalhes técnicos complementares fora do <xProd> (ex.: extremidades, preparação de solda; destino infAdProd).',
+    )
     ativo = models.BooleanField(default=True)
     tipo_fisico = models.CharField(max_length=24, choices=TipoFisico.choices, default=TipoFisico.PECA)
     tipo_controle_unidade = models.CharField(
@@ -369,6 +375,17 @@ class FamiliaProduto(models.Model):
         )
 
 
+    def gerar_complemento_para_produto(self, produto: 'Produto | None' = None) -> str:
+        """Gera complemento técnico normalizado fora do <xProd> (destino infAdProd)."""
+        from apps.produtos.codigo_produto import montar_complemento_descricao_sugerido
+
+        extra = (getattr(produto, 'complemento_descricao', '') or '').strip() if produto is not None else ''
+        return montar_complemento_descricao_sugerido(
+            self,
+            dimensoes={'complemento_descricao': extra} if extra else None,
+        )
+
+
 class Produto(models.Model):
     """Produto comercial; código por regra da família, legado ou manual."""
 
@@ -425,6 +442,12 @@ class Produto(models.Model):
     polegada_principal = models.CharField(max_length=32, blank=True)
     polegada_secundaria = models.CharField(max_length=32, blank=True)
     descricao = models.CharField(max_length=512)
+    complemento_descricao = models.CharField(
+        max_length=500,
+        blank=True,
+        default='',
+        help_text='Detalhes técnicos complementares fora do <xProd> (herda da família se vazio; destino infAdProd).',
+    )
     material = models.CharField(max_length=128, blank=True)
     # FK para o catálogo de materiais — preenchida pelo command migrar_material_para_fk.
     # O CharField material acima é mantido como legado durante a transição.
@@ -712,6 +735,14 @@ class Produto(models.Model):
     def get_ncm_efetivo_codigo(self) -> str:
         ncm = self.get_ncm_efetivo()
         return (getattr(ncm, 'codigo', '') or '').strip()
+
+    def get_complemento_descricao_efetivo(self) -> str:
+        own = (self.complemento_descricao or '').strip()
+        if own:
+            return own
+        if self.familia_id:
+            return (getattr(self.familia, 'complemento_descricao_padrao', '') or '').strip()
+        return ''
 
 
 class FamiliaProdutoPolegadaPermitida(models.Model):

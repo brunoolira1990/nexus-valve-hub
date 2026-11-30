@@ -196,6 +196,7 @@ interface ProdutoFormTabProps {
   preview?: {
     codigo?: string;
     descricao?: string;
+    complementoSugerido?: string;
     descricaoTamanho?: number;
     descricaoLimite?: number;
     descricaoContagem?: string;
@@ -705,6 +706,43 @@ export function ProdutoFormTab({
                       </span>
                     )}
                   </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Complemento técnico (fora do <xProd> / infAdProd) */}
+          {(() => {
+            const compValor = (form.complemento_descricao ?? '').trim();
+            const compSugerido = (
+              preview.complementoSugerido ||
+              familiaSelecionada?.complemento_descricao_padrao ||
+              ''
+            ).trim();
+            return (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <CampoLabel>Complemento técnico (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {compValor.length}/500
+                  </span>
+                </div>
+                <Input
+                  className="h-10"
+                  maxLength={500}
+                  value={form.complemento_descricao ?? ''}
+                  disabled={somenteLeitura}
+                  onChange={(e) => handleInputChange('complemento_descricao', e.target.value)}
+                  placeholder="Detalhes extensos (extremidades, preparação de solda, etc.) fora dos 120 chars do <xProd>"
+                />
+                {!somenteLeitura && compSugerido && compSugerido !== compValor && (
+                  <button
+                    type="button"
+                    className="text-xs text-primary hover:underline mt-1 inline-block text-left"
+                    onClick={() => handleInputChange('complemento_descricao', compSugerido)}
+                  >
+                    Usar complemento da família: {compSugerido}
+                  </button>
                 )}
               </div>
             );

@@ -25,7 +25,7 @@ from apps.fiscal.models import (
 )
 from .certificado_pdf import gerar_certificado_qualidade_pdf
 from .corridas_disponiveis import listar_corridas_disponiveis_produto
-from .conferencia_bridge import get_or_build_conferencia_for_nf_historica, map_itens_conferencia_por_n_item
+from .conferencia_bridge import map_itens_conferencia_por_n_item, obter_conferencia_for_nf_historica
 from .models import Certificado, CertificadoFornecedorEntrada, CertificadoQualidade, ItemCertificadoFornecedorEntrada
 from .serializers import (
     CertificadoFornecedorEntradaSerializer,
@@ -815,8 +815,8 @@ class CertificadoFornecedorEntradaViewSet(AutocompleteOrPaginationMixin, viewset
         except NFeEntradaHistoricaImportada.DoesNotExist:
             return Response({'detail': 'NF-e de entrada histórica não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
         emit = nf_hist.emit_json or {}
-        conferencia = get_or_build_conferencia_for_nf_historica(nf_hist)
-        conf_por_n_item = map_itens_conferencia_por_n_item(conferencia)
+        conferencia = obter_conferencia_for_nf_historica(nf_hist)
+        conf_por_n_item = map_itens_conferencia_por_n_item(conferencia) if conferencia else {}
         itens_payload = []
         for idx, it in enumerate(nf_hist.itens.order_by('n_item')):
             prod = it.prod_json or {}
@@ -887,9 +887,13 @@ class CertificadoFornecedorEntradaViewSet(AutocompleteOrPaginationMixin, viewset
                 'numero_nf_entrada': nf_hist.numero,
                 'serie_nf_entrada': nf_hist.serie,
                 'data_nf_entrada': nf_hist.dh_emissao.date().isoformat(),
+                'conferencia_disponivel': conferencia is not None,
                 'itens': itens_payload,
                 'mensagens': [
-                    'NF-e de entrada histórica carregada com vínculo à conferência quando disponível.',
+                    (
+                        'NF-e de entrada histórica carregada com vínculo à conferência.'
+                        if conferencia else 'NF-e de entrada histórica carregada sem conferência iniciada.'
+                    ),
                     'Complete corrida/lote e dados técnicos conforme o certificado do fornecedor.',
                 ],
             }

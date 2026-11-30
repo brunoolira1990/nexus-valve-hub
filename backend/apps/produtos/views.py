@@ -362,6 +362,7 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
                 'codigo_base': v.get('_codigo_base', v.get('_codigo', '')),
                 'sequencia_tecnica': bool(v.get('_sequencia_tecnica', False)),
                 'descricao_sugerida': v.get('_descricao', ''),
+                'complemento_sugerido': v.get('_complemento_sugerido', ''),
                 'descricao_tamanho': v.get('_descricao_tamanho', len(v.get('_descricao', '') or '')),
                 'descricao_limite': v.get('_descricao_limite', 120),
                 'descricao_contagem': v.get('_descricao_contagem', f"{len(v.get('_descricao', '') or '')}/120"),

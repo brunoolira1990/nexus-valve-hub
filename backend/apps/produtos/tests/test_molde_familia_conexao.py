@@ -8,15 +8,19 @@ from django.test import TestCase
 
 from apps.produtos.codigo_produto import (
     corrigir_ortografia_descricao_molde,
+    montar_codigo_interno,
+    montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
 )
 from apps.produtos.models import (
     FamiliaProduto,
     Material,
     Polegada,
+    Produto,
     RoscaConexao,
     ScheduleEspessura,
 )
+from apps.produtos.serializers import PreviewCodigoSerializer, ProdutoSerializer
 
 
 class MoldeFamiliaConexaoTests(TestCase):
@@ -194,3 +198,112 @@ class MoldeFamiliaConexaoTests(TestCase):
             polegada_secundaria=self.pol_meia,
         )
         self.assertEqual(desc, 'NIPLE REDUCAO LATAO BSP 1" X 1/2"')
+
+    def test_niple_reducao_excentrico_duplo_schedule_e_complemento_fora_xprod(self):
+        mat_forjado = Material.objects.create(
+            nome='Aço Carbono Forjado',
+            nome_curto='FORJADO',
+            categoria=Material.Categoria.ACO_CARBONO,
+        )
+        pol_2 = Polegada.objects.create(
+            tipo_medida=Polegada.TipoMedida.NPS,
+            codigo='09',
+            codigo_oficial='09',
+            descricao='2"',
+            valor_decimal=Decimal('2'),
+        )
+        pol_1_meia = Polegada.objects.create(
+            tipo_medida=Polegada.TipoMedida.NPS,
+            codigo='08',
+            codigo_oficial='08',
+            descricao='1.1/2"',
+            valor_decimal=Decimal('1.5'),
+        )
+        familia = FamiliaProduto.objects.create(
+            codigo_figura='H107',
+            descricao_base='NIPLE REDUCAO',
+            tipo_peca='EXENTRICO',
+            material_base_ref=mat_forjado,
+            conexao_base='BW X SW',
+            complemento_descricao_padrao=(
+                'ESTREMIDADE MAIOR CHANFRADA SCH40, '
+                'ESTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80'
+            ),
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_SCHEDULE_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+
+        # Sem schedule secundário: código padrão preservado
+        cod_simples = montar_codigo_interno(
+            familia,
+            rosca=None,
+            schedule=self.sch_40,
+            polegada_principal=pol_2,
+            polegada_secundaria=pol_1_meia,
+        )
+        self.assertEqual(cod_simples, 'H10740.0908')
+
+        # Com schedule secundário (SCH 80 na ponta menor): código distinto + <xProd> <= 120 + complemento fora do <xProd>
+        preview = PreviewCodigoSerializer(
+            data={
+                'familia_id': familia.id,
+                'schedule_ref_id': self.sch_40.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'dimensoes_json': {'schedule_secundario': 'SCH 80'},
+            },
+        )
+        self.assertTrue(preview.is_valid(), preview.errors)
+        self.assertEqual(preview.validated_data['_codigo'], 'H10740X80.0908')
+        self.assertEqual(
+            preview.validated_data['_descricao'],
+            'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO BW X SW SCH 40 X SCH 80 2" X 1.1/2"',
+        )
+        self.assertLessEqual(len(preview.validated_data['_descricao']), 120)
+        self.assertEqual(preview.validated_data['_descricao_status'], 'ok')
+        self.assertEqual(
+            preview.validated_data['_complemento_sugerido'],
+            'EXTREMIDADE MAIOR CHANFRADA SCH40, EXTREMIDADE MENOR PLANA/LISA PREPARADO PARA ENCAIXE SOLDA SCH80',
+        )
+
+        # Persistência via ProdutoSerializer herda o complemento fora do <xProd> sem estourar 120 chars
+        prod_ser = ProdutoSerializer(
+            data={
+                'modo_codigo': Produto.ModoCodigo.INTERNO,
+                'familia_id': familia.id,
+                'schedule_ref_id': self.sch_40.id,
+                'polegada_principal_ref_id': pol_2.id,
+                'polegada_secundaria_ref_id': pol_1_meia.id,
+                'descricao': preview.validated_data['_descricao'],
+                'dimensoes_json': {'schedule_secundario': 'SCH 80'},
+                'preco_custo': '0',
+                'preco_venda': '0',
+                'estoque_minimo': '0',
+            },
+        )
+        self.assertTrue(prod_ser.is_valid(), prod_ser.errors)
+        prod = prod_ser.save()
+        self.assertEqual(prod.codigo_completo, 'H10740X80.0908')
+        self.assertLessEqual(len(prod.descricao), 120)
+        self.assertIn('EXTREMIDADE MAIOR CHANFRADA', prod.complemento_descricao)
+        self.assertNotIn('ESTREMIDADE', prod.complemento_descricao)
+
+        # Separador || no molde separa <xProd> do complemento
+        fam_pipe = FamiliaProduto.objects.create(
+            codigo_figura='H108',
+            descricao_base='NIPLE REDUCAO EXENTRICO ACO CARBONO FORJADO || ESTREMIDADE MAIOR CHANFRADA SCH40',
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_SCHEDULE_DUAS_POLEGADAS,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.REDUCAO_NPS,
+        )
+        desc_pipe = montar_descricao_sugerida(
+            fam_pipe,
+            rosca=None,
+            schedule=self.sch_40,
+            polegada_principal=pol_2,
+            polegada_secundaria=pol_1_meia,
+        )
+        self.assertEqual(desc_pipe, 'NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO SCH 40 2" X 1.1/2"')
+        self.assertEqual(
+            montar_complemento_descricao_sugerido(fam_pipe),
+            'EXTREMIDADE MAIOR CHANFRADA SCH40',
+        )

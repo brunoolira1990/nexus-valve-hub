@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -130,6 +130,11 @@ export function CentralDfeWorkspaceSheet({
 
   const nfHistoricaId = row ? resolverNfHistoricaId(row, manifestacao) : null;
   const cteHistoricoId = row ? resolverCteHistoricoId(row) : null;
+  const nfAtivaRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    nfAtivaRef.current = open ? nfHistoricaId : null;
+    return () => { nfAtivaRef.current = null; };
+  }, [open, nfHistoricaId]);
 
   const conteudo = useMemo(() => {
     if (!row || !estadoInbox) return 'recebido' as const;
@@ -163,25 +168,32 @@ export function CentralDfeWorkspaceSheet({
     };
   }, [open, row, conteudo, onPrepararManifestacao]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !nfHistoricaId || conteudo !== 'resumo_final') return;
+    let cancelado = false;
     setCarregandoResumo(true);
     void nfeEntradaConferenciaService
-      .get(nfHistoricaId)
-      .then((conf) => {
+      .getEstado(nfHistoricaId)
+      .then(({ conferencia }) => {
+        if (cancelado) return;
+        if (!conferencia) {
+          setResumoConferencia(null);
+          return;
+        }
         setResumoConferencia({
-          status: conf.status,
-          estoque_aplicado_em: conf.estoque_aplicado_em,
-          financeiro: conf.financeiro,
+          status: conferencia.status,
+          estoque_aplicado_em: conferencia.estoque_aplicado_em ?? null,
+          financeiro: conferencia.financeiro,
         });
       })
-      .catch(() => setResumoConferencia(null))
-      .finally(() => setCarregandoResumo(false));
+      .catch(() => { if (!cancelado) setResumoConferencia(null); })
+      .finally(() => { if (!cancelado) setCarregandoResumo(false); });
+    return () => { cancelado = true; };
   }, [open, nfHistoricaId, conteudo]);
 
   const handleUpdated = async () => {
     await onUpdated();
-    setForcarConferencia(false);
+    if (nfHistoricaId === null || nfAtivaRef.current === nfHistoricaId) setForcarConferencia(false);
   };
 
   const alertaExcecao = estadoInbox
@@ -349,10 +361,15 @@ export function CentralDfeWorkspaceSheet({
                 </div>
               ) : null}
               <NFeEntradaConferenciaPanel
+                key={nfHistoricaId}
                 nfeHistoricaId={nfHistoricaId}
                 embedded
                 onClose={onClose}
                 onUpdated={() => void handleUpdated()}
+                onChegadaRegistrada={() => {
+                  setForcarConferencia(true);
+                  void onUpdated();
+                }}
               />
             </div>
           ) : conteudo === 'conferencia_cte' && cteHistoricoId ? (
@@ -489,6 +506,7 @@ export function CentralDfeWorkspaceSheet({
               nfeHistoricaId={nfHistoricaId}
               onOpenChange={setReabrirOpen}
               onSuccess={async (resultado) => {
+                if (nfAtivaRef.current !== nfHistoricaId) return;
                 setResumoConferencia({
                   status: resultado.conferencia.status,
                   estoque_aplicado_em: resultado.conferencia.estoque_aplicado_em ?? null,
@@ -496,7 +514,7 @@ export function CentralDfeWorkspaceSheet({
                 });
                 toast.success(resultado.mensagem);
                 await onUpdated();
-                setForcarConferencia(true);
+                if (nfAtivaRef.current === nfHistoricaId) setForcarConferencia(true);
               }}
             />
           </>

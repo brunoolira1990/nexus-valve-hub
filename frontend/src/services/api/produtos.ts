@@ -64,6 +64,7 @@ export type PreviewCodigoResponse = {
   codigo_base?: string;
   sequencia_tecnica?: boolean;
   descricao_sugerida: string;
+  complemento_sugerido?: string;
   descricao_tamanho?: number;
   descricao_limite?: number;
   descricao_contagem?: string;
@@ -82,6 +83,8 @@ export type PropagacaoDescricaoSkuItem = {
   sku: string;
   descricao_atual: string;
   descricao_sugerida: string;
+  complemento_atual?: string;
+  complemento_sugerido?: string;
   diverge: boolean;
   tamanho: number;
   limite: number;

@@ -4,6 +4,13 @@ import { ColaboradorAcessoSection } from '@/components/cadastros/ColaboradorAces
 import { badgeAcessoListagem, labelAcessoComPerfil } from '@/lib/colaboradorAcesso';
 import type { Colaborador } from '@/types';
 
+vi.mock('@/services/api/colaboradores', () => ({
+  colaboradoresService: {
+    listPerfisAcesso: vi.fn().mockResolvedValue([]),
+    editarAcesso: vi.fn().mockResolvedValue({}),
+  },
+}));
+
 vi.mock('@/components/cadastros/EditarAcessoModal', () => ({
   EditarAcessoModal: ({ onClose }: { onClose: () => void }) => (
     <div>
@@ -117,7 +124,7 @@ describe('ColaboradorAcessoSection 4014102', () => {
     );
     expect(screen.getByRole('button', { name: /Editar acesso/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Editar acesso/i }));
-    expect(screen.getByText(/Modal Editar acesso/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Editar acesso/i })).toBeInTheDocument();
   });
 
   it('Redefinir senha continua acessível', () => {

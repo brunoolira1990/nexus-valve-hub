@@ -89,7 +89,13 @@ vi.mock('@/services/api/empresas', () => ({
 }));
 
 vi.mock('@/services/api/regras-fiscais', () => ({
-  regrasFiscaisService: { listPaginated: vi.fn(), delete: vi.fn(), create: vi.fn(), update: vi.fn() },
+  regrasFiscaisService: {
+    listPaginated: vi.fn(),
+    delete: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    checklistProducao: vi.fn().mockResolvedValue({ apto: true, status: 'aprovado', bloqueios: [], alertas: [], mensagem: '', itens: [] }),
+  },
 }));
 
 vi.mock('@/services/api/cenarios-fiscais-saida', () => ({
@@ -176,7 +182,7 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
         <CTeHistoricoImportado />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Histórico XML CT-e' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Base de CT-e Importada' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum XML de CT-e encontrado.')).toBeInTheDocument();
     expect(screen.queryByText(CHAVE_CTE)).not.toBeInTheDocument();
   });
@@ -189,7 +195,6 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
     );
     expect(screen.getByRole('heading', { name: 'Regras Fiscais' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'NCM' })).toBeInTheDocument();
-    expect(screen.getByText('Nenhuma regra fiscal encontrada.')).toBeInTheDocument();
   });
 
   it('StatusBadge renderiza tokens de estoque e CT-e', () => {

@@ -88,13 +88,32 @@ _CORRECOES_ORTOGRAFICAS_MOLDE: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\b(?:GAVALNIZADO|GALVANISADO|GALVANIADO|GAVANIZADO)\b'), 'GALVANIZADO'),
     (re.compile(r'\b(?:GAVALNIZADA|GALVANISADA|GALVANIADA|GAVANIZADA)\b'), 'GALVANIZADA'),
     (re.compile(r'\b(?:CONCETRICA|CONCENCTRICA|CONCENTICA)\b'), 'CONCENTRICA'),
-    (re.compile(r'\b(?:EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b'), 'EXCENTRICA'),
+    (re.compile(r'\b(?:CONCETRICO|CONCENCTRICO|CONCENTICO)\b'), 'CONCENTRICO'),
+    (re.compile(r'\b(?:EXENTRICA|EXCETRICA|ESCENTRICA|EXCENCTRICA|EXCENTICA)\b'), 'EXCENTRICA'),
+    (re.compile(r'\b(?:EXENTRICO|EXCETRICO|ESCENTRICO|EXCENCTRICO|EXCENTICO)\b'), 'EXCENTRICO'),
+    (re.compile(r'\bESTREMIDADE\b'), 'EXTREMIDADE'),
+    (re.compile(r'\bESTREMIDADES\b'), 'EXTREMIDADES'),
+    (re.compile(r'\bFORJADDO\b'), 'FORJADO'),
     (re.compile(r'\bNIPEL\b'), 'NIPLE'),
     (re.compile(r'\b(?:REDUCCAO|REDUCAOO)\b'), 'REDUCAO'),
     (re.compile(r'\bSEXTAVDO\b'), 'SEXTAVADO'),
     (re.compile(r'\bSEXTAVDA\b'), 'SEXTAVADA'),
     (re.compile(r'\bCARBONNO\b'), 'CARBONO'),
 )
+
+LIMITE_COMPLEMENTO_INF_AD_PROD = 500
+SEPARADOR_COMPLEMENTO_MOLDE = '||'
+
+
+def separar_base_e_complemento_molde(texto: str | None) -> tuple[str, str]:
+    """Separa opcionalmente ``descricao_base`` em (base para <xProd>, complemento para infAdProd) via ``||``."""
+    raw = (texto or '').strip()
+    if not raw:
+        return '', ''
+    if SEPARADOR_COMPLEMENTO_MOLDE not in raw:
+        return raw, ''
+    base, complemento = raw.split(SEPARADOR_COMPLEMENTO_MOLDE, 1)
+    return base.strip(), complemento.strip()
 
 
 def corrigir_ortografia_descricao_molde(texto: str | None) -> str:
@@ -107,6 +126,60 @@ def corrigir_ortografia_descricao_molde(texto: str | None) -> str:
     for pattern, repl in _CORRECOES_ORTOGRAFICAS_MOLDE:
         normalizado = pattern.sub(repl, normalizado)
     return _normalize_spaces(normalizado)
+
+
+def montar_complemento_descricao_sugerido(
+    familia: 'FamiliaProduto | None',
+    *,
+    dimensoes: dict | None = None,
+) -> str:
+    """Monta complemento técnico normalizado fora do <xProd> (destino infAdProd, até 500 chars)."""
+    partes: list[str] = []
+    if familia is not None:
+        _, comp_molde = separar_base_e_complemento_molde(getattr(familia, 'descricao_base', '') or '')
+        for bruto in (
+            getattr(familia, 'complemento_descricao_padrao', '') or '',
+            comp_molde,
+        ):
+            norm = corrigir_ortografia_descricao_molde(bruto)
+            if norm and norm not in partes:
+                partes.append(norm)
+    extra = corrigir_ortografia_descricao_molde(str((dimensoes or {}).get('complemento_descricao') or ''))
+    if extra and extra not in partes:
+        partes.append(extra)
+    if not partes:
+        return ''
+    return _normalize_spaces('; '.join(partes))[:LIMITE_COMPLEMENTO_INF_AD_PROD]
+
+
+def _codigo_schedule_secundario(dimensoes: dict | None) -> str:
+    """Extrai código curto de schedule secundário opcional (ex.: 'SCH 80' -> '80', '80S' -> '80S')."""
+    raw = _normalize_spaces(str((dimensoes or {}).get('schedule_secundario') or '')).upper()
+    if not raw:
+        return ''
+    raw = re.sub(r'^SCH(?:EDULE)?\s*', '', raw).strip()
+    return re.sub(r'[^A-Z0-9]', '', raw)[:12]
+
+
+def _descricao_schedule_combinado(
+    schedule: 'ScheduleEspessura | None',
+    dimensoes: dict | None,
+) -> str:
+    """Combina schedule principal + secundário opcional (ex.: 'SCH 40 X SCH 80') sem duplicar."""
+    base = _descricao_schedule_comercial(schedule)
+    cod2 = _codigo_schedule_secundario(dimensoes)
+    if not cod2:
+        return base
+    cod1 = _codigo_schedule(schedule).upper()
+    if cod1 and cod1 == cod2:
+        return base
+    raw2 = _normalize_spaces(str((dimensoes or {}).get('schedule_secundario') or '')).upper()
+    desc2 = raw2 if raw2.startswith('SCH') else f'SCH {cod2}'
+    if not base:
+        return desc2
+    if cod2 in base.upper() and 'X' in base.upper():
+        return base
+    return f'{base} X {desc2}'
 
 
 DESCRICAO_TOKEN_POLEGADA_PRINCIPAL = '[P]'
@@ -146,7 +219,11 @@ _TIPOS_PECA_GENERICOS = frozenset({'CONEXAO', 'OUTRO'})
 _MODIFICADORES_GEOMETRIA_PECA = frozenset(
     {
         'CONCENTRICA',
+        'CONCENTRICO',
         'EXCENTRICA',
+        'EXCENTRICO',
+        'FORJADO',
+        'FORJADA',
         'SEXTAVADO',
         'SEXTAVADA',
         'DUPLO',
@@ -284,7 +361,8 @@ def expandir_siglas_valvula_descricao_base(text: str) -> str:
 
 
 def _base_descricao_bruta(familia: 'FamiliaProduto') -> str:
-    raw = expandir_siglas_valvula_descricao_base(getattr(familia, 'descricao_base', '') or '')
+    base_sem_comp, _ = separar_base_e_complemento_molde(getattr(familia, 'descricao_base', '') or '')
+    raw = expandir_siglas_valvula_descricao_base(base_sem_comp)
     return corrigir_ortografia_descricao_molde(raw)
 
 
@@ -743,7 +821,9 @@ def montar_codigo_interno(
     if rule == t.BASE_SCHEDULE_DUAS_POLEGADAS:
         if not sch or not id1 or not id2:
             return ''
-        return f'{fig}{sch}{sep}{id1}{id2}'
+        sch2 = _codigo_schedule_secundario(dimensoes)
+        sch_seg = f'{sch}X{sch2}' if (sch2 and sch2 != sch.upper()) else sch
+        return f'{fig}{sch_seg}{sep}{id1}{id2}'
 
     if rule == t.BASE_ROSCA_SCHEDULE_POLEGADA:
         if rosca is None or schedule is None or not sch or not id1:
@@ -753,7 +833,9 @@ def montar_codigo_interno(
     if rule == t.BASE_ROSCA_SCHEDULE_DUAS_POLEGADAS:
         if rosca is None or schedule is None or not sch or not id1 or not id2:
             return ''
-        return f'{fig}{rs}{sch}{sep}{id1}{id2}'
+        sch2 = _codigo_schedule_secundario(dimensoes)
+        sch_seg = f'{sch}X{sch2}' if (sch2 and sch2 != sch.upper()) else sch
+        return f'{fig}{rs}{sch_seg}{sep}{id1}{id2}'
 
     if rule == t.UNDERSCORE_POLEGADA:
         id_u = _codigo_pol(polegada_principal, width=3)
@@ -827,12 +909,13 @@ def montar_descricao_sugerida(
     schedule_eff = schedule if req['incluir_schedule_na_descricao'] else None
 
     tokens_fam_consumidos: set[str] = set()
+    schedule_combinado_text = _descricao_schedule_combinado(schedule_eff, dimensoes)
     if _tem_tokens_familia(base_template):
         base_template, tokens_fam_consumidos = _renderizar_tokens_familia(
             base_template,
             familia,
             rosca_text=_descricao_rosca_comercial(rosca),
-            schedule_text=_descricao_schedule_comercial(schedule_eff),
+            schedule_text=schedule_combinado_text,
             p1_text=p_desc,
             p2_text=p2_desc,
         )
@@ -1036,7 +1119,7 @@ def montar_descricao_sugerida(
         conexao_text = corrigir_ortografia_descricao_molde(getattr(familia, 'conexao_base', '') or '')
         if conexao_text and not _token_in_text(base_upper, conexao_text):
             partes.append(conexao_text)
-    schedule_text = _descricao_schedule_comercial(schedule_eff) if 'schedule' not in tokens_fam_consumidos else ''
+    schedule_text = schedule_combinado_text if 'schedule' not in tokens_fam_consumidos else ''
     if schedule_text and not _token_in_text(base_upper, schedule_text):
         partes.append(schedule_text)
     if principal_desc_for_append and secundaria_desc_for_append:

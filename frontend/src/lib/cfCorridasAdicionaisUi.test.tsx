@@ -5,9 +5,18 @@
  * sem quantidade e aplicação da corrida realmente encontrada na busca (dados herdados).
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
-import CertificadosFornecedor from '@/pages/CertificadosFornecedor';
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>();
+  return {
+    ...actual,
+    useNavigate: () => vi.fn(),
+  };
+});
+
+import { CertificadoFornecedorWorkspace } from '@/pages/CertificadosFornecedor/CertificadoFornecedorWorkspace';
 import {
   AVISO_DADOS_HERDADOS_CORRIDA_CF,
   MSG_CORRIDA_LOTE_DUPLICADA_CF,
@@ -23,7 +32,7 @@ import {
   errosCorridasAdicionaisItemCf,
   resumoQuantidadesCorridasItemCf,
 } from '@/lib/cfCorridasAdicionaisUi';
-import { corridaLoteEfetivosResultadoFornecedor } from '@/services/api/certificadosFornecedor';
+import { corridaLoteEfetivosResultadoFornecedor, certificadosFornecedorService } from '@/services/api/certificadosFornecedor';
 import type {
   CertificadoFornecedorEntrada,
   DadosTecnicosFornecedorResultado,
@@ -60,6 +69,7 @@ vi.mock('@/services/api/certificadosFornecedor', async (importOriginal) => {
     certificadosFornecedorService: {
       ...mod.certificadosFornecedorService,
       listPaginated: vi.fn().mockResolvedValue({ results: [], count: 0 }),
+      getById: vi.fn().mockResolvedValue(null),
       update: (...args: unknown[]) => updateMock(...args),
       create: vi.fn().mockResolvedValue({}),
     },
@@ -283,17 +293,36 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
     updateMock.mockReset();
   });
 
-  const abrirEdicao = () => {
-    render(<CertificadosFornecedor />);
-    fireEvent.click(screen.getByTitle('Abrir cadastro do certificado de fornecedor'));
+  const abrirEdicao = async () => {
+    const certData = certificadoBase(
+      (paginated.items[0] as CertificadoFornecedorEntrada | undefined)?.itens || [],
+    );
+    certificadosFornecedorService.getById = vi
+      .fn()
+      .mockResolvedValue(certData) as unknown as (id: number) => Promise<CertificadoFornecedorEntrada>;
+    render(
+      <MemoryRouter initialEntries={['/certificados-fornecedor/42']}>
+        <CertificadoFornecedorWorkspace certificadoId={42} onSaved={() => {}} onCancel={() => {}} />
+      </MemoryRouter>,
+    );
+    // Aguarda o getById resolver e o form popular
+    await waitFor(() => screen.getByText('Número do certificado (fornecedor)'));
+    // A seção de corridas adicionais fica na aba 'Itens' dos Radix Tabs (controlada).
+    // No jsdom o fireEvent.click sozinho nao dispara a selecao da aba Radix; eh necessario
+    // disparar mousedown/mouseup/click para o Radix acionar onValueChange.
+    const tabItens = await screen.findByRole('tab', { name: 'Itens' }, { timeout: 10000 });
+    tabItens.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    tabItens.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+    tabItens.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    await screen.findByText(TITULO_CORRIDAS_ADICIONAIS_CF, {}, { timeout: 10000 });
   };
 
-  it('exibe título, texto explicativo, aviso de herança e soma visível', () => {
+  it('exibe título, texto explicativo, aviso de herança e soma visível', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [{ id: 5, ordem: 1, corrida: 'AB337', lote: '', quantidade: 6 }],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     expect(screen.getByText(TITULO_CORRIDAS_ADICIONAIS_CF)).toBeInTheDocument();
     expect(screen.getByText(TEXTO_EXPLICATIVO_CORRIDAS_ADICIONAIS_CF)).toBeInTheDocument();
     expect(screen.getByText(AVISO_DADOS_HERDADOS_CORRIDA_CF)).toBeInTheDocument();
@@ -303,7 +332,7 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
     expect(screen.queryByText(/origem física confirmada/i)).not.toBeInTheDocument();
   });
 
-  it('bloqueia salvar quando a soma iguala o total (principal ficaria sem quantidade)', () => {
+  it('bloqueia salvar quando a soma iguala o total (principal ficaria sem quantidade)', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [
         { id: 5, ordem: 1, corrida: 'AB337', lote: '', quantidade: 8 },
@@ -311,18 +340,18 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
       ],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
-    expect(screen.getByText(`- Item 1: ${MSG_PRINCIPAL_SEM_QUANTIDADE_CF}`)).toBeInTheDocument();
+    expect(screen.getByText(MSG_PRINCIPAL_SEM_QUANTIDADE_CF)).toBeInTheDocument();
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it('adiciona e remove linha adicional sem redistribuir quantidades', () => {
+  it('adiciona e remove linha adicional sem redistribuir quantidades', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [{ id: 5, ordem: 1, corrida: 'AB337', lote: '', quantidade: 6 }],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     fireEvent.click(screen.getByRole('button', { name: /\+ Adicionar corrida/ }));
     expect(screen.getAllByPlaceholderText('Corrida')).toHaveLength(2);
     // A quantidade existente permanece 6 (nenhuma divisão igualitária).
@@ -332,7 +361,7 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
     expect(screen.getAllByPlaceholderText('Corrida')).toHaveLength(1);
   });
 
-  it('bloqueia salvar quando a soma excede a quantidade do item, sem chamar a API', () => {
+  it('bloqueia salvar quando a soma excede a quantidade do item, sem chamar a API', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [
         { id: 5, ordem: 1, corrida: 'AB337', lote: '', quantidade: 8 },
@@ -340,13 +369,13 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
       ],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
-    expect(screen.getAllByText(new RegExp(MSG_SOMA_EXCEDE_QUANTIDADE_ITEM_CF)).length).toBeGreaterThan(0);
+    expect(screen.getByText(MSG_SOMA_EXCEDE_QUANTIDADE_ITEM_CF)).toBeInTheDocument();
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it('bloqueia salvar com corrida/lote duplicada e mostra mensagem específica uma única vez no topo', () => {
+  it('bloqueia salvar com corrida/lote duplicada e mostra mensagem específica uma única vez no topo', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [
         { id: 5, ordem: 1, corrida: 'AB337', lote: 'L1', quantidade: 3 },
@@ -354,18 +383,18 @@ describe('CF A1 — apresentação na página CertificadosFornecedor', () => {
       ],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
-    expect(screen.getByText(`- Item 1: ${MSG_CORRIDA_LOTE_DUPLICADA_CF}`)).toBeInTheDocument();
+    expect(screen.getByText(MSG_CORRIDA_LOTE_DUPLICADA_CF)).toBeInTheDocument();
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it('CF histórico sem quantidade continua editável: aviso de parcialidade e salvar segue permitido', () => {
+  it('CF histórico sem quantidade continua editável: aviso de parcialidade e salvar segue permitido', async () => {
     paginated.items = [certificadoBase([itemBase({
       corridas_adicionais: [{ id: 5, ordem: 1, corrida: 'AB337', lote: '', quantidade: null }],
     })])];
     paginated.count = 1;
-    abrirEdicao();
+    await abrirEdicao();
     expect(screen.getByText(MSG_DISTRIBUICAO_INCOMPLETA_CF)).toBeInTheDocument();
     updateMock.mockResolvedValueOnce({});
     fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));

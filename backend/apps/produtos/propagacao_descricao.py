@@ -19,6 +19,7 @@ from apps.produtos.codigo_produto import (
     LIMITE_DESCRICAO_XPROD,
     DescricaoExcedeLimiteXProdError,
     analisar_limite_descricao_xprod,
+    montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
 )
 from apps.produtos.models import FamiliaProduto, Produto
@@ -85,12 +86,18 @@ def calcular_previa_propagacao_familia(familia: FamiliaProduto) -> dict[str, Any
         atual = (produto.descricao or '').strip()
         diverge = atual != (sugerida or '').strip()
         analise = analisar_limite_descricao_xprod(sugerida)
+        comp_sug = montar_complemento_descricao_sugerido(
+            familia_ref,
+            dimensoes={'complemento_descricao': produto.complemento_descricao} if produto.complemento_descricao else None,
+        )
         itens.append(
             {
                 'produto_id': produto.pk,
                 'sku': produto.codigo_completo,
                 'descricao_atual': produto.descricao,
                 'descricao_sugerida': sugerida,
+                'complemento_atual': produto.get_complemento_descricao_efetivo(),
+                'complemento_sugerido': comp_sug,
                 'diverge': diverge,
                 'tamanho': analise['tamanho'],
                 'limite': analise['limite'],

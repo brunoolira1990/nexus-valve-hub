@@ -7,8 +7,10 @@ from apps.produtos.codigo_produto import (
     DescricaoExcedeLimiteXProdError,
     analisar_limite_descricao_xprod,
     codigo_interno_valido,
+    corrigir_ortografia_descricao_molde,
     familia_usa_molde_manometro_legado,
     montar_codigo_interno,
+    montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
     validar_limite_descricao_xprod,
 )
@@ -390,6 +392,10 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
         if attrs.get('descricao_base'):
             # Persistido e comparado com a mesma chave operacional.
             attrs['descricao_base'] = chave_descricao_duplicidade_familia(attrs['descricao_base'])
+        if 'complemento_descricao_padrao' in attrs and attrs['complemento_descricao_padrao']:
+            attrs['complemento_descricao_padrao'] = corrigir_ortografia_descricao_molde(
+                attrs['complemento_descricao_padrao'],
+            )[:500]
 
         tipo = attrs.get('tipo_regra_codigo')
         if tipo is None and inst is not None:
@@ -762,6 +768,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             'polegada_principal',
             'polegada_secundaria',
             'descricao',
+            'complemento_descricao',
             'material',
             'material_ref',
             'material_ref_detalhes',
@@ -871,6 +878,10 @@ class ProdutoSerializer(serializers.ModelSerializer):
         for _k in ('descricao', 'dimensao_descricao'):
             if attrs.get(_k):
                 attrs[_k] = normalizar_descricao_produto(attrs[_k])
+        if attrs.get('complemento_descricao'):
+            attrs['complemento_descricao'] = corrigir_ortografia_descricao_molde(
+                attrs['complemento_descricao'],
+            )[:500]
 
         if inst and 'material' in attrs and not (attrs.get('material') or '').strip():
             attrs.pop('material', None)
@@ -1126,6 +1137,19 @@ class ProdutoSerializer(serializers.ModelSerializer):
             attrs['unidade'] = familia.unidade_padrao.strip()
         if not (attrs.get('conexao') or '').strip() and (familia.conexao_base or '').strip():
             attrs['conexao'] = familia.conexao_base.strip()
+        comp_m = (
+            attrs['complemento_descricao']
+            if 'complemento_descricao' in attrs
+            else (inst.complemento_descricao if inst else '')
+        ) or ''
+        if not comp_m.strip():
+            comp_sug = montar_complemento_descricao_sugerido(familia)
+            if comp_sug:
+                attrs['complemento_descricao'] = comp_sug
+        elif 'complemento_descricao' in attrs and attrs['complemento_descricao']:
+            attrs['complemento_descricao'] = corrigir_ortografia_descricao_molde(
+                attrs['complemento_descricao'],
+            )[:500]
 
         # Molde de medidas/unidades (Sprint 3.6): mesmo tratamento dado a material e norma.
         # Sem isso, o produto gravaria vazio e a tela dependeria só do fallback de leitura
@@ -1359,6 +1383,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             data['descricao'] = normalizar_descricao_produto(data['descricao'])
         if data.get('dimensao_descricao'):
             data['dimensao_descricao'] = normalizar_descricao_produto(data['dimensao_descricao'])
+        data['complemento_descricao_efetivo'] = instance.get_complemento_descricao_efetivo()
         mat_raw = (instance.material or '').strip()
         data['material'] = mat_raw or None
         label = material_label_de_valor(mat_raw)
@@ -1542,8 +1567,10 @@ class PreviewCodigoSerializer(serializers.Serializer):
         desc_sug = normalizar_descricao_produto(
             montar_descricao_sugerida(f, validar_limite_xprod=False, **desc_kwargs),
         )
+        comp_sug = montar_complemento_descricao_sugerido(f, dimensoes=dimensoes_manometro)
         limite_info = analisar_limite_descricao_xprod(desc_sug)
         attrs['_descricao'] = desc_sug
+        attrs['_complemento_sugerido'] = comp_sug
         attrs['_descricao_tamanho'] = limite_info['tamanho']
         attrs['_descricao_limite'] = limite_info['limite']
         attrs['_descricao_contagem'] = limite_info['contagem']
