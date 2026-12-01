@@ -21,6 +21,7 @@ from apps.fiscal.danfe_conferencia_layout import IMPOSTO_LABELS_DISPLAY
 LABEL_VALOR_TOTAL_PRODUTOS = IMPOSTO_LABELS_DISPLAY['imp_valor_produtos']
 
 FACULTATIVOS_ICMS_NT2026: tuple[tuple[str, str, int], ...] = (
+    ('vICMSDeson', 'VALOR ICMS DESONERADO', 2),
     ('vFCP', 'VALOR DO FCP', 2),
     ('vFCPST', 'VALOR DO FCP ST', 2),
     ('vICMSUFDest', 'ICMS UF DESTINO', 2),
@@ -114,20 +115,79 @@ def _extrair_facultativos_icms_nt2026(totais_node) -> list[BaseFieldInfo]:
     return campos
 
 
-def _draw_totais_nt2026_010(danfe) -> None:
-    """Desenha facultativos ICMS (se presentes com valor > 0) e quadro TOTAL DO IBS/CBS/IS."""
-    totais = getattr(danfe, 'totais', None)
+def _valor_icms_tot(totais_node, icms_tot_node, tag: str) -> str:
+    """Lê tag numérica prioritariamente de <total>/<ICMSTot>, evitando colisão com outros subblocos."""
+    raw = _text_path(icms_tot_node, tag) if icms_tot_node is not None else None
+    if raw is None:
+        raw = extract_text(totais_node, tag)
+    return _format_valor_nt2026(raw, precision=2)
 
+
+def _draw_totais_nt2026_010(danfe) -> None:
+    """Desenha os 3 blocos de totais da NT 2026.010 (sem PIS/COFINS):
+    1) TOTAL DOS PRODUTOS E TOTAL DA NOTA
+    2) TOTAL DO ICMS / IPI (+ facultativos positivos, omitindo zerados)
+    3) TOTAL DO IBS/CBS/IS
+    """
+    totais = getattr(danfe, 'totais', None)
+    icms_tot = _find_child(totais, 'ICMSTot')
+
+    v_bc = _valor_icms_tot(totais, icms_tot, 'vBC')
+    v_icms = _valor_icms_tot(totais, icms_tot, 'vICMS')
+    v_bcst = _valor_icms_tot(totais, icms_tot, 'vBCST')
+    v_st = _valor_icms_tot(totais, icms_tot, 'vST')
+    v_prod = _valor_icms_tot(totais, icms_tot, 'vProd')
+    v_frete = _valor_icms_tot(totais, icms_tot, 'vFrete')
+    v_seg = _valor_icms_tot(totais, icms_tot, 'vSeg')
+    v_desc = _valor_icms_tot(totais, icms_tot, 'vDesc')
+    v_outro = _valor_icms_tot(totais, icms_tot, 'vOutro')
+    v_ipi = _valor_icms_tot(totais, icms_tot, 'vIPI')
+    v_nf = _valor_icms_tot(totais, icms_tot, 'vNF')
+    v_tot_trib = _valor_icms_tot(totais, icms_tot, 'vTotTrib')
+
+    # 1. TOTAL DOS PRODUTOS E TOTAL DA NOTA
+    block_produtos = NexusDanfeBlock(
+        description='TOTAL DOS PRODUTOS E TOTAL DA NOTA',
+        rows_heights=(DEFAULT_FIELD_HEIGHT,),
+        pdf=danfe,
+    )
+    linha_produtos = [
+        BaseFieldInfo(w=0, description=LABEL_VALOR_TOTAL_PRODUTOS, content=v_prod, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO FRETE', content=v_frete, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO SEGURO', content=v_seg, type='number'),
+        BaseFieldInfo(w=0, description='DESCONTO', content=v_desc, type='number'),
+        BaseFieldInfo(w=0, description='OUTRAS DESPESAS\nACESSÓRIAS', content=v_outro, type='number'),
+        BaseFieldInfo(w=0, description='VALOR APROX.\nTRIBUTOS', content=v_tot_trib, type='number'),
+        BaseFieldInfo(w=0, description='VALOR TOTAL\nDA NOTA', content=v_nf, type='number'),
+    ]
+    block_produtos.add_fields([linha_produtos])
+    block_produtos.render()
+
+    # 2. TOTAL DO ICMS / IPI (NT 2026.010: sem PIS/COFINS; + facultativos positivos)
+    linha_icms_ipi = [
+        BaseFieldInfo(w=0, description='BASE DE CÁLCULO DO ICMS', content=v_bc, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO ICMS', content=v_icms, type='number'),
+        BaseFieldInfo(w=0, description='BASE DE CÁLCULO DO ICMS ST', content=v_bcst, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO ICMS ST', content=v_st, type='number'),
+        BaseFieldInfo(w=0, description='VALOR DO IPI', content=v_ipi, type='number'),
+    ]
+
+    linhas_icms_ipi = [linha_icms_ipi]
     facultativos = _extrair_facultativos_icms_nt2026(totais)
     if facultativos:
-        linhas_fac = [facultativos[i : i + 4] for i in range(0, len(facultativos), 4)]
-        block_fac = NexusDanfeBlock(
-            rows_heights=tuple(DEFAULT_FIELD_HEIGHT for _ in linhas_fac),
-            pdf=danfe,
+        linhas_icms_ipi.extend(
+            facultativos[i : i + 4] for i in range(0, len(facultativos), 4)
         )
-        block_fac.add_fields(linhas_fac)
-        block_fac.render()
 
+    block_icms_ipi = NexusDanfeBlock(
+        description='TOTAL DO ICMS / IPI',
+        rows_heights=tuple(DEFAULT_FIELD_HEIGHT for _ in linhas_icms_ipi),
+        pdf=danfe,
+    )
+    block_icms_ipi.add_fields(linhas_icms_ipi)
+    block_icms_ipi.render()
+
+    # 3. TOTAL DO IBS/CBS/IS
     ibscbs_tot = _find_child(totais, 'IBSCBSTot')
     is_tot = _find_child(totais, 'ISTot')
 
@@ -275,7 +335,11 @@ class NexusDanfeBlock(DanfeBlock):
 
 
 def draw_taxes_nexus(self) -> None:
-    """Substitui Danfe._draw_taxes — rótulo de vProd em duas linhas."""
+    """Substitui Danfe._draw_taxes — layout legado (< 01/12/2026) ou blocos NT 2026.010."""
+    if getattr(self, 'leiaute_nt2026_010', False):
+        _draw_totais_nt2026_010(self)
+        return
+
     block_impostos = NexusDanfeBlock(
         description='CÁLCULO DO IMPOSTO',
         rows_heights=(
@@ -347,5 +411,3 @@ def draw_taxes_nexus(self) -> None:
         )
     block_impostos.add_fields([fields_line1, fields_line2])
     block_impostos.render()
-    if getattr(self, 'leiaute_nt2026_010', False):
-        _draw_totais_nt2026_010(self)

@@ -119,4 +119,29 @@ describe('nfeSaidaConferenciaDirty', () => {
     expect(itens[0]).not.toHaveProperty('quantidade');
     expect(itens[0]).not.toHaveProperty('produto_id');
   });
+
+  it('detecta alteração na confirmação explícita de indFinal/indPres', () => {
+    const inicial = {
+      ...baseConf(),
+      indicadores_fiscais: {
+        ind_final: '1',
+        ind_pres: '1',
+        indicadores_fiscais_confirmados: false,
+      },
+    } as unknown as NFeSaidaConferenciaPayload;
+    const baseline = snapshotConferenciaDirty(inicial);
+    expect(conferenciaTemAlteracoesNaoSalvas(inicial, baseline)).toBe(false);
+
+    const confirmado = {
+      ...inicial,
+      indicadores_fiscais: {
+        ind_final: '1',
+        ind_pres: '1',
+        indicadores_fiscais_confirmados: true,
+      },
+    } as unknown as NFeSaidaConferenciaPayload;
+    expect(conferenciaTemAlteracoesNaoSalvas(confirmado, baseline)).toBe(true);
+    expect(montarPayloadSalvarConferencia(inicial, false).indicadores_fiscais_confirmados).toBe(false);
+    expect(montarPayloadSalvarConferencia(confirmado, false).indicadores_fiscais_confirmados).toBe(true);
+  });
 });

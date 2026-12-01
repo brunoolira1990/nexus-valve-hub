@@ -15,6 +15,7 @@ from apps.fiscal.nfe_integracao.danfe_brazil_fiscal_report import (
     DanfeNexus,
     ProductInfoNt2026,
     _montar_config_danfe,
+    format_quantidade_danfe,
     gerar_danfe_bfr_de_xml_string,
     sanitizar_xml_para_bfr,
 )
@@ -83,25 +84,41 @@ def _dois_itens_nt2026_xml() -> str:
 
 
 def _extrair_x_cabecalhos_tributo(pdf_bytes: bytes) -> dict[str, float]:
-    """Extrai a coordenada X real no PDF dos cabeçalhos BASES, ALÍQUOTAS e VALOR na tabela de itens."""
+    """Extrai a coordenada X real no PDF dos cabeçalhos BASES, ALÍQUOTAS e VALOR na tabela de itens.
+
+    Usa ``visitor_operand_before`` em operadores ``Tj``/``TJ`` porque, quando todos os
+    cabeçalhos ficam em uma única linha (mesmo Y), o ``visitor_text`` do pypdf injeta
+    espaço sintético com ``tm=(0, 0)`` para fragmentos subsequentes na mesma linha.
+    """
     reader = PdfReader(io.BytesIO(pdf_bytes))
     coords: dict[str, float] = {}
 
-    def _visitor(text, cm, tm, font_dict, font_size):
-        t = (text or '').strip().upper()
+    def _decodificar_arg(arg) -> str:
+        if isinstance(arg, bytes):
+            return arg.decode('latin-1', errors='ignore')
+        if isinstance(arg, str):
+            return arg
+        if isinstance(arg, list):
+            return ''.join(_decodificar_arg(el) for el in arg if isinstance(el, (bytes, str)))
+        return ''
+
+    def _visitor_op(op, args, cm, tm):
+        if op not in (b'Tj', b'TJ') or not args:
+            return
+        t = _decodificar_arg(args[0]).strip().upper()
         if not t:
             return
         x = float(tm[4])
         if x <= 0:
             return
-        if t in ('BASES', 'ICMS / IBS-CBS') and 'BASES' not in coords:
+        if t.startswith('BASES DE C') and 'BASES' not in coords:
             coords['BASES'] = x
         elif (t.startswith('ALÍQUOTAS') or t.startswith('ALIQUOTAS')) and 'ALIQUOTAS' not in coords:
             coords['ALIQUOTAS'] = x
-        elif t.startswith('VALOR (R$)') and 'VALOR' not in coords:
+        elif t.startswith('VALOR DOS TRIBUTOS') and 'VALOR' not in coords:
             coords['VALOR'] = x
 
-    reader.pages[0].extract_text(visitor_text=_visitor)
+    reader.pages[0].extract_text(visitor_operand_before=_visitor_op)
     return coords
 
 
@@ -158,17 +175,23 @@ class DanfeGeometriaItemNt2026Tests(TestCase):
         self.assertIsInstance(p1, ProductInfoNt2026)
         self.assertIsInstance(p2, ProductInfoNt2026)
 
-        # Item 1 — Descrição: linha 1 = nome + [info adicionais]; linha 2 = [NCM][cClassTrib]
+        # Item 1 — Descrição: linha 1 = nome + [info adicionais]; linha 2 = [NCM][cClassTrib] (sem prefixo UB14)
         desc1 = p1.description.splitlines()
         self.assertEqual(len(desc1), 2, desc1)
         self.assertEqual(desc1[0], 'VALVULA ESFERA INOX 2 POL [Lote A1 - Certificado EN10204]')
-        self.assertEqual(desc1[1], '[NCM 84818099] [cClassTrib UB14 000001]')
+        self.assertEqual(desc1[1], '[NCM 84818099] [cClassTrib 000001]')
+        self.assertNotIn('UB14', p1.description)
 
-        # Item 1 — BASES: 4 linhas rotuladas ICMS / IBS-CBS / IS / IPI
+        self.assertEqual(len(p1), 9)
+        self.assertEqual(len(p2), 9)
+        self.assertEqual(p1.cst_cfop, '000\n5102')
+        self.assertEqual(p1.qtd_un, '2\nUN')
+
+        # Item 1 — BASES: 4 linhas rotuladas ICMS / IBS/CBS / IS / IPI
         bases1 = p1.bases.splitlines()
         self.assertEqual(
             bases1,
-            ['ICMS: 500,00', 'IBS-CBS: 500,00', 'IS: 300,00', 'IPI: 400,00'],
+            ['ICMS: 500,00', 'IBS/CBS: 500,00', 'IS: 300,00', 'IPI: 400,00'],
         )
 
         # Item 1 — ALÍQUOTAS: 3 linhas pareadas ICMS-CBS / IBS UF-IPI / IBS MUN-IS
@@ -176,13 +199,13 @@ class DanfeGeometriaItemNt2026Tests(TestCase):
         self.assertEqual(
             aliq1,
             [
-                'ICMS 18,00 / CBS 0,90',
-                'IBS UF 0,10 / IPI 5,00',
-                'IBS MUN 0,05 / IS 7,50',
+                'ICMS 18,00% / CBS 0,90%',
+                'IBS UF 0,10% / IPI 5,00%',
+                'IBS MUN 0,05% / IS 7,50%',
             ],
         )
 
-        # Item 1 — VALOR: 3 linhas pareadas ICMS-CBS / IBS UF-IPI / IBS MUN-IS
+        # Item 1 — VALOR DOS TRIBUTOS: 3 linhas pareadas ICMS-CBS / IBS UF-IPI / IBS MUN-IS
         val1 = p1.valores.splitlines()
         self.assertEqual(
             val1,
@@ -195,17 +218,20 @@ class DanfeGeometriaItemNt2026Tests(TestCase):
 
         # Item 2 — Sem infAdProd (linha 1 = nome puro, linha 2 = [NCM][cClassTrib]) + gRed->pAliqEfet intacta
         desc2 = p2.description.splitlines()
-        self.assertEqual(desc2, ['ATUADOR PNEUMATICO DUPLA ACAO', '[NCM 84123110] [cClassTrib UB14 200003]'])
+        self.assertEqual(desc2, ['ATUADOR PNEUMATICO DUPLA ACAO', '[NCM 84123110] [cClassTrib 200003]'])
+        self.assertNotIn('UB14', p2.description)
+        self.assertEqual(p2.cst_cfop, '000\n5102')
+        self.assertEqual(p2.qtd_un, '1\nPC')
         self.assertEqual(
             p2.bases.splitlines(),
-            ['ICMS: 1.000,00', 'IBS-CBS: 1.000,00', 'IS: 200,00', 'IPI: 1.000,00'],
+            ['ICMS: 1.000,00', 'IBS/CBS: 1.000,00', 'IS: 200,00', 'IPI: 1.000,00'],
         )
         self.assertEqual(
             p2.aliquotas.splitlines(),
             [
-                'ICMS 12,00 / CBS 3,55',
-                'IBS UF 4,44 / IPI 3,25',
-                'IBS MUN 2,22 / IS 6,25',
+                'ICMS 12,00% / CBS 3,55%',
+                'IBS UF 4,44% / IPI 3,25%',
+                'IBS MUN 2,22% / IS 6,25%',
             ],
         )
         self.assertEqual(
@@ -234,8 +260,11 @@ class DanfeGeometriaItemNt2026Tests(TestCase):
 
             comp = compact_pdf_text(pdf_text(pdf))
             self.assertIn('VALVULAESFERAINOX2POL[LOTEA1CERTIFICADOEN10204]', comp)
-            self.assertIn('[NCM84818099][CCLASSTRIBUB14000001]', comp)
-            self.assertIn('[NCM84123110][CCLASSTRIBUB14200003]', comp)
+            self.assertIn('[NCM84818099][CCLASSTRIB000001]', comp)
+            self.assertIn('[NCM84123110][CCLASSTRIB200003]', comp)
+            self.assertNotIn('UB14', comp)
+            self.assertIn('TOTALDOSPRODUTOSETOTALDANOTA', comp)
+            self.assertIn('TOTALDOICMS/IPI', comp)
             self.assertIn('TOTALDOIBS/CBS/IS', comp)
 
     def test_04_nota_30_11_2026_mantem_14_colunas_legado_sem_alteracao(self):
@@ -247,3 +276,48 @@ class DanfeGeometriaItemNt2026Tests(TestCase):
         self.assertEqual(len(danfe.products), 2)
         self.assertEqual(len(danfe.products[0]), 14)
         self.assertNotIsInstance(danfe.products[0], ProductInfoNt2026)
+        self.assertEqual(danfe.products[0].qty, '2')
+        self.assertEqual(danfe.products[1].qty, '1')
+
+    def test_05_formatacao_quantidade_limpa_nt2026_e_legado_sem_alterar_xml(self):
+        casos = [
+            ('20.0000', '20'),
+            ('1200.0000', '1.200'),
+            ('20.5000', '20,5'),
+            ('20.2500', '20,25'),
+            ('0.1250', '0,125'),
+            ('0.0001', '0,0001'),
+            ('1200.5000', '1.200,5'),
+            ('0.0000', '0'),
+            ('', '0'),
+            (None, '0'),
+        ]
+        for entrada, esperado in casos:
+            self.assertEqual(format_quantidade_danfe(entrada), esperado, f'entrada={entrada!r}')
+
+        for q_xml, q_danfe in (
+            ('20.0000', '20'),
+            ('1200.0000', '1.200'),
+            ('20.5000', '20,5'),
+            ('20.2500', '20,25'),
+            ('0.1250', '0,125'),
+        ):
+            base_xml = self._xml_dois_itens(dh_emi='2026-12-01T10:00:00-03:00')
+            xml_nt = base_xml.replace('<qCom>2.0000</qCom>', f'<qCom>{q_xml}</qCom>', 1).replace(
+                '<qTrib>2.0000</qTrib>', f'<qTrib>{q_xml}</qTrib>', 1
+            )
+            self.assertIn(f'<qCom>{q_xml}</qCom>', xml_nt)
+            self.assertIn(f'<qTrib>{q_xml}</qTrib>', xml_nt)
+
+            xml_nt_limpo = sanitizar_xml_para_bfr(xml_nt)
+            self.assertIn(f'<qCom>{q_xml}</qCom>', xml_nt_limpo)
+            cfg_nt = _montar_config_danfe(DanfeConfig, xml=xml_nt_limpo)
+            DanfeCls = DanfeNexus._criar_classe()
+            danfe_nt = DanfeCls(xml=xml_nt_limpo, config=cfg_nt, leiaute_nt2026_010=True)
+            self.assertEqual(danfe_nt.products[0].qtd_un, f'{q_danfe}\nUN')
+
+            xml_leg = xml_nt.replace('2026-12-01T10:00:00-03:00', '2026-11-30T23:59:59-03:00', 1)
+            xml_leg_limpo = sanitizar_xml_para_bfr(xml_leg)
+            cfg_leg = _montar_config_danfe(DanfeConfig, xml=xml_leg_limpo)
+            danfe_leg = DanfeCls(xml=xml_leg_limpo, config=cfg_leg, leiaute_nt2026_010=False)
+            self.assertEqual(danfe_leg.products[0].qty, q_danfe)

@@ -13,6 +13,7 @@ export type ConferenciaDirtySnapshot = {
   transporte: Record<string, unknown>;
   ind_final: string;
   ind_pres: string;
+  indicadores_fiscais_confirmados: boolean;
   difal_endereco_entrada_fisica_confirmado: boolean;
   itens: Array<Record<string, string>>;
 };
@@ -77,6 +78,7 @@ export function snapshotConferenciaDirty(
     },
     ind_final: s(ind.ind_final ?? '1'),
     ind_pres: s(ind.ind_pres ?? '1'),
+    indicadores_fiscais_confirmados: Boolean(ind.indicadores_fiscais_confirmados),
     difal_endereco_entrada_fisica_confirmado: Boolean(
       conf.difal?.endereco_entrada_fisica_confirmado,
     ),
@@ -186,7 +188,10 @@ export function montarPayloadSalvarConferencia(
     observacoes_internas: conf.observacoes.observacoes_internas,
     ind_final: (conf.indicadores_fiscais as { ind_final?: string })?.ind_final ?? '1',
     ind_pres: (conf.indicadores_fiscais as { ind_pres?: string })?.ind_pres ?? '1',
-    indicadores_fiscais_confirmados: true,
+    indicadores_fiscais_confirmados: Boolean(
+      (conf.indicadores_fiscais as { indicadores_fiscais_confirmados?: boolean })
+        ?.indicadores_fiscais_confirmados ?? true,
+    ),
   };
   if (conf.difal) {
     // A2: confirmação explícita do local de entrada física (checkbox da conferência).

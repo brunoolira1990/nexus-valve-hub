@@ -127,8 +127,10 @@ class DanfePrecoUnitarioMin2Max3PdfTests(SimpleTestCase):
         self.assertIn('1128,125', texto)
 
     def test_quantidades_vprod_impostos_totais_inalterados(self):
-        texto, _, _ = self._pdf_compact('1128.125', v_prod='4512.50', q_com='4.0000')
-        self.assertIn('4,0000', texto)
+        texto, xml, _ = self._pdf_compact('1128.125', v_prod='4512.50', q_com='4.0000')
+        self.assertIn('<qCom>4.0000</qCom>', xml)
+        self.assertNotIn('4,0000', texto)
+        self.assertIn('UN41128,125', texto)
         self.assertIn('4512,50', texto)
         self.assertIn('812,25', texto)
         self.assertIn('74,46', texto)

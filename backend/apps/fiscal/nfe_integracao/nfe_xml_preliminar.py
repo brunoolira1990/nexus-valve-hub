@@ -203,12 +203,15 @@ def montar_tnfe_preliminar(
         inf.ide.NFref = [nfe.Tnfe.InfNfe.Ide.Nfref(refNFe=_chave_ref)]
 
     emit = dados['emitente']
-    inf.emit = nfe.Tnfe.InfNfe.Emit(
-        CNPJ=_digits(emit.get('cnpj'), max_len=14),
-        xNome=_text(emit.get('x_nome'))[:60] or 'Emitente',
-        IE=normalizar_ie_xml(emit.get('ie'), permitir_isento=False) or None,
-        CRT=_text(emit.get('crt')) or '3',
-    )
+    emit_kw: dict[str, Any] = {
+        'CNPJ': _digits(emit.get('cnpj'), max_len=14),
+        'xNome': _text(emit.get('x_nome'))[:60] or 'Emitente',
+        'IE': normalizar_ie_xml(emit.get('ie'), permitir_isento=False) or None,
+        'CRT': _text(emit.get('crt')) or '3',
+    }
+    if _text(emit.get('x_fant')):
+        emit_kw['xFant'] = _text(emit.get('x_fant'))[:60]
+    inf.emit = nfe.Tnfe.InfNfe.Emit(**emit_kw)
     inf.emit.enderEmit = _ender_emit(dados)
 
     dest = dados['destinatario']

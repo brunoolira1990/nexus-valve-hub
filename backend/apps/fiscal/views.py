@@ -1181,7 +1181,9 @@ class NFeSaidaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='preview-xml')
     def preview_xml(self, request, pk=None):
         """NF-e Saída 3 — XML de prévia (não transmitível)."""
-        nf = self.get_object()
+        from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
+
+        nf = garantir_ambiente_emissao_nfe_saida(self.get_object())
         payload = gerar_preview_xml_nfe_saida(nf)
         if payload.get('bloqueado'):
             return response.Response(payload, status=status.HTTP_409_CONFLICT)
@@ -1200,12 +1202,13 @@ class NFeSaidaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='preview-xml-preliminar')
     def preview_xml_preliminar(self, request, pk=None):
         """NF-e 4.0.1 — XML preliminar NF-e 4.00 (chave calculada, homologação, sem SEFAZ)."""
+        from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
         from apps.fiscal.nfe_integracao.nfe_xml_preliminar import (
             NFeXmlPreliminarError,
             gerar_resultado_xml_preliminar,
         )
 
-        nf = self.get_object()
+        nf = garantir_ambiente_emissao_nfe_saida(self.get_object())
         try:
             payload = gerar_resultado_xml_preliminar(nf)
         except NFeXmlPreliminarError as exc:
@@ -2519,7 +2522,9 @@ class NFeSaidaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='preview-xml-oficial')
     def preview_xml_oficial(self, request, pk=None):
         """NF-e Saída 4.0.1 — XML oficial NF-e 4.00 (nfelib), sem transmissão."""
-        nf = self.get_object()
+        from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
+
+        nf = garantir_ambiente_emissao_nfe_saida(self.get_object())
         payload = gerar_xml_oficial_nfe_saida(nf)
         if payload.get('bloqueado'):
             return response.Response(payload, status=status.HTTP_409_CONFLICT)
@@ -2551,10 +2556,11 @@ class NFeSaidaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         from django.http import HttpResponse
 
         from apps.fiscal.danfe_render import DanfeBfrRenderError
+        from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
         from apps.fiscal.nfe_integracao.danfe_brazil_fiscal_report import DanfeBfrError
         from apps.fiscal.nfe_perf import medir_nfe_perf
 
-        nf = self.get_object()
+        nf = garantir_ambiente_emissao_nfe_saida(self.get_object())
         try:
             with medir_nfe_perf('preview_danfe', nfe_id=nf.pk) as perf:
                 pdf, meta = gerar_preview_danfe_nfe_saida(nf)

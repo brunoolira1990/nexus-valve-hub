@@ -112,12 +112,21 @@ class EmpresaSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
             ) from e
 
     def update(self, instance, validated_data):
+        ambiente_anterior = (getattr(instance, 'nfe_ambiente', '') or '').strip().lower()
         try:
-            return super().update(instance, validated_data)
+            atualizada = super().update(instance, validated_data)
         except DjangoValidationError as e:
             raise serializers.ValidationError(
                 e.message_dict if getattr(e, 'message_dict', None) else e.messages
             ) from e
+        ambiente_novo = (getattr(atualizada, 'nfe_ambiente', '') or '').strip().lower()
+        if ambiente_novo and ambiente_novo != ambiente_anterior:
+            from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import (
+                sincronizar_ambiente_rascunhos_nfe_saida_empresa,
+            )
+
+            sincronizar_ambiente_rascunhos_nfe_saida_empresa(atualizada)
+        return atualizada
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

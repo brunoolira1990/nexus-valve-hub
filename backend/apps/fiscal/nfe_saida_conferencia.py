@@ -704,6 +704,7 @@ def montar_conferencia_nfe_saida(
             NFeSaida.objects.select_related(
                 'cliente',
                 'transportadora',
+                'empresa_emitente',
                 'pedido_venda',
                 'pedido_venda__empresa_emitente',
                 'faturamento_pedido_venda',
@@ -726,7 +727,11 @@ def montar_conferencia_nfe_saida(
         totais_fiscais = _somar_totais_fiscais(itens_rows)
         soma_produtos = sum((_dec(i['valor_total']) for i in itens_rows), Decimal('0'))
         pedido = nf.pedido_venda
-        empresa = pedido.empresa_emitente if pedido and pedido.empresa_emitente_id else None
+        empresa = (
+            nf.empresa_emitente
+            if nf.empresa_emitente_id
+            else (pedido.empresa_emitente if pedido and pedido.empresa_emitente_id else None)
+        )
 
         checklist: dict[str, Any] | None = None
         val = validacao
@@ -791,7 +796,8 @@ def montar_conferencia_nfe_saida(
                     (nf.cliente.informacoes_complementares_nfe or '').strip() if nf.cliente_id else ''
                 ),
                 'empresa_emitente_nome': empresa.razao_social if empresa else '',
-                'empresa_emitente_id': pedido.empresa_emitente_id if pedido else None,
+                'empresa_emitente_id': empresa.pk if empresa else None,
+                'ambiente_emissao': nf.ambiente_emissao or '',
                 'natureza_operacao': 'Venda de mercadoria',
                 'tipo_operacao': 'SAIDA',
                 'finalidade_emissao': 'NORMAL',

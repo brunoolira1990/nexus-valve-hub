@@ -441,4 +441,169 @@ describe('NFeSaidaConferenciaPanel — Fonte única & Anti-duplicação (SPEC G 
     expect(subtabResumo.className).toContain('text-[11px]');
     expect(subtabResumo.className).not.toContain('border-b-2');
   });
+
+  it('pendência INDICADORES_NAO_CONFIRMADOS direciona para Atendimento/Logística e permite confirmar indFinal/indPres mantendo os valores padrão', async () => {
+    const payloadComPendencia = buildPayload({
+      indicadores_fiscais: {
+        ind_final: '1',
+        ind_pres: '1',
+        indicadores_fiscais_confirmados: false,
+      },
+      checklist: {
+        nfe_saida_id: 103,
+        numero: 'RASCUNHO-103',
+        status: 'RASCUNHO',
+        status_prontidao: 'COM_PENDENCIAS',
+        pode_emitir: false,
+        total_pendencias: 1,
+        total_alertas: 0,
+        grupos: {
+          higienizacao_xml: [
+            {
+              tipo: 'PENDENCIA',
+              grupo: 'higienizacao_xml',
+              codigo: 'INDICADORES_NAO_CONFIRMADOS',
+              mensagem: 'Confirme consumidor final (indFinal) e indicador de presença (indPres) na conferência.',
+            },
+          ],
+        },
+        mensagens: ['Confirme consumidor final (indFinal) e indicador de presença (indPres) na conferência.'],
+      },
+      prontidao: {
+        status_conferencia: 'COM_PENDENCIAS',
+        status_conferencia_display: 'Com pendências',
+        pode_validar: true,
+        pode_marcar_pronta: false,
+        total_pendencias: 1,
+        total_alertas: 0,
+      },
+    });
+    vi.mocked(nfeSaidasService.conferencia).mockResolvedValue(payloadComPendencia);
+    const spySalvarValidar = vi
+      .spyOn(nfeSaidasService, 'salvarEValidarConferencia')
+      .mockResolvedValue({
+        conferencia: buildPayload({
+          indicadores_fiscais: {
+            ind_final: '1',
+            ind_pres: '1',
+            indicadores_fiscais_confirmados: true,
+          },
+          prontidao: {
+            status_conferencia: 'CONFERIDA',
+            status_conferencia_display: 'Conferida',
+            pode_validar: true,
+            pode_marcar_pronta: true,
+            total_pendencias: 0,
+            total_alertas: 0,
+          },
+        }),
+        validacao: {
+          nfe_saida_id: 103,
+          numero: 'RASCUNHO-103',
+          status: 'RASCUNHO',
+          status_prontidao: 'PRONTA',
+          pode_emitir: false,
+          total_pendencias: 0,
+          total_alertas: 0,
+          grupos: {},
+          mensagens: [],
+        },
+        prontidao: {
+          status_conferencia: 'CONFERIDA',
+          status_conferencia_display: 'Conferida',
+          pode_validar: true,
+          pode_marcar_pronta: true,
+          total_pendencias: 0,
+          total_alertas: 0,
+        },
+        mensagem: 'Conferência validada.',
+      });
+
+    render(
+      <MemoryRouter>
+        <NFeSaidaConferenciaPanel nfeId={103} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('saida-banner-pendencia-condicional')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('saida-banner-pendencia-cta')).toHaveTextContent(
+      'Resolver em Atendimento / Logística',
+    );
+    fireEvent.click(screen.getByTestId('saida-banner-pendencia-cta'));
+    expect(screen.getByTestId('saida-tabpanel-atendimento')).toBeInTheDocument();
+    expect(screen.getByTestId('atendimento-indicadores-status')).toHaveTextContent('Pendente confirmação');
+    expect(screen.getByTestId('footer-btn-salvar')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('atendimento-indicadores-confirmacao'));
+    expect(screen.getByTestId('atendimento-indicadores-status')).toHaveTextContent('Indicadores confirmados');
+    expect(screen.getByTestId('footer-btn-salvar')).not.toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('footer-btn-validar'));
+    await waitFor(() => {
+      expect(spySalvarValidar).toHaveBeenCalledWith(
+        103,
+        expect.objectContaining({
+          ind_final: '1',
+          ind_pres: '1',
+          indicadores_fiscais_confirmados: true,
+        }),
+      );
+    });
+  });
+
+  it('em Homologação com produção desabilitada exibe Homologação e Emitir Homologação (nunca Emitir Produção)', async () => {
+    vi.mocked(nfeSaidasService.conferencia).mockResolvedValue(
+      buildPayload({
+        apresentacao: {
+          titulo_exibicao: 'Conferência NF-e RASCUNHO-FAT-100',
+          ambiente_emissao: 'homologacao',
+        } as NFeSaidaConferenciaPayload['apresentacao'],
+        emissao_sefaz: {
+          ambiente_emissao: 'homologacao',
+          status_emissao_sefaz: '',
+          status_conferencia: 'PRONTA_PARA_EMISSAO',
+        },
+        prontidao: {
+          status_conferencia: 'PRONTA_PARA_EMISSAO',
+          status_conferencia_display: 'Pronta para emissão',
+          pode_validar: true,
+          pode_marcar_pronta: false,
+          total_pendencias: 0,
+          total_alertas: 0,
+        },
+        permissoes: {
+          origem_comercial_travada: true,
+          itens_comerciais_editaveis: false,
+          dados_complementares_editaveis: true,
+          fiscal_editavel: false,
+          pode_atualizar_impostos: true,
+          pode_validar_conferencia: true,
+          pode_tentar_emitir_homologacao: true,
+          pode_emitir_homologacao: true,
+          ambiente_emissao_definido: true,
+          producao_habilitada: false,
+          pode_emitir_producao: false,
+        },
+      }),
+    );
+
+    render(
+      <MemoryRouter>
+        <NFeSaidaConferenciaPanel nfeId={106} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cliente Industrial SA · Homologação/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Cliente Industrial SA · Produção/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('saida-step-sefaz'));
+    expect(screen.getByTestId('footer-btn-emitir')).toHaveTextContent('Emitir Homologação');
+    expect(screen.getByTestId('footer-btn-emitir')).not.toHaveTextContent('Emitir Produção');
+    expect(screen.queryByTestId('nfe-producao-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('nfe-producao-desabilitada')).not.toBeInTheDocument();
+  });
 });

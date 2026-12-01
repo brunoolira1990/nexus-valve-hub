@@ -132,12 +132,15 @@ def montar_tnfe_emissao(
     ok_ie, msg_ie = validar_ie_emitente_transmissao(emit.get('ie'))
     if not ok_ie:
         raise NFeXmlEmissaoError(msg_ie)
-    inf.emit = nfe.Tnfe.InfNfe.Emit(
-        CNPJ=_digits(emit.get('cnpj'), max_len=14),
-        xNome=_text(emit.get('x_nome'))[:60] or 'Emitente',
-        IE=ie_emit,
-        CRT=_text(emit.get('crt')) or '3',
-    )
+    emit_kw: dict[str, Any] = {
+        'CNPJ': _digits(emit.get('cnpj'), max_len=14),
+        'xNome': _text(emit.get('x_nome'))[:60] or 'Emitente',
+        'IE': ie_emit,
+        'CRT': _text(emit.get('crt')) or '3',
+    }
+    if _text(emit.get('x_fant')):
+        emit_kw['xFant'] = _text(emit.get('x_fant'))[:60]
+    inf.emit = nfe.Tnfe.InfNfe.Emit(**emit_kw)
     inf.emit.enderEmit = _ender_emit(dados)
 
     dest = dados['destinatario']

@@ -6,7 +6,7 @@ import logging
 import os
 import re
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -172,6 +172,37 @@ def _format_num_nt2026(raw: str | None, precision: int = 2) -> str:
     return format_number(str(raw).strip(), precision=precision) or zero
 
 
+def format_quantidade_danfe(raw: Any) -> str:
+    """Formata quantidade visual no DANFE sem zeros decimais desnecessários à direita.
+
+    - Inteiro: sem casas decimais, com separador de milhar brasileiro se >= 1000
+      (ex.: ``20.0000`` -> ``20``, ``1200.0000`` -> ``1.200``).
+    - Fracionário: apenas casas decimais significativas (até 4 casas,
+      ``ROUND_HALF_UP``), com vírgula decimal (ex.: ``20.5000`` -> ``20,5``,
+      ``20.2500`` -> ``20,25``, ``0.1250`` -> ``0,125``).
+    - Nunca altera ``<qCom>`` / ``<qTrib>`` no XML.
+    """
+    from apps.fiscal.nfe_integracao.danfe_preco_unitario_format import (
+        _com_separador_milhar,
+    )
+
+    if raw is None or not str(raw).strip():
+        return '0'
+    try:
+        dec = Decimal(str(raw).strip()).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError):
+        return '0'
+    if dec == 0:
+        return '0'
+    texto = format(dec, '.4f')
+    inteira, fracao = texto.split('.', 1)
+    fracao = fracao.rstrip('0')
+    inteira_fmt = _com_separador_milhar(inteira)
+    if not fracao:
+        return inteira_fmt
+    return f'{inteira_fmt},{fracao}'
+
+
 def _format_aliq_nt2026(raw: str | None) -> str:
     """Formata alíquota NT 2026.010 com mínimo 2 e máximo 4 casas decimais (padrão BR)."""
     if raw is None or not str(raw).strip():
@@ -208,15 +239,12 @@ def _resolver_aliquota_reforma_item(
 
 
 class ProductInfoNt2026(NamedTuple):
-    """Linha de item NT 2026.010: 12 colunas com ordem BASES -> ALÍQUOTAS -> VALOR."""
+    """Linha de item NT 2026.010: 9 colunas limpas (CÓDIGO + layout agrupado NT 2026.010)."""
 
     code: str
     description: str
-    ncm_sh: str
-    cst: str
-    cfop: str
-    unid: str
-    qty: str
+    cst_cfop: str
+    qtd_un: str
     unit_price: str
     total_price: str
     bases: str
@@ -225,9 +253,9 @@ class ProductInfoNt2026(NamedTuple):
 
 
 def _enriquecer_produto_nt2026_010(product, det) -> ProductInfoNt2026:
-    """Aplica geometria de item NT 2026.010:
-    - Descrição: linha 1 = nome + [info adicionais]; linha 2 = [NCM xxx] [cClassTrib UB14 xxx]
-    - Colunas tributárias na ordem BASES (4 linhas) -> ALÍQUOTAS (3 pareadas) -> VALOR (3 pareadas).
+    """Aplica geometria de item NT 2026.010 (9 colunas):
+    - CÓDIGO | DESCRIÇÃO ([NCM xxx] [cClassTrib xxx]) | CST / CFOP | QTD / UN | VLR UNIT | VLR TOTAL
+      | BASES DE CÁLCULO | ALÍQUOTAS | VALOR DOS TRIBUTOS.
     """
     el_prod = _et_find_child(det, 'prod')
     el_imp = _et_find_child(det, 'imposto')
@@ -245,17 +273,25 @@ def _enriquecer_produto_nt2026_010(product, det) -> ProductInfoNt2026:
         linha_1 = partes_desc[0]
     else:
         linha_1 = _et_text_path(el_prod, 'xProd') or ''
-    linha_meta = f'[NCM {ncm}] [cClassTrib UB14 {c_class_trib}]'
+    linha_meta = f'[NCM {ncm}] [cClassTrib {c_class_trib}]'
     nova_desc = f'{linha_1}\n{linha_meta}' if linha_1 else linha_meta
 
-    # 1. BASES (4 linhas rotuladas: ICMS / IBS-CBS / IS / IPI)
+    cst_txt = (product.cst or '').strip() or '-'
+    cfop_txt = (product.cfop or '').strip() or '-'
+    cst_cfop_texto = f'{cst_txt}\n{cfop_txt}'
+
+    qty_txt = (product.qty or '').strip() or '0'
+    unid_txt = (product.unid or '').strip() or '-'
+    qtd_un_texto = f'{qty_txt}\n{unid_txt}'
+
+    # 1. BASES DE CÁLCULO (4 linhas rotuladas: ICMS / IBS/CBS / IS / IPI)
     bc_icms = (product.bs_icms or '').strip() or '0,00'
     bc_ibscbs = _format_num_nt2026(_et_text_path(g_ibscbs, 'vBC'))
     bc_is = _format_num_nt2026(_et_text_path(el_is, 'vBCIS'))
     bc_ipi = _format_num_nt2026(_et_text_descendant(el_ipi, 'vBC'))
     bases_texto = (
         f'ICMS: {bc_icms}\n'
-        f'IBS-CBS: {bc_ibscbs}\n'
+        f'IBS/CBS: {bc_ibscbs}\n'
         f'IS: {bc_is}\n'
         f'IPI: {bc_ipi}'
     )
@@ -268,12 +304,12 @@ def _enriquecer_produto_nt2026_010(product, det) -> ProductInfoNt2026:
     p_ipi = (product.ipi_rate or '').strip() or '0,00'
     p_is = _format_aliq_nt2026(_et_text_path(el_is, 'pIS'))
     aliquotas_texto = (
-        f'ICMS {p_icms} / CBS {p_cbs}\n'
-        f'IBS UF {p_ibs_uf} / IPI {p_ipi}\n'
-        f'IBS MUN {p_ibs_mun} / IS {p_is}'
+        f'ICMS {p_icms}% / CBS {p_cbs}%\n'
+        f'IBS UF {p_ibs_uf}% / IPI {p_ipi}%\n'
+        f'IBS MUN {p_ibs_mun}% / IS {p_is}%'
     )
 
-    # 3. VALOR (3 linhas pareadas: ICMS-CBS / IBS UF-IPI / IBS MUN-IS)
+    # 3. VALOR DOS TRIBUTOS (3 linhas pareadas alinhadas linha a linha com ALÍQUOTAS)
     v_icms = (product.icms_value or '').strip() or '0,00'
     v_ibs_uf = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSUF', 'vIBSUF'))
     v_ibs_mun = _format_num_nt2026(_et_text_path(g_ibscbs, 'gIBSMun', 'vIBSMun'))
@@ -289,11 +325,8 @@ def _enriquecer_produto_nt2026_010(product, det) -> ProductInfoNt2026:
     return ProductInfoNt2026(
         code=product.code,
         description=nova_desc,
-        ncm_sh=product.ncm_sh,
-        cst=product.cst,
-        cfop=product.cfop,
-        unid=product.unid,
-        qty=product.qty,
+        cst_cfop=cst_cfop_texto,
+        qtd_un=qtd_un_texto,
         unit_price=product.unit_price,
         total_price=product.total_price,
         bases=bases_texto,
@@ -450,10 +483,11 @@ class DanfeNexus:
                 super()._draw_void_watermark()
 
             def _get_products_info(self):
-                """BFR 0.7.4: ``price_precision`` força N casas fixas em vUnCom/vUnTrib.
+                """BFR 0.7.4: ``price_precision`` e ``quantity_precision`` forçam N casas fixas.
 
                 Override mínimo: reaproveita o restante de ``Danfe._get_products_info``
-                e só reescreve ``unit_price`` com formatação Nexus (min 2 / max 3).
+                e reescreve ``unit_price`` (min 2 / max 3) e ``qty`` (sem zeros decimais
+                desnecessários à direita, até 4 casas), preservando o XML intacto.
                 Método privado da biblioteca — acoplamento intencional e documentado.
                 """
                 from brazilfiscalreport.danfe.danfe import URL, extract_text, merge_if_different
@@ -467,10 +501,19 @@ class DanfeNexus:
                 reescritos = []
                 for product, det in zip(products, self.det):
                     el_prod = det.find(f'{URL}prod')
+                    raw_q_com = extract_text(el_prod, 'qCom')
+                    raw_q_trib = extract_text(el_prod, 'qTrib')
+                    q_com = format_quantidade_danfe(raw_q_com)
+                    q_trib = (
+                        format_quantidade_danfe(raw_q_trib)
+                        if (raw_q_trib or '').strip()
+                        else q_com
+                    )
                     v_un_com = format_preco_unitario_danfe(extract_text(el_prod, 'vUnCom'))
                     v_un_trib = format_preco_unitario_danfe(extract_text(el_prod, 'vUnTrib'))
                     prod_atualizado = product._replace(
-                        unit_price=merge_if_different(v_un_com, v_un_trib)
+                        qty=merge_if_different(q_com, q_trib),
+                        unit_price=merge_if_different(v_un_com, v_un_trib),
                     )
                     if usar_nt2026:
                         prod_atualizado = _enriquecer_produto_nt2026_010(prod_atualizado, det)
@@ -486,8 +529,8 @@ class DanfeNexus:
 
                 if getattr(self, 'leiaute_nt2026_010', False):
                     if self.default_font_factor is FontSize.SMALL.value:
-                        return (15, None, 10.5, cst_width, 7.5, 5.5, 9, 10, 11, 23.5, 28, 28)
-                    return (15, None, 11, 8, 8, 6, 10, 11, 12, 24, 28, 28)
+                        return (15, None, 11.5, 12.5, 12, 13, 25, 31, 31)
+                    return (15, None, 12, 13, 12.5, 13.5, 25.5, 31.5, 31.5)
                 if self.default_font_factor is FontSize.SMALL.value:
                     return (22, None, 11, cst_width, 9, 6, 10, 12, 12, 12, 9, 9, 8, 8)
                 return (15, None, 14, 8, 8, 8, 12, 13, 15, 14, 13, 10, 9, 9)
@@ -504,29 +547,43 @@ class DanfeNexus:
                 from brazilfiscalreport.danfe.danfe_block import DanfeBlock
 
                 DanfeBlock(
-                    description='DADOS DO PRODUTO / SERVIÇO',
+                    description='DADOS DOS PRODUTOS / SERVIÇOS',
                     pdf=self,
                 ).render()
-                cst_label = 'CST'
-                cst_width = 6
-                if self.crt in ['1', '4']:
-                    cst_label = 'CSOSN'
-                    cst_width = 8
+                cst_width = 8 if self.crt in ['1', '4'] else 6
                 colunas = [
                     'CÓDIGO',
                     'DESCRIÇÃO DOS PRODUTOS / SERVIÇOS',
-                    'NCM/SH',
-                    cst_label,
-                    'CFOP',
-                    'UN.',
-                    'QTD.',
-                    'V.UNIT.',
-                    'V.TOTAL',
-                    'BASES\nICMS / IBS-CBS\nIS / IPI',
-                    'ALÍQUOTAS (%)\n%ICMS / %CBS\n%IBS UF / %IPI\n%IBS MUN / %IS',
-                    'VALOR (R$)\nV.ICMS / V.CBS\nV.IBS UF / V.IPI\nV.IBS MUN / V.IS',
+                    'CST / CFOP',
+                    'QTD / UN',
+                    'VLR UNIT',
+                    'VLR TOTAL',
+                    'BASES DE CÁLCULO',
+                    'ALÍQUOTAS',
+                    'VALOR DOS TRIBUTOS',
                 ]
-                monetary_fields_index = [6, 7, 8, 9, 10, 11]
+                header_aligns = (
+                    Align.L,  # CÓDIGO
+                    Align.L,  # DESCRIÇÃO DOS PRODUTOS / SERVIÇOS
+                    Align.C,  # CST / CFOP
+                    Align.C,  # QTD / UN
+                    Align.R,  # VLR UNIT
+                    Align.R,  # VLR TOTAL
+                    Align.C,  # BASES DE CÁLCULO
+                    Align.C,  # ALÍQUOTAS
+                    Align.C,  # VALOR DOS TRIBUTOS
+                )
+                data_aligns = (
+                    Align.L,  # code
+                    Align.L,  # description
+                    Align.C,  # cst_cfop
+                    Align.R,  # qtd_un
+                    Align.R,  # unit_price
+                    Align.R,  # total_price
+                    Align.R,  # bases
+                    Align.R,  # aliquotas
+                    Align.R,  # valores
+                )
                 col_widths = self._product_col_widths(cst_width)
                 defined_width = sum(filter(None, col_widths))
                 none_width = self.edw - defined_width
@@ -540,16 +597,24 @@ class DanfeNexus:
                 )
                 title_style = FontFace(emphasis='BOLD', size_pt=4.8)
                 with self.table(
-                    col_widths=fixed_col_widths, line_height=3, width=self.edw, align='R'
+                    col_widths=fixed_col_widths, line_height=3, width=self.edw, text_align='L'
                 ) as table:
                     row = table.row()
-                    for coluna in colunas:
-                        row.cell(text=coluna, style=title_style, v_align=VAlign.T)
+                    for idx_col, coluna in enumerate(colunas):
+                        row.cell(
+                            text=coluna,
+                            style=title_style,
+                            align=header_aligns[idx_col],
+                            v_align=VAlign.M,
+                        )
                     for product in products:
                         row = table.row()
                         for i, value in enumerate(product):
-                            align = Align.R if i in monetary_fields_index else Align.L
-                            row.cell(text=value, align=align, v_align=VAlign.T)
+                            row.cell(
+                                text=value,
+                                align=data_aligns[i],
+                                v_align=VAlign.T,
+                            )
                 self.x = x_before
 
                 product_height = self.get_y() - y_before
@@ -661,9 +726,11 @@ def _montar_config_danfe(
     if nfe_saida is not None:
         cancelada = usar_watermark_cancelada_bfr(nfe_saida)
 
+    usar_nt2026 = resolver_leiaute_nt2026_010_por_xml(xml) if xml else False
+
     return DanfeConfig(
         logo=logo_path,
-        display_pis_cofins=True,
+        display_pis_cofins=not usar_nt2026,
         watermark_cancelled=cancelada,
         font_size=FontSize.SMALL,
         # quantity_precision=4: qCom/qTrib. Preço unitário NÃO usa price_precision do BFR
@@ -754,7 +821,7 @@ def gerar_danfe_bfr_de_xml_string(
                     config,
                     marca_dagua=marca_retry,
                     cancelada_bfr=cancelada_bfr,
-                    emit_extras=emit_extras if producao_autorizada_protegida else None,
+                    emit_extras=emit_extras,
                     nfe_saida=nfe_saida if producao_autorizada_protegida else None,
                     leiaute_nt2026_010=usar_leiaute_nt2026_010,
                 )
@@ -774,8 +841,8 @@ def gerar_danfe_bfr_de_xml_string(
                         config,
                         marca_dagua=marca,
                         cancelada_bfr=cancelada_bfr,
-                        emit_extras=None,
-                        nfe_saida=None,
+                        emit_extras=emit_extras,
+                        nfe_saida=nfe_saida,
                         leiaute_nt2026_010=usar_leiaute_nt2026_010,
                     )
                     if pdf.startswith(b'%PDF'):
@@ -1008,6 +1075,10 @@ def gerar_danfe_bfr_homologacao_autorizada(nfe_saida) -> tuple[bytes, dict[str, 
         'protocolo_autorizacao': nfe_saida.protocolo_autorizacao,
         'chave_acesso': nfe_saida.chave_acesso,
         'nfe_saida_id': nfe_saida.pk,
+        'numero': nfe_saida.numero_nfe or nfe_saida.numero,
+        'serie': nfe_saida.serie_nfe,
+        'ambiente_emissao': 'homologacao',
+        'tp_amb': '2',
         'content_type': 'application/pdf',
         'filename': f'danfe-homologacao-{nfe_saida.pk}.pdf',
         'marca_dagua': marca,

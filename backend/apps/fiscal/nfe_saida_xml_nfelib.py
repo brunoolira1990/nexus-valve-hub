@@ -457,6 +457,31 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
     if dh_emi and len(dh_emi) > 19:
         dh_emi = dh_emi[:25]
 
+    from apps.fiscal.nfe_operacao_fiscal_indicadores import (
+        normalizar_ind_final,
+        normalizar_ind_intermed,
+        normalizar_ind_pres,
+    )
+
+    tp_amb = _text(ide_map.get('tp_amb')) or '2'
+    if tp_amb not in ('1', '2'):
+        tp_amb = '2'
+    ind_final = (
+        normalizar_ind_final(getattr(nfe_saida, 'ind_final', None))
+        if nfe_saida is not None
+        else '1'
+    )
+    ind_pres = (
+        normalizar_ind_pres(getattr(nfe_saida, 'ind_pres', None))
+        if nfe_saida is not None
+        else '1'
+    )
+    ind_intermed = (
+        normalizar_ind_intermed(getattr(nfe_saida, 'ind_intermed', None))
+        if nfe_saida is not None
+        else '0'
+    )
+
     inf.ide = nfe.Tnfe.InfNfe.Ide(
         cUF=_text(ide_map.get('c_uf')) or '35',
         cNF=_cnf_oficial(int(dados['nfe_saida_id'])),
@@ -471,11 +496,11 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
         tpImp='1',
         tpEmis='1',
         cDV='0',
-        tpAmb='2',
+        tpAmb=tp_amb,
         finNFe=_text(ide_map.get('fin_nfe')) or '1',
-        indFinal='1',
-        indPres='1',
-        indIntermed='0',
+        indFinal=ind_final,
+        indPres=ind_pres,
+        indIntermed=ind_intermed,
         procEmi='0',
         verProc='NexusERP-4.0.1',
     )
@@ -485,13 +510,18 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
     if _text(ide_map.get('fin_nfe')) == '4' and len(_chave_ref) == 44:
         inf.ide.NFref = [nfe.Tnfe.InfNfe.Ide.Nfref(refNFe=_chave_ref)]
 
+    from apps.fiscal.nfe_xml_higienizacao import normalizar_ie_xml
+
     emit = dados['emitente']
-    inf.emit = nfe.Tnfe.InfNfe.Emit(
-        CNPJ=_digits(emit.get('cnpj'), max_len=14) or None,
-        xNome=_text(emit.get('x_nome'))[:60] or 'Emitente',
-        IE=_text(emit.get('ie'))[:14] or None,
-        CRT=_text(emit.get('crt')) or '3',
-    )
+    emit_kw: dict[str, Any] = {
+        'CNPJ': _digits(emit.get('cnpj'), max_len=14) or None,
+        'xNome': _text(emit.get('x_nome'))[:60] or 'Emitente',
+        'IE': normalizar_ie_xml(emit.get('ie'), permitir_isento=False) or None,
+        'CRT': _text(emit.get('crt')) or '3',
+    }
+    if _text(emit.get('x_fant')):
+        emit_kw['xFant'] = _text(emit.get('x_fant'))[:60]
+    inf.emit = nfe.Tnfe.InfNfe.Emit(**emit_kw)
     inf.emit.enderEmit = _ender_emit(dados)
 
     dest = dados['destinatario']
@@ -524,6 +554,24 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
 
     aplicar_totais_difal_em_dados(dados, det_list=inf.det)
     inf.total = build_total_nfe_bindings(nfe, dados)
+
+    if nfe_saida is not None:
+        from apps.fiscal.nfe_emissao.xml_serializacao import build_cobr_bindings, build_pag_bindings
+        from apps.fiscal.nfe_saida_duplicatas import duplicatas_para_xml, numero_fatura_nfe
+
+        tot = dados.get('totais') or {}
+        duplicatas = duplicatas_para_xml(nfe_saida)
+        _fin_nfe = _text(getattr(nfe_saida, 'fin_nfe', '1')) or '1'
+        inf.pag = build_pag_bindings(nfe, tot, duplicatas=duplicatas, fin_nfe=_fin_nfe)
+        cobr = build_cobr_bindings(
+            nfe,
+            tot,
+            duplicatas,
+            n_fat=numero_fatura_nfe(nfe_saida),
+            fin_nfe=_fin_nfe,
+        )
+        if cobr is not None:
+            inf.cobr = cobr
 
     from apps.fiscal.nfe_transp_bindings import aplicar_transp_nfelib
 

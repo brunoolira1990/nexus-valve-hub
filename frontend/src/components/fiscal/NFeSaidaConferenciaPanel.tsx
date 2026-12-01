@@ -176,7 +176,11 @@ function indiceTimelineSefaz(
   return 0;
 }
 
-function resolverAbaParaPendencia(grupo?: string): SaidaDocumentoTabId {
+function resolverAbaParaPendencia(grupo?: string, codigo?: string): SaidaDocumentoTabId {
+  const c = (codigo || '').toUpperCase();
+  if (c.includes('INDICADOR') || c.includes('INDFINAL') || c.includes('INDPRES')) {
+    return 'atendimento';
+  }
   const g = (grupo || '').toLowerCase();
   if (g.includes('fiscal') || g.includes('impost') || g.includes('reforma') || g.includes('difal')) {
     return 'fiscal';
@@ -277,7 +281,9 @@ function montarPayloadConferencia(
       ? {
         ind_final: conf.indicadores_fiscais.ind_final,
         ind_pres: conf.indicadores_fiscais.ind_pres,
-        indicadores_fiscais_confirmados: true,
+        indicadores_fiscais_confirmados: Boolean(
+          conf.indicadores_fiscais.indicadores_fiscais_confirmados,
+        ),
       }
       : {}),
     ...(conf.difal
@@ -601,7 +607,21 @@ export function NFeSaidaConferenciaPanel({
           indicadores_fiscais: {
             ...(p.indicadores_fiscais ?? { ind_final: '1', ind_pres: '1' }),
             [key]: value,
-            indicadores_fiscais_confirmados: false,
+            indicadores_fiscais_confirmados: true,
+          },
+        }
+        : p,
+    );
+  };
+
+  const patchIndicadoresConfirmacao = (value: boolean) => {
+    setConf((p) =>
+      p
+        ? {
+          ...p,
+          indicadores_fiscais: {
+            ...(p.indicadores_fiscais ?? { ind_final: '1', ind_pres: '1' }),
+            indicadores_fiscais_confirmados: value,
           },
         }
         : p,
@@ -1005,7 +1025,7 @@ export function NFeSaidaConferenciaPanel({
         : validacaoAgrupada.pendencias.length > 0 || (prontidao.total_pendencias ?? 0) > 0
           ? (() => {
               const primeira = validacaoAgrupada.pendencias[0];
-              const tabAlvo = resolverAbaParaPendencia(primeira?.grupo);
+              const tabAlvo = resolverAbaParaPendencia(primeira?.grupo, primeira?.codigo);
               return {
                 mensagem:
                   primeira?.mensagem ||
@@ -1877,11 +1897,26 @@ export function NFeSaidaConferenciaPanel({
                 >
                   {/* Indicadores fiscais & confirmação entrega física */}
                   <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Package className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Indicadores de Operação & Entrega
-                      </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Package className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Indicadores de Operação & Entrega
+                        </h3>
+                      </div>
+                      <span
+                        data-testid="atendimento-indicadores-status"
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                          conf.indicadores_fiscais?.indicadores_fiscais_confirmados
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                            : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
+                        )}
+                      >
+                        {conf.indicadores_fiscais?.indicadores_fiscais_confirmados
+                          ? 'Indicadores confirmados'
+                          : 'Pendente confirmação'}
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -1917,6 +1952,23 @@ export function NFeSaidaConferenciaPanel({
                             </option>
                           ))}
                         </select>
+                      </label>
+                    </div>
+
+                    <div className="border-t border-border/60 pt-3 flex items-start gap-2">
+                      <Checkbox
+                        id="atendimento-indicadores-confirmacao"
+                        data-testid="atendimento-indicadores-confirmacao"
+                        checked={Boolean(conf.indicadores_fiscais?.indicadores_fiscais_confirmados)}
+                        disabled={autorizada || !complementosEditaveis}
+                        onCheckedChange={(checked) => patchIndicadoresConfirmacao(Boolean(checked))}
+                        className="mt-0.5"
+                      />
+                      <label
+                        htmlFor="atendimento-indicadores-confirmacao"
+                        className="text-xs leading-snug text-foreground cursor-pointer select-none"
+                      >
+                        Confirmo consumidor final (indFinal) e indicador de presença (indPres) para esta NF-e.
                       </label>
                     </div>
 

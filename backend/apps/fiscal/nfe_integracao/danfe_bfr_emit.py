@@ -52,14 +52,48 @@ def montar_emit_extras_nfe_saida(nfe_saida) -> dict[str, str]:
     """E-mail, site e telefone do cadastro (telefone também como fallback do DANFE).
 
     Usa a mesma prioridade de get_emitente_logo_nfe_saida: prioriza
-    nfe_saida.empresa_emitente com fallback para pedido_venda.empresa_emitente.
+    nfe_saida.empresa_emitente com fallback para pedido_venda.empresa_emitente
+    e, em instâncias Django sem vínculo explícito, a empresa padrão.
     """
     try:
-        emp = getattr(nfe_saida, 'empresa_emitente', None)
-        if emp is None:
-            pedido = getattr(nfe_saida, 'pedido_venda', None)
-            emp = getattr(pedido, 'empresa_emitente', None) if pedido else None
+        from apps.fiscal.nfe_integracao.danfe_empresa_logo import (
+            resolver_empresa_emitente_danfe_nfe_saida,
+        )
+
+        emp = resolver_empresa_emitente_danfe_nfe_saida(nfe_saida)
         return montar_emit_extras_empresa(emp)
+    except Exception:
+        return {}
+
+
+def _emit_cadastro_fallback(nfe_saida) -> dict[str, str]:
+    """Dados cadastrais da empresa emitente usados como fallback apenas quando ausentes no XML."""
+    if nfe_saida is None:
+        return {}
+    try:
+        from apps.fiscal.nfe_integracao.danfe_empresa_logo import (
+            resolver_empresa_emitente_danfe_nfe_saida,
+        )
+        from apps.fiscal.nfe_saida_preview import _crt_emitente
+        from apps.fiscal.nfe_xml_higienizacao import normalizar_ie_xml
+
+        emp = resolver_empresa_emitente_danfe_nfe_saida(nfe_saida)
+        if not emp:
+            return {}
+        return {
+            'razao_social': _text(getattr(emp, 'razao_social', None)),
+            'cnpj': ''.join(c for c in str(getattr(emp, 'cnpj', None) or '') if c.isdigit())[:14],
+            'ie': normalizar_ie_xml(getattr(emp, 'ie', None), permitir_isento=False) or '',
+            'crt': _crt_emitente(getattr(emp, 'regime_tributario', None) or ''),
+            'logradouro': _text(getattr(emp, 'logradouro', None)),
+            'numero': _text(getattr(emp, 'numero', None)),
+            'complemento': _text(getattr(emp, 'complemento', None)),
+            'bairro': _text(getattr(emp, 'bairro', None)),
+            'cidade': _text(getattr(emp, 'cidade', None)),
+            'uf': _text(getattr(emp, 'uf', None)),
+            'cep': ''.join(c for c in str(getattr(emp, 'cep', None) or '') if c.isdigit())[:8],
+            'telefone': _text(getattr(emp, 'telefone', None)),
+        }
     except Exception:
         return {}
 
@@ -72,28 +106,38 @@ def montar_emit_extras_nfe_entrada(nfe_entrada) -> dict[str, str]:
         return {}
 
 
-def montar_endereco_emitente_bfr(emit_node, extras: dict[str, str] | None = None) -> str:
-    """Endereço compacto: logradouro, município/UF, CEP, fone; e-mail/site se couber."""
+def montar_endereco_emitente_bfr(
+    emit_node,
+    extras: dict[str, str] | None = None,
+    *,
+    cadastro_fallback: dict[str, str] | None = None,
+) -> str:
+    """Endereço compacto: logradouro/nro/complemento, bairro/município/UF, CEP, fone, e-mail e site."""
     extras = extras or {}
+    fb = cadastro_fallback or {}
     linhas: list[str] = []
-    lgr = extract_text(emit_node, 'xLgr')
-    nro = extract_text(emit_node, 'nro') or 'S/N'
+    lgr = extract_text(emit_node, 'xLgr') or _text(fb.get('logradouro'))
+    nro = extract_text(emit_node, 'nro') or _text(fb.get('numero')) or 'S/N'
+    cpl = extract_text(emit_node, 'xCpl') or _text(fb.get('complemento'))
     if lgr:
-        linhas.append(f'{lgr}, {nro}')
-    bairro = extract_text(emit_node, 'xBairro')
-    mun = extract_text(emit_node, 'xMun')
-    uf = extract_text(emit_node, 'UF')
+        linha_end = f'{lgr}, {nro}'
+        if cpl:
+            linha_end = f'{linha_end} - {cpl}'
+        linhas.append(linha_end)
+    bairro = extract_text(emit_node, 'xBairro') or _text(fb.get('bairro'))
+    mun = extract_text(emit_node, 'xMun') or _text(fb.get('cidade'))
+    uf = extract_text(emit_node, 'UF') or _text(fb.get('uf'))
     if mun:
         cidade = f'{bairro} {mun}'.strip() if bairro else mun
         linhas.append(f'{cidade} - {uf}' if uf else cidade)
-    cep = format_cep(extract_text(emit_node, 'CEP'))
+    cep = format_cep(extract_text(emit_node, 'CEP') or _text(fb.get('cep')))
     if cep:
         linhas.append(cep)
     fone = format_phone(extract_text(emit_node, 'fone'))
     if not fone:
         from apps.fiscal.nfe_saida_xml_nfelib import fone_nfe_digits
 
-        fone = format_phone(fone_nfe_digits(extras.get('telefone')) or '')
+        fone = format_phone(fone_nfe_digits(extras.get('telefone') or fb.get('telefone')) or '')
     if fone:
         linhas.append(fone if fone.lower().startswith('fone') else f'Fone: {fone}')
     email = _text(extras.get('email'))
@@ -198,9 +242,10 @@ def draw_header_emit_nexus(danfe) -> None:
     w_emit_box = danfe.edw - w_ident_box - w_code_box
     h_emit_box = 31
     old_y = danfe.get_y()
-    emit_name = extract_text(danfe.emit, 'xNome')
     extras = getattr(danfe, '_nexus_emit_extras', None) or {}
-    address = montar_endereco_emitente_bfr(danfe.emit, extras)
+    fb = _emit_cadastro_fallback(getattr(danfe, '_nexus_nfe_saida', None))
+    emit_name = extract_text(danfe.emit, 'xNome') or _text(fb.get('razao_social'))
+    address = montar_endereco_emitente_bfr(danfe.emit, extras, cadastro_fallback=fb)
 
     b_emit = DanfeBlock(pdf=danfe)
     e_emit_info = DanfeEmitInfoNexus(
@@ -275,7 +320,7 @@ def draw_header_emit_nexus(danfe) -> None:
     f_emit_ie = DanfeBasicField(
         w=b_emit.w / 3,
         description='INSCRIÇÃO ESTADUAL',
-        content=extract_text(danfe.emit, 'IE'),
+        content=extract_text(danfe.emit, 'IE') or _text(fb.get('ie')),
         pdf=danfe,
     )
     b_emit.add_field(f_emit_ie)
@@ -286,16 +331,17 @@ def draw_header_emit_nexus(danfe) -> None:
         pdf=danfe,
     )
     b_emit.add_field(f_emit_ie_st)
+    cnpj_content = danfe.emit_cnpj_cpf or (format_cpf_cnpj(fb['cnpj']) if fb.get('cnpj') else '')
     f_emit_cnpj = DanfeBasicField(
         w=b_emit.w - f_emit_ie.w - f_emit_ie_st.w,
         description='CNPJ / CPF',
-        content=danfe.emit_cnpj_cpf,
+        content=cnpj_content,
         pdf=danfe,
     )
     b_emit.add_field(f_emit_cnpj)
     if getattr(danfe, 'leiaute_nt2026_010', False):
         crt_texto = formatar_crt_danfe_nt2026(
-            extract_text(danfe.emit, 'CRT') or getattr(danfe, 'crt', '')
+            extract_text(danfe.emit, 'CRT') or getattr(danfe, 'crt', '') or _text(fb.get('crt'))
         )
         w_crt = b_emit.w / 2
         f_emit_crt = DanfeBasicField(

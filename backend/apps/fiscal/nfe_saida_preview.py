@@ -42,11 +42,31 @@ MSG_DANFE_PREVIEW = 'DANFE de prévia gerado sem valor fiscal e sem protocolo SE
 MSG_PREVIEW_PENDENCIAS = 'Prévia gerada com pendências. Corrija antes da emissão definitiva.'
 
 def _dh_emi_preview_nfe_saida(nf: NFeSaida) -> str:
-    """Resolve dhEmi de referência do preview a partir de nf.data (fuso America/Sao_Paulo)."""
+    """Resolve dhEmi de referência do preview (fuso America/Sao_Paulo).
+
+    Rascunhos ainda não emitidos exibidos a partir da vigência da NT 2026.010
+    usam o timestamp atual de emissão (igual a xml_oficial.py), garantindo que
+    prévia, homologação e produção renderizem exatamente o mesmo leiaute DANFE.
+    """
     from apps.fiscal.nfe_emissao.xml_serializacao import TZ_SP, formatar_dh_emi
+    from apps.fiscal.nfe_integracao.constants import DANFE_LEIAUTE_NT2026_010_VIGENCIA
 
     data_ref = getattr(nf, 'data', None)
     agora_sp = timezone.now().astimezone(TZ_SP)
+    st = _norm_status(getattr(nf, 'status', ''))
+    sefaz_st = _norm_status(getattr(nf, 'status_emissao_sefaz', ''))
+    rascunho_nao_autorizado = st in (STATUS_NFE_RASCUNHO, '') and sefaz_st not in (
+        'AUTORIZADA_HOMOLOGACAO',
+        'AUTORIZADA_PRODUCAO',
+    )
+    if (
+        rascunho_nao_autorizado
+        and agora_sp >= DANFE_LEIAUTE_NT2026_010_VIGENCIA
+        and isinstance(data_ref, date)
+        and not isinstance(data_ref, datetime)
+        and data_ref < DANFE_LEIAUTE_NT2026_010_VIGENCIA.date()
+    ):
+        return formatar_dh_emi(agora_sp)
     if isinstance(data_ref, datetime):
         return formatar_dh_emi(data_ref)
     if isinstance(data_ref, date):
@@ -313,12 +333,16 @@ def _codigo_municipio_preview(uf: str, cidade: str = '') -> str:
 
 
 def _crt_emitente(regime: str) -> str:
-    r = (regime or '').lower()
+    r = (regime or '').strip().lower()
+    if r in ('1', '2', '3', '4'):
+        return r
+    if 'mei' in r:
+        return '4'
+    if 'excesso' in r or 'sublimite' in r:
+        return '2'
     if 'simples' in r:
         return '1'
-    if 'presumido' in r:
-        return '3'
-    if 'real' in r:
+    if 'presumido' in r or 'real' in r or 'normal' in r:
         return '3'
     return '3'
 
@@ -551,6 +575,7 @@ def gerar_dados_preview_nfe_saida(
         'emitente': {
             'cnpj': _digits(emp.cnpj) if emp else '',
             'x_nome': _text(emp.razao_social) if emp else '',
+            'x_fant': _text(emp.nome_fantasia) if emp else '',
             'ie': _text(emp.ie) if emp else '',
             'uf': uf_origem,
             'crt': _crt_emitente(emp.regime_tributario if emp else ''),

@@ -363,3 +363,49 @@ class DanfeIdentidadeNt2026Tests(TestCase):
             montar_emit_extras_nfe_saida(nf_fallback),
             {'email': 'pedido@empresa-b.com.br', 'site': 'empresa-b.com.br', 'telefone': '11922220000'},
         )
+
+    def test_08_emitente_complemento_ie_formatada_e_heranca_logo_empresa_pai(self):
+        nf = _nf_pronta(ie_emit='152.451.500.118')
+        emp = self._configurar_identidade_empresa(nf.pedido_venda.empresa_emitente)
+        emp.ie = '152.451.500.118'
+        emp.complemento = 'GALPAO 02'
+        emp.save(update_fields=['ie', 'complemento'])
+
+        filial = Empresa.objects.create(
+            razao_social='NEXUS FILIAL TESTE LTDA',
+            cnpj='98765432000188',
+            uf='SP',
+            cidade='SAO PAULO',
+            logradouro='RUA FILIAL',
+            numero='50',
+            complemento='SALA 10',
+            bairro='CENTRO',
+            cep='01001000',
+            ie='152.451.500.118',
+            telefone='1145919999',
+            email='filial@nexus.com.br',
+            site='nexus.com.br',
+            empresa_pai=emp,
+        )
+        nf.empresa_emitente = filial
+        nf.data = date(2026, 12, 1)
+        nf.serie_nfe = '1'
+        nf.numero_nfe = '25'
+        nf.save(update_fields=['empresa_emitente', 'data', 'serie_nfe', 'numero_nfe'])
+
+        # Filial sem logo próprio herda logotipo da empresa_pai
+        self.assertIsNotNone(get_emitente_logo_nfe_saida(nf))
+
+        pdf, meta = gerar_preview_danfe_nfe_saida(nf)
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        self.assertIn(b'/Subtype /Image', pdf)
+        txt = pdf_text(pdf)
+        comp = compact_pdf_text(txt)
+        self.assertIn('NEXUSFILIALTESTELTDA', comp)
+        self.assertIn('RUAFILIAL,50SALA10', comp)
+        self.assertIn('152451500118', comp)
+        self.assertIn('FILIAL@NEXUSCOMBR', comp)
+        self.assertIn('TOTALDOSPRODUTOSETOTALDANOTA', comp)
+        self.assertIn('TOTALDOICMS/IPI', comp)
+        self.assertIn('TOTALDOIBS/CBS/IS', comp)
+        self.assertNotIn('UB14', comp)

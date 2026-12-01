@@ -342,6 +342,9 @@ def emitir_nfe_homologacao(nfe_saida: NFeSaida, *, usuario=None) -> dict[str, An
     Fluxo completo: validar → reservar → XML → assinar → transmitir homologação.
     Não aplica efeitos de estoque/financeiro reais.
     """
+    from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
+
+    nfe_saida = garantir_ambiente_emissao_nfe_saida(nfe_saida)
     logger.info(
         'EMISSAO_HOMOLOGACAO_INICIO nfe_id=%s empresa_emitente_id=%s ambiente=homologacao',
         nfe_saida.pk,

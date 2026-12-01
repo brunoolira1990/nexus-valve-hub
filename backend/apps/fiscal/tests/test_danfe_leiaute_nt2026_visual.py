@@ -132,10 +132,12 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         )
 
         compacto = compact_pdf_text(pdf_text(pdf_auto))
+        self.assertNotIn('TOTALDOSPRODUTOSETOTALDANOTA', compacto)
+        self.assertNotIn('TOTALDOICMS/IPI', compacto)
         self.assertNotIn('TOTALDOIBS/CBS/IS', compacto)
         self.assertNotIn('CODIGODOREGIMETRIBUTARIO', compacto)
         self.assertNotIn('TIPODEREGIMEDEAPURACAODOIBSEDACBS', compacto)
-        self.assertNotIn('CCLASSTRIBUB14', compacto)
+        self.assertNotIn('CCLASSTRIB', compacto)
 
     def test_02_nota_01_12_2026_exibe_crt_celula_vazia_totais_reforma_e_itens(self):
         xml = _xml_nfe_nt2026(
@@ -171,22 +173,34 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         self.assertIn('3REGIMENORMAL', compacto)
         self.assertIn('TIPODEREGIMEDEAPURACAODOIBSEDACBS', compacto)
 
-        # 2. Quadro TOTAL DO IBS/CBS/IS (L1 + L2)
+        # 2. Blocos de totais NT 2026.010 na ordem oficial
+        self.assertIn('TOTALDOSPRODUTOSETOTALDANOTA', compacto)
+        self.assertIn('TOTALDOICMS/IPI', compacto)
         self.assertIn('TOTALDOIBS/CBS/IS', compacto)
+        self.assertLess(
+            compacto.index('TOTALDOSPRODUTOSETOTALDANOTA'),
+            compacto.index('TOTALDOICMS/IPI'),
+        )
+        self.assertLess(
+            compacto.index('TOTALDOICMS/IPI'),
+            compacto.index('TOTALDOIBS/CBS/IS'),
+        )
         for esperado in ('8,80', '1,20', '0,30', '2,50', '3,10', '4,20', '5,30', '6,40'):
             self.assertIn(esperado, texto)
 
-        # 4. Itens: [NCM xxx] [cClassTrib UB14 xxx] + BASES (4 linhas) -> ALÍQUOTAS (3) -> VALOR (3)
-        self.assertIn('[NCM84818099][CCLASSTRIBUB14000001]', compacto)
-        self.assertIn('BASES', compacto)
+        # 4. Itens: 9 colunas limpas (CÓDIGO + DESCRIÇÃO + CST/CFOP + QTD/UN + VLR UNIT + VLR TOTAL + BASES + ALÍQUOTAS + VALOR DOS TRIBUTOS)
+        self.assertIn('[NCM84818099][CCLASSTRIB000001]', compacto)
+        self.assertNotIn('UB14', compacto)
+        self.assertIn('CST/CFOP', compacto)
+        self.assertIn('QTD/UN', compacto)
+        self.assertIn('VLRUNIT', compacto)
+        self.assertIn('VLRTOTAL', compacto)
+        self.assertIn('BASESDECALCULO', compacto)
         self.assertIn('ALIQUOTAS', compacto)
-        self.assertIn('VALOR(R$)', compacto)
-        self.assertIn('VIBSUF', compacto)
-        self.assertIn('VIBSMUN', compacto)
-        self.assertIn('VCBS', compacto)
-        self.assertIn('VIS', compacto)
+        self.assertIn('VALORDOSTRIBUTOS', compacto)
+        self.assertNotIn('NCM/SH', compacto)
         self.assertIn('ICMS100,00', compacto)
-        self.assertIn('IBSCBS100,00', compacto)
+        self.assertIn('IBS/CBS100,00', compacto)
         self.assertIn('IS50,00', compacto)
         self.assertIn('IPI80,00', compacto)
         self.assertIn('7,50', texto)
@@ -284,7 +298,8 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         texto = pdf_text(pdf)
         compacto = compact_pdf_text(texto)
 
-        self.assertIn('[NCM84818099][CCLASSTRIBUB14200003]', compacto)
+        self.assertIn('[NCM84818099][CCLASSTRIB200003]', compacto)
+        self.assertNotIn('UB14', compacto)
         # Alíquotas efetivas impressas (pAliqEfet UB28/UB47/UB66) + pIS UB06
         self.assertIn('4,44', texto)
         self.assertIn('2,22', texto)
@@ -389,6 +404,7 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         xml_zeros = _xml_nfe_nt2026(
             dh_emi='2026-12-05T10:00:00-03:00',
             icms_tot_extras=(
+                '<vICMSDeson>0.00</vICMSDeson>'
                 '<vFCP>0.00</vFCP>'
                 '<vFCPST>0.00</vFCPST>'
                 '<vICMSUFDest>0.00</vICMSUFDest>'
@@ -401,8 +417,11 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         )
         pdf_zeros = gerar_danfe_bfr_de_xml_string(xml_zeros, tem_protocolo=True, ambiente='1')
         compacto_zeros = compact_pdf_text(pdf_text(pdf_zeros))
+        self.assertIn('TOTALDOSPRODUTOSETOTALDANOTA', compacto_zeros)
+        self.assertIn('TOTALDOICMS/IPI', compacto_zeros)
         self.assertIn('TOTALDOIBS/CBS/IS', compacto_zeros)
         for label in (
+            'VALORICMSDESONERADO',
             'VALORDOFCP',
             'VALORDOFCPST',
             'ICMSUFDESTINO',
@@ -537,3 +556,79 @@ class DanfeLeiauteNt2026VisualTests(TestCase):
         finally:
             if os.path.exists(logo_tmp):
                 os.unlink(logo_tmp)
+
+    def test_10_nt2026_omite_pis_cofins_e_alinha_cinco_colunas_total_icms_ipi(self):
+        import io
+        from pypdf import PdfReader
+
+        xml_nt = _xml_nfe_nt2026(
+            dh_emi='2026-12-05T10:00:00-03:00',
+            icms_tot_extras=(
+                '<vBCST>333.33</vBCST>'
+                '<vST>44.44</vST>'
+                '<vPIS>53.30</vPIS>'
+                '<vCOFINS>246.00</vCOFINS>'
+                '<vFCP>0.00</vFCP>'
+                '<vICMSDeson>0.00</vICMSDeson>'
+            ),
+        ).replace('<vBC>100.00</vBC><vICMS>18.00</vICMS><vProd>100.00</vProd><vIPI>4.00</vIPI>', '<vBC>1111.11</vBC><vICMS>222.22</vICMS><vProd>100.00</vProd><vIPI>55.55</vIPI>', 1)
+
+        pdf = gerar_danfe_bfr_de_xml_string(xml_nt, tem_protocolo=True, ambiente='1')
+        texto = pdf_text(pdf)
+        compacto = compact_pdf_text(texto)
+
+        # 1. Ausência absoluta de PIS e COFINS no DANFE NT 2026.010
+        self.assertNotIn('VALORDOPIS', compacto)
+        self.assertNotIn('VALORDACOFINS', compacto)
+        self.assertNotIn('VALORDO COFINS', texto.upper())
+        self.assertNotIn('PIS', compacto)
+        self.assertNotIn('COFINS', compacto)
+        self.assertNotIn('53,30', texto)
+        self.assertNotIn('246,00', texto)
+
+        # 2. Alinhamento exato das 5 colunas do bloco TOTAL DO ICMS / IPI no PDF
+        reader = PdfReader(io.BytesIO(pdf))
+        tokens: list[tuple[str, float, float]] = []
+
+        def _visit_op(op, args, cm, tm):
+            if op == b'Tj' and args:
+                raw = args[0].decode('latin-1', errors='ignore') if isinstance(args[0], bytes) else str(args[0])
+                txt = raw.strip()
+                if txt:
+                    tokens.append((txt, float(tm[4]), float(tm[5])))
+
+        reader.pages[0].extract_text(visitor_operand_before=_visit_op)
+        y_titulo = next(y for t, _x, y in tokens if t == 'TOTAL DO ICMS / IPI')
+        y_reforma = next(y for t, _x, y in tokens if t == 'TOTAL DO IBS/CBS/IS')
+        bloco = [(t, x, y) for t, x, y in tokens if y_reforma < y < y_titulo]
+
+        esperados = [
+            ('BASE DE CÁLCULO DO ICMS', '1.111,11'),
+            ('VALOR DO ICMS', '222,22'),
+            ('BASE DE CÁLCULO DO ICMS ST', '333,33'),
+            ('VALOR DO ICMS ST', '44,44'),
+            ('VALOR DO IPI', '55,55'),
+        ]
+        labels_xy = [next((x, y) for t, x, y in bloco if t == lbl) for lbl, _ in esperados]
+        valores_xy = [next((x, y) for t, x, y in bloco if t == val) for _, val in esperados]
+
+        # Todos os 5 rótulos na mesma linha Y e estritamente ordenados da esquerda para a direita
+        for idx in range(len(esperados) - 1):
+            self.assertAlmostEqual(labels_xy[idx][1], labels_xy[idx + 1][1], delta=0.5)
+            self.assertAlmostEqual(valores_xy[idx][1], valores_xy[idx + 1][1], delta=0.5)
+            self.assertLess(labels_xy[idx][0], labels_xy[idx + 1][0])
+            self.assertLess(valores_xy[idx][0], valores_xy[idx + 1][0])
+            # Cada valor fica dentro da faixa horizontal da própria coluna (antes da coluna seguinte)
+            self.assertGreater(valores_xy[idx][0], labels_xy[idx][0])
+            self.assertLess(valores_xy[idx][0], labels_xy[idx + 1][0])
+        self.assertGreater(valores_xy[-1][0], labels_xy[-1][0])
+
+        # 3. Legado (< 01/12/2026) preserva PIS/COFINS intactos
+        xml_legado = xml_nt.replace('2026-12-05T10:00:00-03:00', '2026-11-30T23:59:59-03:00', 1)
+        pdf_legado = gerar_danfe_bfr_de_xml_string(xml_legado, tem_protocolo=True, ambiente='1')
+        texto_legado = pdf_text(pdf_legado)
+        compacto_legado = compact_pdf_text(texto_legado)
+        self.assertIn('VALORDOPIS', compacto_legado)
+        self.assertIn('VALORDOCOFINS', compacto_legado)
+        self.assertIn('53,30', texto_legado)
+        self.assertIn('246,00', texto_legado)

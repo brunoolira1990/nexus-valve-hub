@@ -68,7 +68,10 @@ class NFeSaida401353DanfeLayoutTests(TestCase):
         raw = self._pdf_text(nf)
         c = compact_pdf_text(raw)
         idx_fatura = _section_index(raw, 'FATURA')
-        idx_imposto = _section_index(raw, 'CÁLCULO DO IMPOSTO')
+        idx_imposto = max(
+            _section_index(raw, 'CÁLCULO DO IMPOSTO'),
+            _section_index(raw, 'TOTAL DOS PRODUTOS E TOTAL DA NOTA'),
+        )
         idx_produtos = max(
             _section_index(raw, 'DADOS DOS PRODUTOS'),
             _section_index(raw, 'PRODUTOS / SERVI'),

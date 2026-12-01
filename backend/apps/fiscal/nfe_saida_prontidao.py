@@ -206,8 +206,10 @@ def validar_conferencia_nfe(nf: NFeSaida, *, usuario=None) -> dict[str, Any]:
         raise ValueError('NF-e não está em rascunho ou não possui itens para validar conferência.')
 
     with medir_nfe_perf('validar_conferencia', nfe_id=nf.pk) as perf:
+        from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
         from apps.fiscal.nfe_saida_duplicatas import recalcular_duplicatas_por_data_emissao
 
+        nf = garantir_ambiente_emissao_nfe_saida(nf)
         recalcular_duplicatas_por_data_emissao(nf, save=True)
         perf.marcar('duplicatas_ms')
         validacao = validar_nfe_saida_para_emissao(nf, modo=MODO_VALIDACAO_COMPLETO)
@@ -272,8 +274,10 @@ def marcar_nfe_pronta_para_emissao(nf: NFeSaida, *, usuario=None) -> dict[str, A
     if not nf.itens.exists():
         raise ValueError('NF-e sem itens não pode ser marcada como pronta.')
 
+    from apps.fiscal.nfe_emissao.ambiente_emissao_nfe import garantir_ambiente_emissao_nfe_saida
     from apps.fiscal.nfe_saida_atualizar_impostos import sincronizar_cenario_fiscal_para_prontidao
 
+    nf = garantir_ambiente_emissao_nfe_saida(nf)
     sincronizacao_cenario = sincronizar_cenario_fiscal_para_prontidao(nf, usuario=usuario)
     if sincronizacao_cenario.get('aplicado'):
         # A aplicação reabre a conferência para registrar a alteração fiscal.

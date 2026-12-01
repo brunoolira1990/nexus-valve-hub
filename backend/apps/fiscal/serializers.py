@@ -1548,7 +1548,10 @@ class NFeSaidaSerializer(serializers.ModelSerializer):
             from apps.fiscal.nfe_integracao.nfe_xml_preliminar import invalidar_xml_preliminar_armazenado
             from apps.fiscal.nfe_saida_prontidao import processar_prontidao_apos_salvar_conferencia
 
-            if any(k in validated_data for k in ('ind_final', 'ind_pres')):
+            if (
+                any(k in validated_data for k in ('ind_final', 'ind_pres'))
+                and 'indicadores_fiscais_confirmados' not in validated_data
+            ):
                 instance.indicadores_fiscais_confirmados = True
                 instance.save(update_fields=['indicadores_fiscais_confirmados'])
 

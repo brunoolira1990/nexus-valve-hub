@@ -49,17 +49,84 @@ def resolver_ambiente_emissao_nfe(nf: NFeSaida) -> str:
     return amb
 
 
-def garantir_ambiente_emissao_nfe_saida(nf: NFeSaida) -> NFeSaida:
-    """Preenche ambiente_emissao a partir da empresa emitente quando vazio (rascunho)."""
-    if ambiente_emissao_nfe_definido(nf):
-        return nf
+def pode_sincronizar_ambiente_emissao_nfe(nf: NFeSaida) -> bool:
+    """
+    True apenas para NF-e em rascunho ainda sem numeração reservada, chave ou trâmite SEFAZ.
+    Notas já numeradas, transmitidas, autorizadas ou canceladas mantêm seu ambiente histórico imutável.
+    """
     if (nf.status or '').strip().upper() != STATUS_NFE_RASCUNHO:
+        return False
+    if (nf.numero_nfe or '').strip():
+        return False
+    if (nf.chave_acesso or '').strip():
+        return False
+    if (nf.status_emissao_sefaz or '').strip():
+        return False
+    return True
+
+
+def garantir_ambiente_emissao_nfe_saida(nf: NFeSaida) -> NFeSaida:
+    """
+    Sincroniza ambiente_emissao do rascunho em aberto (sem numeração/trâmite SEFAZ)
+    com Empresa.nfe_ambiente da emitente. Preserva o ambiente se já houver numeração/trâmite.
+    """
+    if not pode_sincronizar_ambiente_emissao_nfe(nf):
         return nf
     empresa = _empresa_emitente_para_ambiente(nf)
     if not empresa:
         return nf
     ambiente = obter_nfe_ambiente_empresa(empresa)
-    if ambiente in _AMBIENTES_VALIDOS:
-        nf.ambiente_emissao = ambiente
-        nf.save(update_fields=['ambiente_emissao'])
+    if ambiente not in _AMBIENTES_VALIDOS:
+        return nf
+    anterior = (nf.ambiente_emissao or '').strip()
+    if anterior == ambiente:
+        return nf
+
+    nf.ambiente_emissao = ambiente
+    update_fields = ['ambiente_emissao']
+    if (getattr(nf, 'xml_preliminar', '') or '').strip():
+        nf.xml_preliminar = ''
+        update_fields.append('xml_preliminar')
+    if (getattr(nf, 'chave_acesso_preliminar', '') or '').strip():
+        nf.chave_acesso_preliminar = ''
+        update_fields.append('chave_acesso_preliminar')
+    nf.save(update_fields=update_fields)
+
+    if anterior and (nf.status_conferencia or '').strip().upper() == NFeSaida.StatusConferencia.PRONTA_PARA_EMISSAO:
+        from apps.fiscal.nfe_saida_prontidao import invalidar_prontidao_nfe
+
+        invalidar_prontidao_nfe(
+            nf,
+            f'Ambiente fiscal da empresa alterado de {anterior} para {ambiente}. Revalide a conferência antes de emitir.',
+        )
     return nf
+
+
+def sincronizar_ambiente_rascunhos_nfe_saida_empresa(empresa: Empresa) -> int:
+    """
+    Propaga Empresa.nfe_ambiente para todos os rascunhos NF-e Saída em aberto
+    (sem numeração, chave ou status SEFAZ) vinculados à empresa emitente.
+    Não altera tabelas de numeração nem notas já numeradas/autorizadas.
+    """
+    from django.db.models import Q
+
+    ambiente = obter_nfe_ambiente_empresa(empresa)
+    if ambiente not in _AMBIENTES_VALIDOS:
+        return 0
+    qs = (
+        NFeSaida.objects.select_related('empresa_emitente', 'pedido_venda__empresa_emitente')
+        .filter(
+            Q(empresa_emitente_id=empresa.pk)
+            | (Q(empresa_emitente_id__isnull=True) & Q(pedido_venda__empresa_emitente_id=empresa.pk)),
+            status__iexact=STATUS_NFE_RASCUNHO,
+            numero_nfe='',
+            chave_acesso='',
+            status_emissao_sefaz='',
+        )
+        .exclude(ambiente_emissao=ambiente)
+    )
+    atualizadas = 0
+    for nf in qs:
+        garantir_ambiente_emissao_nfe_saida(nf)
+        atualizadas += 1
+    return atualizadas
