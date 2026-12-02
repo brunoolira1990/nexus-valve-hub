@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Loader2, Save, Trash2, X } from 'lucide-react';
@@ -28,11 +28,22 @@ const ProdutoFormPage = () => {
   // Famílias carregadas no container e passadas ao hook (necessário para
   // familiaSelecionada / famReq funcionarem — antes vinha [] e ficava sempre null).
   const [familias, setFamilias] = useState<FamiliaProduto[]>([]);
+  const [carregandoFamilias, setCarregandoFamilias] = useState(false);
   const [materiais, setMateriais] = useState<Material[]>([]);
   const [carregandoMateriais, setCarregandoMateriais] = useState(true);
   const [produtosOpcoes, setProdutosOpcoes] = useState<
     Array<{ id: number; codigo_completo: string; descricao: string }>
   >([]);
+  const produtosOpcoesCarregadoRef = useRef(false);
+  const aguardandoNovaFamiliaRef = useRef(false);
+  const montadoRef = useRef(true);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -52,43 +63,59 @@ const ProdutoFormPage = () => {
     };
   }, []);
 
-  useEffect(() => {
-    let ativo = true;
-    void familiasProdutoService
-      .getAll({ apenas_ativas: '1' })
-      .then((list) => {
-        if (ativo) setFamilias(list);
-      })
-      .catch(() => {
-        if (ativo) setFamilias([]);
-      });
-    return () => {
-      ativo = false;
-    };
+  const carregarFamilias = useCallback(async () => {
+    setCarregandoFamilias(true);
+    try {
+      const list = await familiasProdutoService.getAll({ apenas_ativas: '1' });
+      if (montadoRef.current) setFamilias(list);
+    } catch {
+      if (montadoRef.current) setFamilias([]);
+    } finally {
+      if (montadoRef.current) setCarregandoFamilias(false);
+    }
   }, []);
 
-  // Lista de produtos para o seletor de componentes da Composição (apenas em edição).
   useEffect(() => {
-    if (!isEdit) return;
-    let ativo = true;
+    void carregarFamilias();
+  }, [carregarFamilias]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (!aguardandoNovaFamiliaRef.current) return;
+      aguardandoNovaFamiliaRef.current = false;
+      void carregarFamilias();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [carregarFamilias]);
+
+  // Reseta cache de opções de composição ao trocar de produto.
+  useEffect(() => {
+    produtosOpcoesCarregadoRef.current = false;
+    setProdutosOpcoes([]);
+  }, [produtoId]);
+
+  // Lista de produtos para o seletor de componentes da Composição: carrega sob demanda
+  // apenas quando o Painel Avançado é aberto em edição, respeitando o teto de 100 itens da API.
+  const carregarProdutosOpcoes = useCallback(() => {
+    if (!isEdit || produtosOpcoesCarregadoRef.current) return;
+    produtosOpcoesCarregadoRef.current = true;
     void produtosService
-      .search('', 200)
+      .search('', 100)
       .then((hits: Produto[]) => {
-        if (!ativo) return;
+        if (!montadoRef.current) return;
         setProdutosOpcoes(
           hits.map((p) => ({
             id: p.id,
             codigo_completo: p.codigo_completo,
             descricao: p.descricao,
-          }))
+          })),
         );
       })
       .catch(() => {
-        if (ativo) setProdutosOpcoes([]);
+        produtosOpcoesCarregadoRef.current = false;
+        if (montadoRef.current) setProdutosOpcoes([]);
       });
-    return () => {
-      ativo = false;
-    };
   }, [isEdit]);
 
   const {
@@ -103,6 +130,7 @@ const ProdutoFormPage = () => {
     famReq,
     editing,
     duplicateCodigo,
+    duplicateProdutoId,
     setModoCodigo,
     herdouFamilia,
   } = useProdutoForm(produtoId, familias, async () => {
@@ -135,17 +163,21 @@ const ProdutoFormPage = () => {
       // O Tabs do Radix só monta o conteúdo da aba ativa: sem esperar o efeito da
       // troca de aba, o getElementById ainda não encontraria o campo.
       window.setTimeout(() => {
-        document
-          .getElementById(campoId(campo))
-          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const el = document.getElementById(campoId(campo));
+        el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        const focusable = el?.querySelector<HTMLElement>(
+          'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
+        );
+        focusable?.focus?.();
       }, 0);
     }
+    const mensagemErro = result.erro || erro;
     if (result.sucesso && result.id) {
       toast.success(isEdit ? 'Produto atualizado com sucesso.' : 'Produto criado com sucesso.');
       navigate(`/produtos/${result.id}`);
-    } else if (!result.sucesso && erro) {
-      setSaveError(erro);
-      toast.error(erro);
+    } else if (!result.sucesso && mensagemErro) {
+      setSaveError(mensagemErro);
+      toast.error(mensagemErro);
     }
   };
 
@@ -153,8 +185,12 @@ const ProdutoFormPage = () => {
     navigate('/produtos');
   };
 
-  // Abre em nova aba para o operador não perder o que já digitou no produto.
-  const handleNovaFamilia = useMemo(() => () => window.open('/familias/nova', '_blank'), []);
+  // Abre em nova aba para o operador não perder o que já digitou no produto e marca
+  // recarga automática da lista de famílias ao retornar o foco para esta janela.
+  const handleNovaFamilia = useCallback(() => {
+    aguardandoNovaFamiliaRef.current = true;
+    window.open('/familias/nova', '_blank');
+  }, []);
 
   if (carregando) {
     return (
@@ -251,8 +287,12 @@ const ProdutoFormPage = () => {
             materiais={materiais}
             carregandoMateriais={carregandoMateriais}
             duplicateCodigo={duplicateCodigo}
+            duplicateProdutoId={duplicateProdutoId}
             setModoCodigo={setModoCodigo}
             onNovaFamilia={handleNovaFamilia}
+            onRecarregarFamilias={() => void carregarFamilias()}
+            carregandoFamilias={carregandoFamilias}
+            onAbrirAvancado={carregarProdutosOpcoes}
             editingCodigo={editing?.codigo_completo ?? null}
             campoErro={campoErro}
             herdouFamilia={herdouFamilia}

@@ -9,6 +9,11 @@ def build_produto_snapshot(produto):
     complemento_efetivo = (
         get_comp() if callable(get_comp) else (getattr(produto, 'complemento_descricao', '') or '')
     )
+    material_ref = getattr(produto, 'material_ref', None) if getattr(produto, 'material_ref_id', None) else None
+    material_efetivo = (
+        (getattr(material_ref, 'nome', '') or '').strip()
+        or (getattr(produto, 'material', '') or '').strip()
+    )
     return {
         'produto_id': produto.id,
         'codigo_completo_snapshot': produto.codigo_completo,
@@ -21,7 +26,7 @@ def build_produto_snapshot(produto):
         'tipo_composicao_fisica_efetivo': produto.get_tipo_composicao_fisica_efetivo(),
         'unidade_base_composicao_fisica': produto.get_unidade_base_composicao_fisica(),
         'familia_snapshot': produto.familia.codigo_figura if produto.familia_id else '',
-        'material_snapshot': produto.material or '',
+        'material_snapshot': material_efetivo,
         'norma_snapshot': produto.norma or '',
         'polegada_principal_snapshot': principal.descricao if principal else '',
         'polegada_secundaria_snapshot': secundaria.descricao if secundaria else '',

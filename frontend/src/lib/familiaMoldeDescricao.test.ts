@@ -7,7 +7,11 @@ import {
   separarBaseEComplementoMolde,
 } from './familiaMoldeDescricao';
 import {
+  OPCOES_TIPO_DIMENSIONAL,
+  exemploCodigoDimensionalFamilia,
   exemploCodigoRegraFamilia,
+  flagsPorTipoRegra,
+  labelsCamposObrigatorios,
   regrasCodigoCompativeisComDimensional,
   sugerirConfiguracaoFamilia,
 } from './familiaRegra';
@@ -138,5 +142,86 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
         material_nome: 'Aço Carbono Forjado',
       }),
     ).toBe('NIPLE REDUCAO EXCENTRICO ACO CARBONO FORJADO [SCH1] X [SCH2] [P1] X [P2]');
+  });
+
+  it('expande siglas VEM/VEB/VET e não anexa conexao_base fora de placeholders', () => {
+    expect(
+      montarPreviaMoldeFamilia({
+        descricao_base: 'VEM ACO INOX 316',
+        pressao_base: '1000 WOG',
+        conexao_base: 'ROSCADA BSP',
+      }),
+    ).toBe('VALVULA ESFERA MONOBLOCO ACO INOX 316 1000 WOG');
+
+    expect(
+      montarPreviaMoldeFamilia({
+        descricao_base: 'VET FLANGEADA [CONEXAO]',
+        conexao_base: 'ANSI 150#',
+      }),
+    ).toBe('VALVULA ESFERA TRIPARTIDA FLANGEADA ANSI 150#');
+  });
+
+  it('Fase 4: inclui PERFIL_RETANGULAR_MM, corrige heurística de MANOMETRO e cobre materiais dimensionais', () => {
+    expect(OPCOES_TIPO_DIMENSIONAL.some((o) => o.value === 'PERFIL_RETANGULAR_MM')).toBe(true);
+
+    const sugMan = sugerirConfiguracaoFamilia('MANOMETRO TOTAL INOX 304 CAIXA SECA');
+    expect(sugMan.categoria_produto).toBe('PRODUTO_TECNICO');
+    expect(sugMan.tipo_dimensional).toBe('MANOMETRO');
+    expect(sugMan.tipo_regra_codigo).toBe('BASE_ROSCA_POLEGADA');
+
+    expect(exemploCodigoDimensionalFamilia('NPS_SCHEDULE', '0153')).toBe('015340.06');
+
+    const flags = flagsPorTipoRegra('BASE_POLEGADA');
+    expect(labelsCamposObrigatorios(flags, 'CHAPA_MM')).toEqual([
+      'Espessura (mm)',
+      'Largura (mm)',
+      'Comprimento (mm)',
+    ]);
+    expect(labelsCamposObrigatorios(flags, 'CHAPA_FURO_MM')).toEqual([
+      'Furo (mm)',
+      'Espessura (mm)',
+      'Largura (mm)',
+      'Comprimento (mm)',
+    ]);
+    expect(labelsCamposObrigatorios(flags, 'METALON_MM')).toEqual([
+      'Altura (mm)',
+      'Largura (mm)',
+      'Espessura (mm)',
+    ]);
+    expect(labelsCamposObrigatorios(flags, 'PERFIL_RETANGULAR_MM')).toEqual([
+      'Altura (mm)',
+      'Largura (mm)',
+      'Espessura (mm)',
+    ]);
+    expect(labelsCamposObrigatorios(flags, 'CANTONEIRA_POLEGADA')).toEqual([
+      'Aba em polegada',
+      'Espessura em polegada',
+    ]);
+    expect(labelsCamposObrigatorios(flags, 'DIMENSIONAL_LIVRE_CONTROLADO')).toEqual([
+      'Código da dimensão',
+      'Descrição da dimensão',
+    ]);
+
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: 'CH01',
+        tipoRegraCodigo: 'BASE_POLEGADA',
+        tipoDimensional: 'CHAPA_FURO_MM',
+      }),
+    ).toBe('CH01.F13X3P2X1000X2000');
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: 'CP01',
+        tipoRegraCodigo: 'BASE_POLEGADA',
+        tipoDimensional: 'CANTONEIRA_POLEGADA',
+      }),
+    ).toBe('CP01.P09X02');
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: 'PR01',
+        tipoRegraCodigo: 'BASE_POLEGADA',
+        tipoDimensional: 'PERFIL_RETANGULAR_MM',
+      }),
+    ).toBe('PR01.50X30X2');
   });
 });

@@ -172,6 +172,7 @@ PRODUTO_CAMPOS_VALOR: frozenset[str] = frozenset(
     {
         'codigo_completo',
         'descricao',
+        'complemento_descricao',
         'unidade',
         'unidade_especifica',
         'ncm',
@@ -183,6 +184,7 @@ PRODUTO_CAMPOS_VALOR: frozenset[str] = frozenset(
         'polegada_principal',
         'polegada_secundaria',
         'material',
+        'material_ref_id',
         'tipo_peca',
         'pressao_nominal',
         'norma',
@@ -267,6 +269,7 @@ FAMILIA_CAMPOS_VALOR: frozenset[str] = frozenset(
         'conexao_base',
         'tipo_peca',
         'material_vedacao',
+        'complemento_descricao_padrao',
         'ativo',
         'tipo_fisico',
         'tipo_controle_unidade',

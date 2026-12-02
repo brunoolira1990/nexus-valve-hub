@@ -13,7 +13,17 @@ export type CampoFormProdutoInvalido =
   | 'diametro_interno_mm'
   | 'espessura_mm'
   | 'comprimento_mm'
-  | 'diametro_mostrador_mm';
+  | 'diametro_mostrador_mm'
+  | 'dim_espessura_mm'
+  | 'dim_largura_mm'
+  | 'dim_comprimento_mm'
+  | 'dim_altura_mm'
+  | 'dim_furo_mm'
+  | 'dim_aba_mm'
+  | 'dim_aba_polegada_ref'
+  | 'dim_espessura_polegada_ref'
+  | 'dimensao_codigo'
+  | 'dimensao_descricao';
 
 export const campoId = (campo: CampoFormProdutoInvalido) => `campo_${campo}`;
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { produtosService } from '@/services/api/produtos';
 import { familiasProdutoService } from '@/services/api/produtos';
+import { familiaDaFicha } from '@/types';
 import type { Produto, FamiliaProduto, ModoCodigoProduto, TipoRegraCodigo, TipoDimensional, TipoFisicoProduto, TipoControleUnidade, RequisitosProdutoDimensionais } from '@/types';
 import type { Material } from '@/types/material';
 import type { ProdutoFormState, ProdutoFichaTab } from '../types';
@@ -138,6 +139,7 @@ interface UseProdutoFormReturn {
     id?: number;
     aba?: ProdutoFichaTab;
     campo?: CampoFormProdutoInvalido;
+    erro?: string;
   }>;
   limpar: () => void;
   familiaSelecionada: FamiliaProduto | null;
@@ -189,7 +191,11 @@ export function useProdutoForm(
     formRef.current = form;
   }, [form]);
 
-  const familiaSelecionada = familias.find((f) => f.id === form.familia_id) ?? null;
+  const familiaSelecionada =
+    familias.find((f) => f.id === form.familia_id) ??
+    (editing && form.familia_id != null && form.familia_id === editing.familia_id
+      ? familiaDaFicha(editing.familia_detalhes)
+      : null);
   const famReq = getFamReq(familiaSelecionada);
 
   // Carregar produto se id fornecido
@@ -505,6 +511,7 @@ export function useProdutoForm(
     id?: number;
     aba?: ProdutoFichaTab;
     campo?: CampoFormProdutoInvalido;
+    erro?: string;
   }> => {
     setErro(null);
     setDuplicateCodigo(null);
@@ -524,21 +531,22 @@ export function useProdutoForm(
       );
       if (mat) materialRefResolvido = mat.id;
     }
+    if (!materialRefResolvido && !form.material.trim() && familiaSelecionada?.material_base_ref) {
+      materialRefResolvido = familiaSelecionada.material_base_ref;
+    }
 
-    // Validação mínima: sem estes três campos o produto nasce sem identidade
-    // (descrição vazia, código não derivável, material fora do catálogo).
+    // Validação mínima: sem descrição ou família (no modo INTERNO) o produto nasce sem identidade.
+    // material_ref é opcional no backend (pode ser herdado da família ou omitido).
     if (!form.descricao.trim()) {
-      setErro('Informe a descrição do produto.');
-      return { sucesso: false, aba: 'configuracao', campo: 'descricao' };
+      const msg = 'Informe a descrição do produto.';
+      setErro(msg);
+      return { sucesso: false, aba: 'configuracao', campo: 'descricao', erro: msg };
     }
     if (form.modo_codigo === 'INTERNO') {
       if (!form.familia_id) {
-        setErro('Selecione a Família/Figura — o código interno é derivado dela.');
-        return { sucesso: false, aba: 'configuracao', campo: 'familia_id' };
-      }
-      if (!materialRefResolvido) {
-        setErro('Selecione o material no catálogo de materiais.');
-        return { sucesso: false, aba: 'configuracao', campo: 'material_ref' };
+        const msg = 'Selecione a Família/Figura — o código interno é derivado dela.';
+        setErro(msg);
+        return { sucesso: false, aba: 'configuracao', campo: 'familia_id', erro: msg };
       }
     }
 
@@ -560,18 +568,23 @@ export function useProdutoForm(
       if (mmDoProduto && famReq.exige_espessura_mm && !form.espessura_mm) {
         faltando.push({ campo: 'espessura_mm', rotulo: getLabelCampoEspessuraOuMenor(familiaSelecionada) });
       }
-      if (mmDoProduto && famReq.exige_comprimento_mm && !form.comprimento_mm) {
+      if (
+        mmDoProduto &&
+        famReq.exige_comprimento_mm &&
+        !form.comprimento_mm &&
+        !familiaSelecionada.comprimento_padrao_barra_m
+      ) {
         faltando.push({ campo: 'comprimento_mm', rotulo: 'Comprimento (mm)' });
       }
       if (mmDoProduto && famReq.exige_diametro_mostrador_mm && !form.diametro_mostrador_mm) {
         faltando.push({ campo: 'diametro_mostrador_mm', rotulo: 'Diâmetro do mostrador (mm)' });
       }
       if (faltando.length > 0) {
-        setErro(
+        const msg =
           `A família ${familiaSelecionada.codigo_figura} exige ${faltando.map((f) => f.rotulo).join(', ')}. ` +
-            'Preencha as medidas exigidas na seção "Configuração do Produto".',
-        );
-        return { sucesso: false, aba: 'configuracao', campo: faltando[0].campo };
+          'Preencha as medidas exigidas na seção "Configuração do Produto".';
+        setErro(msg);
+        return { sucesso: false, aba: 'configuracao', campo: faltando[0].campo, erro: msg };
       }
     }
 
@@ -716,10 +729,9 @@ export function useProdutoForm(
         codigo = form.codigo_completo.trim() || null;
       }
       if (codigo) {
+        const msg = `Já existe um produto cadastrado com o código "${codigo}". Verifique o produto existente ou altere os parâmetros do código.`;
         setDuplicateCodigo(codigo);
-        setErro(
-          `Já existe um produto cadastrado com o código "${codigo}". Verifique o produto existente ou altere os parâmetros do código.`,
-        );
+        setErro(msg);
         void produtosService
           .search(codigo, 50)
           .then((hits) => {
@@ -727,13 +739,13 @@ export function useProdutoForm(
             setDuplicateProdutoId(match?.id ?? null);
           })
           .catch(() => setDuplicateProdutoId(null));
-        return { sucesso: false };
+        return { sucesso: false, erro: msg };
       }
       const msg = apiErrorMessage(e, { fallback: 'Não foi possível salvar o produto.' });
       setErro(msg);
-      return { sucesso: false };
+      return { sucesso: false, erro: msg };
     }
-  }, [form, id, familias, famReq, onSaveSuccess, materiais]);
+  }, [form, id, familiaSelecionada, famReq, onSaveSuccess, materiais]);
 
   const limpar = useCallback(() => {
     lastAutoDescRef.current = '';

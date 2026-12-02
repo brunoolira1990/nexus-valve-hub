@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from rest_framework import serializers
 
 from apps.produtos.codigo_produto import (
@@ -12,6 +12,8 @@ from apps.produtos.codigo_produto import (
     montar_codigo_interno,
     montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
+    montar_dimensoes_efetivas_produto,
+    polegadas_efetivas_produto,
     validar_limite_descricao_xprod,
 )
 from apps.produtos.dimensional_regra import (
@@ -23,7 +25,12 @@ from apps.produtos.dimensional_regra import (
     validar_tipo_dimensional_x_regra,
 )
 from apps.produtos.familia_regra import aplicar_flags_derivadas_no_dict
-from apps.produtos.familia_codigo import FamiliaCodigoConfigError, FamiliaCodigoEsgotadoError, reservar_codigo_figura
+from apps.produtos.familia_codigo import (
+    FamiliaCodigoConfigError,
+    FamiliaCodigoEsgotadoError,
+    reservar_codigo_figura,
+    validar_codigo_manual_contra_politica,
+)
 from apps.produtos.manometro_sku import (
     MENSAGEM_ALTERACAO_ESTRUTURAL,
     familia_e_manometro,
@@ -213,6 +220,181 @@ def _validar_dimensional_materiais(familia: FamiliaProduto, dims: dict) -> dict[
         if not desc:
             errs['dimensao_descricao'] = 'Informe a descrição dimensional.'
     return errs
+
+
+def _validar_e_montar_interno_produto(
+    familia: FamiliaProduto,
+    *,
+    rosca: RoscaConexao | None,
+    schedule: ScheduleEspessura | None,
+    schedule_sec: ScheduleEspessura | None,
+    pp: Polegada | None,
+    ps: Polegada | None,
+    dim_aba_pol: Polegada | None,
+    dim_esp_pol: Polegada | None,
+    od_mm: Decimal | None,
+    esp_mm: Decimal | None,
+    comp_in: Decimal | None,
+    id_mm: Decimal | None,
+    mostrador_mm: Decimal | None,
+    dimensoes_json: dict | None,
+    dim_espessura_mm: Decimal | None,
+    dim_largura_mm: Decimal | None,
+    dim_comprimento_mm: Decimal | None,
+    dim_altura_mm: Decimal | None,
+    dim_furo_mm: Decimal | None,
+    dim_aba_mm: Decimal | None,
+    dimensao_codigo: str | None,
+    dimensao_descricao: str | None,
+    escala: str | None,
+    unidade_escala: str | None,
+    fluido: str | None,
+    colunas_manometro_mandam: bool = True,
+) -> dict:
+    """Helper compartilhado entre ProdutoSerializer e PreviewCodigoSerializer.
+
+    Normaliza reduções mm (maior × menor), mescla todas as dimensões efetivas,
+    resolve polegadas de CANTONEIRA_POLEGADA, valida obrigatoriedade/proibição/tipos
+    e monta o código interno canônico.
+    """
+    req = requisitos_efetivos_produto(familia)
+    td_f = familia.tipo_dimensional
+    trocou_reducao = False
+    if (
+        td_f in (FamiliaProduto.TipoDimensional.DN_MM_REDUCAO, FamiliaProduto.TipoDimensional.OD_MM_REDUCAO)
+        and od_mm is not None
+        and esp_mm is not None
+        and od_mm != esp_mm
+    ):
+        a, b = (od_mm, esp_mm) if od_mm >= esp_mm else (esp_mm, od_mm)
+        trocou_reducao = a != od_mm or b != esp_mm
+        od_mm, esp_mm = a, b
+
+    dimensoes_efetivas = montar_dimensoes_efetivas_produto(
+        dimensoes_json=dimensoes_json,
+        dim_espessura_mm=dim_espessura_mm,
+        dim_largura_mm=dim_largura_mm,
+        dim_comprimento_mm=dim_comprimento_mm,
+        dim_altura_mm=dim_altura_mm,
+        dim_furo_mm=dim_furo_mm,
+        dim_aba_mm=dim_aba_mm,
+        dim_aba_polegada_ref=dim_aba_pol,
+        dim_espessura_polegada_ref=dim_esp_pol,
+        dimensao_codigo=dimensao_codigo,
+        dimensao_descricao=dimensao_descricao,
+        escala=escala,
+        unidade_escala=unidade_escala,
+        fluido=fluido,
+        colunas_manometro_mandam=colunas_manometro_mandam,
+    )
+    pp_eff, ps_eff = polegadas_efetivas_produto(
+        familia,
+        polegada_principal=pp,
+        polegada_secundaria=ps,
+        dim_aba_polegada=dim_aba_pol,
+        dim_espessura_polegada=dim_esp_pol,
+    )
+    if td_f == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA:
+        if pp_eff is not None and not dimensoes_efetivas.get('aba_polegada_ref_id'):
+            dimensoes_efetivas['aba_polegada_ref_id'] = pp_eff.id
+        if ps_eff is not None and not dimensoes_efetivas.get('espessura_polegada_ref_id'):
+            dimensoes_efetivas['espessura_polegada_ref_id'] = ps_eff.id
+
+    comp_resolved = comprimento_mm_efetivo(comprimento_mm=comp_in, familia=familia)
+
+    ferr = validar_campos_obrigatorios_produto_interno(
+        familia,
+        rosca=rosca,
+        schedule=schedule,
+        schedule_secundario=schedule_sec,
+        polegada_principal=pp_eff,
+        polegada_secundaria=ps_eff,
+        od_mm=od_mm,
+        espessura_mm=esp_mm,
+        comprimento_mm_resolvido=comp_resolved,
+        diametro_interno_mm=id_mm,
+        diametro_mostrador_mm=mostrador_mm,
+        dimensoes=dimensoes_efetivas,
+    )
+    if ferr:
+        raise serializers.ValidationError({k: [v] for k, v in ferr.items()})
+    ferr_dim = _validar_dimensional_materiais(familia, dimensoes_efetivas)
+    if ferr_dim:
+        raise serializers.ValidationError({k: [v] for k, v in ferr_dim.items()})
+
+    if not req['usa_rosca_conexao'] and rosca is not None:
+        raise serializers.ValidationError({'rosca_conexao_id': 'Esta família não utiliza rosca / conexão.'})
+    if not req['usa_schedule'] and schedule is not None:
+        raise serializers.ValidationError({'schedule_ref_id': 'Esta família não utiliza schedule (OD não é NPS/SCH).'})
+    if not req['usa_schedule_secundario'] and schedule_sec is not None:
+        raise serializers.ValidationError({'schedule_secundario_ref_id': 'Esta família não utiliza schedule secundário.'})
+    if not req['usa_polegada_principal'] and pp is not None:
+        raise serializers.ValidationError({'polegada_principal_ref_id': 'Esta família não utiliza esta medida como polegada principal.'})
+    if not req['usa_polegada_secundaria'] and ps is not None:
+        raise serializers.ValidationError({'polegada_secundaria_ref_id': 'Esta família não utiliza polegada secundária.'})
+    if not req['exige_od_mm'] and od_mm is not None:
+        raise serializers.ValidationError({'od_mm': 'Esta família não utiliza OD em mm no produto.'})
+    if not req['exige_espessura_mm'] and esp_mm is not None:
+        raise serializers.ValidationError({'espessura_mm': 'Esta família não utiliza espessura em mm no produto.'})
+    if not req['exige_comprimento_mm'] and comp_in is not None:
+        raise serializers.ValidationError({'comprimento_mm': 'Esta família não utiliza comprimento em mm no produto.'})
+    if not req['exige_diametro_interno_mm'] and id_mm is not None:
+        raise serializers.ValidationError({'diametro_interno_mm': 'Esta família não utiliza diâmetro interno (ID) em mm no produto.'})
+    if not req['exige_diametro_mostrador_mm'] and mostrador_mm is not None:
+        raise serializers.ValidationError({'diametro_mostrador_mm': 'Esta família não utiliza diâmetro do mostrador em mm no produto.'})
+
+    expected_types = tipo_medida_esperado_por_campo(familia)
+    eh_cantoneira_pol = td_f == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA
+    if pp_eff is not None:
+        expected_principal = expected_types.get('polegada_principal_ref_id')
+        if expected_principal and pp_eff.tipo_medida != expected_principal:
+            if familia_espigao_x_flange_nps(familia):
+                msg = 'Informe a medida do espigão.'
+            elif expected_principal == Polegada.TipoMedida.OD:
+                msg = _msg_polegada_tipo_incompativel('OD')
+            else:
+                msg = _msg_polegada_tipo_incompativel('NPS')
+            campo_err = 'dim_aba_polegada_ref' if eh_cantoneira_pol and dim_aba_pol is not None else 'polegada_principal_ref_id'
+            raise serializers.ValidationError({campo_err: msg})
+    if ps_eff is not None:
+        expected_sec = expected_types.get('polegada_secundaria_ref_id')
+        if expected_sec and ps_eff.tipo_medida != expected_sec:
+            if familia_espigao_x_flange_nps(familia):
+                msg = 'Informe a medida da flange.'
+            elif td_f == FamiliaProduto.TipoDimensional.OD_POLEGADA_X_ROSCA:
+                msg = 'Informe a medida da rosca.'
+            elif expected_sec == Polegada.TipoMedida.OD:
+                msg = _msg_polegada_tipo_incompativel('OD')
+            else:
+                msg = _msg_polegada_tipo_incompativel('NPS')
+            campo_err = 'dim_espessura_polegada_ref' if eh_cantoneira_pol and dim_esp_pol is not None else 'polegada_secundaria_ref_id'
+            raise serializers.ValidationError({campo_err: msg})
+
+    codigo = montar_codigo_interno(
+        familia,
+        rosca=rosca,
+        schedule=schedule,
+        schedule_secundario=schedule_sec,
+        polegada_principal=pp_eff,
+        polegada_secundaria=ps_eff,
+        od_mm=od_mm,
+        espessura_mm=esp_mm,
+        comprimento_mm=comp_resolved,
+        diametro_interno_mm=id_mm,
+        diametro_mostrador_mm=mostrador_mm,
+        dimensoes=dimensoes_efetivas,
+    )
+    return {
+        'codigo': codigo,
+        'req': req,
+        'od_mm': od_mm,
+        'espessura_mm': esp_mm,
+        'comp_resolved': comp_resolved,
+        'pp_eff': pp_eff,
+        'ps_eff': ps_eff,
+        'dimensoes_efetivas': dimensoes_efetivas,
+        'trocou_reducao': trocou_reducao,
+    }
 
 
 class NcmSerializer(serializers.ModelSerializer):
@@ -469,6 +651,12 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
                 attrs['codigo_figura'] = codigo_enviado
                 if FamiliaProduto.objects.filter(codigo_figura=codigo_enviado).exists():
                     raise serializers.ValidationError({'codigo_figura': self.MSG_CODIGO_DUPLICADO})
+                erro_politica = validar_codigo_manual_contra_politica(
+                    codigo_enviado,
+                    tipo_regra_codigo=tipo,
+                )
+                if erro_politica:
+                    raise serializers.ValidationError({'codigo_figura': erro_politica})
             else:
                 # AUTOMATICO: valor enviado de codigo_figura será descartado em create().
                 attrs.pop('codigo_figura', None)
@@ -506,6 +694,8 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
         return _material_resumo(obj.material_base_ref)
 
     def get_polegadas_permitidas(self, obj: FamiliaProduto):
+        # Itera sobre `.all()` para aproveitar `prefetch_related('polegadas_permitidas__polegada')`
+        # sem disparar N+1 por família.
         return [
             {
                 'permitida_id': rel.id,
@@ -516,7 +706,8 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
                 'tipo_medida': rel.polegada.tipo_medida,
                 'tipo': rel.tipo,
             }
-            for rel in obj.polegadas_permitidas.select_related('polegada').filter(ativo=True)
+            for rel in obj.polegadas_permitidas.all()
+            if rel.ativo
         ]
 
     def get_roscas_permitidas(self, obj: FamiliaProduto):
@@ -527,7 +718,8 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
                 'descricao': rel.rosca_conexao.descricao,
                 'padrao_da_familia': rel.padrao_da_familia,
             }
-            for rel in obj.roscas_permitidas.select_related('rosca_conexao').filter(ativo=True)
+            for rel in obj.roscas_permitidas.all()
+            if rel.ativo
         ]
 
     def get_schedules_permitidos(self, obj: FamiliaProduto):
@@ -542,16 +734,21 @@ class FamiliaProdutoSerializer(serializers.ModelSerializer):
                 'aplicacao': rel.schedule.aplicacao,
                 'padrao_da_familia': rel.padrao_da_familia,
             }
-            for rel in obj.schedules_permitidos.select_related('schedule').filter(ativo=True)
+            for rel in obj.schedules_permitidos.all()
+            if rel.ativo
         ]
 
     def get_rosca_padrao_id(self, obj: FamiliaProduto):
-        rel = obj.roscas_permitidas.filter(ativo=True, padrao_da_familia=True).first()
-        return rel.rosca_conexao_id if rel else None
+        for rel in obj.roscas_permitidas.all():
+            if rel.ativo and rel.padrao_da_familia:
+                return rel.rosca_conexao_id
+        return None
 
     def get_schedule_padrao_id(self, obj: FamiliaProduto):
-        rel = obj.schedules_permitidos.filter(ativo=True, padrao_da_familia=True).first()
-        return rel.schedule_id if rel else None
+        for rel in obj.schedules_permitidos.all():
+            if rel.ativo and rel.padrao_da_familia:
+                return rel.schedule_id
+        return None
 
     def get_requisitos_produto(self, obj: FamiliaProduto):
         return requisitos_efetivos_produto(obj)
@@ -705,6 +902,37 @@ class FamiliaProdutoSchedulePermitidoSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+def carregar_mapa_ncm_por_codigo(produtos) -> dict[str, Ncm]:
+    """Carrega em uma única query todos os NCMs próprios referenciados por código na coleção."""
+    codigos: set[str] = set()
+    for p in produtos:
+        codigo = (getattr(p, 'ncm', '') or '').strip()
+        if codigo:
+            codigos.add(codigo)
+    if not codigos:
+        return {}
+    mapa: dict[str, Ncm] = {}
+    for ncm_obj in Ncm.objects.filter(codigo__in=codigos).order_by('id'):
+        mapa.setdefault(ncm_obj.codigo, ncm_obj)
+    return mapa
+
+
+class ProdutoListSerializer(serializers.ListSerializer):
+    """Pré-carrega NCMs próprios em lote para eliminar N+1 em ProdutoSerializer(many=True)."""
+
+    def to_representation(self, data):
+        iterable = data.all() if isinstance(data, models.Manager) else list(data)
+        child_ctx = self.child.context
+        if 'ncm_por_codigo' not in child_ctx:
+            mapa = carregar_mapa_ncm_por_codigo(iterable)
+            child_ctx['ncm_por_codigo'] = mapa
+            try:
+                return [self.child.to_representation(item) for item in iterable]
+            finally:
+                child_ctx.pop('ncm_por_codigo', None)
+        return [self.child.to_representation(item) for item in iterable]
+
+
 class ProdutoSerializer(serializers.ModelSerializer):
     preco_custo = serializers.DecimalField(max_digits=14, decimal_places=2, coerce_to_string=False)
     preco_venda = serializers.DecimalField(max_digits=14, decimal_places=2, coerce_to_string=False)
@@ -760,6 +988,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Produto
+        list_serializer_class = ProdutoListSerializer
         fields = (
             'id',
             'modo_codigo',
@@ -849,6 +1078,15 @@ class ProdutoSerializer(serializers.ModelSerializer):
             valor = estoque_atual_produto(obj.pk)
         return float(valor or 0)
 
+    def to_internal_value(self, data):
+        if hasattr(data, 'copy') and hasattr(data, 'get'):
+            data = data.copy()
+            if 'dim_aba_polegada_ref' not in data and 'dim_aba_polegada_ref_id' in data:
+                data['dim_aba_polegada_ref'] = data.get('dim_aba_polegada_ref_id')
+            if 'dim_espessura_polegada_ref' not in data and 'dim_espessura_polegada_ref_id' in data:
+                data['dim_espessura_polegada_ref'] = data.get('dim_espessura_polegada_ref_id')
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
         inst = self.instance
         normalize_operational_fields(
@@ -890,7 +1128,21 @@ class ProdutoSerializer(serializers.ModelSerializer):
                 attrs['complemento_descricao'],
             )[:500]
 
-        if inst and 'material' in attrs and not (attrs.get('material') or '').strip():
+        # Sincronia entre material_ref (catálogo FK) e material (campo texto legado):
+        # - Se material_ref foi informado explicitamente:
+        #     * com objeto Material -> espelha seu nome em `material` quando material não foi informado/veio vazio
+        #     * com None -> permite limpar `material` explicitamente (sem a trava legada)
+        # - Se apenas `material=''` veio em PATCH parcial (sem `material_ref`), preserva valor anterior
+        #   para não apagar material acidentalmente em clientes legados.
+        if 'material_ref' in attrs:
+            mat_ref_in = attrs.get('material_ref')
+            if mat_ref_in is not None:
+                mat_in = (attrs.get('material') or '').strip() if 'material' in attrs else ''
+                attrs['material'] = material_canonico_de_entrada(mat_in or mat_ref_in.nome)
+            else:
+                mat_in = (attrs.get('material') or '').strip() if 'material' in attrs else ''
+                attrs['material'] = material_canonico_de_entrada(mat_in) if mat_in else ''
+        elif inst and 'material' in attrs and not (attrs.get('material') or '').strip():
             attrs.pop('material', None)
         elif 'material' in attrs:
             attrs['material'] = material_canonico_de_entrada(attrs.get('material'))
@@ -932,6 +1184,20 @@ class ProdutoSerializer(serializers.ModelSerializer):
         if modo == Produto.ModoCodigo.LEGADO:
             if attrs.get('descricao'):
                 attrs['descricao'] = normalizar_descricao_produto(attrs['descricao'])
+            codigo_legado = Produto(
+                figura=pick('figura') or '',
+                sufixo=pick('sufixo') or '',
+                schedule=pick('schedule') or '',
+                polegada_principal=pick('polegada_principal') or '',
+                polegada_secundaria=pick('polegada_secundaria') or '',
+            ).gerar_codigo_legado()
+            if codigo_legado:
+                qs = Produto.objects.exclude(pk=inst.pk) if inst else Produto.objects.all()
+                if qs.filter(codigo_completo=codigo_legado).exists():
+                    raise serializers.ValidationError(
+                        {'codigo_completo': f'Já existe produto com o código "{codigo_legado}".'},
+                    )
+                attrs['codigo_completo'] = codigo_legado
             self._validar_limite_descricao_xprod(attrs, inst, familia)
             self._validar_composicao_fisica_produto(attrs, inst)
             return attrs
@@ -951,7 +1217,6 @@ class ProdutoSerializer(serializers.ModelSerializer):
                 },
             )
 
-        req = requisitos_efetivos_produto(familia)
         rosca = pick('rosca_conexao')
         schedule = pick('schedule_ref')
         schedule_sec = pick('schedule_secundario_ref')
@@ -963,126 +1228,57 @@ class ProdutoSerializer(serializers.ModelSerializer):
         esp_mm = pick('espessura_mm')
         id_mm = pick('diametro_interno_mm')
         mostrador_mm = pick('diametro_mostrador_mm')
-        td_f = familia.tipo_dimensional
-        if (
-            td_f in (FamiliaProduto.TipoDimensional.DN_MM_REDUCAO, FamiliaProduto.TipoDimensional.OD_MM_REDUCAO)
-            and od_mm is not None
-            and esp_mm is not None
-            and od_mm != esp_mm
-        ):
-            a, b = (od_mm, esp_mm) if od_mm >= esp_mm else (esp_mm, od_mm)
-            attrs['od_mm'] = a
-            attrs['espessura_mm'] = b
-            od_mm, esp_mm = a, b
         comp_in = pick('comprimento_mm')
         dimensoes_json = pick('dimensoes_json') or {}
-        dim_values = {
-            **(dimensoes_json if isinstance(dimensoes_json, dict) else {}),
-            'espessura_mm': pick('dim_espessura_mm'),
-            'largura_mm': pick('dim_largura_mm'),
-            'comprimento_mm': pick('dim_comprimento_mm'),
-            'altura_mm': pick('dim_altura_mm'),
-            'furo_mm': pick('dim_furo_mm'),
-            'aba_mm': pick('dim_aba_mm'),
-            'aba_polegada_ref_id': pick('dim_aba_polegada_ref').id if pick('dim_aba_polegada_ref') else None,
-            'espessura_polegada_ref_id': pick('dim_espessura_polegada_ref').id if pick('dim_espessura_polegada_ref') else None,
-            'dimensao_codigo': pick('dimensao_codigo'),
-            'dimensao_descricao': pick('dimensao_descricao'),
-        }
-        # Manômetro: escala / unidade_escala / fluido viraram colunas do produto, então a
-        # coluna (mesmo vazia) manda no lugar da chave legada de dimensoes_json.
-        dimensoes_manometro = {
-            **(dimensoes_json if isinstance(dimensoes_json, dict) else {}),
-            'escala': pick('escala'),
-            'unidade_escala': pick('unidade_escala'),
-            'fluido': pick('fluido'),
-        }
-        pp_eff = dim_aba_pol if familia.tipo_dimensional == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA else pp
-        ps_eff = dim_esp_pol if familia.tipo_dimensional == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA else ps
-        comp_resolved = comprimento_mm_efetivo(comprimento_mm=comp_in, familia=familia)
 
         f = familia
-        ferr = validar_campos_obrigatorios_produto_interno(
-            familia,
+        ctx = _validar_e_montar_interno_produto(
+            f,
             rosca=rosca,
             schedule=schedule,
-            schedule_secundario=schedule_sec,
-            polegada_principal=pp,
-            polegada_secundaria=ps,
+            schedule_sec=schedule_sec,
+            pp=pp,
+            ps=ps,
+            dim_aba_pol=dim_aba_pol,
+            dim_esp_pol=dim_esp_pol,
             od_mm=od_mm,
-            espessura_mm=esp_mm,
-            comprimento_mm_resolvido=comp_resolved,
-            diametro_interno_mm=id_mm,
-            diametro_mostrador_mm=mostrador_mm,
-            dimensoes=dimensoes_manometro,
+            esp_mm=esp_mm,
+            comp_in=comp_in,
+            id_mm=id_mm,
+            mostrador_mm=mostrador_mm,
+            dimensoes_json=dimensoes_json,
+            dim_espessura_mm=pick('dim_espessura_mm'),
+            dim_largura_mm=pick('dim_largura_mm'),
+            dim_comprimento_mm=pick('dim_comprimento_mm'),
+            dim_altura_mm=pick('dim_altura_mm'),
+            dim_furo_mm=pick('dim_furo_mm'),
+            dim_aba_mm=pick('dim_aba_mm'),
+            dimensao_codigo=pick('dimensao_codigo'),
+            dimensao_descricao=pick('dimensao_descricao'),
+            escala=attrs['escala'] if 'escala' in attrs else (inst.escala if inst is not None else None),
+            unidade_escala=(
+                attrs['unidade_escala']
+                if 'unidade_escala' in attrs
+                else (inst.unidade_escala if inst is not None else None)
+            ),
+            fluido=attrs['fluido'] if 'fluido' in attrs else (inst.fluido if inst is not None else None),
+            colunas_manometro_mandam=False,
         )
-        if ferr:
-            raise serializers.ValidationError({k: [v] for k, v in ferr.items()})
-        ferr_dim = _validar_dimensional_materiais(familia, dim_values)
-        if ferr_dim:
-            raise serializers.ValidationError({k: [v] for k, v in ferr_dim.items()})
+        od_mm = ctx['od_mm']
+        esp_mm = ctx['espessura_mm']
+        comp_resolved = ctx['comp_resolved']
+        pp_eff = ctx['pp_eff']
+        ps_eff = ctx['ps_eff']
+        dimensoes_eff = ctx['dimensoes_efetivas']
+        codigo = ctx['codigo']
+
+        if ctx['trocou_reducao']:
+            attrs['od_mm'] = od_mm
+            attrs['espessura_mm'] = esp_mm
 
         if comp_in is None and comp_resolved is not None and familia.comprimento_padrao_barra_m:
             attrs['comprimento_mm'] = comp_resolved
 
-        if not req['usa_rosca_conexao'] and rosca is not None:
-            raise serializers.ValidationError({'rosca_conexao_id': 'Esta família não utiliza rosca / conexão.'})
-        if not req['usa_schedule'] and schedule is not None:
-            raise serializers.ValidationError({'schedule_ref_id': 'Esta família não utiliza schedule (OD não é NPS/SCH).'})
-        if not req['usa_schedule_secundario'] and schedule_sec is not None:
-            raise serializers.ValidationError({'schedule_secundario_ref_id': 'Esta família não utiliza schedule secundário.'})
-        if not req['usa_polegada_principal'] and pp is not None:
-            raise serializers.ValidationError({'polegada_principal_ref_id': 'Esta família não utiliza esta medida como polegada principal.'})
-        if not req['usa_polegada_secundaria'] and ps is not None:
-            raise serializers.ValidationError({'polegada_secundaria_ref_id': 'Esta família não utiliza polegada secundária.'})
-        if not req['exige_od_mm'] and od_mm is not None:
-            raise serializers.ValidationError({'od_mm': 'Esta família não utiliza OD em mm no produto.'})
-        if not req['exige_espessura_mm'] and esp_mm is not None:
-            raise serializers.ValidationError({'espessura_mm': 'Esta família não utiliza espessura em mm no produto.'})
-        if not req['exige_comprimento_mm'] and pick('comprimento_mm') is not None:
-            raise serializers.ValidationError({'comprimento_mm': 'Esta família não utiliza comprimento em mm no produto.'})
-        if not req['exige_diametro_interno_mm'] and id_mm is not None:
-            raise serializers.ValidationError({'diametro_interno_mm': 'Esta família não utiliza diâmetro interno (ID) em mm no produto.'})
-        if not req['exige_diametro_mostrador_mm'] and mostrador_mm is not None:
-            raise serializers.ValidationError({'diametro_mostrador_mm': 'Esta família não utiliza diâmetro do mostrador em mm no produto.'})
-
-        expected_types = tipo_medida_esperado_por_campo(familia)
-        if pp is not None:
-            expected_principal = expected_types.get('polegada_principal_ref_id')
-            if expected_principal and pp.tipo_medida != expected_principal:
-                if familia_espigao_x_flange_nps(familia):
-                    msg = 'Informe a medida do espigão.'
-                elif expected_principal == Polegada.TipoMedida.OD:
-                    msg = _msg_polegada_tipo_incompativel('OD')
-                else:
-                    msg = _msg_polegada_tipo_incompativel('NPS')
-                raise serializers.ValidationError({'polegada_principal_ref_id': msg})
-        if ps is not None:
-            expected_sec = expected_types.get('polegada_secundaria_ref_id')
-            if expected_sec and ps.tipo_medida != expected_sec:
-                if familia_espigao_x_flange_nps(familia):
-                    msg = 'Informe a medida da flange.'
-                elif familia.tipo_dimensional == FamiliaProduto.TipoDimensional.OD_POLEGADA_X_ROSCA:
-                    msg = 'Informe a medida da rosca.'
-                elif expected_sec == Polegada.TipoMedida.OD:
-                    msg = _msg_polegada_tipo_incompativel('OD')
-                else:
-                    msg = _msg_polegada_tipo_incompativel('NPS')
-                raise serializers.ValidationError({'polegada_secundaria_ref_id': msg})
-        codigo = montar_codigo_interno(
-            f,
-            rosca=rosca,
-            schedule=schedule,
-            schedule_secundario=schedule_sec,
-            polegada_principal=pp_eff,
-            polegada_secundaria=ps_eff,
-            od_mm=od_mm,
-            espessura_mm=esp_mm,
-            comprimento_mm=comp_resolved,
-            diametro_interno_mm=id_mm,
-            diametro_mostrador_mm=mostrador_mm,
-            dimensoes=dimensoes_manometro,
-        )
         if not codigo_interno_valido(codigo):
             raise serializers.ValidationError(
                 {'non_field_errors': ['Código será gerado após preencher os campos obrigatórios da família.']},
@@ -1105,8 +1301,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
         sch1_txt = (schedule.codigo_schedule or '').strip() if schedule else ''
         sch2_txt = (schedule_sec.codigo_schedule or '').strip() if schedule_sec else ''
         attrs['schedule'] = f'{sch1_txt}X{sch2_txt}' if (sch1_txt and sch2_txt) else sch1_txt
-        attrs['polegada_principal'] = pp.descricao if pp else ''
-        attrs['polegada_secundaria'] = ps.descricao if ps else ''
+        attrs['polegada_principal'] = pp_eff.descricao if pp_eff else ''
+        attrs['polegada_secundaria'] = ps_eff.descricao if ps_eff else ''
 
         desc_merged = (attrs['descricao'] if 'descricao' in attrs else None)
         if desc_merged is None and inst:
@@ -1126,7 +1322,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
                     comprimento_mm=comp_resolved,
                     diametro_interno_mm=id_mm,
                     diametro_mostrador_mm=mostrador_mm,
-                    dimensoes=dimensoes_manometro,
+                    dimensoes=dimensoes_eff,
                 )
             except DescricaoExcedeLimiteXProdError as exc:
                 raise serializers.ValidationError({'descricao': exc.mensagem}) from exc
@@ -1137,19 +1333,29 @@ class ProdutoSerializer(serializers.ModelSerializer):
         ncm_especifico = (attrs['ncm_especifico'] if 'ncm_especifico' in attrs else (inst.ncm_especifico if inst else '')) or ''
         if ncm_especifico.strip() and not ncm_m.strip():
             attrs['ncm'] = ncm_especifico.strip()
+        # Herança de material da família: prioriza FK `material_base_ref` -> `material_ref`
+        # (sem sobrescrever quando o usuário limpou `material_ref=None` explicitamente).
+        mat_ref_m = pick('material_ref')
+        if mat_ref_m is None and 'material_ref' not in attrs and familia.material_base_ref_id:
+            attrs['material_ref'] = familia.material_base_ref
+            mat_ref_m = familia.material_base_ref
         mat_m = (attrs['material'] if 'material' in attrs else (inst.material if inst else '')) or ''
-        if not mat_m.strip() and (familia.material_base or '').strip():
-            attrs['material'] = familia.material_base.strip()
+        if not mat_m.strip():
+            if mat_ref_m is not None and (getattr(mat_ref_m, 'nome', '') or '').strip():
+                attrs['material'] = material_canonico_de_entrada(mat_ref_m.nome)
+            elif 'material_ref' not in attrs and (familia.material_base or '').strip():
+                attrs['material'] = material_canonico_de_entrada(familia.material_base.strip())
         press_m = (attrs['pressao_nominal'] if 'pressao_nominal' in attrs else (inst.pressao_nominal if inst else '')) or ''
         if not press_m.strip() and (familia.pressao_base or '').strip():
             attrs['pressao_nominal'] = familia.pressao_base.strip()
         norma_m = (attrs['norma'] if 'norma' in attrs else (inst.norma if inst else '')) or ''
         if not norma_m.strip() and (familia.norma_base or '').strip():
             attrs['norma'] = familia.norma_base.strip()
+        unidade_m = (attrs['unidade'] if 'unidade' in attrs else (inst.unidade if inst else '')) or ''
         unidade_eff = (attrs['unidade_especifica'] if 'unidade_especifica' in attrs else (inst.unidade_especifica if inst else '')) or ''
         if unidade_eff.strip():
             attrs['unidade'] = unidade_eff.strip()
-        elif (familia.unidade_padrao or '').strip():
+        elif not unidade_m.strip() and (familia.unidade_padrao or '').strip():
             attrs['unidade'] = familia.unidade_padrao.strip()
         if not (attrs.get('conexao') or '').strip() and (familia.conexao_base or '').strip():
             attrs['conexao'] = familia.conexao_base.strip()
@@ -1163,7 +1369,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
                 familia,
                 schedule=schedule,
                 schedule_secundario=schedule_sec,
-                dimensoes=dimensoes_manometro,
+                dimensoes=dimensoes_eff,
             )
             if comp_sug:
                 attrs['complemento_descricao'] = comp_sug
@@ -1301,6 +1507,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
                     estado_posterior=snapshot_produto(produto),
                 )
                 return produto
+        except ValueError as e:
+            raise serializers.ValidationError({'non_field_errors': [str(e)]}) from e
         except IntegrityError as e:
             if 'codigo_completo' in str(e).lower() or 'unique' in str(e).lower():
                 raise serializers.ValidationError({'codigo_completo': 'Código já cadastrado.'}) from e
@@ -1320,6 +1528,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
                     estado_posterior=snapshot_produto(produto),
                 )
                 return produto
+        except ValueError as e:
+            raise serializers.ValidationError({'non_field_errors': [str(e)]}) from e
         except IntegrityError as e:
             if 'codigo_completo' in str(e).lower() or 'unique' in str(e).lower():
                 raise serializers.ValidationError({'codigo_completo': 'Código já cadastrado.'}) from e
@@ -1355,10 +1565,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
         for k in ('od_mm', 'diametro_interno_mm', 'espessura_mm', 'comprimento_mm', 'diametro_mostrador_mm'):
             if k in data and data[k] is not None:
                 data[k] = float(Decimal(str(data[k])))
-        # TODO(performance): get_ncm_efetivo() consulta produtos_ncm linha a linha (N+1 pré-existente:
-        # 20 queries por página). Só sai do caminho da anotação de preço; precisa de prefetch do NCM
-        # próprio + da família para resolver sem N+1.
-        ncm_efetivo = instance.get_ncm_efetivo()
+        ncm_por_codigo = self.context.get('ncm_por_codigo')
+        ncm_efetivo = instance.get_ncm_efetivo(ncm_por_codigo=ncm_por_codigo)
         data['ncm_efetivo'] = (
             {
                 'id': getattr(ncm_efetivo, 'id', None),
@@ -1368,10 +1576,18 @@ class ProdutoSerializer(serializers.ModelSerializer):
             if ncm_efetivo
             else None
         )
-        data['unidade_efetiva'] = (instance.unidade_especifica or '').strip() or (instance.unidade or '').strip()
-        data['ncm_origem'] = instance.get_ncm_origem()
-        data['origem_ncm'] = instance.get_ncm_origem()
-        data['origem_unidade'] = 'produto' if (instance.unidade_especifica or '').strip() else 'familia'
+        unidade_fam = (instance.familia.unidade_padrao or '').strip() if instance.familia_id else ''
+        unidade_prod = (instance.unidade_especifica or '').strip() or (instance.unidade or '').strip()
+        data['unidade_efetiva'] = unidade_prod or unidade_fam
+        ncm_origem = instance.get_ncm_origem()
+        data['ncm_origem'] = ncm_origem
+        data['origem_ncm'] = ncm_origem
+        data['origem_unidade'] = (
+            'produto'
+            if (instance.unidade_especifica or '').strip()
+            or (unidade_prod and (not unidade_fam or unidade_prod != unidade_fam))
+            else 'familia'
+        )
         data['tipo_controle_unidade_efetivo'] = instance.get_tipo_controle_unidade_efetivo()
         data['tipo_fisico_efetivo'] = instance.get_tipo_fisico_efetivo()
         data['unidade_estoque_efetiva'] = instance.get_unidade_estoque_efetiva()
@@ -1397,9 +1613,15 @@ class ProdutoSerializer(serializers.ModelSerializer):
         data['tipo_composicao_fisica_efetivo_display'] = rotulo_de_choices(
             'produtos', 'produto', 'tipo_composicao_fisica', data['tipo_composicao_fisica_efetivo']
         )
+        ncm_prod_cod = (instance.ncm or '').strip() or (instance.ncm_especifico or '').strip()
+        ncm_fam_cod = (
+            (instance.familia.ncm_padrao.codigo or '').strip()
+            if (instance.familia_id and instance.familia.ncm_padrao_id)
+            else ''
+        )
         data['alertas'] = (
             ['Este produto usa NCM diferente do padrão da família.']
-            if (instance.ncm_especifico or '').strip()
+            if (ncm_prod_cod and ncm_fam_cod and ncm_prod_cod != ncm_fam_cod)
             else []
         )
         if data.get('descricao'):
@@ -1409,7 +1631,12 @@ class ProdutoSerializer(serializers.ModelSerializer):
         data['complemento_descricao_efetivo'] = instance.get_complemento_descricao_efetivo()
         mat_raw = (instance.material or '').strip()
         data['material'] = mat_raw or None
-        label = material_label_de_valor(mat_raw)
+        mat_ref_nome = (
+            (instance.material_ref.nome or '').strip()
+            if instance.material_ref_id
+            else ''
+        )
+        label = mat_ref_nome or material_label_de_valor(mat_raw)
         data['material_label'] = label or None
         data['material_nome'] = _material_nome_produto(instance)
         return data
@@ -1462,6 +1689,15 @@ class PreviewCodigoSerializer(serializers.Serializer):
     unidade_escala = serializers.CharField(max_length=16, allow_blank=True, required=False)
     fluido = serializers.CharField(max_length=32, allow_blank=True, required=False)
 
+    def to_internal_value(self, data):
+        if hasattr(data, 'copy') and hasattr(data, 'get'):
+            data = data.copy()
+            if 'dim_aba_polegada_ref_id' not in data and 'dim_aba_polegada_ref' in data:
+                data['dim_aba_polegada_ref_id'] = data.get('dim_aba_polegada_ref')
+            if 'dim_espessura_polegada_ref_id' not in data and 'dim_espessura_polegada_ref' in data:
+                data['dim_espessura_polegada_ref_id'] = data.get('dim_espessura_polegada_ref')
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
         f: FamiliaProduto = attrs['familia_id']
         if f.tipo_regra_codigo == FamiliaProduto.TipoRegraCodigo.MANUAL_FABRICANTE:
@@ -1470,7 +1706,6 @@ class PreviewCodigoSerializer(serializers.Serializer):
             attrs['_mensagem'] = 'Esta família não gera código automático. Use o produto em modo "Código manual / fabricante".'
             return attrs
 
-        req = requisitos_efetivos_produto(f)
         rosca = attrs.get('rosca_conexao_id')
         schedule = attrs.get('schedule_ref_id')
         schedule_sec = attrs.get('schedule_secundario_ref_id')
@@ -1484,108 +1719,43 @@ class PreviewCodigoSerializer(serializers.Serializer):
         mostrador_mm = attrs.get('diametro_mostrador_mm')
         comp_in = attrs.get('comprimento_mm')
         dimensoes_json = attrs.get('dimensoes_json') or {}
-        dim_values = {
-            **(dimensoes_json if isinstance(dimensoes_json, dict) else {}),
-            'espessura_mm': attrs.get('dim_espessura_mm'),
-            'largura_mm': attrs.get('dim_largura_mm'),
-            'comprimento_mm': attrs.get('dim_comprimento_mm'),
-            'altura_mm': attrs.get('dim_altura_mm'),
-            'furo_mm': attrs.get('dim_furo_mm'),
-            'aba_mm': attrs.get('dim_aba_mm'),
-            'aba_polegada_ref_id': attrs.get('dim_aba_polegada_ref_id').id if attrs.get('dim_aba_polegada_ref_id') else None,
-            'espessura_polegada_ref_id': attrs.get('dim_espessura_polegada_ref_id').id if attrs.get('dim_espessura_polegada_ref_id') else None,
-            'dimensao_codigo': attrs.get('dimensao_codigo'),
-            'dimensao_descricao': attrs.get('dimensao_descricao'),
-        }
-        # Manômetro: as colunas do produto mandam no lugar da chave legada de dimensoes_json.
-        dimensoes_manometro = {
-            **(dimensoes_json if isinstance(dimensoes_json, dict) else {}),
-            'escala': attrs.get('escala'),
-            'unidade_escala': attrs.get('unidade_escala'),
-            'fluido': attrs.get('fluido'),
-        }
-        pp_eff = dim_aba_pol if f.tipo_dimensional == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA else pp
-        ps_eff = dim_esp_pol if f.tipo_dimensional == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA else ps
-        comp_resolved = comprimento_mm_efetivo(comprimento_mm=comp_in, familia=f)
 
-        ferr = validar_campos_obrigatorios_produto_interno(
+        ctx = _validar_e_montar_interno_produto(
             f,
             rosca=rosca,
             schedule=schedule,
-            schedule_secundario=schedule_sec,
-            polegada_principal=pp,
-            polegada_secundaria=ps,
+            schedule_sec=schedule_sec,
+            pp=pp,
+            ps=ps,
+            dim_aba_pol=dim_aba_pol,
+            dim_esp_pol=dim_esp_pol,
             od_mm=od_mm,
-            espessura_mm=esp_mm,
-            comprimento_mm_resolvido=comp_resolved,
-            diametro_interno_mm=id_mm,
-            diametro_mostrador_mm=mostrador_mm,
-            dimensoes=dimensoes_manometro,
+            esp_mm=esp_mm,
+            comp_in=comp_in,
+            id_mm=id_mm,
+            mostrador_mm=mostrador_mm,
+            dimensoes_json=dimensoes_json,
+            dim_espessura_mm=attrs.get('dim_espessura_mm'),
+            dim_largura_mm=attrs.get('dim_largura_mm'),
+            dim_comprimento_mm=attrs.get('dim_comprimento_mm'),
+            dim_altura_mm=attrs.get('dim_altura_mm'),
+            dim_furo_mm=attrs.get('dim_furo_mm'),
+            dim_aba_mm=attrs.get('dim_aba_mm'),
+            dimensao_codigo=attrs.get('dimensao_codigo'),
+            dimensao_descricao=attrs.get('dimensao_descricao'),
+            escala=attrs['escala'] if 'escala' in attrs else None,
+            unidade_escala=attrs['unidade_escala'] if 'unidade_escala' in attrs else None,
+            fluido=attrs['fluido'] if 'fluido' in attrs else None,
+            colunas_manometro_mandam=False,
         )
-        if ferr:
-            raise serializers.ValidationError({k: [v] for k, v in ferr.items()})
-        ferr_dim = _validar_dimensional_materiais(f, dim_values)
-        if ferr_dim:
-            raise serializers.ValidationError({k: [v] for k, v in ferr_dim.items()})
+        od_mm = ctx['od_mm']
+        esp_mm = ctx['espessura_mm']
+        comp_resolved = ctx['comp_resolved']
+        pp_eff = ctx['pp_eff']
+        ps_eff = ctx['ps_eff']
+        dimensoes_eff = ctx['dimensoes_efetivas']
+        codigo = ctx['codigo']
 
-        if not req['usa_rosca_conexao'] and rosca is not None:
-            raise serializers.ValidationError({'rosca_conexao_id': 'Esta família não utiliza rosca/conexão.'})
-        if not req['usa_schedule'] and schedule is not None:
-            raise serializers.ValidationError({'schedule_ref_id': 'Esta família não utiliza schedule.'})
-        if not req['usa_schedule_secundario'] and schedule_sec is not None:
-            raise serializers.ValidationError({'schedule_secundario_ref_id': 'Esta família não utiliza schedule secundário.'})
-        if not req['usa_polegada_principal'] and pp is not None:
-            raise serializers.ValidationError({'polegada_principal_ref_id': 'Polegada principal não aplicável.'})
-        if not req['usa_polegada_secundaria'] and ps is not None:
-            raise serializers.ValidationError({'polegada_secundaria_ref_id': 'Polegada secundária não aplicável.'})
-        if not req['exige_od_mm'] and od_mm is not None:
-            raise serializers.ValidationError({'od_mm': 'OD em mm não aplicável.'})
-        if not req['exige_espessura_mm'] and esp_mm is not None:
-            raise serializers.ValidationError({'espessura_mm': 'Espessura em mm não aplicável.'})
-        if not req['exige_comprimento_mm'] and comp_in is not None:
-            raise serializers.ValidationError({'comprimento_mm': 'Comprimento em mm não aplicável.'})
-        if not req['exige_diametro_interno_mm'] and id_mm is not None:
-            raise serializers.ValidationError({'diametro_interno_mm': 'Diâmetro interno (ID) não aplicável.'})
-        if not req['exige_diametro_mostrador_mm'] and mostrador_mm is not None:
-            raise serializers.ValidationError({'diametro_mostrador_mm': 'Diâmetro do mostrador não aplicável.'})
-
-        expected_types = tipo_medida_esperado_por_campo(f)
-        if pp is not None:
-            expected_principal = expected_types.get('polegada_principal_ref_id')
-            if expected_principal and pp.tipo_medida != expected_principal:
-                if familia_espigao_x_flange_nps(f):
-                    msg = 'Informe a medida do espigão.'
-                elif expected_principal == Polegada.TipoMedida.OD:
-                    msg = _msg_polegada_tipo_incompativel('OD')
-                else:
-                    msg = _msg_polegada_tipo_incompativel('NPS')
-                raise serializers.ValidationError({'polegada_principal_ref_id': msg})
-        if ps is not None:
-            expected_sec = expected_types.get('polegada_secundaria_ref_id')
-            if expected_sec and ps.tipo_medida != expected_sec:
-                if familia_espigao_x_flange_nps(f):
-                    msg = 'Informe a medida da flange.'
-                elif f.tipo_dimensional == FamiliaProduto.TipoDimensional.OD_POLEGADA_X_ROSCA:
-                    msg = 'Informe a medida da rosca.'
-                elif expected_sec == Polegada.TipoMedida.OD:
-                    msg = _msg_polegada_tipo_incompativel('OD')
-                else:
-                    msg = _msg_polegada_tipo_incompativel('NPS')
-                raise serializers.ValidationError({'polegada_secundaria_ref_id': msg})
-        codigo = montar_codigo_interno(
-            f,
-            rosca=rosca,
-            schedule=schedule,
-            schedule_secundario=schedule_sec,
-            polegada_principal=pp_eff,
-            polegada_secundaria=ps_eff,
-            od_mm=od_mm,
-            espessura_mm=esp_mm,
-            comprimento_mm=comp_resolved,
-            diametro_interno_mm=id_mm,
-            diametro_mostrador_mm=mostrador_mm,
-            dimensoes=dimensoes_manometro,
-        )
         desc_kwargs = dict(
             rosca=rosca,
             schedule=schedule,
@@ -1597,7 +1767,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
             comprimento_mm=comp_resolved,
             diametro_interno_mm=id_mm,
             diametro_mostrador_mm=mostrador_mm,
-            dimensoes=dimensoes_manometro,
+            dimensoes=dimensoes_eff,
         )
         desc_sug = normalizar_descricao_produto(
             montar_descricao_sugerida(f, validar_limite_xprod=False, **desc_kwargs),
@@ -1606,7 +1776,7 @@ class PreviewCodigoSerializer(serializers.Serializer):
             f,
             schedule=schedule,
             schedule_secundario=schedule_sec,
-            dimensoes=dimensoes_manometro,
+            dimensoes=dimensoes_eff,
         )
         limite_info = analisar_limite_descricao_xprod(desc_sug)
         attrs['_descricao'] = desc_sug

@@ -1,3 +1,5 @@
+import { expandirSiglasValvulaDescricaoBase } from './familiaRegra';
+
 /**
  * SPEC H — Helpers puros para prévia do molde de descrição da família e guarda de 120 chars (<xProd>).
  * Espelha as regras do backend (`apps/produtos/codigo_produto.py`) sem duplicar persistência.
@@ -148,7 +150,7 @@ export interface MoldeFamiliaPreviewInput {
 
 export function montarPreviaMoldeFamilia(input: MoldeFamiliaPreviewInput): string {
   const [baseSemComp] = separarBaseEComplementoMolde(input.descricao_base);
-  const base = normalizarOrtografiaMolde(baseSemComp);
+  const base = normalizarOrtografiaMolde(expandirSiglasValvulaDescricaoBase(baseSemComp));
   const tipoPecaRaw = normalizarOrtografiaMolde(input.tipo_peca);
   const material = normalizarOrtografiaMolde(input.material_nome);
   const pressao = normalizarOrtografiaMolde(input.pressao_base);
@@ -196,6 +198,5 @@ export function montarPreviaMoldeFamilia(input: MoldeFamiliaPreviewInput): strin
   }
   if (pressao && !tokenPresente(out, pressao)) out = `${out} ${pressao}`.trim();
   if (norma && !tokenPresente(out, norma)) out = `${out} ${norma}`.trim();
-  if (conexao && !tokenPresente(out, conexao)) out = `${out} ${conexao}`.trim();
   return out.replace(/\s+/g, ' ').trim();
 }

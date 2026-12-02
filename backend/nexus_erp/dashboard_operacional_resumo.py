@@ -8,7 +8,7 @@ from django.db.models import Q, Sum
 
 from apps.corridas.models import Corrida
 from apps.fiscal.models import EstoqueCorrida
-from apps.produtos.models import Produto
+from apps.produtos.models import Produto, q_produto_sem_ncm_efetivo
 from apps.qualidade.models import CertificadoFornecedorEntrada, CertificadoQualidade, ItemCertificadoQualidade
 from apps.qualidade.rastreabilidade_cq import (
     avaliar_rastreabilidade_item_certificado_qualidade,
@@ -73,7 +73,7 @@ def resumo_pendencias_produto_estoque() -> dict[str, int]:
     produtos_sem_corrida = Produto.objects.exclude(pk__in=produtos_com_corrida).count()
     sem_corrida_com_saldo = len(produtos_com_saldo - produtos_com_corrida)
 
-    sem_ncm_qs = Produto.objects.filter(Q(ncm='') | Q(ncm__isnull=True))
+    sem_ncm_qs = Produto.objects.filter(q_produto_sem_ncm_efetivo())
     sem_ncm = sem_ncm_qs.count()
     sem_ncm_com_saldo = sem_ncm_qs.filter(pk__in=produtos_com_saldo).count()
 

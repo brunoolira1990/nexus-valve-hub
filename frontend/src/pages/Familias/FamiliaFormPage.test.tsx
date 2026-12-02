@@ -15,6 +15,7 @@ import FamiliaFormPage from './FamiliaFormPage';
 
 vi.mock('@/services/api/produtos', () => ({
   familiasProdutoService: {
+    getAll: vi.fn(),
     getById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -75,6 +76,19 @@ function renderEdicao() {
     <MemoryRouter initialEntries={['/familias/7/editar']}>
       <Routes>
         <Route path="/familias/:id/editar" element={<FamiliaFormPage />} />
+        <Route path="/familias/nova" element={<FamiliaFormPage />} />
+        <Route path="/familias" element={<div>listagem</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function renderNova() {
+  return render(
+    <MemoryRouter initialEntries={['/familias/nova']}>
+      <Routes>
+        <Route path="/familias/nova" element={<FamiliaFormPage />} />
+        <Route path="/familias/:id/editar" element={<div>edicao familia</div>} />
         <Route path="/familias" element={<div>listagem</div>} />
       </Routes>
     </MemoryRouter>,
@@ -103,20 +117,21 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     vi.mocked(familiaVariacoesService.listRoscasPermitidas).mockResolvedValue([]);
     vi.mocked(familiaVariacoesService.listSchedulesPermitidos).mockResolvedValue([]);
     vi.mocked(familiaVariacoesService.listPolegadasPermitidas).mockResolvedValue([]);
+    vi.mocked(familiasProdutoService.getAll).mockResolvedValue([]);
     vi.mocked(familiasProdutoService.update).mockResolvedValue(FAMILIA as FamiliaProduto);
     vi.mocked(familiasProdutoService.getById).mockResolvedValue(FAMILIA as FamiliaProduto);
   });
 
-  it('esconde os pesos até uma das flags de conversão ligar', async () => {
+  it('reutiliza ConversaoMedidasBlock escondendo fatores até a conversão ligar', async () => {
     renderEdicao();
     await screen.findByDisplayValue('0007');
 
-    expect(screen.queryByText('Peso por metro (kg/m)')).toBeNull();
+    expect(screen.queryByText('Peso por peça (kg)')).toBeNull();
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Converter medida em estoque' }));
+    fireEvent.click(screen.getByLabelText(/Usa conversão dimensional\?/i));
 
-    expect(screen.getByText('Peso por metro (kg/m)')).toBeInTheDocument();
-    expect(screen.getByText('Densidade do material (g/cm³)')).toBeInTheDocument();
+    expect(screen.getByText('Peso por peça (kg)')).toBeInTheDocument();
+    expect(screen.getByText('4. Prévia')).toBeInTheDocument();
   });
 
   it('removeu o campo morto: unidade padrão não aparece e não vai no payload', async () => {
@@ -299,5 +314,46 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     expect(
       await screen.findByText(/A regra do código desta família usa rosca, espessura/),
     ).toBeInTheDocument();
+  });
+
+  it('destaca o NCM obrigatório no card Identificação, ajusta maxLength do banco e exibe prévia na Classificação técnica', async () => {
+    renderEdicao();
+    await screen.findByDisplayValue('0007');
+
+    expect(screen.getByTestId('familia-ncm-destaque')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Fiscal' })).toBeNull();
+    expect(screen.getByTestId('familia-molde-preview-classificacao')).toBeInTheDocument();
+
+    expect(screen.getByDisplayValue('ANSI B16.34')).toHaveAttribute('maxLength', '128');
+    expect(screen.getByDisplayValue('150 lbs')).toHaveAttribute('maxLength', '64');
+    expect(screen.getByDisplayValue('Solda BW')).toHaveAttribute('maxLength', '128');
+  });
+
+  it('alerta duplicidade antecipada (sem acento) com link e suporta código manual na criação', async () => {
+    vi.mocked(familiasProdutoService.getAll).mockResolvedValue([
+      {
+        ...(FAMILIA as FamiliaProduto),
+        id: 42,
+        codigo_figura: '0114',
+        descricao_base: 'REDUCAO EXCENTRICA ACO CARBONO',
+        tipo_regra_codigo: 'BASE_SCHEDULE_DUAS_POLEGADAS',
+      },
+    ]);
+
+    renderNova();
+
+    const descInput = await screen.findByPlaceholderText(/Válvula de esfera/i);
+    fireEvent.change(descInput, { target: { value: 'Redução Excêntrica Aço Carbono' } });
+
+    const alertaDup = await screen.findByTestId('familia-duplicidade-alerta');
+    expect(alertaDup).toHaveTextContent('0114');
+    const linkExistente = within(alertaDup).getByRole('link', { name: /Abrir família existente/i });
+    expect(linkExistente).toHaveAttribute('href', '/familias/42/editar');
+
+    // Modo manual com código já cadastrado exibe aviso com link
+    fireEvent.click(screen.getByLabelText('Informar manualmente'));
+    const codInput = screen.getByPlaceholderText(/0023OD ou FLEG01/i);
+    fireEvent.change(codInput, { target: { value: '0114' } });
+    expect(screen.getByText(/Código já cadastrado/i)).toBeInTheDocument();
   });
 });

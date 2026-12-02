@@ -23,7 +23,7 @@ from apps.fiscal.models import (
     NFeSefazStatusConsulta,
 )
 from apps.fiscal.nfe_saida_apresentacao import montar_apresentacao_nfe_saida
-from apps.produtos.models import Produto
+from apps.produtos.models import Produto, q_produto_sem_ncm_efetivo
 from apps.qualidade.models import CertificadoQualidade
 
 from nexus_erp.dashboard_filters import DashboardFilters, periodo_dict
@@ -563,7 +563,7 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
             ),
         )
 
-    sem_ncm = Produto.objects.filter(Q(ncm='') | Q(ncm__isnull=True)).count()
+    sem_ncm = Produto.objects.filter(q_produto_sem_ncm_efetivo()).count()
     if sem_ncm:
         out['alertas'].append(
             _alerta('fiscal', 'info', 'Produtos sem NCM', f'{sem_ncm} produto(s) sem NCM.', '/produtos?sem_ncm=1'),

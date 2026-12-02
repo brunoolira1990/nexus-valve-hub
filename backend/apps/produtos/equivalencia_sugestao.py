@@ -11,7 +11,7 @@ from apps.fiscal.models import ItemNFeEntradaConferencia, NFeEntradaConferencia
 from apps.produtos.cnpj_fornecedor import cnpj_apenas_digitos, cnpj_raiz
 from apps.produtos.descricao_normalizacao import (
     normalizar_codigo_fornecedor,
-    normalizar_descricao_produto,
+    normalizar_descricao_equivalencia,
     similaridade_descricao,
 )
 from apps.produtos.models_equivalencia import (
@@ -81,7 +81,7 @@ def _item_nf_dados(item_conf: ItemNFeEntradaConferencia) -> dict[str, Any]:
         'n_item': item_conf.item_nfe_historico.n_item,
         'codigo_fornecedor': str(prod_json.get('cProd') or '').strip(),
         'descricao': str(prod_json.get('xProd') or '').strip(),
-        'descricao_normalizada': normalizar_descricao_produto(prod_json.get('xProd')),
+        'descricao_normalizada': normalizar_descricao_equivalencia(prod_json.get('xProd')),
         'ncm': str(prod_json.get('NCM') or prod_json.get('ncm') or '').strip(),
         'quantidade': str(item_conf.quantidade_nf),
         'valor_total': str(item_conf.valor_total_nf),
@@ -163,7 +163,7 @@ def _match_regra_composta(
         melhor: ItemNFeEntradaConferencia | None = None
         melhor_score = 0
         cod_comp = normalizar_codigo_fornecedor(comp.codigo_fornecedor)
-        desc_comp = comp.descricao_fornecedor_normalizada or normalizar_descricao_produto(comp.codigo_fornecedor)
+        desc_comp = comp.descricao_fornecedor_normalizada or normalizar_descricao_equivalencia(comp.codigo_fornecedor)
 
         for item in itens_conf:
             if item.id in usados:
@@ -253,7 +253,7 @@ def _heuristica_similaridade_agregada(
     tol_valor: Decimal,
 ) -> tuple[list[ItemNFeEntradaConferencia], int, list[str]] | None:
     """Agrupa itens NF cujo valor somado aproxima o pedido e descrições relacionadas."""
-    desc_ped = normalizar_descricao_produto(_descricao_produto_pedido(item_pc))
+    desc_ped = normalizar_descricao_equivalencia(_descricao_produto_pedido(item_pc))
     if not desc_ped or len(itens_conf) < 2:
         return None
 

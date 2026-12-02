@@ -863,10 +863,10 @@ def montar_codigo_interno(
             return ''
         return f'{fig}{sep}{lar}X{esp}X{comp}' if comp else f'{fig}{sep}{lar}X{esp}'
     if td == td_new.METALON_MM:
-        lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
         alt = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'altura_mm'))
+        lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
         esp = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'espessura_mm'))
-        return f'{fig}{sep}{lar}X{alt}X{esp}' if alt and lar and esp else ''
+        return f'{fig}{sep}{alt}X{lar}X{esp}' if alt and lar and esp else ''
     if td == td_new.PERFIL_RETANGULAR_MM:
         alt = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'altura_mm'))
         lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
@@ -1192,11 +1192,11 @@ def montar_descricao_sugerida(
                 if x:
                     chunks.append(x)
         elif td == Td.METALON_MM:
-            lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
             alt = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'altura_mm'))
+            lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
             esp = _format_mm_descricao(_dimensao_decimal(dimensoes, 'espessura_mm'))
             if alt and lar and esp:
-                chunks.append(f'{lar} X {alt} X {esp}')
+                chunks.append(f'{alt} X {lar} X {esp}')
         elif td == Td.PERFIL_RETANGULAR_MM:
             alt = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'altura_mm'))
             lar = _format_dim_code_piece(_dimensao_decimal(dimensoes, 'largura_mm'))
@@ -1354,6 +1354,84 @@ def codigo_interno_valido(codigo: str) -> bool:
     return True
 
 
+def montar_dimensoes_efetivas_produto(
+    *,
+    dimensoes_json: dict | None = None,
+    dim_espessura_mm=None,
+    dim_largura_mm=None,
+    dim_comprimento_mm=None,
+    dim_altura_mm=None,
+    dim_furo_mm=None,
+    dim_aba_mm=None,
+    dim_aba_polegada_ref=None,
+    dim_espessura_polegada_ref=None,
+    dimensao_codigo: str | None = None,
+    dimensao_descricao: str | None = None,
+    escala: str | None = None,
+    unidade_escala: str | None = None,
+    fluido: str | None = None,
+    colunas_manometro_mandam: bool = True,
+) -> dict:
+    """Mescla dimensoes_json com as colunas explícitas de material dimensional e manômetro.
+
+    Colunas de material dimensional só sobrescrevem dimensoes_json quando preenchidas
+    (mantendo retrocompatibilidade com payloads/registros que gravaram apenas dimensoes_json).
+    Para manômetro (`escala`, `unidade_escala`, `fluido`), as colunas do produto mandam no
+    lugar das chaves legadas de dimensoes_json.
+    """
+    merged: dict = dict(dimensoes_json) if isinstance(dimensoes_json, dict) else {}
+    for chave, valor in (
+        ('espessura_mm', dim_espessura_mm),
+        ('largura_mm', dim_largura_mm),
+        ('comprimento_mm', dim_comprimento_mm),
+        ('altura_mm', dim_altura_mm),
+        ('furo_mm', dim_furo_mm),
+        ('aba_mm', dim_aba_mm),
+    ):
+        if valor is not None:
+            merged[chave] = valor
+    if dim_aba_polegada_ref is not None:
+        merged['aba_polegada_ref_id'] = getattr(dim_aba_polegada_ref, 'id', dim_aba_polegada_ref)
+    if dim_espessura_polegada_ref is not None:
+        merged['espessura_polegada_ref_id'] = getattr(
+            dim_espessura_polegada_ref,
+            'id',
+            dim_espessura_polegada_ref,
+        )
+    if (dimensao_codigo or '').strip():
+        merged['dimensao_codigo'] = dimensao_codigo
+    if (dimensao_descricao or '').strip():
+        merged['dimensao_descricao'] = dimensao_descricao
+
+    for chave, valor in (
+        ('escala', escala),
+        ('unidade_escala', unidade_escala),
+        ('fluido', fluido),
+    ):
+        if colunas_manometro_mandam or valor is not None:
+            merged[chave] = valor
+    return merged
+
+
+def polegadas_efetivas_produto(
+    familia: FamiliaProduto | None,
+    *,
+    polegada_principal: Polegada | None,
+    polegada_secundaria: Polegada | None,
+    dim_aba_polegada: Polegada | None = None,
+    dim_espessura_polegada: Polegada | None = None,
+) -> tuple[Polegada | None, Polegada | None]:
+    """Resolve polegada principal/secundária efetiva (CANTONEIRA_POLEGADA prioriza dim_*_polegada_ref)."""
+    from apps.produtos.models import FamiliaProduto
+
+    if familia and familia.tipo_dimensional == FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA:
+        return (
+            dim_aba_polegada or polegada_principal,
+            dim_espessura_polegada or polegada_secundaria,
+        )
+    return polegada_principal, polegada_secundaria
+
+
 def produto_aplicar_codigo_completo(produto: Produto) -> None:
     from apps.produtos.models import Produto
 
@@ -1370,33 +1448,42 @@ def produto_aplicar_codigo_completo(produto: Produto) -> None:
         return
 
     familia = produto.familia
+    pp_eff, ps_eff = polegadas_efetivas_produto(
+        familia,
+        polegada_principal=produto.polegada_principal_ref,
+        polegada_secundaria=produto.polegada_secundaria_ref,
+        dim_aba_polegada=produto.dim_aba_polegada_ref,
+        dim_espessura_polegada=produto.dim_espessura_polegada_ref,
+    )
+    dimensoes_eff = montar_dimensoes_efetivas_produto(
+        dimensoes_json=produto.dimensoes_json,
+        dim_espessura_mm=produto.dim_espessura_mm,
+        dim_largura_mm=produto.dim_largura_mm,
+        dim_comprimento_mm=produto.dim_comprimento_mm,
+        dim_altura_mm=produto.dim_altura_mm,
+        dim_furo_mm=produto.dim_furo_mm,
+        dim_aba_mm=produto.dim_aba_mm,
+        dim_aba_polegada_ref=produto.dim_aba_polegada_ref,
+        dim_espessura_polegada_ref=produto.dim_espessura_polegada_ref,
+        dimensao_codigo=produto.dimensao_codigo,
+        dimensao_descricao=produto.dimensao_descricao,
+        escala=produto.escala,
+        unidade_escala=produto.unidade_escala,
+        fluido=produto.fluido,
+        colunas_manometro_mandam=True,
+    )
     codigo = montar_codigo_interno(
         familia,
         rosca=produto.rosca_conexao,
         schedule=produto.schedule_ref,
         schedule_secundario=produto.schedule_secundario_ref,
-        polegada_principal=produto.polegada_principal_ref,
-        polegada_secundaria=produto.polegada_secundaria_ref,
+        polegada_principal=pp_eff,
+        polegada_secundaria=ps_eff,
         od_mm=produto.od_mm,
         espessura_mm=produto.espessura_mm,
         comprimento_mm=produto.comprimento_mm,
         diametro_interno_mm=produto.diametro_interno_mm,
         diametro_mostrador_mm=produto.diametro_mostrador_mm,
-        dimensoes={
-            **(produto.dimensoes_json or {}),
-            'espessura_mm': produto.dim_espessura_mm,
-            'largura_mm': produto.dim_largura_mm,
-            'comprimento_mm': produto.dim_comprimento_mm,
-            'altura_mm': produto.dim_altura_mm,
-            'furo_mm': produto.dim_furo_mm,
-            'aba_mm': produto.dim_aba_mm,
-            'dimensao_codigo': produto.dimensao_codigo,
-            'dimensao_descricao': produto.dimensao_descricao,
-            # Manômetro: viraram colunas do produto, então a coluna (mesmo vazia) manda
-            # no lugar da chave legada de dimensoes_json.
-            'escala': produto.escala,
-            'unidade_escala': produto.unidade_escala,
-            'fluido': produto.fluido,
-        },
+        dimensoes=dimensoes_eff,
     )
     produto.codigo_completo = codigo

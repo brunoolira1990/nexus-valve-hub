@@ -173,8 +173,11 @@ describe('familiaCodigo', () => {
     ).toBe(true);
   });
 
-  it('chave de descrição colapsa espaços e ignora caixa', () => {
+  it('chave de descrição colapsa espaços, remove acentos e ignora caixa', () => {
     expect(chaveDescricaoDuplicidadeFamilia('  reducao   excentrica  ')).toBe('REDUCAO EXCENTRICA');
+    expect(chaveDescricaoDuplicidadeFamilia('Redução Excêntrica Aço Carbono')).toBe(
+      'REDUCAO EXCENTRICA ACO CARBONO',
+    );
   });
 
   it('extrai erro estruturado de duplicidade descrição+modelo', () => {

@@ -25,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import {
   ChevronDown,
   DollarSign,
+  ExternalLink,
   FileText,
   Gauge,
   Info,
@@ -32,6 +33,7 @@ import {
   Link2,
   Lock,
   Package,
+  RefreshCw,
   Ruler,
   ShieldCheck,
   SlidersHorizontal,
@@ -71,6 +73,7 @@ import {
   getUsaDimensoesMateriais,
 } from '../lib/familiaDerivations';
 import { campoId, classeErroCampo, type CampoFormProdutoInvalido } from '../lib/erroCampo';
+import { genCodigoLegadoPreview } from '../lib/codigoPreview';
 import { resolverTipoMedida } from '../lib/tipoMedidaPolegada';
 import {
   OPCOES_EXTREMIDADE_DUPLO_SCHEDULE,
@@ -221,10 +224,18 @@ interface ProdutoFormTabProps {
   /** Indica que o catálogo de materiais ainda está carregando. */
   carregandoMateriais?: boolean;
   duplicateCodigo?: string | null;
+  /** ID do produto existente quando há conflito de código (habilita link direto). */
+  duplicateProdutoId?: number | null;
   /** Só a Edição usa: em leitura o RadioGroup não é montado. */
   setModoCodigo?: (modo: ModoCodigoProduto) => void;
   /** Abre o fluxo de criação rápida de família (orquestrado na página container). */
   onNovaFamilia?: () => void;
+  /** Recarrega a lista de famílias ativas (ex.: após criar uma nova família em outra aba). */
+  onRecarregarFamilias?: () => void;
+  /** Indica carregamento em andamento ao atualizar a lista de famílias. */
+  carregandoFamilias?: boolean;
+  /** Notifica o container quando o Painel Avançado é aberto (ex.: carga sob demanda de composição). */
+  onAbrirAvancado?: () => void;
   /** Código efetivo do produto em edição — fallback read-only quando o preview está vazio. */
   editingCodigo?: string | null;
   /** Campo apontado pela validação do salvar(): recebe o anel e a âncora de rolagem. */
@@ -253,8 +264,12 @@ export function ProdutoFormTab({
   materiais = [],
   carregandoMateriais = false,
   duplicateCodigo = null,
+  duplicateProdutoId = null,
   setModoCodigo,
   onNovaFamilia,
+  onRecarregarFamilias,
+  carregandoFamilias = false,
+  onAbrirAvancado,
   editingCodigo = null,
   campoErro = null,
   herdouFamilia = [],
@@ -265,11 +280,13 @@ export function ProdutoFormTab({
 
   const [avancadoAberto, setAvancadoAberto] = useState(false);
 
-  // Uma âncora de erro dentro do painel exige o painel aberto: colapsado, o conteúdo
-  // nem está montado e o scrollIntoView da página não encontraria o campo.
-  useEffect(() => {
-    if (campoErro === 'diametro_mostrador_mm') setAvancadoAberto(true);
-  }, [campoErro]);
+  const togglePainelAvancado = () => {
+    setAvancadoAberto((aberto) => {
+      const proximo = !aberto;
+      if (proximo) onAbrirAvancado?.();
+      return proximo;
+    });
+  };
 
   const handleInputChange = <K extends keyof ProdutoFormState>(
     key: K,
@@ -302,9 +319,13 @@ export function ProdutoFormTab({
   const atributosTecnicos = getAtributosTecnicosFamilia(familiaSelecionada);
   const familiaEhMaterialDimensional =
     familiaSelecionada?.categoria_produto === 'MATERIAL_DIMENSIONAL';
+  const ehCantoneiraPolegada = tdAtual === 'CANTONEIRA_POLEGADA';
+  const mostrarManometro = tdAtual === 'MANOMETRO';
 
-  const usaPolegadaPrincipal = !!req?.usa_polegada_principal;
-  const usaPolegadaSecundaria = !!req?.usa_polegada_secundaria;
+  // Em CANTONEIRA_POLEGADA as polegadas de aba e espessura vivem na seção dimensional
+  // dedicada (dim_aba_polegada_ref / dim_espessura_polegada_ref), evitando inputs duplicados.
+  const usaPolegadaPrincipal = !ehCantoneiraPolegada && !!req?.usa_polegada_principal;
+  const usaPolegadaSecundaria = !ehCantoneiraPolegada && !!req?.usa_polegada_secundaria;
   // O filtro NPS/OD da busca vem da regra da família (espelho do backend), nunca de um
   // valor fixo na tela: forçar OD fazia um NPS salvo sumir e virar outra polegada no código.
   const tipoMedidaPrincipal = resolverTipoMedida(
@@ -355,6 +376,7 @@ export function ProdutoFormTab({
       usaPolegadaSecundaria ||
       exigeMedidasMm ||
       usaDimensoesMateriais ||
+      mostrarManometro ||
       atributosTecnicos.length > 0);
 
   /* --- Medidas travadas em produto do banco --------------------------------- */
@@ -566,7 +588,6 @@ export function ProdutoFormTab({
   const exigeCertificadoEfetivo =
     !!form.exige_certificado_qualidade || !!familiaSelecionada?.exige_certificado_qualidade;
   const mostrarQualidade = !familiaSelecionada || exigeCertificadoEfetivo;
-  const mostrarManometro = tdAtual === 'MANOMETRO';
   const mostrarLegado = modo === 'LEGADO';
   const mostrarComposicao = !!produto?.id;
 
@@ -608,14 +629,30 @@ export function ProdutoFormTab({
                   Família / figura
                   <Obrigatorio />
                 </Label>
-                {!somenteLeitura && onNovaFamilia && (
-                  <button
-                    type="button"
-                    className="erp-btn-outline erp-btn-sm"
-                    onClick={onNovaFamilia}
-                  >
-                    + Nova família
-                  </button>
+                {!somenteLeitura && (onNovaFamilia || onRecarregarFamilias) && (
+                  <div className="flex items-center gap-2">
+                    {onRecarregarFamilias && (
+                      <button
+                        type="button"
+                        className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1"
+                        disabled={carregandoFamilias}
+                        onClick={onRecarregarFamilias}
+                        title="Atualizar lista de famílias"
+                      >
+                        <RefreshCw className={cn('h-3.5 w-3.5', carregandoFamilias && 'animate-spin')} />
+                        Atualizar
+                      </button>
+                    )}
+                    {onNovaFamilia && (
+                      <button
+                        type="button"
+                        className="erp-btn-outline erp-btn-sm"
+                        onClick={onNovaFamilia}
+                      >
+                        + Nova família
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <AsyncAutocomplete<FamiliaProduto>
@@ -646,9 +683,20 @@ export function ProdutoFormTab({
                 placeholder="Ex.: AV4000-F04-4DZ"
               />
               {duplicateCodigo && (
-                <p className="text-xs text-destructive mt-1">
-                  Já existe um produto cadastrado com o código "{duplicateCodigo}".
-                </p>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-destructive mt-1">
+                  <span>Já existe um produto cadastrado com o código &quot;{duplicateCodigo}&quot;.</span>
+                  {duplicateProdutoId && (
+                    <a
+                      href={`/produtos/${duplicateProdutoId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
+                    >
+                      Abrir produto existente
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -659,13 +707,28 @@ export function ProdutoFormTab({
                 {modo === 'LEGADO' ? 'Código (prévia legado)' : 'Código'}
               </Label>
               <p className="font-mono font-semibold text-lg">
-                {preview.codigo || editingCodigo || '—'}
+                {modo === 'LEGADO'
+                  ? genCodigoLegadoPreview(form) || editingCodigo || '—'
+                  : preview.codigo || editingCodigo || '—'}
               </p>
-              {preview.mensagem && (
+              {modo === 'INTERNO' && preview.mensagem && (
                 <p className="text-xs text-amber-700 dark:text-amber-300">{preview.mensagem}</p>
               )}
               {duplicateCodigo && (
-                <p className="text-xs text-destructive">Já existe produto com este código.</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+                  <span>Já existe produto com este código ({duplicateCodigo}).</span>
+                  {duplicateProdutoId && (
+                    <a
+                      href={`/produtos/${duplicateProdutoId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
+                    >
+                      Abrir produto existente
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -1233,80 +1296,324 @@ export function ProdutoFormTab({
               )}
             </div>
 
-            {/* Material dimensional: as medidas do material vivem no dimensoes_json e
-                entram aqui — único lugar da tela onde Espessura/Comprimento aparecem. */}
+            {/* Manômetro: promovido para o Bloco 2 de Medidas para visibilidade imediata,
+                respeitando trava de medidas no diâmetro do mostrador (entra no código). */}
+            {mostrarManometro && (
+              <div className="space-y-3 pt-3 border-t border-dashed border-border">
+                <div className="flex items-center gap-2">
+                  <Gauge className="h-4 w-4 text-muted-foreground" />
+                  <p className="text-sm font-medium text-foreground">Manômetro</p>
+                  <Badge variant="secondary">variação por SKU</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  O diâmetro do mostrador entra no código do produto; escala, unidade e fluido
+                  alimentam a descrição técnica sugerida.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                  <div
+                    id={campoId('diametro_mostrador_mm')}
+                    className={classeErroCampo(campoErro, 'diametro_mostrador_mm')}
+                  >
+                    <CampoLabel>
+                      Diâmetro do mostrador (mm)
+                      {!leituraMedidas && req?.exige_diametro_mostrador_mm && <Obrigatorio />}
+                    </CampoLabel>
+                    <DecimalPtBrInput
+                      className="erp-input h-10"
+                      placeholder="Ex.: 100"
+                      value={form.diametro_mostrador_mm}
+                      disabled={leituraMedidas}
+                      onChange={(v) => handleInputChange('diametro_mostrador_mm', v)}
+                    />
+                  </div>
+                  <div>
+                    <CampoLabel>Escala</CampoLabel>
+                    <Input
+                      className="erp-input h-10"
+                      placeholder="Ex.: 0 A 16"
+                      value={form.escala || ''}
+                      disabled={somenteLeitura}
+                      onChange={(e) => handleInputChange('escala', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <CampoLabel>Unidade da escala</CampoLabel>
+                    <Input
+                      className="erp-input h-10"
+                      placeholder="Ex.: BAR"
+                      value={form.unidade_escala || ''}
+                      disabled={somenteLeitura}
+                      onChange={(e) => handleInputChange('unidade_escala', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <CampoLabel>Fluido / preenchimento</CampoLabel>
+                    <Input
+                      className="erp-input h-10"
+                      placeholder="Ex.: GLICERINA"
+                      value={form.fluido || ''}
+                      disabled={somenteLeitura}
+                      onChange={(e) => handleInputChange('fluido', e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Material dimensional: exibe somente os campos pertinentes ao tipo_dimensional
+                da família, na mesma ordem da regra de código e descrição. */}
             {usaDimensoesMateriais && (
               <div className="space-y-3 pt-3 border-t border-dashed border-border">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium text-foreground">
-                    Dimensões do material (mm)
+                    {tdAtual === 'CANTONEIRA_POLEGADA'
+                      ? 'Dimensões da cantoneira (polegada)'
+                      : tdAtual === 'DIMENSIONAL_LIVRE_CONTROLADO'
+                        ? 'Dimensão livre controlada'
+                        : 'Dimensões do material (mm)'}
                   </p>
                   {tdAtual ? <Badge variant="secondary">tipo: {tdAtual}</Badge> : null}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                  <div>
-                    <CampoLabel>Espessura (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 3,2"
-                      value={form.dim_espessura_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_espessura_mm', v)}
-                    />
+
+                {tdAtual === 'CANTONEIRA_POLEGADA' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div
+                      id={campoId('dim_aba_polegada_ref')}
+                      className={classeErroCampo(campoErro, 'dim_aba_polegada_ref')}
+                    >
+                      <CampoLabel>
+                        Aba (polegada)
+                        {!leituraMedidas && <Obrigatorio />}
+                      </CampoLabel>
+                      {leituraMedidas ? (
+                        <Input
+                          className="h-10 bg-muted/40"
+                          value={textoPolegada(produto?.dim_aba_polegada_ref_detalhes)}
+                          disabled
+                          readOnly
+                        />
+                      ) : (
+                        <PolegadaAutocomplete
+                          value={form.dim_aba_polegada_ref ?? null}
+                          onChange={(id) => handleInputChange('dim_aba_polegada_ref', id)}
+                          tipoMedida="OD"
+                          allowCreate
+                          placeholder="Busque a polegada da aba (ex.: 1, 1.1/2, 2)"
+                        />
+                      )}
+                    </div>
+                    <div
+                      id={campoId('dim_espessura_polegada_ref')}
+                      className={classeErroCampo(campoErro, 'dim_espessura_polegada_ref')}
+                    >
+                      <CampoLabel>
+                        Espessura (polegada)
+                        {!leituraMedidas && <Obrigatorio />}
+                      </CampoLabel>
+                      {leituraMedidas ? (
+                        <Input
+                          className="h-10 bg-muted/40"
+                          value={textoPolegada(produto?.dim_espessura_polegada_ref_detalhes)}
+                          disabled
+                          readOnly
+                        />
+                      ) : (
+                        <PolegadaAutocomplete
+                          value={form.dim_espessura_polegada_ref ?? null}
+                          onChange={(id) => handleInputChange('dim_espessura_polegada_ref', id)}
+                          tipoMedida="OD"
+                          allowCreate
+                          placeholder="Busque a polegada da espessura (ex.: 1/8, 3/16, 1/4)"
+                        />
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <CampoLabel>Largura (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 1000"
-                      value={form.dim_largura_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_largura_mm', v)}
-                    />
+                ) : tdAtual === 'DIMENSIONAL_LIVRE_CONTROLADO' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div
+                      id={campoId('dimensao_codigo')}
+                      className={classeErroCampo(campoErro, 'dimensao_codigo')}
+                    >
+                      <CampoLabel>
+                        Código da dimensão
+                        {!leituraMedidas && <Obrigatorio />}
+                      </CampoLabel>
+                      <Input
+                        className="erp-input font-mono h-10"
+                        placeholder="Ex.: 100X50X3"
+                        value={form.dimensao_codigo || ''}
+                        disabled={leituraMedidas}
+                        onChange={(e) =>
+                          handleInputChange('dimensao_codigo', e.target.value.toUpperCase())
+                        }
+                      />
+                    </div>
+                    <div
+                      id={campoId('dimensao_descricao')}
+                      className={classeErroCampo(campoErro, 'dimensao_descricao')}
+                    >
+                      <CampoLabel>
+                        Descrição da dimensão
+                        {!somenteLeitura && <Obrigatorio />}
+                      </CampoLabel>
+                      <Input
+                        className="erp-input h-10"
+                        placeholder="Ex.: 100 X 50 X 3MM"
+                        value={form.dimensao_descricao || ''}
+                        disabled={somenteLeitura}
+                        onChange={(e) => handleInputChange('dimensao_descricao', e.target.value)}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <CampoLabel>Comprimento (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 2000"
-                      value={form.dim_comprimento_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_comprimento_mm', v)}
-                    />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {tdAtual === 'CHAPA_FURO_MM' && (
+                      <div
+                        id={campoId('dim_furo_mm')}
+                        className={classeErroCampo(campoErro, 'dim_furo_mm')}
+                      >
+                        <CampoLabel>
+                          Furo (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 13,0"
+                          value={form.dim_furo_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_furo_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {(tdAtual === 'METALON_MM' || tdAtual === 'PERFIL_RETANGULAR_MM') && (
+                      <div
+                        id={campoId('dim_altura_mm')}
+                        className={classeErroCampo(campoErro, 'dim_altura_mm')}
+                      >
+                        <CampoLabel>
+                          Altura (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 50"
+                          value={form.dim_altura_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_altura_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {tdAtual === 'CANTONEIRA_MM' && (
+                      <div
+                        id={campoId('dim_aba_mm')}
+                        className={classeErroCampo(campoErro, 'dim_aba_mm')}
+                      >
+                        <CampoLabel>
+                          Aba (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 40"
+                          value={form.dim_aba_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_aba_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {(tdAtual === 'CHAPA_MM' || tdAtual === 'CHAPA_FURO_MM') && (
+                      <div
+                        id={campoId('dim_espessura_mm')}
+                        className={classeErroCampo(campoErro, 'dim_espessura_mm')}
+                      >
+                        <CampoLabel>
+                          Espessura (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 3,2"
+                          value={form.dim_espessura_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_espessura_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {(tdAtual === 'CHAPA_MM' ||
+                      tdAtual === 'CHAPA_FURO_MM' ||
+                      tdAtual === 'BARRA_CHATA_MM' ||
+                      tdAtual === 'METALON_MM' ||
+                      tdAtual === 'PERFIL_RETANGULAR_MM') && (
+                      <div
+                        id={campoId('dim_largura_mm')}
+                        className={classeErroCampo(campoErro, 'dim_largura_mm')}
+                      >
+                        <CampoLabel>
+                          Largura (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 1000"
+                          value={form.dim_largura_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_largura_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {(tdAtual === 'BARRA_CHATA_MM' ||
+                      tdAtual === 'METALON_MM' ||
+                      tdAtual === 'PERFIL_RETANGULAR_MM' ||
+                      tdAtual === 'CANTONEIRA_MM') && (
+                      <div
+                        id={campoId('dim_espessura_mm')}
+                        className={classeErroCampo(campoErro, 'dim_espessura_mm')}
+                      >
+                        <CampoLabel>
+                          Espessura (mm)
+                          {!leituraMedidas && <Obrigatorio />}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 3,2"
+                          value={form.dim_espessura_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_espessura_mm', v)}
+                        />
+                      </div>
+                    )}
+
+                    {(tdAtual === 'CHAPA_MM' ||
+                      tdAtual === 'CHAPA_FURO_MM' ||
+                      tdAtual === 'BARRA_CHATA_MM' ||
+                      tdAtual === 'CANTONEIRA_MM') && (
+                      <div
+                        id={campoId('dim_comprimento_mm')}
+                        className={classeErroCampo(campoErro, 'dim_comprimento_mm')}
+                      >
+                        <CampoLabel>
+                          Comprimento (mm)
+                          {!leituraMedidas &&
+                            (tdAtual === 'CHAPA_MM' || tdAtual === 'CHAPA_FURO_MM') && (
+                              <Obrigatorio />
+                            )}
+                        </CampoLabel>
+                        <DecimalPtBrInput
+                          className="erp-input h-10"
+                          placeholder="Ex.: 2000"
+                          value={form.dim_comprimento_mm}
+                          disabled={leituraMedidas}
+                          onChange={(v) => handleInputChange('dim_comprimento_mm', v)}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <CampoLabel>Altura (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 50"
-                      value={form.dim_altura_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_altura_mm', v)}
-                    />
-                  </div>
-                  {/* Furo e Aba eram visíveis só na Visualização: sem eles aqui, a ficha
-                      espelhada esconderia a medida do produto CHAPA_FURO_MM. */}
-                  <div>
-                    <CampoLabel>Furo (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 13,0"
-                      value={form.dim_furo_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_furo_mm', v)}
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Aba (mm)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="erp-input h-10"
-                      placeholder="Ex.: 40"
-                      value={form.dim_aba_mm}
-                      disabled={leituraMedidas}
-                      onChange={(v) => handleInputChange('dim_aba_mm', v)}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -1436,7 +1743,7 @@ export function ProdutoFormTab({
           type="button"
           className="flex w-full items-center justify-between gap-3 px-6 py-4 text-left"
           aria-expanded={avancadoAberto}
-          onClick={() => setAvancadoAberto((aberto) => !aberto)}
+          onClick={togglePainelAvancado}
         >
           <span className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
@@ -1633,96 +1940,44 @@ export function ProdutoFormTab({
                       placeholder="Unidade para fins fiscais (NF-e)"
                     />
                   </div>
-                  <div>
-                    <CampoLabel>NCM específico (legado)</CampoLabel>
-                    <Input
-                      className="h-10"
-                      value={form.ncm_especifico || ''}
-                      disabled={somenteLeitura}
-                      onChange={(e) => handleInputChange('ncm_especifico', e.target.value)}
-                      placeholder="NCM específico legado"
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Unidade específica (override)</CampoLabel>
-                    <Input
-                      className="h-10"
-                      value={form.unidade_especifica || ''}
-                      disabled={somenteLeitura}
-                      onChange={(e) => handleInputChange('unidade_especifica', e.target.value)}
-                      placeholder="Override de unidade para este produto"
-                    />
-                  </div>
+                  {(form.ncm_especifico || '').trim().length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <Label className="text-sm font-medium">NCM específico</Label>
+                        <Badge variant="outline">legado</Badge>
+                      </div>
+                      <Input
+                        className="font-mono h-10 bg-muted/40"
+                        value={form.ncm_especifico || ''}
+                        disabled
+                        readOnly
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Campo legado somente leitura. Para sobrescrever o NCM, use o Override de
+                        NCM acima.
+                      </p>
+                    </div>
+                  )}
+                  {(form.unidade_especifica || '').trim().length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <Label className="text-sm font-medium">Unidade específica</Label>
+                        <Badge variant="outline">legado</Badge>
+                      </div>
+                      <Input
+                        className="h-10 bg-muted/40"
+                        value={form.unidade_especifica || ''}
+                        disabled
+                        readOnly
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Campo legado somente leitura. Use a Unidade Comercial em Preços e Estoque.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
-
-            {/* --- Manômetro: colunas próprias do SKU --- */}
-            {mostrarManometro && (
-              <Card>
-                <CardHeader className="pb-3">
-                  <div className="flex items-center gap-2">
-                    <Gauge className="h-4 w-4 text-muted-foreground" />
-                    <CardTitle className="text-base">Manômetro</CardTitle>
-                    <Badge variant="secondary">variação por SKU</Badge>
-                  </div>
-                  <CardDescription className="text-xs">
-                    Medidas e faixa próprias deste Produto; alimentam a descrição técnica
-                    sugerida
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div
-                      id={campoId('diametro_mostrador_mm')}
-                      className={classeErroCampo(campoErro, 'diametro_mostrador_mm')}
-                    >
-                      <CampoLabel>
-                        Diâmetro do mostrador (mm)
-                        {req?.exige_diametro_mostrador_mm && <Obrigatorio />}
-                      </CampoLabel>
-                      <DecimalPtBrInput
-                        className="erp-input h-10"
-                        placeholder="Ex.: 100"
-                        value={form.diametro_mostrador_mm}
-                        disabled={somenteLeitura}
-                        onChange={(v) => handleInputChange('diametro_mostrador_mm', v)}
-                      />
-                    </div>
-                    <div>
-                      <CampoLabel>Escala</CampoLabel>
-                      <Input
-                        className="erp-input h-10"
-                        placeholder="Ex.: 0 A 16"
-                        value={form.escala || ''}
-                        disabled={somenteLeitura}
-                        onChange={(e) => handleInputChange('escala', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <CampoLabel>Unidade da escala</CampoLabel>
-                      <Input
-                        className="erp-input h-10"
-                        placeholder="Ex.: BAR"
-                        value={form.unidade_escala || ''}
-                        disabled={somenteLeitura}
-                        onChange={(e) => handleInputChange('unidade_escala', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <CampoLabel>Fluido / preenchimento</CampoLabel>
-                      <Input
-                        className="erp-input h-10"
-                        placeholder="Ex.: GLICERINA"
-                        value={form.fluido || ''}
-                        disabled={somenteLeitura}
-                        onChange={(e) => handleInputChange('fluido', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
 
             {/* --- Conversão de Medidas (molde da Família/Figura) --- */}
             {mostrarConversao && (

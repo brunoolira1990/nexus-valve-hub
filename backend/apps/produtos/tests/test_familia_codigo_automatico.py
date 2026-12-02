@@ -311,6 +311,7 @@ class FamiliaCodigoAutomaticoApiTests(APITestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='6119OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )
@@ -336,6 +337,7 @@ class FamiliaCodigoAutomaticoApiTests(APITestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='6119OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )
@@ -367,6 +369,7 @@ class FamiliaCodigoAutomaticoApiTests(APITestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='0075OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )
@@ -697,6 +700,7 @@ class FamiliaCodigoManualPoliticasTests(TransactionTestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='6119OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )
@@ -722,6 +726,7 @@ class FamiliaCodigoManualPoliticasTests(TransactionTestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='6119OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )
@@ -747,6 +752,7 @@ class FamiliaCodigoManualPoliticasTests(TransactionTestCase):
                 modo_codigo='MANUAL',
                 codigo_figura='9000OD',
                 tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_OD_MM_ESPESSURA,
+                tipo_dimensional=FamiliaProduto.TipoDimensional.OD_MM_X_ESPESSURA,
             ),
             format='json',
         )

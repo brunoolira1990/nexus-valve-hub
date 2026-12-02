@@ -61,6 +61,24 @@ def _schedule_code_rules():
     )
 
 
+def _tipos_material_dimensional():
+    from apps.produtos.models import FamiliaProduto
+
+    Td = FamiliaProduto.TipoDimensional
+    return frozenset(
+        {
+            Td.CHAPA_MM,
+            Td.CHAPA_FURO_MM,
+            Td.BARRA_CHATA_MM,
+            Td.METALON_MM,
+            Td.PERFIL_RETANGULAR_MM,
+            Td.CANTONEIRA_MM,
+            Td.CANTONEIRA_POLEGADA,
+            Td.DIMENSIONAL_LIVRE_CONTROLADO,
+        },
+    )
+
+
 def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo: str) -> str | None:
     """Retorna mensagem de erro ou None se a combinação é aceita."""
     from apps.produtos.models import FamiliaProduto
@@ -68,13 +86,44 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
     Td = FamiliaProduto.TipoDimensional
     Tr = FamiliaProduto.TipoRegraCodigo
 
-    # As regras de junta montam o código a partir do tipo dimensional, então a família
-    # só pode usá-las com o tipo certo — inclusive quando o tipo está vazio/SIMPLES.
+    # Regras especializadas exigem o seu tipo dimensional correspondente — inclusive
+    # quando o tipo dimensional vier vazio ou SIMPLES.
     if tipo_regra_codigo == Tr.BASE_JUNTA_VEDACAO and tipo_dimensional != Td.JUNTA_VEDACAO:
         return 'A regra Base + ID × OD × espessura exige o tipo dimensional Junta de vedação.'
 
     if tipo_regra_codigo == Tr.BASE_JUNTA_EXPANSAO and tipo_dimensional != Td.JUNTA_EXPANSAO:
         return 'A regra Base + polegada × comprimento exige o tipo dimensional Junta de expansão.'
+
+    if tipo_regra_codigo == Tr.BASE_OD_POLEGADA_ESPESSURA and tipo_dimensional != Td.OD_POLEGADA_X_ESPESSURA:
+        return 'A regra Base + OD polegada + espessura exige o tipo dimensional OD polegada + espessura mm.'
+
+    if tipo_regra_codigo == Tr.BASE_OD_MM_ESPESSURA and tipo_dimensional not in (
+        Td.OD_MM,
+        Td.OD_MM_X_ESPESSURA,
+        Td.OD_MM_X_ESPESSURA_X_COMPRIMENTO,
+    ):
+        return 'Regra 11 exige tipo dimensional OD em mm (OD_MM com parede, OD_MM_X_ESPESSURA ou OD_MM_X_ESPESSURA_X_COMPRIMENTO).'
+
+    if tipo_regra_codigo == Tr.BASE_DN_MM and tipo_dimensional != Td.DN_MM:
+        return 'A regra Base + DN/mm exige o tipo dimensional DN/mm.'
+
+    if tipo_regra_codigo == Tr.BASE_DN_MM_REDUCAO and tipo_dimensional != Td.DN_MM_REDUCAO:
+        return 'A regra Base + DN redução exige o tipo dimensional DN/mm × DN/mm.'
+
+    if tipo_regra_codigo == Tr.BASE_BITOLA_POLEGADA and tipo_dimensional != Td.BITOLA_POLEGADA:
+        return 'A regra Base + bitola exige o tipo dimensional Bitola em polegada.'
+
+    if tipo_regra_codigo == Tr.BASE_OD_MM and tipo_dimensional != Td.OD_MM:
+        return 'A regra Base + OD mm (PU) exige o tipo dimensional OD em mm.'
+
+    if tipo_regra_codigo == Tr.BASE_OD_MM_REDUCAO and tipo_dimensional != Td.OD_MM_REDUCAO:
+        return 'A regra Base + OD redução exige o tipo dimensional OD mm redução.'
+
+    if tipo_regra_codigo == Tr.BASE_OD_MM_X_ROSCA and tipo_dimensional != Td.OD_MM_X_ROSCA:
+        return 'A regra Base + OD mm × rosca exige o tipo dimensional OD mm × rosca/bitola.'
+
+    if tipo_regra_codigo == Tr.BASE_ESPIGAO_FLANGE_NPS and tipo_dimensional != Td.ESPIGAO_X_FLANGE:
+        return 'A regra E…F… (espigão x flange) exige o tipo dimensional Espigão x Flange.'
 
     if tipo_dimensional in ('', None):
         return None
@@ -82,6 +131,15 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
         return None
     if tipo_dimensional == Td.SIMPLES:
         return None
+
+    if tipo_dimensional in _tipos_material_dimensional():
+        if tipo_regra_codigo != Tr.BASE_POLEGADA:
+            return (
+                'Materiais dimensionais (chapa, barra chata, metalon, perfil, cantoneira ou livre controlado) '
+                'usam a regra base neutra (BASE_POLEGADA); o formato do código é determinado pelo tipo dimensional.'
+            )
+        return None
+
     if tipo_dimensional == Td.MANOMETRO and tipo_regra_codigo != Tr.BASE_ROSCA_POLEGADA:
         return 'Manômetro exige a regra Base + rosca/conexão + polegada principal.'
 
@@ -116,9 +174,6 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
     if tipo_dimensional == Td.OD_POLEGADA_X_ESPESSURA and tipo_regra_codigo != Tr.BASE_OD_POLEGADA_ESPESSURA:
         return 'OD polegada + espessura mm exige a regra Base + OD polegada + espessura mm.'
 
-    if tipo_regra_codigo == Tr.BASE_OD_POLEGADA_ESPESSURA and tipo_dimensional != Td.OD_POLEGADA_X_ESPESSURA:
-        return 'A regra Base + OD polegada + espessura exige o tipo dimensional OD polegada + espessura mm.'
-
     if tipo_dimensional == Td.OD_POLEGADA_X_ROSCA and tipo_regra_codigo != Tr.BASE_ROSCA_DUAS_POLEGADAS:
         return 'OD x Rosca exige regra 4 (base + rosca + duas polegadas).'
 
@@ -145,24 +200,6 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
     if tipo_dimensional == Td.OD_MM_X_ROSCA and tipo_regra_codigo != Tr.BASE_OD_MM_X_ROSCA:
         return 'OD mm × rosca/bitola exige a regra correspondente.'
 
-    if tipo_regra_codigo == Tr.BASE_DN_MM and tipo_dimensional != Td.DN_MM:
-        return 'A regra Base + DN/mm exige o tipo dimensional DN/mm.'
-
-    if tipo_regra_codigo == Tr.BASE_DN_MM_REDUCAO and tipo_dimensional != Td.DN_MM_REDUCAO:
-        return 'A regra Base + DN redução exige o tipo dimensional DN/mm × DN/mm.'
-
-    if tipo_regra_codigo == Tr.BASE_BITOLA_POLEGADA and tipo_dimensional != Td.BITOLA_POLEGADA:
-        return 'A regra Base + bitola exige o tipo dimensional Bitola em polegada.'
-
-    if tipo_regra_codigo == Tr.BASE_OD_MM and tipo_dimensional != Td.OD_MM:
-        return 'A regra Base + OD mm (PU) exige o tipo dimensional OD em mm.'
-
-    if tipo_regra_codigo == Tr.BASE_OD_MM_REDUCAO and tipo_dimensional != Td.OD_MM_REDUCAO:
-        return 'A regra Base + OD redução exige o tipo dimensional OD mm redução.'
-
-    if tipo_regra_codigo == Tr.BASE_OD_MM_X_ROSCA and tipo_dimensional != Td.OD_MM_X_ROSCA:
-        return 'A regra Base + OD mm × rosca exige o tipo dimensional OD mm × rosca/bitola.'
-
     if tipo_dimensional == Td.NPS_X_ROSCA and tipo_regra_codigo != Tr.BASE_ROSCA_POLEGADA:
         return 'NPS x Rosca exige regra 2 (base + rosca + polegada).'
 
@@ -171,16 +208,6 @@ def validar_tipo_dimensional_x_regra(*, tipo_dimensional: str, tipo_regra_codigo
 
     if tipo_dimensional == Td.ESPIGAO_X_FLANGE and tipo_regra_codigo != Tr.BASE_ESPIGAO_FLANGE_NPS:
         return 'Espigão x Flange exige a regra Base + espigão NPS + flange NPS (E…F…).'
-
-    if tipo_regra_codigo == Tr.BASE_ESPIGAO_FLANGE_NPS and tipo_dimensional != Td.ESPIGAO_X_FLANGE:
-        return 'A regra E…F… (espigão x flange) exige o tipo dimensional Espigão x Flange.'
-
-    if tipo_regra_codigo == Tr.BASE_OD_MM_ESPESSURA and tipo_dimensional not in (
-        Td.OD_MM,
-        Td.OD_MM_X_ESPESSURA,
-        Td.OD_MM_X_ESPESSURA_X_COMPRIMENTO,
-    ):
-        return 'Regra 11 exige tipo dimensional OD em mm (OD_MM com parede, OD_MM_X_ESPESSURA ou OD_MM_X_ESPESSURA_X_COMPRIMENTO).'
 
     return None
 
@@ -482,7 +509,7 @@ def validar_campos_obrigatorios_produto_interno(
     if req['usa_rosca_conexao'] and rosca is None:
         if not (req['usa_schedule_secundario'] and tem_extremidade_duplo_schedule(dimensoes)):
             errs['rosca_conexao_id'] = 'Informe a rosca/conexão.'
-    if req['usa_polegada_principal'] and polegada_principal is None:
+    if req['usa_polegada_principal'] and polegada_principal is None and td != Td.CANTONEIRA_POLEGADA:
         if espigao_x_flange_efetivo:
             errs['polegada_principal_ref_id'] = 'Informe a medida do espigão.'
         elif td == Td.OD_POLEGADA:
@@ -499,7 +526,7 @@ def validar_campos_obrigatorios_produto_interno(
             errs['polegada_principal_ref_id'] = 'Informe a bitola (ex.: 1/4").'
         else:
             errs['polegada_principal_ref_id'] = 'Informe a polegada principal.'
-    if req['usa_polegada_secundaria'] and polegada_secundaria is None:
+    if req['usa_polegada_secundaria'] and polegada_secundaria is None and td != Td.CANTONEIRA_POLEGADA:
         if espigao_x_flange_efetivo:
             errs['polegada_secundaria_ref_id'] = 'Informe a medida da flange.'
         elif td == Td.REDUCAO_NPS:
@@ -545,6 +572,9 @@ def tipo_medida_esperado_por_campo(familia: FamiliaProduto) -> dict[str, str | N
 
     if familia_espigao_x_flange_nps(familia):
         return {'polegada_principal_ref_id': tipo_nps, 'polegada_secundaria_ref_id': tipo_nps}
+
+    if td == Td.CANTONEIRA_POLEGADA:
+        return {'polegada_principal_ref_id': tipo_od, 'polegada_secundaria_ref_id': tipo_od}
 
     if td in (Td.BITOLA_POLEGADA, Td.OD_MM_X_ROSCA):
         return {'polegada_principal_ref_id': None, 'polegada_secundaria_ref_id': None}

@@ -95,7 +95,13 @@ def proximo_codigo_manometro_sugerido(codigo_base: str, *, excluir_pk: int | Non
 def _obter_ou_criar_linha_locked(codigo_base: str, produto) -> object:
     from apps.produtos.models import ProdutoManometroSkuSequencia
 
+    if not getattr(produto, 'familia_id', None) or not getattr(produto, 'rosca_conexao_id', None) or not getattr(produto, 'polegada_principal_ref_id', None):
+        raise ValueError(
+            'Manômetro exige família, rosca/conexão e polegada principal para reservar sequência técnica de SKU.',
+        )
+
     inicial = max(1, maior_sufixo_existente(codigo_base) + 1)
+    erro_integridade: IntegrityError | None = None
     try:
         with transaction.atomic():
             ProdutoManometroSkuSequencia.objects.get_or_create(
@@ -107,11 +113,17 @@ def _obter_ou_criar_linha_locked(codigo_base: str, produto) -> object:
                     'proximo_numero': inicial,
                 },
             )
-    except IntegrityError:
-        # A constraint única de codigo_base resolve a corrida de criação; a
-        # transação externa relê a linha e adquire o lock abaixo.
-        pass
-    seq = ProdutoManometroSkuSequencia.objects.select_for_update().get(codigo_base=codigo_base)
+    except IntegrityError as exc:
+        # A constraint única de codigo_base resolve a corrida de criação; só
+        # ignoramos se a linha realmente existir na releitura abaixo.
+        erro_integridade = exc
+    seq = ProdutoManometroSkuSequencia.objects.select_for_update().filter(codigo_base=codigo_base).first()
+    if seq is None:
+        if erro_integridade is not None:
+            raise ValueError(
+                'Não foi possível criar a sequência de SKU do manômetro: verifique família, rosca e polegada.',
+            ) from erro_integridade
+        raise ValueError(f'Sequência de SKU do manômetro não encontrada para base "{codigo_base}".')
     observado = maior_sufixo_existente(codigo_base, excluir_pk=produto.pk)
     if seq.proximo_numero <= observado:
         seq.proximo_numero = observado + 1
@@ -149,13 +161,23 @@ def reservar_codigo_manometro(produto) -> str:
         numero += 1
 
 
-def validar_alteracao_estrutural_manometro(produto, *, familia, rosca, polegada_principal) -> None:
+_NAO_INFORMADO = object()
+
+
+def validar_alteracao_estrutural_manometro(
+    produto,
+    *,
+    familia=_NAO_INFORMADO,
+    rosca=_NAO_INFORMADO,
+    polegada_principal=_NAO_INFORMADO,
+) -> None:
     if not produto or not produto.pk or not familia_e_manometro(getattr(produto, 'familia', None)):
         return
-    if (
-        familia is not None and familia.pk != produto.familia_id
-        or rosca is not None and getattr(rosca, 'pk', None) != produto.rosca_conexao_id
-        or polegada_principal is not None
+    mudou_familia = familia is not _NAO_INFORMADO and getattr(familia, 'pk', None) != produto.familia_id
+    mudou_rosca = rosca is not _NAO_INFORMADO and getattr(rosca, 'pk', None) != produto.rosca_conexao_id
+    mudou_polegada = (
+        polegada_principal is not _NAO_INFORMADO
         and getattr(polegada_principal, 'pk', None) != produto.polegada_principal_ref_id
-    ):
+    )
+    if mudou_familia or mudou_rosca or mudou_polegada:
         raise ValueError(MENSAGEM_ALTERACAO_ESTRUTURAL)

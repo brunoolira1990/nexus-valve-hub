@@ -169,9 +169,14 @@ export function deveRecarregarFamiliasAposErroCodigoApi(mensagem: string): boole
   return /já existe/i.test(mensagem || '');
 }
 
-/** Chave mínima alinhada ao backend (trim, espaços, caixa). */
+/** Chave alinhada ao backend (sem acentos, trim, espaços colapsados, caixa alta). */
 export function chaveDescricaoDuplicidadeFamilia(texto: string | undefined | null): string {
-  return (texto || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  return (texto || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
 }
 
 export type FamiliaDuplicidadeResumo = {

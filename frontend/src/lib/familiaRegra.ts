@@ -154,6 +154,7 @@ export const OPCOES_TIPO_DIMENSIONAL: { value: TipoDimensional; label: string }[
   { value: 'CHAPA_FURO_MM', label: 'Chapa furo mm (furo x espessura x largura x comprimento)' },
   { value: 'BARRA_CHATA_MM', label: 'Barra chata mm (largura x espessura [x comprimento])' },
   { value: 'METALON_MM', label: 'Metalon mm (altura x largura x espessura)' },
+  { value: 'PERFIL_RETANGULAR_MM', label: 'Perfil retangular mm (altura x largura x espessura)' },
   { value: 'CANTONEIRA_MM', label: 'Cantoneira mm (aba x espessura [x comprimento])' },
   { value: 'CANTONEIRA_POLEGADA', label: 'Cantoneira polegada (aba x espessura)' },
   { value: 'DIMENSIONAL_LIVRE_CONTROLADO', label: 'Dimensional livre controlado' },
@@ -277,6 +278,16 @@ export function labelsCamposObrigatorios(
   td?: TipoDimensional | null,
   tipoRegra?: string | null,
 ): string[] {
+  if (td === 'CHAPA_MM') return ['Espessura (mm)', 'Largura (mm)', 'Comprimento (mm)'];
+  if (td === 'CHAPA_FURO_MM') return ['Furo (mm)', 'Espessura (mm)', 'Largura (mm)', 'Comprimento (mm)'];
+  if (td === 'BARRA_CHATA_MM') return ['Largura (mm)', 'Espessura (mm)'];
+  if (td === 'METALON_MM' || td === 'PERFIL_RETANGULAR_MM') {
+    return ['Altura (mm)', 'Largura (mm)', 'Espessura (mm)'];
+  }
+  if (td === 'CANTONEIRA_MM') return ['Aba (mm)', 'Espessura (mm)'];
+  if (td === 'CANTONEIRA_POLEGADA') return ['Aba em polegada', 'Espessura em polegada'];
+  if (td === 'DIMENSIONAL_LIVRE_CONTROLADO') return ['Código da dimensão', 'Descrição da dimensão'];
+
   const r: string[] = [];
   if (flags.usa_rosca_conexao) r.push('Rosca / conexão');
   if (flags.usa_schedule) {
@@ -407,6 +418,21 @@ export function labelsCamposObrigatoriosProduto(familia: FamiliaProduto | null):
   if (!familia) return [];
   const req: RequisitosProdutoDimensionais | undefined = familia.requisitos_produto;
   const td = familia.tipo_dimensional;
+  if (
+    td &&
+    [
+      'CHAPA_MM',
+      'CHAPA_FURO_MM',
+      'BARRA_CHATA_MM',
+      'METALON_MM',
+      'PERFIL_RETANGULAR_MM',
+      'CANTONEIRA_MM',
+      'CANTONEIRA_POLEGADA',
+      'DIMENSIONAL_LIVRE_CONTROLADO',
+    ].includes(td)
+  ) {
+    return labelsCamposObrigatorios(flagsPorTipoRegra(familia.tipo_regra_codigo), td, familia.tipo_regra_codigo);
+  }
   if (!req) {
     return labelsCamposObrigatorios(flagsPorTipoRegra(familia.tipo_regra_codigo), td, familia.tipo_regra_codigo);
   }
@@ -530,7 +556,7 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
 
   const fab = _has(
     u,
-    /\b(JEFFERSON|DANFOSS|VALMICRO|SOLENOIDE|ATUADOR|CONECTOR CABO|MANOMETRO|KIT REPARO|KIT TEFLON|ALAVANCA|MANGUEIRA|ABRACADEIRA|ABRAÇADEIRA|PARAFUSO|PORCA|ARRUELA|GRAMPO|FOLHA TEADIT)\b/,
+    /\b(JEFFERSON|DANFOSS|VALMICRO|SOLENOIDE|ATUADOR|CONECTOR CABO|KIT REPARO|KIT TEFLON|ALAVANCA|MANGUEIRA|ABRACADEIRA|ABRAÇADEIRA|PARAFUSO|PORCA|ARRUELA|GRAMPO|FOLHA TEADIT)\b/,
   );
   if (fab) {
     const td: TipoDimensional = 'MANUAL';
@@ -541,6 +567,18 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
       tipo_regra_codigo: tr,
       campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td),
       observacao: 'Descrição sugere item de fabricante/manual — revise NCM e unidade.',
+    };
+  }
+
+  if (_has(u, /\bMANOMETRO\b/)) {
+    const td: TipoDimensional = 'MANOMETRO';
+    const tr = sugerirTipoRegraPorDimensional(td);
+    return {
+      categoria_produto: 'PRODUTO_TECNICO',
+      tipo_dimensional: td,
+      tipo_regra_codigo: tr,
+      campos_obrigatorios_labels: labelsCamposObrigatorios(flagsPorTipoRegra(tr), td, tr),
+      observacao: 'Manômetro estruturado — diâmetro do mostrador (mm), rosca e polegada nominal (NPS); escala e fluido entram no SKU.',
     };
   }
 
@@ -581,6 +619,9 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
     } else if (_has(u, /\bCANTONEIRA\b/)) {
       td = /\bCANTONEIRA\b.*\bPOLEGADA\b/i.test(u) ? 'CANTONEIRA_POLEGADA' : 'CANTONEIRA_MM';
       hint = td === 'CANTONEIRA_POLEGADA' ? 'Cantoneira em polegada (aba × espessura).' : 'Cantoneira mm.';
+    } else if (_has(u, /\bPERFIL\s+RETANGULAR\b/)) {
+      td = 'PERFIL_RETANGULAR_MM';
+      hint = 'Perfil retangular mm — altura × largura × espessura.';
     } else if (_has(u, /\b(TARUGO|PERFIL)\b/)) {
       td = 'DIMENSIONAL_LIVRE_CONTROLADO';
       hint = 'Tarugo/perfil — dimensional livre controlado ou ajuste manual.';
@@ -788,7 +829,7 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
     const roscada = _has(u, roscaKw);
     const fabValv = _has(
       u,
-      /\b(JEFFERSON|DANFOSS|VALMICRO|SOLENOIDE|ATUADOR|CONECTOR CABO|MANOMETRO)\b/,
+      /\b(JEFFERSON|DANFOSS|VALMICRO|SOLENOIDE|ATUADOR|CONECTOR CABO)\b/,
     );
     if (fabValv) {
       const td: TipoDimensional = 'MANUAL';
@@ -1091,6 +1132,13 @@ export function exemploCodigoRegraFamilia(params: {
   const sep = (params.separador || '.').slice(0, 1) || '.';
   const td = params.tipoDimensional;
   if (td === 'MANOMETRO') return `${fig}BSPM100${sep}04`;
+  if (td === 'CHAPA_MM') return `${fig}${sep}3P2X1000X2000`;
+  if (td === 'CHAPA_FURO_MM') return `${fig}${sep}F13X3P2X1000X2000`;
+  if (td === 'BARRA_CHATA_MM') return `${fig}${sep}50X6`;
+  if (td === 'METALON_MM' || td === 'PERFIL_RETANGULAR_MM') return `${fig}${sep}50X30X2`;
+  if (td === 'CANTONEIRA_MM') return `${fig}${sep}40X4`;
+  if (td === 'CANTONEIRA_POLEGADA') return `${fig}${sep}P09X02`;
+  if (td === 'DIMENSIONAL_LIVRE_CONTROLADO') return `${fig}${sep}100X50X3`;
   switch (params.tipoRegraCodigo) {
     case 'BASE_POLEGADA':
       return `${fig}${sep}06`;
@@ -1143,14 +1191,21 @@ export function exemploCodigoRegraFamilia(params: {
   }
 }
 
-/** Exemplo de código dimensional para prévia no modal de família. */
+/** Exemplo de código dimensional para prévia de família. */
 export function exemploCodigoDimensionalFamilia(
   td: TipoDimensional | undefined | null,
   codigoFigura: string | undefined | null,
 ): string | null {
   const fig = (codigoFigura || 'FIG').trim();
   if (td === 'OD_POLEGADA_X_ESPESSURA') return `${fig}OD.040150 (OD 1/2" + 1,50 mm)`;
-  if (td === 'NPS_SCHEDULE') return `${fig}.20.XX`;
+  if (td === 'NPS_SCHEDULE') return `${fig}40.06`;
+  if (td === 'CHAPA_MM') return `${fig}.3P2X1000X2000`;
+  if (td === 'CHAPA_FURO_MM') return `${fig}.F13X3P2X1000X2000`;
+  if (td === 'BARRA_CHATA_MM') return `${fig}.50X6`;
+  if (td === 'METALON_MM' || td === 'PERFIL_RETANGULAR_MM') return `${fig}.50X30X2`;
+  if (td === 'CANTONEIRA_MM') return `${fig}.40X4`;
+  if (td === 'CANTONEIRA_POLEGADA') return `${fig}.P09X02`;
+  if (td === 'DIMENSIONAL_LIVRE_CONTROLADO') return `${fig}.100X50X3`;
   return null;
 }
 

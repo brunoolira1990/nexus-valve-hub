@@ -51,8 +51,8 @@ def remover_acentos(texto: str) -> str:
     return ''.join(c for c in nfkd if not unicodedata.combining(c))
 
 
-def normalizar_descricao_produto(descricao: str | None) -> str:
-    """Normaliza descrição para busca/matching de equivalência."""
+def normalizar_descricao_equivalencia(descricao: str | None) -> str:
+    """Normaliza descrição para busca/matching de equivalência (não usar para <xProd>)."""
     raw = remover_acentos((descricao or '').upper().strip())
     raw = _RE_NAO_ALFANUM.sub(' ', raw)
     for pattern, repl in _SUBSTITUICOES:
@@ -60,12 +60,17 @@ def normalizar_descricao_produto(descricao: str | None) -> str:
     return _RE_ESPACOS.sub(' ', raw).strip()
 
 
+# Alias legado preservado apenas para compatibilidade de callers externos.
+# Para descrição comercial (<xProd>), use `apps.produtos.descricao_norm.normalizar_descricao_produto`.
+normalizar_descricao_produto = normalizar_descricao_equivalencia
+
+
 def normalizar_codigo_fornecedor(codigo: str | None) -> str:
     return (codigo or '').strip().upper()
 
 
 def tokens_normalizados(descricao: str | None) -> set[str]:
-    norm = normalizar_descricao_produto(descricao)
+    norm = normalizar_descricao_equivalencia(descricao)
     return {t for t in norm.split() if len(t) >= 2}
 
 

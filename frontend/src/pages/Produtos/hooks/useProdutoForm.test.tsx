@@ -129,3 +129,160 @@ describe('useProdutoForm — geração automática de código e descrição em d
     expect(result.current.form.descricao).toBe('DESCRICAO MANUAL DO OPERADOR');
   });
 });
+
+describe('useProdutoForm — Fase 3 (validação, erro imediato e fallback de família inativa)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('retorna erro diretamente em salvar() na primeira tentativa sem depender de render anterior', async () => {
+    const { result } = renderHook(() => useProdutoForm(undefined, [FAMILIA_DOIS_SCHEDULES], undefined, []));
+
+    let retorno: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      retorno = await result.current.salvar();
+    });
+
+    expect(retorno).toMatchObject({
+      sucesso: false,
+      campo: 'descricao',
+      erro: 'Informe a descrição do produto.',
+    });
+    expect(result.current.erro).toBe('Informe a descrição do produto.');
+  });
+
+  it('permite omitir comprimento_mm quando a família define comprimento_padrao_barra_m e não bloqueia sem material_ref', async () => {
+    const familiaBarra: FamiliaProduto = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 301,
+      codigo_figura: 'BARRA01',
+      descricao_base: 'BARRA REDONDA ACO CARBONO',
+      tipo_regra_codigo: 'BASE_OD_MM_ESPESSURA',
+      tipo_dimensional: 'OD_MM_X_ESPESSURA_X_COMPRIMENTO',
+      comprimento_padrao_barra_m: 6,
+      material_base_ref: null,
+      requisitos_produto: {
+        usa_rosca_conexao: false,
+        usa_schedule: false,
+        usa_schedule_secundario: false,
+        usa_polegada_principal: false,
+        usa_polegada_secundaria: false,
+        exige_od_mm: true,
+        exige_espessura_mm: false,
+        exige_comprimento_mm: true,
+        exige_diametro_interno_mm: false,
+        exige_diametro_mostrador_mm: false,
+        incluir_schedule_na_descricao: false,
+      },
+    };
+    vi.mocked(produtosService.create).mockResolvedValueOnce({
+      id: 999,
+      codigo_completo: 'BARRA01.25.6000',
+      descricao: 'BARRA REDONDA ACO CARBONO OD 25MM',
+    } as never);
+
+    const { result } = renderHook(() => useProdutoForm(undefined, [familiaBarra], undefined, []));
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        modo_codigo: 'INTERNO',
+        familia_id: 301,
+        descricao: 'BARRA REDONDA ACO CARBONO OD 25MM',
+        od_mm: 25,
+        comprimento_mm: null,
+        material_ref: null,
+        material: '',
+      }));
+    });
+
+    let retorno: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      retorno = await result.current.salvar();
+    });
+
+    expect(retorno).toEqual({ sucesso: true, id: 999 });
+    expect(produtosService.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(produtosService.create).mock.calls[0][0]).toMatchObject({
+      familia_id: 301,
+      od_mm: 25,
+      comprimento_mm: null,
+      material_ref: null,
+    });
+  });
+
+  it('exige comprimento_mm quando a família exige comprimento e não define comprimento_padrao_barra_m', async () => {
+    const familiaSemBarraPadrao: FamiliaProduto = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 302,
+      codigo_figura: 'BARRA02',
+      comprimento_padrao_barra_m: null,
+      requisitos_produto: {
+        usa_rosca_conexao: false,
+        usa_schedule: false,
+        usa_schedule_secundario: false,
+        usa_polegada_principal: false,
+        usa_polegada_secundaria: false,
+        exige_od_mm: true,
+        exige_espessura_mm: false,
+        exige_comprimento_mm: true,
+        exige_diametro_interno_mm: false,
+        exige_diametro_mostrador_mm: false,
+        incluir_schedule_na_descricao: false,
+      },
+    };
+
+    const { result } = renderHook(() => useProdutoForm(undefined, [familiaSemBarraPadrao], undefined, []));
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        modo_codigo: 'INTERNO',
+        familia_id: 302,
+        descricao: 'BARRA REDONDA SEM PADRAO',
+        od_mm: 25,
+        comprimento_mm: null,
+      }));
+    });
+
+    let retorno: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      retorno = await result.current.salvar();
+    });
+
+    expect(retorno?.sucesso).toBe(false);
+    expect(retorno?.campo).toBe('comprimento_mm');
+    expect(retorno?.erro).toContain('Comprimento (mm)');
+    expect(produtosService.create).not.toHaveBeenCalled();
+  });
+
+  it('faz fallback de familiaSelecionada para editing.familia_detalhes quando a família está inativa', async () => {
+    const familiaInativaDetalhes = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 404,
+      codigo_figura: 'INAT01',
+      descricao_base: 'FAMILIA INATIVA HISTORICA',
+      nome: 'INAT01 — FAMILIA INATIVA HISTORICA',
+      ativo: false,
+    };
+    vi.mocked(produtosService.getById).mockResolvedValueOnce({
+      id: 77,
+      modo_codigo: 'INTERNO',
+      codigo_completo: 'INAT0140X80.0908',
+      descricao: 'PRODUTO DE FAMILIA INATIVA',
+      familia_id: 404,
+      familia_detalhes: familiaInativaDetalhes,
+    } as never);
+
+    // Lista de famílias ativas NÃO contém a família 404
+    const { result } = renderHook(() => useProdutoForm(77, [FAMILIA_DOIS_SCHEDULES], undefined, []));
+
+    await waitFor(() => {
+      expect(result.current.carregando).toBe(false);
+      expect(result.current.editing?.id).toBe(77);
+    });
+
+    expect(result.current.familiaSelecionada?.id).toBe(404);
+    expect(result.current.familiaSelecionada?.codigo_figura).toBe('INAT01');
+  });
+});

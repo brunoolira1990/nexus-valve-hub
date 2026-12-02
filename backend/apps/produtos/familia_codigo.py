@@ -327,13 +327,47 @@ def candidato_ocupado(
     prefixos: set[int],
     nnnn: set[str],
 ) -> bool:
-    """n ocupado por família e/ou prefixo de produto (já unidos em ``prefixos`` quando aplicável)."""
+    """n ocupado por família e/ou prefixo de produto conforme a política ativa."""
     if n < 1 or n > MAX_CODIGO_FIGURA_AUTO:
         return True
     if _politica_usa_prefixo_global(politica):
         return n in prefixos
-    # VALOR_COMPLETO: NNNN puro da família OU prefixo de produto bloqueia o número.
+    # VALOR_COMPLETO: NNNN puro da família OU prefixo já usado em produto bloqueia o número;
+    # códigos especiais com sufixo (ex.: 6119OD) não bloqueiam o NNNN 6119.
     return formatar_codigo_figura(n) in nnnn or n in prefixos
+
+
+def _prefixos_para_politica(politica: str) -> set[int]:
+    if _politica_usa_prefixo_global(politica):
+        return prefixos_globalmente_ocupados()
+    return prefixos_produtos_ocupados()
+
+
+def validar_codigo_manual_contra_politica(
+    codigo: str,
+    *,
+    tipo_regra_codigo: str | None,
+) -> str | None:
+    """Valida conflito de prefixo NNNN no modo MANUAL quando a política é global.
+
+    Sob PREFIXO_GLOBAL_UNICIDADE ou PREFIXO_GLOBAL_SEQUENCIAL, 6119 e 6119OD ocupam
+    o mesmo prefixo 6119 e não podem coexistir. Sob VALOR_COMPLETO ou em famílias
+    MANUAL_FABRICANTE, a checagem de prefixo não se aplica.
+    """
+    if not familia_participa_prefixo_figura(tipo_regra_codigo):
+        return None
+    politica = obter_politica_prefixo_codigo_figura()
+    if not _politica_usa_prefixo_global(politica):
+        return None
+    prefixo = extrair_prefixo_numerico(codigo)
+    if prefixo is None:
+        return None
+    if prefixo in prefixos_numericos_ocupados():
+        return (
+            f'O prefixo numérico {prefixo:04d} já está ocupado por outra Família/Figura '
+            f'(política {politica}).'
+        )
+    return None
 
 
 def piso_contador_para_politica(politica: str) -> int:
@@ -346,10 +380,7 @@ def piso_contador_para_politica(politica: str) -> int:
 
 
 def proximo_candidato_livre_a_partir_de(inicio: int, *, politica: str) -> int | None:
-    if _politica_usa_prefixo_global(politica) or _politica_preenche_lacunas(politica):
-        prefixos = prefixos_globalmente_ocupados()
-    else:
-        prefixos = prefixos_numericos_ocupados()
+    prefixos = _prefixos_para_politica(politica)
     nnnn = codigos_nnnn_ocupados()
     n = max(1, int(inicio))
     while n <= MAX_CODIGO_FIGURA_AUTO:
@@ -427,7 +458,7 @@ def reservar_codigo_figura() -> str:
     exigir_configuracao_producao_familia_codigo()
     seq = _obter_ou_criar_sequencia_locked()
     politica = obter_politica_prefixo_codigo_figura()
-    prefixos = prefixos_globalmente_ocupados()
+    prefixos = _prefixos_para_politica(politica)
     nnnn = codigos_nnnn_ocupados()
 
     if _politica_preenche_lacunas(politica):

@@ -16,11 +16,14 @@ from django.db import transaction
 
 from apps.auditoria.servico import registrar_produto, snapshot_produto
 from apps.produtos.codigo_produto import (
+    LIMITE_COMPLEMENTO_INF_AD_PROD,
     LIMITE_DESCRICAO_XPROD,
     DescricaoExcedeLimiteXProdError,
     analisar_limite_descricao_xprod,
     montar_complemento_descricao_sugerido,
     montar_descricao_sugerida,
+    montar_dimensoes_efetivas_produto,
+    polegadas_efetivas_produto,
 )
 from apps.produtos.models import FamiliaProduto, Produto
 
@@ -28,20 +31,23 @@ logger = logging.getLogger(__name__)
 
 
 def _dimensoes_produto_para_molde(produto: Produto) -> dict[str, Any]:
-    return {
-        **(produto.dimensoes_json or {}),
-        'espessura_mm': produto.dim_espessura_mm,
-        'largura_mm': produto.dim_largura_mm,
-        'comprimento_mm': produto.dim_comprimento_mm,
-        'altura_mm': produto.dim_altura_mm,
-        'furo_mm': produto.dim_furo_mm,
-        'aba_mm': produto.dim_aba_mm,
-        'dimensao_codigo': produto.dimensao_codigo,
-        'dimensao_descricao': produto.dimensao_descricao,
-        'escala': produto.escala,
-        'unidade_escala': produto.unidade_escala,
-        'fluido': produto.fluido,
-    }
+    return montar_dimensoes_efetivas_produto(
+        dimensoes_json=produto.dimensoes_json,
+        dim_espessura_mm=produto.dim_espessura_mm,
+        dim_largura_mm=produto.dim_largura_mm,
+        dim_comprimento_mm=produto.dim_comprimento_mm,
+        dim_altura_mm=produto.dim_altura_mm,
+        dim_furo_mm=produto.dim_furo_mm,
+        dim_aba_mm=produto.dim_aba_mm,
+        dim_aba_polegada_ref=produto.dim_aba_polegada_ref,
+        dim_espessura_polegada_ref=produto.dim_espessura_polegada_ref,
+        dimensao_codigo=produto.dimensao_codigo,
+        dimensao_descricao=produto.dimensao_descricao,
+        escala=produto.escala,
+        unidade_escala=produto.unidade_escala,
+        fluido=produto.fluido,
+        colunas_manometro_mandam=True,
+    )
 
 
 def _queryset_skus_familia(familia: FamiliaProduto):
@@ -54,6 +60,8 @@ def _queryset_skus_familia(familia: FamiliaProduto):
             'schedule_secundario_ref',
             'polegada_principal_ref',
             'polegada_secundaria_ref',
+            'dim_aba_polegada_ref',
+            'dim_espessura_polegada_ref',
         )
         .filter(familia_id=familia.pk)
         .exclude(modo_codigo=Produto.ModoCodigo.MANUAL)
@@ -70,41 +78,55 @@ def calcular_previa_propagacao_familia(familia: FamiliaProduto) -> dict[str, Any
     )
     itens: list[dict[str, Any]] = []
     for produto in _queryset_skus_familia(familia_ref):
+        pp_eff, ps_eff = polegadas_efetivas_produto(
+            familia_ref,
+            polegada_principal=produto.polegada_principal_ref,
+            polegada_secundaria=produto.polegada_secundaria_ref,
+            dim_aba_polegada=produto.dim_aba_polegada_ref,
+            dim_espessura_polegada=produto.dim_espessura_polegada_ref,
+        )
+        dim_molde = _dimensoes_produto_para_molde(produto)
         sugerida = montar_descricao_sugerida(
             familia_ref,
             rosca=produto.rosca_conexao,
             schedule=produto.schedule_ref,
             schedule_secundario=produto.schedule_secundario_ref,
-            polegada_principal=produto.polegada_principal_ref,
-            polegada_secundaria=produto.polegada_secundaria_ref,
+            polegada_principal=pp_eff,
+            polegada_secundaria=ps_eff,
             od_mm=produto.od_mm,
             espessura_mm=produto.espessura_mm,
             comprimento_mm=produto.comprimento_mm,
             diametro_interno_mm=produto.diametro_interno_mm,
             diametro_mostrador_mm=produto.diametro_mostrador_mm,
-            dimensoes=_dimensoes_produto_para_molde(produto),
+            dimensoes=dim_molde,
             validar_limite_xprod=False,
         )
         atual = (produto.descricao or '').strip()
-        diverge = atual != (sugerida or '').strip()
+        sugerida_limpa = (sugerida or '').strip()
+        diverge_descricao = atual != sugerida_limpa
         analise = analisar_limite_descricao_xprod(sugerida)
-        comp_sug = montar_complemento_descricao_sugerido(
-            familia_ref,
-            schedule=produto.schedule_ref,
-            schedule_secundario=produto.schedule_secundario_ref,
-            dimensoes={
-                **_dimensoes_produto_para_molde(produto),
-                **({'complemento_descricao': produto.complemento_descricao} if produto.complemento_descricao else {}),
-            },
-        )
+        comp_sug = (
+            montar_complemento_descricao_sugerido(
+                familia_ref,
+                schedule=produto.schedule_ref,
+                schedule_secundario=produto.schedule_secundario_ref,
+                dimensoes=dim_molde,
+            )
+            or ''
+        )[:LIMITE_COMPLEMENTO_INF_AD_PROD].strip()
+        comp_atual_salvo = (produto.complemento_descricao or '').strip()
+        diverge_complemento = bool(comp_sug) and comp_atual_salvo != comp_sug
+        diverge = diverge_descricao or diverge_complemento
         itens.append(
             {
                 'produto_id': produto.pk,
                 'sku': produto.codigo_completo,
                 'descricao_atual': produto.descricao,
                 'descricao_sugerida': sugerida,
-                'complemento_atual': produto.get_complemento_descricao_efetivo(),
+                'complemento_atual': comp_atual_salvo,
                 'complemento_sugerido': comp_sug,
+                'diverge_descricao': diverge_descricao,
+                'diverge_complemento': diverge_complemento,
                 'diverge': diverge,
                 'tamanho': analise['tamanho'],
                 'limite': analise['limite'],
@@ -173,13 +195,21 @@ def aplicar_propagacao_familia(
         produto = produtos_by_id.get(item['produto_id'])
         if produto is None:
             continue
+        update_kwargs: dict[str, Any] = {}
         nova_desc = item['descricao_sugerida']
-        if (produto.descricao or '').strip() == (nova_desc or '').strip():
+        if (produto.descricao or '').strip() != (nova_desc or '').strip():
+            update_kwargs['descricao'] = nova_desc
+        novo_comp = (item.get('complemento_sugerido') or '')[:LIMITE_COMPLEMENTO_INF_AD_PROD].strip()
+        if novo_comp and (produto.complemento_descricao or '').strip() != novo_comp:
+            update_kwargs['complemento_descricao'] = novo_comp
+        if not update_kwargs:
             continue
         antes = snapshot_produto(produto)
-        # UPDATE direto somente em `descricao` garante que `codigo_completo` nunca é recalculado.
-        Produto.objects.filter(pk=produto.pk).update(descricao=nova_desc)
-        produto.descricao = nova_desc
+        # UPDATE direto somente em `descricao` / `complemento_descricao` garante que
+        # `codigo_completo` nunca é recalculado.
+        Produto.objects.filter(pk=produto.pk).update(**update_kwargs)
+        for campo, valor in update_kwargs.items():
+            setattr(produto, campo, valor)
         registrar_produto(
             usuario=usuario,
             produto=produto,

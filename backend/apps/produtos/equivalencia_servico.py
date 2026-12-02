@@ -15,7 +15,7 @@ from apps.fiscal.models import (
     NFeEntradaConferencia,
 )
 from apps.produtos.cnpj_fornecedor import cnpj_apenas_digitos, cnpj_raiz
-from apps.produtos.descricao_normalizacao import normalizar_codigo_fornecedor, normalizar_descricao_produto
+from apps.produtos.descricao_normalizacao import normalizar_codigo_fornecedor
 from apps.produtos.equivalencia_sugestao import _dec, _emit_cnpj, _item_nf_dados, _valor_item_pedido
 from apps.produtos.models_equivalencia import (
     EscopoCnpjFornecedor,

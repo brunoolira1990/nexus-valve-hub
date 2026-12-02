@@ -11,6 +11,15 @@ def _norm_polegada(polegada: str) -> str:
     return (polegada or '').replace('"', '').strip()
 
 
+def q_produto_sem_ncm_efetivo() -> models.Q:
+    """Filtro ORM para produtos sem NCM próprio nem NCM padrão herdado da família."""
+    return (models.Q(ncm='') | models.Q(ncm__isnull=True)) & (
+        models.Q(familia__isnull=True)
+        | models.Q(familia__ncm_padrao__isnull=True)
+        | models.Q(familia__ncm_padrao__codigo='')
+    )
+
+
 class Ncm(models.Model):
     codigo = models.CharField(max_length=16, unique=True)
     descricao = models.CharField(max_length=512, blank=True)
@@ -352,34 +361,49 @@ class FamiliaProduto(models.Model):
 
     def gerar_descricao_para_produto(self, produto: 'Produto', *, validar_limite_xprod: bool = True) -> str:
         """Gera a descrição padronizada de um SKU a partir do molde estruturado desta família."""
-        from apps.produtos.codigo_produto import montar_descricao_sugerida
+        from apps.produtos.codigo_produto import (
+            montar_descricao_sugerida,
+            montar_dimensoes_efetivas_produto,
+            polegadas_efetivas_produto,
+        )
 
+        pp_eff, ps_eff = polegadas_efetivas_produto(
+            self,
+            polegada_principal=produto.polegada_principal_ref,
+            polegada_secundaria=produto.polegada_secundaria_ref,
+            dim_aba_polegada=produto.dim_aba_polegada_ref,
+            dim_espessura_polegada=produto.dim_espessura_polegada_ref,
+        )
+        dimensoes_eff = montar_dimensoes_efetivas_produto(
+            dimensoes_json=produto.dimensoes_json,
+            dim_espessura_mm=produto.dim_espessura_mm,
+            dim_largura_mm=produto.dim_largura_mm,
+            dim_comprimento_mm=produto.dim_comprimento_mm,
+            dim_altura_mm=produto.dim_altura_mm,
+            dim_furo_mm=produto.dim_furo_mm,
+            dim_aba_mm=produto.dim_aba_mm,
+            dim_aba_polegada_ref=produto.dim_aba_polegada_ref,
+            dim_espessura_polegada_ref=produto.dim_espessura_polegada_ref,
+            dimensao_codigo=produto.dimensao_codigo,
+            dimensao_descricao=produto.dimensao_descricao,
+            escala=produto.escala,
+            unidade_escala=produto.unidade_escala,
+            fluido=produto.fluido,
+            colunas_manometro_mandam=True,
+        )
         return montar_descricao_sugerida(
             self,
             rosca=produto.rosca_conexao,
             schedule=produto.schedule_ref,
             schedule_secundario=produto.schedule_secundario_ref,
-            polegada_principal=produto.polegada_principal_ref,
-            polegada_secundaria=produto.polegada_secundaria_ref,
+            polegada_principal=pp_eff,
+            polegada_secundaria=ps_eff,
             od_mm=produto.od_mm,
             espessura_mm=produto.espessura_mm,
             comprimento_mm=produto.comprimento_mm,
             diametro_interno_mm=produto.diametro_interno_mm,
             diametro_mostrador_mm=produto.diametro_mostrador_mm,
-            dimensoes={
-                **(produto.dimensoes_json or {}),
-                'espessura_mm': produto.dim_espessura_mm,
-                'largura_mm': produto.dim_largura_mm,
-                'comprimento_mm': produto.dim_comprimento_mm,
-                'altura_mm': produto.dim_altura_mm,
-                'furo_mm': produto.dim_furo_mm,
-                'aba_mm': produto.dim_aba_mm,
-                'dimensao_codigo': produto.dimensao_codigo,
-                'dimensao_descricao': produto.dimensao_descricao,
-                'escala': produto.escala,
-                'unidade_escala': produto.unidade_escala,
-                'fluido': produto.fluido,
-            },
+            dimensoes=dimensoes_eff,
             validar_limite_xprod=validar_limite_xprod,
         )
 
@@ -584,6 +608,13 @@ class Produto(models.Model):
 
     class Meta:
         ordering = ['codigo_completo']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['codigo_completo'],
+                condition=models.Q(codigo_completo__gt=''),
+                name='uq_produto_codigo_completo_nao_vazio',
+            ),
+        ]
 
     def gerar_codigo_legado(self) -> str:
         """Monta código a partir dos campos texto (compatibilidade com cadastros antigos)."""
@@ -629,7 +660,14 @@ class Produto(models.Model):
             else:
                 produto_aplicar_codigo_completo(self)
         elif produto_e_manometro_interno(self):
-            self.codigo_completo = reservar_codigo_manometro(self)
+            from django.db import transaction
+
+            # Mantém o lock da sequência ativo até o INSERT do Produto commitar,
+            # evitando corrida entre reserva do código e gravação do SKU.
+            with transaction.atomic():
+                self.codigo_completo = reservar_codigo_manometro(self)
+                super().save(*args, **kwargs)
+            return
         else:
             produto_aplicar_codigo_completo(self)
         super().save(*args, **kwargs)
@@ -730,10 +768,13 @@ class Produto(models.Model):
             return 'KG'
         return 'M'
 
-    def get_ncm_efetivo(self):
+    def get_ncm_efetivo(self, ncm_por_codigo=None):
         codigo = (self.ncm or '').strip()
         if codigo:
-            ncm_obj = Ncm.objects.filter(codigo=codigo).first()
+            if ncm_por_codigo is not None:
+                ncm_obj = ncm_por_codigo.get(codigo)
+            else:
+                ncm_obj = Ncm.objects.filter(codigo=codigo).first()
             if ncm_obj:
                 return ncm_obj
             return type('NcmInline', (), {'id': None, 'codigo': codigo, 'descricao': ''})()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from django.db.models import CharField, Q, QuerySet, Value
+from django.db.models import CharField, Func, Q, QuerySet, Value
 from django.db.models.functions import Coalesce, Concat, Lower, Replace
 
 from apps.produtos.descricao_normalizacao import remover_acentos
@@ -14,6 +14,8 @@ _CAMPOS_BUSCA = (
     'codigo_completo',
     'descricao',
     'material',
+    'material_ref__nome',
+    'material_ref__nome_curto',
     'norma',
     'ncm',
     'figura',
@@ -28,10 +30,31 @@ _CAMPOS_BUSCA = (
     'familia__ncm_padrao__codigo',
 )
 
-_ACENTOS_ORIGEM = 'áàâãéêíóôõúüçÁÀÂÃÉÊÍÓÔÕÚÜÇ'
-_ACENTOS_DESTINO = 'aaaaeeiooouucAAAAEEIOOOUUC'
+_ACENTOS_LOWER_ORIGEM = 'áàâãéêíóôõúüç'
+_ACENTOS_LOWER_DESTINO = 'aaaaeeiooouuc'
 
 _RE_FRACAO = re.compile(r'^(\d+(?:\s+\d+/\d+|\d/\d+))', re.IGNORECASE)
+
+
+class _TranslateAccents(Func):
+    """Remove acentos em SQL em uma única operação `translate()` no PostgreSQL (com fallback para SQLite)."""
+
+    function = 'translate'
+    output_field = CharField()
+
+    def __init__(self, expression):
+        super().__init__(
+            Lower(expression),
+            Value(_ACENTOS_LOWER_ORIGEM),
+            Value(_ACENTOS_LOWER_DESTINO),
+            output_field=CharField(),
+        )
+
+    def as_sqlite(self, compiler, connection, **extra_context):
+        expr = self.source_expressions[0]
+        for orig, dest in zip(_ACENTOS_LOWER_ORIGEM, _ACENTOS_LOWER_DESTINO, strict=True):
+            expr = Replace(expr, Value(orig), Value(dest), output_field=CharField())
+        return compiler.compile(expr)
 
 
 def normalizar_termo_busca(valor: str | None) -> str:
@@ -73,16 +96,13 @@ def variantes_termo_busca(token: str) -> list[str]:
     return out
 
 
+def strip_accents_sql_expr(expr):
+    """Expressão SQL normalizada (minúscula e sem acentos) para filtros de busca."""
+    return _TranslateAccents(expr)
+
+
 def _strip_accents_expr(expr):
-    resultado = Lower(expr)
-    for orig, dest in zip(_ACENTOS_ORIGEM, _ACENTOS_DESTINO, strict=True):
-        resultado = Replace(
-            resultado,
-            Value(orig),
-            Value(dest),
-            output_field=CharField(),
-        )
-    return resultado
+    return strip_accents_sql_expr(expr)
 
 
 def _valor_campo_produto(obj: Produto, campo: str) -> str:
@@ -140,33 +160,63 @@ def aplicar_filtro_busca_produto(qs: QuerySet, termo: str | None) -> QuerySet:
     return qs
 
 
-def produto_busca_rank(termo: str, obj: Produto) -> tuple[int, int, int, str]:
-    """Menor tupla = melhor posição no autocomplete."""
+def compilar_contexto_busca(termo: str) -> dict:
+    """Pré-compila tokens e variantes uma única vez para ranquear vários candidatos."""
     tokens = tokenizar_busca_produto(termo)
-    blob = produto_texto_busca_normalizado(obj)
-    cc = normalizar_termo_busca(obj.codigo_completo or '')
-    termo_norm = normalizar_termo_busca(termo)
+    tokens_variantes_norm = [
+        [norm for v in variantes_termo_busca(t) if (norm := normalizar_termo_busca(v))]
+        for t in tokens
+    ]
+    return {
+        'termo_norm': normalizar_termo_busca(termo),
+        'tokens': tokens,
+        'token_unico_norm': normalizar_termo_busca(tokens[0]) if len(tokens) == 1 else '',
+        'first_norm': normalizar_termo_busca(tokens[0]) if tokens else '',
+        'tokens_variantes_norm': tokens_variantes_norm,
+    }
+
+
+def produto_busca_rank_from_values(
+    ctx: dict,
+    *,
+    codigo_completo: str,
+    descricao: str,
+    blob_norm: str,
+) -> tuple[int, int, int, str]:
+    """Calcula a tupla de ranking diretamente de strings sem instanciar o ORM completo."""
+    cc = normalizar_termo_busca(codigo_completo)
+    termo_norm = ctx['termo_norm']
 
     if termo_norm and cc == termo_norm:
         return (0, 0, 0, cc)
-    if len(tokens) == 1:
-        token_norm = normalizar_termo_busca(tokens[0])
-        if cc == token_norm:
+    token_unico = ctx['token_unico_norm']
+    if token_unico:
+        if cc == token_unico:
             return (0, 1, 0, cc)
-        if cc.startswith(token_norm):
+        if cc.startswith(token_unico):
             return (1, 0, 0, cc)
 
-    dsc = normalizar_termo_busca(obj.descricao or '')
+    dsc = normalizar_termo_busca(descricao)
     if termo_norm and dsc.startswith(termo_norm):
         return (2, 0, 0, cc)
 
     matches = 0
-    for token in tokens:
-        vars_norm = [normalizar_termo_busca(v) for v in variantes_termo_busca(token)]
-        if any(v and v in blob for v in vars_norm):
+    for vars_norm in ctx['tokens_variantes_norm']:
+        if any(v in blob_norm for v in vars_norm):
             matches += 1
 
-    first = normalizar_termo_busca(tokens[0]) if tokens else ''
+    first = ctx['first_norm']
     starts_desc = 0 if first and dsc.startswith(first) else 1
-    missing = len(tokens) - matches
+    missing = len(ctx['tokens']) - matches
     return (3, missing, starts_desc, cc)
+
+
+def produto_busca_rank(termo: str, obj: Produto) -> tuple[int, int, int, str]:
+    """Menor tupla = melhor posição no autocomplete."""
+    ctx = compilar_contexto_busca(termo)
+    return produto_busca_rank_from_values(
+        ctx,
+        codigo_completo=obj.codigo_completo or '',
+        descricao=obj.descricao or '',
+        blob_norm=produto_texto_busca_normalizado(obj),
+    )

@@ -72,6 +72,10 @@ type Props = {
     valorFamiliaTexto: (campo: CampoHeranca) => string | null;
   };
   rotulos?: { limparUnidades?: string };
+  /** Oculta a opção "(herdar da família)" quando o bloco é usado no próprio cadastro da Família. */
+  ocultarHerancaPadrao?: boolean;
+  /** Oculta o título interno quando o componente já está dentro de um Card com título próprio. */
+  ocultarCabecalho?: boolean;
   /** Oculta unidade fiscal quando editada em outra aba (ex.: Fiscal). */
   ocultarUnidadeFiscal?: boolean;
   /**
@@ -225,6 +229,8 @@ export function ConversaoMedidasBlock({
   onObservacoesChange,
   heranca,
   rotulos,
+  ocultarHerancaPadrao = false,
+  ocultarCabecalho = false,
   ocultarUnidadeFiscal = false,
   somenteLeitura = false,
   controlaComposicaoFisica = false,
@@ -284,8 +290,18 @@ export function ConversaoMedidasBlock({
   );
 
   return (
-    <div className="mt-4 rounded-md border border-border bg-muted/10 p-4 space-y-5">
-      <h3 className="text-sm font-semibold text-foreground border-b border-border pb-2">Conversão de Medidas</h3>
+    <div
+      className={
+        ocultarCabecalho
+          ? 'space-y-5'
+          : 'mt-4 rounded-md border border-border bg-muted/10 p-4 space-y-5'
+      }
+    >
+      {!ocultarCabecalho && (
+        <h3 className="text-sm font-semibold text-foreground border-b border-border pb-2">
+          Conversão de Medidas
+        </h3>
+      )}
 
       <section className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">1. Ativação</p>
@@ -339,7 +355,7 @@ export function ConversaoMedidasBlock({
               disabled={somenteLeitura}
               onChange={(e) => onTipoFisicoProdutoChange(e.target.value)}
             >
-              <option value="">(herdar da família)</option>
+              {!ocultarHerancaPadrao && <option value="">(herdar da família)</option>}
               {TIPO_FISICO_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -358,7 +374,7 @@ export function ConversaoMedidasBlock({
               disabled={somenteLeitura}
               onChange={(e) => onTipoControleProdutoChange(e.target.value)}
             >
-              <option value="">(herdar da família)</option>
+              {!ocultarHerancaPadrao && <option value="">(herdar da família)</option>}
               {TIPO_CONTROLE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Boxes, Layers, Loader2, Receipt, RefreshCw, Ruler, Save, ShieldCheck, Sparkles, Trash2, Wrench } from 'lucide-react';
+import {
+  Boxes,
+  ExternalLink,
+  Layers,
+  Loader2,
+  RefreshCw,
+  Ruler,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { Badge, NexusButton } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
 import { Chatter } from '@/components/layout/Chatter';
@@ -22,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { DecimalPtBrInput } from '@/components/produtos/DecimalPtBrInput';
+import { Textarea } from '@/components/ui/textarea';
 import {
   familiasProdutoService,
   ncmApiService,
@@ -36,19 +48,13 @@ import {
 } from '@/lib/familiaMoldeDescricao';
 import { materiaisService } from '@/services/api/materiais';
 import { apiErrorMessage } from '@/services/api/config';
-import { Textarea } from '@/components/ui/textarea';
 import { NcmAutocomplete, type NcmOption } from '@/components/produtos/NcmAutocomplete';
+import { ConversaoMedidasBlock } from '@/components/produtos/ConversaoMedidasBlock';
 import {
   FamiliaDominioCard,
   type FamiliaDominioHandle,
   type FamiliaDominioResumo,
 } from '@/components/familias/FamiliaDominioCard';
-import {
-  TIPO_CONTROLE_OPTIONS,
-  TIPO_FISICO_OPTIONS,
-  UNIDADES_CATALOGO,
-  toggleUnidadeLista,
-} from '@/lib/conversaoMedidasUx';
 import type {
   FamiliaProduto,
   TipoControleUnidade,
@@ -57,18 +63,33 @@ import type {
   TipoRegraCodigo,
 } from '@/types';
 import type { Material } from '@/types/material';
-import { MENSAGEM_CODIGO_FIGURA_AUTO, validarDescricaoBaseLocal } from '@/lib/familiaCodigo';
+import {
+  MENSAGEM_CODIGO_FIGURA_AUTO,
+  MENSAGEM_CODIGO_FIGURA_MANUAL,
+  MODO_CODIGO_FIGURA_PADRAO,
+  alertaCodigoManualRepeteComplementoTemplate,
+  campoCodigoFiguraVisivelNaCriacao,
+  classificarDuplicidadeDescricaoFamilia,
+  deveRecarregarFamiliasAposErroCodigoApi,
+  extrairDuplicidadeDescricaoModeloApi,
+  validarCodigoFiguraManualLocal,
+  validarDescricaoBaseLocal,
+  type FamiliaDuplicidadeResumo,
+  type ModoCodigoFigura,
+} from '@/lib/familiaCodigo';
 import {
   OPCOES_CATEGORIA_FAMILIA,
   OPCOES_TIPO_REGRA,
   exemploCodigoRegraFamilia,
+  flagsPorTipoRegra,
   hintTipoDimensional,
   labelsCamposObrigatorios,
+  orientacaoDescricaoBaseFamilia,
   regrasCodigoCompativeisComDimensional,
+  requisitosMedidasPermitidasModal,
   sugerirConfiguracaoFamilia,
   sugerirTipoRegraPorDimensional,
   tiposDimensionaisPorCategoria,
-  flagsPorTipoRegra,
   type CategoriaProdutoSugestao,
 } from '@/lib/familiaRegra';
 import {
@@ -81,6 +102,7 @@ import {
 const SEM_MATERIAL = '__none__';
 
 type FamiliaFormState = {
+  modo_codigo_figura: ModoCodigoFigura;
   codigo_figura: string;
   descricao_base: string;
   ativo: boolean;
@@ -118,6 +140,7 @@ type FamiliaFormState = {
 };
 
 const emptyForm = (): FamiliaFormState => ({
+  modo_codigo_figura: MODO_CODIGO_FIGURA_PADRAO,
   codigo_figura: '',
   descricao_base: '',
   ativo: true,
@@ -159,10 +182,14 @@ function CampoLabel({ children }: { children: React.ReactNode }) {
 }
 
 function Obrigatorio() {
-  return <span className="text-destructive" aria-hidden> *</span>;
+  return (
+    <span className="text-destructive" aria-hidden>
+      {' '}
+      *
+    </span>
+  );
 }
 
-/** Os 5 números de peso ficam fora do caminho de preenchimento até a flag ligar. */
 function PainelAvancado({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-5 rounded-md border border-border bg-muted/30 p-4">
@@ -171,7 +198,7 @@ function PainelAvancado({ children }: { children: React.ReactNode }) {
           Configuração avançada
         </Badge>
         <p className="text-xs text-muted-foreground">
-          Preencha apenas quando a conversão de medida ou a conferência da NF-e precisar destes valores.
+          Opções complementares para cenários específicos de código e descrição.
         </p>
       </div>
       {children}
@@ -187,6 +214,61 @@ function MensagemAviso({ children }: { children: React.ReactNode }) {
   );
 }
 
+function PreviaMoldeBox({
+  previa,
+  analise,
+  testId,
+  compacto = false,
+}: {
+  previa: string;
+  analise: ReturnType<typeof analisarLimiteDescricaoXProd>;
+  testId: string;
+  compacto?: boolean;
+}) {
+  if (!previa) return null;
+  return (
+    <div
+      data-testid={testId}
+      className="rounded-md border border-border bg-muted/30 px-3.5 py-2.5 space-y-1"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          Prévia do molde da descrição (atributos fixos + normalização)
+        </span>
+        <span
+          className={
+            analise.nivel === 'bloqueio'
+              ? 'text-xs font-mono font-semibold text-destructive'
+              : analise.nivel === 'aviso'
+                ? 'text-xs font-mono font-semibold text-amber-700 dark:text-amber-300'
+                : 'text-xs font-mono text-muted-foreground'
+          }
+        >
+          {analise.contagem}
+        </span>
+      </div>
+      <p className="font-mono text-xs text-foreground break-words">{previa}</p>
+      {!compacto && (
+        <p className="text-[11px] text-muted-foreground">
+          Placeholders opcionais no molde: [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [CONEXAO],
+          [ROSCA], [SCHEDULE], [SCH1], [SCH2], [P1] X [P2].
+        </p>
+      )}
+      {analise.mensagem && (
+        <p
+          className={
+            analise.nivel === 'bloqueio'
+              ? 'text-xs font-medium text-destructive'
+              : 'text-xs text-amber-700 dark:text-amber-300'
+          }
+        >
+          {analise.mensagem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const FamiliaFormPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -197,6 +279,11 @@ const FamiliaFormPage = () => {
   const [carregando, setCarregando] = useState(isEdit);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroCodigoFigura, setErroCodigoFigura] = useState<string | null>(null);
+  const [duplicidadeApiExistente, setDuplicidadeApiExistente] =
+    useState<FamiliaDuplicidadeResumo | null>(null);
+  const [modeloConfirmado, setModeloConfirmado] = useState(isEdit);
+  const [familiasCatalogo, setFamiliasCatalogo] = useState<FamiliaProduto[]>([]);
   const [materiais, setMateriais] = useState<Material[]>([]);
   const [ncmOption, setNcmOption] = useState<NcmOption | null>(null);
   const [dominio, setResumoDominio] = useState<FamiliaDominioResumo>({
@@ -206,15 +293,29 @@ const FamiliaFormPage = () => {
     schedules: 0,
     polegadas: 0,
   });
-  const [previaPropagacao, setPreviaPropagacao] = useState<PropagacaoDescricaoResponse | null>(null);
+  const [previaPropagacao, setPreviaPropagacao] = useState<PropagacaoDescricaoResponse | null>(
+    null,
+  );
   const [carregandoPropagacao, setCarregandoPropagacao] = useState(false);
   const [aplicandoPropagacao, setAplicandoPropagacao] = useState(false);
   const [erroPropagacao, setErroPropagacao] = useState<string | null>(null);
 
-  // O "Salvar" da tela (cabeçalho, e o rodapé mobile que o FormShell replica) grava o domínio por aqui.
   const dominioRef = useRef<FamiliaDominioHandle | null>(null);
-  // Identidade estável: callback novo a cada render faria o card recomeçar a carga em loop.
   const reportarErro = useCallback((mensagem: string | null) => setErro(mensagem), []);
+
+  const recarregarCatalogoFamilias = useCallback(async () => {
+    if (typeof familiasProdutoService.getAll !== 'function') return;
+    try {
+      const rows = await familiasProdutoService.getAll();
+      setFamiliasCatalogo(Array.isArray(rows) ? rows : []);
+    } catch {
+      setFamiliasCatalogo([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void recarregarCatalogoFamilias();
+  }, [recarregarCatalogoFamilias]);
 
   useEffect(() => {
     let ativo = true;
@@ -232,14 +333,19 @@ const FamiliaFormPage = () => {
   }, []);
 
   useEffect(() => {
-    if (!familiaId) return;
+    if (!familiaId) {
+      setModeloConfirmado(false);
+      return;
+    }
     let ativo = true;
     setCarregando(true);
+    setModeloConfirmado(true);
     familiasProdutoService
       .getById(familiaId)
       .then((fam) => {
         if (!ativo) return;
         setForm({
+          modo_codigo_figura: MODO_CODIGO_FIGURA_PADRAO,
           codigo_figura: fam.codigo_figura ?? '',
           descricao_base: fam.descricao_base ?? '',
           ativo: fam.ativo,
@@ -300,8 +406,13 @@ const FamiliaFormPage = () => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  // Mesma cadeia do modal legado: categoria restringe os tipos dimensionais e o tipo sugere a regra.
+  const limparDuplicidadeDescricao = () => {
+    setDuplicidadeApiExistente(null);
+  };
+
   const handleCategoriaChange = (categoria: CategoriaProdutoSugestao) => {
+    limparDuplicidadeDescricao();
+    setModeloConfirmado(true);
     setForm((prev) => {
       if (categoria === 'MANUAL_FABRICANTE') {
         return {
@@ -319,13 +430,22 @@ const FamiliaFormPage = () => {
         ...prev,
         categoria_produto: categoria,
         tipo_dimensional: tipo,
-        tipo_regra_codigo: prev.categoria_produto === 'MANUAL_FABRICANTE' ? 'BASE_POLEGADA' : prev.tipo_regra_codigo,
+        tipo_regra_codigo:
+          prev.categoria_produto === 'MANUAL_FABRICANTE'
+            ? sugerirTipoRegraPorDimensional(tipo)
+            : prev.tipo_regra_codigo,
       };
     });
   };
 
   const handleTipoDimensionalChange = (tipo: TipoDimensional) => {
-    setForm((prev) => ({ ...prev, tipo_dimensional: tipo, tipo_regra_codigo: sugerirTipoRegraPorDimensional(tipo) }));
+    limparDuplicidadeDescricao();
+    setModeloConfirmado(true);
+    setForm((prev) => ({
+      ...prev,
+      tipo_dimensional: tipo,
+      tipo_regra_codigo: sugerirTipoRegraPorDimensional(tipo),
+    }));
   };
 
   const handleMaterialChange = (v: string) => {
@@ -344,6 +464,8 @@ const FamiliaFormPage = () => {
 
   const handleSugerirConfiguracao = () => {
     const sugestao = sugerirConfiguracaoFamilia(form.descricao_base);
+    limparDuplicidadeDescricao();
+    setModeloConfirmado(true);
     setForm((prev) => ({
       ...prev,
       categoria_produto: sugestao.categoria_produto,
@@ -354,31 +476,98 @@ const FamiliaFormPage = () => {
     else toast.success('Configuração sugerida. Revise antes de salvar.');
   };
 
+  const sugestaoAuto = useMemo(
+    () => sugerirConfiguracaoFamilia(form.descricao_base),
+    [form.descricao_base],
+  );
+
+  const classificacaoDupDescricao = useMemo(
+    () =>
+      classificarDuplicidadeDescricaoFamilia({
+        descricaoBase: form.descricao_base,
+        tipoRegraFormulario: form.tipo_regra_codigo,
+        tipoRegraSugerido: sugestaoAuto.tipo_regra_codigo,
+        modeloConfirmado: modeloConfirmado || isEdit,
+        familias: familiasCatalogo,
+        editingId: familiaId ?? null,
+      }),
+    [
+      form.descricao_base,
+      form.tipo_regra_codigo,
+      sugestaoAuto.tipo_regra_codigo,
+      modeloConfirmado,
+      isEdit,
+      familiasCatalogo,
+      familiaId,
+    ],
+  );
+
+  const codigoFiguraNorm = (form.codigo_figura || '').trim().toLowerCase();
+  const familiaCodigoDuplicada = useMemo(() => {
+    if (isEdit || form.modo_codigo_figura !== 'MANUAL' || !codigoFiguraNorm) return null;
+    return (
+      familiasCatalogo.find(
+        (x) => x.codigo_figura.trim().toLowerCase() === codigoFiguraNorm,
+      ) ?? null
+    );
+  }, [isEdit, form.modo_codigo_figura, codigoFiguraNorm, familiasCatalogo]);
+
+  const alertaOdManualCriacao = useMemo(() => {
+    if (isEdit) return null;
+    return alertaCodigoManualRepeteComplementoTemplate(
+      form.modo_codigo_figura,
+      form.codigo_figura,
+      form.tipo_regra_codigo,
+    );
+  }, [isEdit, form.modo_codigo_figura, form.codigo_figura, form.tipo_regra_codigo]);
+
   const flagsRegraAtual = flagsPorTipoRegra(form.tipo_regra_codigo);
+  const requisitosEfetivos = requisitosMedidasPermitidasModal(
+    form.tipo_dimensional,
+    form.tipo_regra_codigo,
+  );
   const regraUsaDominio =
-    flagsRegraAtual.usa_rosca_conexao ||
-    flagsRegraAtual.usa_schedule ||
-    flagsRegraAtual.usa_polegada_principal ||
-    flagsRegraAtual.usa_polegada_secundaria;
+    requisitosEfetivos.usa_rosca_conexao ||
+    requisitosEfetivos.usa_schedule ||
+    requisitosEfetivos.usa_polegada_principal ||
+    requisitosEfetivos.usa_polegada_secundaria;
   const dominioVazio =
     dominio.carregado && dominio.roscas === 0 && dominio.schedules === 0 && dominio.polegadas === 0;
 
   const handleSubmit = async () => {
     setErro(null);
+    setErroCodigoFigura(null);
+    setDuplicidadeApiExistente(null);
+
     const erroDescricao = validarDescricaoBaseLocal(form.descricao_base);
     if (erroDescricao) {
       setErro(erroDescricao);
       return;
+    }
+    if (!isEdit && classificacaoDupDescricao.tipo === 'exata') {
+      setErro(classificacaoDupDescricao.mensagem);
+      setDuplicidadeApiExistente(classificacaoDupDescricao.existente);
+      return;
+    }
+    if (!isEdit) {
+      const errCod = validarCodigoFiguraManualLocal(form.modo_codigo_figura, form.codigo_figura);
+      if (errCod) {
+        setErroCodigoFigura(errCod);
+        setErro(errCod);
+        return;
+      }
+      if (form.modo_codigo_figura === 'MANUAL' && familiaCodigoDuplicada) {
+        const msgDup = `Já existe uma Família/Figura com este código (${familiaCodigoDuplicada.codigo_figura}).`;
+        setErroCodigoFigura(msgDup);
+        setErro(msgDup);
+        return;
+      }
     }
     if (form.ncm_padrao == null) {
       setErro('NCM é obrigatório para esta família.');
       return;
     }
 
-    // Payload parcial: esta tela é dona da estrutura do molde (regra, NCM), da
-    // classificação técnica e do molde de medidas/unidades da Sprint 3.6 — o produto
-    // apenas herda tudo isto ao ser cadastrado com a família. `unidade_padrao` saiu da
-    // tela e do payload: o update é PATCH, então o valor já gravado permanece intacto.
     const payload: Partial<FamiliaProduto> = {
       descricao_base: form.descricao_base.trim(),
       ativo: form.ativo,
@@ -421,23 +610,56 @@ const FamiliaFormPage = () => {
         await familiasProdutoService.update(familiaId, payload);
         const dominioOk = (await dominioRef.current?.salvarDominio()) ?? true;
         if (!dominioOk) {
-          toast.error('A família foi atualizada, mas as medidas permitidas não foram salvas. Tente salvar de novo.');
+          toast.error(
+            'A família foi atualizada, mas as medidas de atalho não foram salvas. Tente salvar de novo.',
+          );
           return;
         }
         if (regraUsaDominio && dominioVazio) {
-          toast.warning('Família salva sem medidas permitidas — o cadastro do produto ficará sem opções.');
+          toast.warning(
+            'Família salva sem padrões de medidas marcados — o cadastro de produto continua livre, mas sem atalhos pré-definidos.',
+          );
         }
         toast.success('Família atualizada com sucesso.');
         navigate('/familias');
       } else {
-        const created = await familiasProdutoService.create({
-          modo_codigo: 'AUTOMATICO',
+        const createPayload: Partial<FamiliaProduto> & { modo_codigo: ModoCodigoFigura } = {
+          modo_codigo: form.modo_codigo_figura,
           ...payload,
-        });
-        toast.success('Família criada com sucesso. Agora marque as medidas, roscas e espessuras dela.');
+        };
+        if (form.modo_codigo_figura === 'MANUAL') {
+          createPayload.codigo_figura = form.codigo_figura.trim();
+        }
+        const created = await familiasProdutoService.create(createPayload);
+        toast.success(
+          `Família ${created.codigo_figura || ''} criada com sucesso. Agora você pode definir padrões/atalhos de medidas.`,
+        );
         navigate(`/familias/${created.id}/editar`, { replace: true });
       }
     } catch (e) {
+      const errObj = e as { response?: { status?: number; data?: Record<string, unknown> } };
+      const status = errObj.response?.status;
+      const data = errObj.response?.data;
+      if (status === 400 && data && typeof data === 'object') {
+        const dup = extrairDuplicidadeDescricaoModeloApi(data);
+        if (dup) {
+          setErro(dup.mensagem);
+          setDuplicidadeApiExistente(dup.existente);
+          toast.error(dup.mensagem);
+          return;
+        }
+        const codErr = (data as Record<string, unknown>).codigo_figura;
+        if (codErr != null) {
+          const msgCod = Array.isArray(codErr) ? String(codErr[0]) : String(codErr);
+          setErroCodigoFigura(msgCod);
+          setErro(msgCod);
+          toast.error(msgCod);
+          if (deveRecarregarFamiliasAposErroCodigoApi(msgCod)) {
+            void recarregarCatalogoFamilias();
+          }
+          return;
+        }
+      }
       const msg = apiErrorMessage(e, { fallback: 'Não foi possível salvar a família.' });
       setErro(msg);
       toast.error(msg);
@@ -456,7 +678,9 @@ const FamiliaFormPage = () => {
       const res = await familiasProdutoService.propagarDescricoes(familiaId, false);
       setPreviaPropagacao(res);
     } catch (e) {
-      const msg = apiErrorMessage(e, { fallback: 'Não foi possível calcular a prévia das descrições.' });
+      const msg = apiErrorMessage(e, {
+        fallback: 'Não foi possível calcular a prévia das descrições.',
+      });
       setErroPropagacao(msg);
       toast.error(msg);
     } finally {
@@ -478,7 +702,9 @@ const FamiliaFormPage = () => {
       const atualizada = await familiasProdutoService.propagarDescricoes(familiaId, false);
       setPreviaPropagacao(atualizada);
     } catch (e) {
-      const msg = apiErrorMessage(e, { fallback: 'Não foi possível atualizar as descrições dos SKUs.' });
+      const msg = apiErrorMessage(e, {
+        fallback: 'Não foi possível atualizar as descrições dos SKUs.',
+      });
       setErroPropagacao(msg);
       toast.error(msg);
     } finally {
@@ -503,7 +729,6 @@ const FamiliaFormPage = () => {
     form.material_vedacao,
     SEM_MATERIAL,
   );
-  const exibirPesos = form.usa_conversao_dimensional || form.controla_composicao_fisica;
 
   const materialSelecionado = materiais.find((m) => m.id === form.material_base_ref) ?? null;
   const previaMoldeBase = montarPreviaMoldeFamilia({
@@ -516,6 +741,17 @@ const FamiliaFormPage = () => {
   });
   const analiseMoldeBase = analisarLimiteDescricaoXProd(previaMoldeBase);
 
+  const duplicidadeExibida =
+    duplicidadeApiExistente && classificacaoDupDescricao.tipo !== 'exata'
+      ? {
+          tipo: 'exata' as const,
+          existente: duplicidadeApiExistente,
+          mensagem:
+            erro ||
+            `Já existe a Família/Figura ${duplicidadeApiExistente.codigo_figura} com o mesmo modelo de formação.`,
+        }
+      : classificacaoDupDescricao;
+
   const titulo = isEdit
     ? `${form.codigo_figura} — ${form.descricao_base}`
     : form.descricao_base.trim() || 'Nova família';
@@ -523,7 +759,11 @@ const FamiliaFormPage = () => {
   return (
     <FormShell
       titulo={titulo}
-      meta={<Badge variant={form.ativo ? 'success' : 'neutral'}>{form.ativo ? 'Ativa' : 'Inativa'}</Badge>}
+      meta={
+        <Badge variant={form.ativo ? 'success' : 'neutral'}>
+          {form.ativo ? 'Ativa' : 'Inativa'}
+        </Badge>
+      }
       acoesPrincipais={[
         {
           label: 'Salvar',
@@ -553,7 +793,7 @@ const FamiliaFormPage = () => {
       )}
 
       <div className="mt-1 space-y-6">
-        {/* ===== 1. Identificação ===== */}
+        {/* ===== 1. Identificação e Fiscal Base ===== */}
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
@@ -561,7 +801,7 @@ const FamiliaFormPage = () => {
               <CardTitle className="text-base">Identificação</CardTitle>
             </div>
             <CardDescription className="text-xs">
-              O que é esta família e de qual material ela parte
+              Nome base, código/figura, NCM obrigatório e material principal desta família
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -572,11 +812,46 @@ const FamiliaFormPage = () => {
                   <Obrigatorio />
                 </CampoLabel>
                 <Input
-                  className="h-10"
+                  className={`h-10${
+                    duplicidadeExibida.tipo === 'exata' ? ' border-destructive' : ''
+                  }`}
                   value={form.descricao_base}
-                  onChange={(e) => handleField('descricao_base', e.target.value)}
-                  placeholder={'Ex.: Válvula de esfera inox 316L 2"'}
+                  onChange={(e) => {
+                    limparDuplicidadeDescricao();
+                    handleField('descricao_base', e.target.value);
+                  }}
+                  placeholder={
+                    form.tipo_dimensional === 'MANOMETRO'
+                      ? 'Ex.: MANOMETRO TOTAL INOX 304 CAIXA SECA'
+                      : 'Ex.: Válvula de esfera inox 316L 2"'
+                  }
                 />
+                {orientacaoDescricaoBaseFamilia(form.tipo_dimensional) && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {orientacaoDescricaoBaseFamilia(form.tipo_dimensional)}
+                  </p>
+                )}
+
+                {duplicidadeExibida.tipo !== 'nenhuma' && (
+                  <div
+                    role={duplicidadeExibida.tipo === 'exata' ? 'alert' : 'status'}
+                    data-testid="familia-duplicidade-alerta"
+                    className={
+                      duplicidadeExibida.tipo === 'exata'
+                        ? 'mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive space-y-1.5'
+                        : 'mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1.5'
+                    }
+                  >
+                    <p>{duplicidadeExibida.mensagem}</p>
+                    <Link
+                      to={`/familias/${duplicidadeExibida.existente.id}/editar`}
+                      className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
+                    >
+                      Abrir família existente ({duplicidadeExibida.existente.codigo_figura})
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                )}
               </div>
 
               {isEdit ? (
@@ -588,81 +863,148 @@ const FamiliaFormPage = () => {
                   </p>
                 </div>
               ) : (
-                <div>
+                <div className="space-y-2">
                   <CampoLabel>Código / figura</CampoLabel>
-                  <div className="h-10 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                    {MENSAGEM_CODIGO_FIGURA_AUTO}
+                  <div className="flex flex-wrap gap-4">
+                    <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                      <input
+                        type="radio"
+                        name="modo_codigo_figura"
+                        checked={form.modo_codigo_figura === 'AUTOMATICO'}
+                        onChange={() => {
+                          setErroCodigoFigura(null);
+                          setForm((prev) => ({
+                            ...prev,
+                            modo_codigo_figura: 'AUTOMATICO',
+                            codigo_figura: '',
+                          }));
+                        }}
+                      />
+                      Automático
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                      <input
+                        type="radio"
+                        name="modo_codigo_figura"
+                        checked={form.modo_codigo_figura === 'MANUAL'}
+                        onChange={() => {
+                          setErroCodigoFigura(null);
+                          handleField('modo_codigo_figura', 'MANUAL');
+                        }}
+                      />
+                      Informar manualmente
+                    </label>
                   </div>
+                  {campoCodigoFiguraVisivelNaCriacao(form.modo_codigo_figura) ? (
+                    <div className="space-y-1">
+                      <Input
+                        className={`h-10 font-mono${erroCodigoFigura || familiaCodigoDuplicada ? ' border-destructive' : ''}`}
+                        maxLength={32}
+                        value={form.codigo_figura}
+                        onChange={(e) => {
+                          setErroCodigoFigura(null);
+                          handleField('codigo_figura', e.target.value);
+                        }}
+                        placeholder="Ex.: 0023OD ou FLEG01"
+                      />
+                      {erroCodigoFigura && (
+                        <p className="text-xs text-destructive" role="alert">
+                          {erroCodigoFigura}
+                        </p>
+                      )}
+                      {familiaCodigoDuplicada && (
+                        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                          <p>
+                            Código já cadastrado:{' '}
+                            <strong className="font-mono">
+                              {familiaCodigoDuplicada.codigo_figura}
+                            </strong>{' '}
+                            — {familiaCodigoDuplicada.descricao_base}
+                          </p>
+                          <Link
+                            to={`/familias/${familiaCodigoDuplicada.id}/editar`}
+                            className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
+                          >
+                            Abrir família existente
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-muted-foreground">
+                        {MENSAGEM_CODIGO_FIGURA_MANUAL}
+                      </p>
+                      {alertaOdManualCriacao && (
+                        <p className="text-xs text-amber-800 dark:text-amber-200" role="status">
+                          {alertaOdManualCriacao}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="h-10 rounded-md border border-input bg-muted/40 px-3 py-2 text-xs text-muted-foreground flex items-center">
+                      {MENSAGEM_CODIGO_FIGURA_AUTO}
+                    </div>
+                  )}
                 </div>
               )}
 
-              <div>
-                <CampoLabel>Material base</CampoLabel>
-                <Select value={form.material_base_ref?.toString() ?? SEM_MATERIAL} onValueChange={handleMaterialChange}>
-                  <SelectTrigger className="h-10 w-full">
-                    <SelectValue placeholder="Selecione…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={SEM_MATERIAL}>— Sem material —</SelectItem>
-                    {materiais.map((m) => (
-                      <SelectItem key={m.id} value={m.id.toString()}>
-                        {m.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="lg:col-span-2" data-testid="familia-ncm-destaque">
+                <CampoLabel>
+                  NCM obrigatório (fiscal)
+                  <Obrigatorio />
+                </CampoLabel>
+                <NcmAutocomplete
+                  value={ncmOption}
+                  onChange={(opt) => {
+                    setNcmOption(opt);
+                    handleField('ncm_padrao', opt?.id ?? null);
+                  }}
+                  searchNcm={(term, limit) => ncmApiService.search(term, limit)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Aplicado automaticamente aos produtos desta família quando não houver override
+                  específico.
+                </p>
               </div>
 
-              <div className="flex items-center gap-3 pt-6">
-                <Switch
-                  id="familia-ativa"
-                  checked={form.ativo}
-                  onCheckedChange={(v) => handleField('ativo', v)}
-                />
-                <Label htmlFor="familia-ativa" className="cursor-pointer text-sm font-medium">
-                  {form.ativo ? 'Ativa' : 'Inativa'}
-                </Label>
+              <div className="space-y-4">
+                <div>
+                  <CampoLabel>Material base</CampoLabel>
+                  <Select
+                    value={form.material_base_ref?.toString() ?? SEM_MATERIAL}
+                    onValueChange={handleMaterialChange}
+                  >
+                    <SelectTrigger className="h-10 w-full">
+                      <SelectValue placeholder="Selecione…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SEM_MATERIAL}>— Sem material —</SelectItem>
+                      {materiais.map((m) => (
+                        <SelectItem key={m.id} value={m.id.toString()}>
+                          {m.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="familia-ativa"
+                    checked={form.ativo}
+                    onCheckedChange={(v) => handleField('ativo', v)}
+                  />
+                  <Label htmlFor="familia-ativa" className="cursor-pointer text-sm font-medium">
+                    {form.ativo ? 'Ativa' : 'Inativa'}
+                  </Label>
+                </div>
               </div>
             </div>
 
-            {previaMoldeBase && (
-              <div
-                data-testid="familia-molde-preview"
-                className="rounded-md border border-border bg-muted/30 px-3.5 py-2.5 space-y-1"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Prévia do molde da descrição (atributos fixos + normalização)
-                  </span>
-                  <span
-                    className={
-                      analiseMoldeBase.nivel === 'bloqueio'
-                        ? 'text-xs font-mono font-semibold text-destructive'
-                        : analiseMoldeBase.nivel === 'aviso'
-                          ? 'text-xs font-mono font-semibold text-amber-700 dark:text-amber-300'
-                          : 'text-xs font-mono text-muted-foreground'
-                    }
-                  >
-                    {analiseMoldeBase.contagem}
-                  </span>
-                </div>
-                <p className="font-mono text-xs text-foreground break-words">{previaMoldeBase}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Placeholders opcionais no molde: [TIPO_PECA], [MATERIAL], [PRESSAO], [NORMA], [ROSCA], [SCHEDULE], [SCH1], [SCH2], [P1] X [P2].
-                </p>
-                {analiseMoldeBase.mensagem && (
-                  <p
-                    className={
-                      analiseMoldeBase.nivel === 'bloqueio'
-                        ? 'text-xs font-medium text-destructive'
-                        : 'text-xs text-amber-700 dark:text-amber-300'
-                    }
-                  >
-                    {analiseMoldeBase.mensagem}
-                  </p>
-                )}
-              </div>
-            )}
+            <PreviaMoldeBox
+              previa={previaMoldeBase}
+              analise={analiseMoldeBase}
+              testId="familia-molde-preview"
+            />
           </CardContent>
         </Card>
 
@@ -733,7 +1075,9 @@ const FamiliaFormPage = () => {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground mt-1">{hintTipoDimensional(form.tipo_dimensional)}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {hintTipoDimensional(form.tipo_dimensional)}
+                </p>
               </div>
 
               <div>
@@ -751,7 +1095,11 @@ const FamiliaFormPage = () => {
                   return (
                     <Select
                       value={form.tipo_regra_codigo}
-                      onValueChange={(v) => handleField('tipo_regra_codigo', v as TipoRegraCodigo)}
+                      onValueChange={(v) => {
+                        limparDuplicidadeDescricao();
+                        setModeloConfirmado(true);
+                        handleField('tipo_regra_codigo', v as TipoRegraCodigo);
+                      }}
                     >
                       <SelectTrigger className="h-10 w-full">
                         <SelectValue />
@@ -787,8 +1135,14 @@ const FamiliaFormPage = () => {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-muted-foreground mr-1">Campos exigidos no SKU:</span>
-                {labelsCamposObrigatorios(flagsRegraAtual, form.tipo_dimensional, form.tipo_regra_codigo).map((lbl) => (
+                <span className="text-[11px] text-muted-foreground mr-1">
+                  Campos exigidos no SKU:
+                </span>
+                {labelsCamposObrigatorios(
+                  flagsRegraAtual,
+                  form.tipo_dimensional,
+                  form.tipo_regra_codigo,
+                ).map((lbl) => (
                   <Badge key={lbl} variant="neutral" className="text-[10px]">
                     {lbl}
                   </Badge>
@@ -804,10 +1158,13 @@ const FamiliaFormPage = () => {
                     className="h-10 w-16 font-mono"
                     maxLength={1}
                     value={form.separador_base_medidas}
-                    onChange={(e) => handleField('separador_base_medidas', e.target.value.slice(-1) || '.')}
+                    onChange={(e) =>
+                      handleField('separador_base_medidas', e.target.value.slice(-1) || '.')
+                    }
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Em UNDERSCORE_POLEGADA o código usa &quot;_&quot; fixo; o separador acima afeta as demais regras.
+                    Em UNDERSCORE_POLEGADA o código usa &quot;_&quot; fixo; o separador acima afeta
+                    as demais regras.
                   </p>
                 </div>
               </div>
@@ -826,11 +1183,14 @@ const FamiliaFormPage = () => {
               Características fixas desta família — o produto herda estes valores
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               <div>
                 <CampoLabel>Tipo de peça</CampoLabel>
-                <Select value={form.tipo_peca || SEM_MATERIAL} onValueChange={(v) => handleField('tipo_peca', v === SEM_MATERIAL ? '' : v)}>
+                <Select
+                  value={form.tipo_peca || SEM_MATERIAL}
+                  onValueChange={(v) => handleField('tipo_peca', v === SEM_MATERIAL ? '' : v)}
+                >
                   <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Selecione…" />
                   </SelectTrigger>
@@ -848,7 +1208,9 @@ const FamiliaFormPage = () => {
                 <CampoLabel>Material de vedação</CampoLabel>
                 <Select
                   value={form.material_vedacao || SEM_MATERIAL}
-                  onValueChange={(v) => handleField('material_vedacao', v === SEM_MATERIAL ? '' : v)}
+                  onValueChange={(v) =>
+                    handleField('material_vedacao', v === SEM_MATERIAL ? '' : v)
+                  }
                 >
                   <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Selecione…" />
@@ -867,7 +1229,7 @@ const FamiliaFormPage = () => {
                 <CampoLabel>Norma</CampoLabel>
                 <Input
                   className="h-10"
-                  maxLength={50}
+                  maxLength={128}
                   value={form.norma_base}
                   onChange={(e) => handleField('norma_base', e.target.value)}
                   placeholder="Ex.: ANSI B16.34"
@@ -877,7 +1239,7 @@ const FamiliaFormPage = () => {
                 <CampoLabel>Pressão nominal</CampoLabel>
                 <Input
                   className="h-10"
-                  maxLength={50}
+                  maxLength={64}
                   value={form.pressao_base}
                   onChange={(e) => handleField('pressao_base', e.target.value)}
                   placeholder="Ex.: 150 lbs"
@@ -887,7 +1249,7 @@ const FamiliaFormPage = () => {
                 <CampoLabel>Conexão</CampoLabel>
                 <Input
                   className="h-10"
-                  maxLength={50}
+                  maxLength={128}
                   value={form.conexao_base}
                   onChange={(e) => handleField('conexao_base', e.target.value)}
                   placeholder="Ex.: BW X SW ou Solda BW"
@@ -895,36 +1257,46 @@ const FamiliaFormPage = () => {
               </div>
             </div>
 
-            <div className="mt-5">
-              <PainelAvancado>
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <CampoLabel>Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
-                    <span className="text-xs font-mono text-muted-foreground">
-                      {form.complemento_descricao_padrao.trim().length}/{LIMITE_COMPLEMENTO_INF_AD_PROD}
-                    </span>
-                  </div>
-                  <Textarea
-                    className="min-h-[72px] text-sm"
-                    maxLength={LIMITE_COMPLEMENTO_INF_AD_PROD}
-                    value={form.complemento_descricao_padrao}
-                    onChange={(e) => handleField('complemento_descricao_padrao', e.target.value)}
-                    placeholder="Observação técnica opcional excedente (fora dos 120 caracteres do <xProd>; não exigida pela regra do código)"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Recurso auxiliar para informações excedentes fora do &lt;xProd&gt; (destino infAdProd). A montagem do código e da descrição segue exclusivamente a regra do código.
-                  </p>
-                  {form.complemento_descricao_padrao.trim() && (
-                    <p
-                      data-testid="familia-complemento-preview"
-                      className="mt-1.5 font-mono text-[11px] text-muted-foreground break-words"
-                    >
-                      Normalizado: {normalizarComplementoTecnico(form.complemento_descricao_padrao)}
-                    </p>
-                  )}
+            <PreviaMoldeBox
+              previa={previaMoldeBase}
+              analise={analiseMoldeBase}
+              testId="familia-molde-preview-classificacao"
+              compacto
+            />
+
+            <PainelAvancado>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <CampoLabel>
+                    Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)
+                  </CampoLabel>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {form.complemento_descricao_padrao.trim().length}/
+                    {LIMITE_COMPLEMENTO_INF_AD_PROD}
+                  </span>
                 </div>
-              </PainelAvancado>
-            </div>
+                <Textarea
+                  className="min-h-[72px] text-sm"
+                  maxLength={LIMITE_COMPLEMENTO_INF_AD_PROD}
+                  value={form.complemento_descricao_padrao}
+                  onChange={(e) => handleField('complemento_descricao_padrao', e.target.value)}
+                  placeholder="Observação técnica opcional excedente (fora dos 120 caracteres do <xProd>; não exigida pela regra do código)"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Recurso auxiliar para informações excedentes fora do &lt;xProd&gt; (destino
+                  infAdProd). A montagem do código e da descrição segue exclusivamente a regra do
+                  código.
+                </p>
+                {form.complemento_descricao_padrao.trim() && (
+                  <p
+                    data-testid="familia-complemento-preview"
+                    className="mt-1.5 font-mono text-[11px] text-muted-foreground break-words"
+                  >
+                    Normalizado: {normalizarComplementoTecnico(form.complemento_descricao_padrao)}
+                  </p>
+                )}
+              </div>
+            </PainelAvancado>
           </CardContent>
         </Card>
 
@@ -949,7 +1321,8 @@ const FamiliaFormPage = () => {
                 </NexusButton>
               </div>
               <CardDescription className="text-xs">
-                Salvar a família nunca altera SKUs automaticamente. Clique acima para gerar a prévia de divergências e confirmar a atualização em lote.
+                Salvar a família nunca altera SKUs automaticamente. Clique acima para gerar a prévia
+                de divergências e confirmar a atualização em lote.
               </CardDescription>
             </CardHeader>
             {(erroPropagacao || previaPropagacao) && (
@@ -967,12 +1340,15 @@ const FamiliaFormPage = () => {
                   <>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span>
-                        SKUs analisados: <strong className="text-foreground">{previaPropagacao.total_skus}</strong>
+                        SKUs analisados:{' '}
+                        <strong className="text-foreground">{previaPropagacao.total_skus}</strong>
                       </span>
                       <span>·</span>
                       <span>
                         Divergentes:{' '}
-                        <strong className="text-foreground">{previaPropagacao.total_divergentes}</strong>
+                        <strong className="text-foreground">
+                          {previaPropagacao.total_divergentes}
+                        </strong>
                       </span>
                       {previaPropagacao.total_bloqueados_120 > 0 && (
                         <>
@@ -986,7 +1362,8 @@ const FamiliaFormPage = () => {
 
                     {previaPropagacao.divergentes.length === 0 ? (
                       <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
-                        Todos os {previaPropagacao.total_skus} SKU(s) desta família já estão alinhados ao molde atual.
+                        Todos os {previaPropagacao.total_skus} SKU(s) desta família já estão
+                        alinhados ao molde atual.
                       </div>
                     ) : (
                       <div className="overflow-x-auto rounded-md border border-border">
@@ -1005,7 +1382,9 @@ const FamiliaFormPage = () => {
                                 <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">
                                   {item.sku || `#${item.produto_id}`}
                                 </td>
-                                <td className="px-3 py-2 text-muted-foreground">{item.descricao_atual || '—'}</td>
+                                <td className="px-3 py-2 text-muted-foreground">
+                                  {item.descricao_atual || '—'}
+                                </td>
                                 <td className="px-3 py-2 font-medium text-foreground">
                                   {item.descricao_sugerida}
                                   {item.alerta_xprod && (
@@ -1069,30 +1448,33 @@ const FamiliaFormPage = () => {
           </Card>
         ) : null}
 
-        {/* ===== 4. Domínio ===== */}
+        {/* ===== 4. Domínio (padrões e atalhos) ===== */}
         {isEdit && familiaId ? (
           <>
             {regraUsaDominio && dominioVazio ? (
               <MensagemAviso>
-                A regra do código desta família usa rosca, espessura (schedule) ou medida. Nenhuma opção está
-                marcada abaixo — sem elas, o cadastro de um produto desta família fica sem o que escolher.
+                A regra do código desta família usa rosca, espessura (schedule) ou medida. Nenhuma
+                opção padrão está marcada abaixo — o cadastro do produto continua livre, mas marcar
+                opções aqui define padrões e atalhos para o operador.
               </MensagemAviso>
             ) : null}
             <FamiliaDominioCard
               ref={dominioRef}
               familiaId={familiaId}
+              tipoRegraCodigo={form.tipo_regra_codigo}
+              tipoDimensional={form.tipo_dimensional}
               onResumoChange={setResumoDominio}
               onErroChange={reportarErro}
             />
           </>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Salve esta família para liberar o card “Medidas, roscas e espessuras desta família”, onde você marca
-            o que o produto pode escolher.
+            Salve esta família para liberar o card &ldquo;Medidas, roscas e espessuras desta
+            família&rdquo;, onde você define os padrões e atalhos para o cadastro do produto.
           </p>
         )}
 
-        {/* ===== 5. Como esta família se converte ===== */}
+        {/* ===== 5. Como esta família se converte (reutiliza ConversaoMedidasBlock) ===== */}
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
@@ -1100,241 +1482,83 @@ const FamiliaFormPage = () => {
               <CardTitle className="text-base">Como esta família se converte</CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Unidades, pesos e conversão dimensional que os produtos desta família herdam
+              Unidades comerciais, composição física, fatores e prévia de conversão herdados pelos
+              produtos desta família
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div>
-              <CampoLabel>Como esta família é contada?</CampoLabel>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                <div>
-                  <Label className="text-xs text-muted-foreground mb-1.5 block">Forma física</Label>
-                  <Select
-                    value={form.tipo_fisico}
-                    onValueChange={(v) => handleField('tipo_fisico', v as TipoFisicoProduto)}
-                  >
-                    <SelectTrigger className="h-10 w-full">
-                      <SelectValue placeholder="Selecione…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIPO_FISICO_OPTIONS.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
-                          {o.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-xs text-muted-foreground mb-1.5 block">Controle de unidade</Label>
-                  <Select
-                    value={form.tipo_controle_unidade}
-                    onValueChange={(v) => handleField('tipo_controle_unidade', v as TipoControleUnidade)}
-                  >
-                    <SelectTrigger className="h-10 w-full">
-                      <SelectValue placeholder="Selecione…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIPO_CONTROLE_OPTIONS.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
-                          {o.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-xs text-muted-foreground mb-1.5 block">Composição física</Label>
-                  <Select
-                    value={form.tipo_composicao_fisica}
-                    onValueChange={(v) => handleField('tipo_composicao_fisica', v)}
-                    disabled={!form.controla_composicao_fisica}
-                  >
-                    <SelectTrigger className="h-10 w-full">
-                      <SelectValue placeholder="Selecione…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BARRA_M">Barra — comprimento em metros (tubo)</SelectItem>
-                      <SelectItem value="PECA_KG">Peça/chapa — peso real em kg</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div>
-                <CampoLabel>Unidade de estoque</CampoLabel>
-                <Input
-                  className="h-10"
-                  maxLength={16}
-                  value={form.unidade_estoque_padrao}
-                  onChange={(e) => handleField('unidade_estoque_padrao', e.target.value)}
-                  placeholder="Ex.: M"
-                />
-              </div>
-              <div>
-                <CampoLabel>Unidade de venda</CampoLabel>
-                <Input
-                  className="h-10"
-                  maxLength={16}
-                  value={form.unidade_venda_padrao}
-                  onChange={(e) => handleField('unidade_venda_padrao', e.target.value)}
-                  placeholder="Ex.: PC"
-                />
-              </div>
-              <div>
-                <CampoLabel>Unidade de compra</CampoLabel>
-                <Input
-                  className="h-10"
-                  maxLength={16}
-                  value={form.unidade_compra_padrao}
-                  onChange={(e) => handleField('unidade_compra_padrao', e.target.value)}
-                  placeholder="Ex.: M"
-                />
-              </div>
-              <div>
-                <CampoLabel>Unidade fiscal</CampoLabel>
-                <Input
-                  className="h-10"
-                  maxLength={16}
-                  value={form.unidade_fiscal_padrao}
-                  onChange={(e) => handleField('unidade_fiscal_padrao', e.target.value)}
-                  placeholder="Ex.: M"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="fam-usa-conversao"
-                  checked={form.usa_conversao_dimensional}
-                  onCheckedChange={(v) => handleField('usa_conversao_dimensional', v)}
-                />
-                <Label htmlFor="fam-usa-conversao" className="cursor-pointer text-sm font-medium">
-                  Converter medida em estoque
-                </Label>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="fam-controla-composicao"
-                  checked={form.controla_composicao_fisica}
-                  onCheckedChange={(v) => handleField('controla_composicao_fisica', v)}
-                />
-                <Label htmlFor="fam-controla-composicao" className="cursor-pointer text-sm font-medium">
-                  Exigir medida na conferência da NF-e
-                </Label>
-              </div>
-            </div>
-            {form.controla_composicao_fisica ? (
-              <p className="text-xs text-muted-foreground">
-                {form.tipo_composicao_fisica === 'PECA_KG'
-                  ? 'Na conferência, informe o peso real de cada peça/chapa. O estoque base fica em KG.'
-                  : 'Na conferência, informe quantidade de barras e comprimento unitário em metros. O estoque base fica em M.'}
-              </p>
-            ) : null}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <CampoLabel>Unidades permitidas para venda</CampoLabel>
-                <div className="flex flex-wrap gap-3">
-                  {UNIDADES_CATALOGO.map((u) => (
-                    <label key={u} className="flex items-center gap-1.5 text-sm cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={form.unidades_venda_permitidas.includes(u)}
-                        onChange={() =>
-                          handleField(
-                            'unidades_venda_permitidas',
-                            toggleUnidadeLista(form.unidades_venda_permitidas, u),
-                          )
-                        }
-                      />
-                      {u}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <CampoLabel>Unidades permitidas para compra</CampoLabel>
-                <div className="flex flex-wrap gap-3">
-                  {UNIDADES_CATALOGO.map((u) => (
-                    <label key={u} className="flex items-center gap-1.5 text-sm cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={form.unidades_compra_permitidas.includes(u)}
-                        onChange={() =>
-                          handleField(
-                            'unidades_compra_permitidas',
-                            toggleUnidadeLista(form.unidades_compra_permitidas, u),
-                          )
-                        }
-                      />
-                      {u}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {exibirPesos ? (
-              <PainelAvancado>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                  <div>
-                    <CampoLabel>Comprimento padrão da barra (m)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="h-10"
-                      value={form.comprimento_padrao_barra_m}
-                      onChange={(v) => handleField('comprimento_padrao_barra_m', v)}
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Peso por metro (kg/m)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="h-10"
-                      value={form.peso_por_metro_kg}
-                      onChange={(v) => handleField('peso_por_metro_kg', v)}
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Peso por peça (kg)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="h-10"
-                      value={form.peso_por_peca_kg}
-                      onChange={(v) => handleField('peso_por_peca_kg', v)}
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Peso por chapa (kg)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="h-10"
-                      value={form.peso_por_chapa_kg}
-                      onChange={(v) => handleField('peso_por_chapa_kg', v)}
-                    />
-                  </div>
-                  <div>
-                    <CampoLabel>Densidade do material (g/cm³)</CampoLabel>
-                    <DecimalPtBrInput
-                      className="h-10"
-                      value={form.densidade}
-                      onChange={(v) => handleField('densidade', v)}
-                    />
-                  </div>
-                </div>
-              </PainelAvancado>
-            ) : null}
-
-            <div>
-              <CampoLabel>Observações da conversão</CampoLabel>
-              <Textarea
-                className="min-h-[72px] text-sm"
-                maxLength={512}
-                value={form.observacoes_conversao}
-                onChange={(e) => handleField('observacoes_conversao', e.target.value)}
-                placeholder="Notas internas sobre conversão, tolerâncias, fornecedor, etc."
-              />
-            </div>
+          <CardContent>
+            <ConversaoMedidasBlock
+              ocultarHerancaPadrao
+              ocultarCabecalho
+              usaConversao={form.usa_conversao_dimensional}
+              onUsaConversaoChange={(v) => handleField('usa_conversao_dimensional', v)}
+              controlaComposicaoFisica={form.controla_composicao_fisica}
+              onControlaComposicaoFisicaChange={(v) =>
+                setForm((prev) => ({
+                  ...prev,
+                  controla_composicao_fisica: v,
+                  usa_conversao_dimensional:
+                    v && (prev.tipo_composicao_fisica || 'BARRA_M') === 'BARRA_M'
+                      ? true
+                      : prev.usa_conversao_dimensional,
+                  unidade_estoque_padrao: v
+                    ? (prev.tipo_composicao_fisica || 'BARRA_M') === 'PECA_KG'
+                      ? 'KG'
+                      : 'M'
+                    : prev.unidade_estoque_padrao,
+                }))
+              }
+              tipoComposicaoFisica={form.tipo_composicao_fisica || 'BARRA_M'}
+              onTipoComposicaoFisicaChange={(v) =>
+                setForm((prev) => ({
+                  ...prev,
+                  tipo_composicao_fisica: v,
+                  unidade_estoque_padrao: prev.controla_composicao_fisica
+                    ? v === 'PECA_KG'
+                      ? 'KG'
+                      : 'M'
+                    : prev.unidade_estoque_padrao,
+                  usa_conversao_dimensional:
+                    prev.controla_composicao_fisica && v === 'BARRA_M'
+                      ? true
+                      : prev.usa_conversao_dimensional,
+                }))
+              }
+              tipoFisicoEfetivo={form.tipo_fisico || 'PECA'}
+              tipoFisicoProduto={form.tipo_fisico}
+              onTipoFisicoProdutoChange={(v) =>
+                handleField('tipo_fisico', (v || 'PECA') as TipoFisicoProduto)
+              }
+              tipoControleProduto={form.tipo_controle_unidade}
+              onTipoControleProdutoChange={(v) =>
+                handleField('tipo_controle_unidade', (v || 'PECA') as TipoControleUnidade)
+              }
+              unidadeEstoque={form.unidade_estoque_padrao}
+              onUnidadeEstoqueChange={(v) => handleField('unidade_estoque_padrao', v)}
+              unidadeVenda={form.unidade_venda_padrao}
+              onUnidadeVendaChange={(v) => handleField('unidade_venda_padrao', v)}
+              unidadeCompra={form.unidade_compra_padrao}
+              onUnidadeCompraChange={(v) => handleField('unidade_compra_padrao', v)}
+              unidadeFiscal={form.unidade_fiscal_padrao}
+              onUnidadeFiscalChange={(v) => handleField('unidade_fiscal_padrao', v)}
+              unidadesVenda={form.unidades_venda_permitidas}
+              onUnidadesVendaChange={(list) => handleField('unidades_venda_permitidas', list)}
+              unidadesCompra={form.unidades_compra_permitidas}
+              onUnidadesCompraChange={(list) => handleField('unidades_compra_permitidas', list)}
+              comprimentoBarra={form.comprimento_padrao_barra_m}
+              onComprimentoBarraChange={(v) => handleField('comprimento_padrao_barra_m', v)}
+              pesoMetro={form.peso_por_metro_kg}
+              onPesoMetroChange={(v) => handleField('peso_por_metro_kg', v)}
+              pesoPeca={form.peso_por_peca_kg}
+              onPesoPecaChange={(v) => handleField('peso_por_peca_kg', v)}
+              pesoChapa={form.peso_por_chapa_kg}
+              onPesoChapaChange={(v) => handleField('peso_por_chapa_kg', v)}
+              densidade={form.densidade}
+              onDensidadeChange={(v) => handleField('densidade', v)}
+              observacoes={form.observacoes_conversao}
+              onObservacoesChange={(v) => handleField('observacoes_conversao', v)}
+              rotulos={{ limparUnidades: 'Limpar seleção' }}
+            />
           </CardContent>
         </Card>
 
@@ -1356,53 +1580,20 @@ const FamiliaFormPage = () => {
                 checked={form.exige_certificado_qualidade}
                 onCheckedChange={(v) => handleField('exige_certificado_qualidade', v)}
               />
-              <Label htmlFor="fam-exige-certificado" className="cursor-pointer text-sm font-medium">
+              <Label
+                htmlFor="fam-exige-certificado"
+                className="cursor-pointer text-sm font-medium"
+              >
                 Exige Certificado de Qualidade
               </Label>
             </div>
             <p className="text-xs text-muted-foreground mt-3">
-              Com esta opção ligada, os produtos desta família precisam de Certificado de Qualidade (CQ) com
-              corrida/lote e dados técnicos. O módulo de Qualidade usa esse requisito para saber o que
-              rastreabilizar; desligado, o produto desta família não exige CQ.
+              Com esta opção ligada, os produtos desta família precisam de Certificado de Qualidade
+              (CQ) com corrida/lote e dados técnicos. O módulo de Qualidade usa esse requisito para
+              saber o que rastreabilizar; desligado, o produto desta família não exige CQ.
             </p>
           </CardContent>
         </Card>
-
-        {/* ===== 7. Fiscal ===== */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-muted-foreground" />
-              <CardTitle className="text-base">Fiscal</CardTitle>
-            </div>
-            <CardDescription className="text-xs">
-              NCM aplicado aos produtos desta família quando eles não informam um específico
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <div className="lg:col-span-2">
-                <CampoLabel>
-                  NCM obrigatório (fiscal)
-                  <Obrigatorio />
-                </CampoLabel>
-                <NcmAutocomplete
-                  value={ncmOption}
-                  onChange={(opt) => {
-                    setNcmOption(opt);
-                    handleField('ncm_padrao', opt?.id ?? null);
-                  }}
-                  searchNcm={(term, limit) => ncmApiService.search(term, limit)}
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  O produto usa este NCM quando não informa um específico. Se não encontrar resultados,
-                  verifique se a lista TIPI/NCM foi importada.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
       </div>
     </FormShell>
   );

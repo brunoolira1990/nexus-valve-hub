@@ -20,6 +20,7 @@ from apps.produtos.models import (
     Produto,
     RoscaConexao,
     ScheduleEspessura,
+    q_produto_sem_ncm_efetivo,
 )
 from apps.produtos.serializers import (
     ConverterMedidaSerializer,
@@ -34,12 +35,19 @@ from apps.produtos.serializers import (
     RoscaConexaoSerializer,
     ScheduleEspessuraSerializer,
 )
-from django.db.models import Q, Value
-from django.db.models.functions import Coalesce
+from django.db.models import CharField, Q, Value
+from django.db.models.functions import Coalesce, Concat
 from apps.produtos.polegadas import extract_mm_from_term
 from apps.produtos.estoque_atual import annotate_estoque_atual
 from apps.produtos.precos_praticados import annotate_ultimos_precos
-from apps.produtos.produto_busca import aplicar_filtro_busca_produto, produto_busca_rank
+from apps.produtos.produto_busca import (
+    aplicar_filtro_busca_produto,
+    compilar_contexto_busca,
+    normalizar_termo_busca,
+    produto_busca_rank,
+    produto_busca_rank_from_values,
+    strip_accents_sql_expr,
+)
 from apps.produtos.painel_operacional import montar_painel_resumo_produto
 from apps.produtos.painel_rastreabilidade import montar_painel_rastreabilidade
 from apps.produtos.sorting import (
@@ -50,21 +58,28 @@ from apps.produtos.sorting import (
 )
 
 
-def _familia_busca_rank(term: str, obj: FamiliaProduto) -> int:
-    q = term.lower()
-    cf = (obj.codigo_figura or '').lower()
-    db = (obj.descricao_base or '').lower()
-    if cf == q:
+def _familia_busca_rank_vals(term_norm: str, codigo_figura: str, descricao_base: str) -> int:
+    cf = normalizar_termo_busca(codigo_figura)
+    db = normalizar_termo_busca(descricao_base)
+    if cf == term_norm:
         return 0
-    if cf.startswith(q):
+    if cf.startswith(term_norm):
         return 1
-    if db.startswith(q):
+    if db.startswith(term_norm):
         return 2
-    if q in db:
+    if term_norm in db:
         return 3
-    if q in cf:
+    if term_norm in cf:
         return 4
     return 5
+
+
+def _familia_busca_rank(term: str, obj: FamiliaProduto) -> int:
+    return _familia_busca_rank_vals(
+        normalizar_termo_busca(term),
+        obj.codigo_figura or '',
+        obj.descricao_base or '',
+    )
 
 
 def _produto_busca_rank(term: str, obj: Produto) -> tuple[int, int, int, str]:
@@ -81,30 +96,82 @@ class FamiliaProdutoViewSet(viewsets.ModelViewSet):
         'material_base_ref',
     ).all()
     serializer_class = FamiliaProdutoSerializer
+    pagination_class = NexusPageNumberPagination
 
-    def get_queryset(self):
-        qs = super().get_queryset()
-        q = self.request.query_params.get('search')
+    def _aplicar_filtros_familia(self, qs):
+        q = (self.request.query_params.get('search') or '').strip()
         if q:
-            q = q.strip()
-            qs = qs.filter(Q(codigo_figura__icontains=q) | Q(descricao_base__icontains=q))
+            q_norm = normalizar_termo_busca(q)
+            if q_norm:
+                blob = Concat(
+                    Coalesce('codigo_figura', Value(''), output_field=CharField()),
+                    Value(' ', output_field=CharField()),
+                    Coalesce('descricao_base', Value(''), output_field=CharField()),
+                    output_field=CharField(),
+                )
+                qs = qs.annotate(_fam_busca_norm=strip_accents_sql_expr(blob)).filter(
+                    _fam_busca_norm__contains=q_norm,
+                )
         if self.request.query_params.get('apenas_ativas') == '1':
             qs = qs.filter(ativo=True)
         return qs
 
+    def get_queryset(self):
+        return self._aplicar_filtros_familia(super().get_queryset())
+
+    def _hidratar_familias_por_ids(self, ordered_ids: list[int]) -> list[FamiliaProduto]:
+        if not ordered_ids:
+            return []
+        by_id = {
+            obj.pk: obj
+            for obj in FamiliaProduto.objects.filter(pk__in=ordered_ids)
+            .select_related('ncm_padrao', 'material_base_ref')
+            .prefetch_related(
+                'polegadas_permitidas__polegada',
+                'roscas_permitidas__rosca_conexao',
+                'schedules_permitidos__schedule',
+            )
+        }
+        return [by_id[pk] for pk in ordered_ids if pk in by_id]
+
     def list(self, request, *args, **kwargs):
-        qs = self.filter_queryset(self.get_queryset())
         term = (request.query_params.get('search') or '').strip()
-        rows = list(qs)
+        limit = (request.query_params.get('limit') or '').strip()
+        page_param = (request.query_params.get('page') or '').strip()
+        page_size_param = (request.query_params.get('page_size') or '').strip()
+
+        qs_leve = self.filter_queryset(self._aplicar_filtros_familia(FamiliaProduto.objects.all()))
+        candidatos = list(qs_leve.values_list('id', 'codigo_figura', 'descricao_base'))
         if term:
-            rows.sort(
-                key=lambda o: (
-                    _familia_busca_rank(term, o),
-                    natural_codigo_figura_key(o.codigo_figura or ''),
+            term_norm = normalizar_termo_busca(term)
+            candidatos.sort(
+                key=lambda row: (
+                    _familia_busca_rank_vals(term_norm, row[1] or '', row[2] or ''),
+                    natural_codigo_figura_key(row[1] or ''),
                 ),
             )
         else:
-            rows.sort(key=lambda o: natural_codigo_figura_key(o.codigo_figura or ''))
+            candidatos.sort(key=lambda row: natural_codigo_figura_key(row[1] or ''))
+
+        ordered_ids = [row[0] for row in candidatos]
+
+        # Paginação controlada apenas quando explicitamente solicitada (?page= ou ?page_size=),
+        # preservando o contrato de array simples para getAll() no frontend.
+        if page_param or page_size_param:
+            page_ids = self.paginate_queryset(ordered_ids)
+            if page_ids is not None:
+                rows = self._hidratar_familias_por_ids(page_ids)
+                serializer = self.get_serializer(rows, many=True)
+                return self.get_paginated_response(serializer.data)
+
+        if limit:
+            try:
+                lim = max(1, min(int(limit), 100))
+            except (TypeError, ValueError):
+                lim = 20
+            ordered_ids = ordered_ids[:lim]
+
+        rows = self._hidratar_familias_por_ids(ordered_ids)
         serializer = self.get_serializer(rows, many=True)
         return Response(serializer.data)
 
@@ -256,6 +323,7 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
     queryset = Produto.objects.select_related(
         'familia',
         'familia__ncm_padrao',
+        'familia__material_base_ref',
         'material_ref',
         'rosca_conexao',
         'schedule_ref',
@@ -274,57 +342,87 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
             context['familia_completa'] = True
         return context
 
-    def get_queryset(self):
-        qs = super().get_queryset()
+    def _aplicar_filtros_produto(self, qs):
         search = (self.request.query_params.get('search') or '').strip()
         if search:
             qs = aplicar_filtro_busca_produto(qs, search)
         if (self.request.query_params.get('sem_ncm') or '').strip() in ('1', 'true', 'True'):
-            qs = qs.filter(Q(ncm='') | Q(ncm__isnull=True))
+            qs = qs.filter(q_produto_sem_ncm_efetivo())
         material = (self.request.query_params.get('material') or '').strip()
         if material:
-            qs = qs.filter(material__icontains=material)
+            qs = qs.filter(
+                Q(material__icontains=material)
+                | Q(material_ref__nome__icontains=material)
+                | Q(material_ref__nome_curto__icontains=material),
+            )
+        return qs
+
+    def get_queryset(self):
+        qs = self._aplicar_filtros_produto(super().get_queryset())
+        if self.action == 'retrieve':
+            qs = qs.prefetch_related(
+                'familia__polegadas_permitidas__polegada',
+                'familia__roscas_permitidas__rosca_conexao',
+                'familia__schedules_permitidos__schedule',
+            )
         return annotate_estoque_atual(annotate_ultimos_precos(qs))
+
+    def _hidratar_produtos_por_ids(self, ordered_ids: list[int]) -> list[Produto]:
+        """Carrega select_related + anotações de preço/estoque apenas para os IDs da página/limit."""
+        if not ordered_ids:
+            return []
+        qs = annotate_estoque_atual(
+            annotate_ultimos_precos(
+                self.queryset.filter(pk__in=ordered_ids),
+            ),
+        )
+        by_id = {obj.pk: obj for obj in qs}
+        return [by_id[pk] for pk in ordered_ids if pk in by_id]
 
     def list(self, request, *args, **kwargs):
         limit = (request.query_params.get('limit') or '').strip()
         page = (request.query_params.get('page') or '').strip()
+        term = (request.query_params.get('search') or '').strip()
+
+        # Primeiro filtra e ordena apenas pelos campos mínimos (sem JOINs nem subqueries de preço/estoque).
+        qs_leve = self.filter_queryset(self._aplicar_filtros_produto(Produto.objects.all()))
+        if term:
+            ctx = compilar_contexto_busca(term)
+            candidatos = list(
+                qs_leve.values_list('id', 'codigo_completo', 'descricao', '_busca_norm'),
+            )
+            candidatos.sort(
+                key=lambda row: (
+                    produto_busca_rank_from_values(
+                        ctx,
+                        codigo_completo=row[1] or '',
+                        descricao=row[2] or '',
+                        blob_norm=row[3] or '',
+                    ),
+                    natural_codigo_completo_key(row[1] or ''),
+                ),
+            )
+            ordered_ids = [row[0] for row in candidatos]
+        else:
+            candidatos = list(qs_leve.values_list('id', 'codigo_completo'))
+            candidatos.sort(key=lambda row: natural_codigo_completo_key(row[1] or ''))
+            ordered_ids = [row[0] for row in candidatos]
+
         if limit and not page:
-            qs = self.filter_queryset(self.get_queryset())
-            term = (request.query_params.get('search') or '').strip()
             try:
                 lim = max(1, min(int(limit), 100))
             except (TypeError, ValueError):
                 lim = 20
-            rows = list(qs)
-            if term:
-                rows.sort(
-                    key=lambda o: (
-                        _produto_busca_rank(term, o),
-                        natural_codigo_completo_key(o.codigo_completo or ''),
-                    ),
-                )
-            else:
-                rows.sort(key=lambda o: natural_codigo_completo_key(o.codigo_completo or ''))
-            rows = rows[:lim]
+            rows = self._hidratar_produtos_por_ids(ordered_ids[:lim])
             return Response(self.get_serializer(rows, many=True).data)
 
-        qs = self.filter_queryset(self.get_queryset())
-        term = (request.query_params.get('search') or '').strip()
-        rows = list(qs)
-        if term:
-            rows.sort(
-                key=lambda o: (
-                    _produto_busca_rank(term, o),
-                    natural_codigo_completo_key(o.codigo_completo or ''),
-                ),
-            )
-        else:
-            rows.sort(key=lambda o: natural_codigo_completo_key(o.codigo_completo or ''))
-        page_rows = self.paginate_queryset(rows)
-        if page_rows is not None:
-            serializer = self.get_serializer(page_rows, many=True)
+        page_ids = self.paginate_queryset(ordered_ids)
+        if page_ids is not None:
+            rows = self._hidratar_produtos_por_ids(page_ids)
+            serializer = self.get_serializer(rows, many=True)
             return self.get_paginated_response(serializer.data)
+
+        rows = self._hidratar_produtos_por_ids(ordered_ids)
         serializer = self.get_serializer(rows, many=True)
         return Response(serializer.data)
 
