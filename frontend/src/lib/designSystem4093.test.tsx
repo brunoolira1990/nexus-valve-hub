@@ -7,6 +7,7 @@ import AtendimentosEstoque from '@/pages/AtendimentosEstoque';
 import CTeEntrada from '@/pages/CTeEntrada';
 import CTeHistoricoImportado from '@/pages/CTeHistoricoImportado';
 import RegrasFiscais from '@/pages/RegrasFiscais';
+import RegrasFiscaisLegadoPage from '@/pages/regrasFiscais/RegrasFiscaisLegadoPage';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { chaveNfeResumida } from '@/lib/chaveNfeResumida';
 
@@ -187,13 +188,23 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
     expect(screen.queryByText(CHAVE_CTE)).not.toBeInTheDocument();
   });
 
-  it('Regras Fiscais renderiza DataTable na aba legada', () => {
-    render(
+  it('Regras Fiscais renderiza Central enxuta e página Legado renderiza DataTable', () => {
+    const { unmount } = render(
       <MemoryRouter>
         <RegrasFiscais />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Regras Fiscais' })).toBeInTheDocument();
+    expect(screen.getByTestId('hub-link-saida')).toHaveAttribute('href', '/regras-fiscais/saida');
+    expect(screen.getByTestId('hub-link-legado')).toHaveAttribute('href', '/regras-fiscais/legado');
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/regras-fiscais/legado']}>
+        <RegrasFiscaisLegadoPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Regras Fiscais Legadas' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'NCM' })).toBeInTheDocument();
   });
 

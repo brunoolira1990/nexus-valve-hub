@@ -606,4 +606,105 @@ describe('NFeSaidaConferenciaPanel — Fonte única & Anti-duplicação (SPEC G 
     expect(screen.queryByTestId('nfe-producao-panel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('nfe-producao-desabilitada')).not.toBeInTheDocument();
   });
+
+  it('permite editar pedido_cliente_numero (com aviso >15 chars sem truncar), pedido_cliente_observacao e override por item, ativa dirty state e envia payload completo ao salvar', async () => {
+    const base = buildPayload({
+      nfe: {
+        ...buildPayload().nfe,
+        pedido_cliente_numero: '',
+        pedido_cliente_observacao: '',
+      },
+      itens: [
+        {
+          ...buildPayload().itens[0],
+          pedido_cliente_numero: '',
+          pedido_cliente_numero_editavel: '',
+          pedido_cliente_item: '',
+          pedido_cliente_item_editavel: '',
+        },
+      ],
+    });
+    vi.mocked(nfeSaidasService.conferencia).mockResolvedValue(base);
+    const spySalvar = vi.spyOn(nfeSaidasService, 'salvarConferencia').mockResolvedValue({
+      conferencia: buildPayload({
+        nfe: {
+          ...base.nfe,
+          pedido_cliente_numero: 'OC-CLIENTE-2026-0099',
+          pedido_cliente_observacao: 'Entregar com certificado EN10204',
+        },
+        itens: [
+          {
+            ...base.itens[0],
+            pedido_cliente_numero: 'OC-ITEM-77',
+            pedido_cliente_numero_editavel: 'OC-ITEM-77',
+            pedido_cliente_item: '0010',
+            pedido_cliente_item_editavel: '0010',
+          },
+        ],
+      }),
+      prontidao: base.prontidao,
+    });
+
+    render(
+      <MemoryRouter>
+        <NFeSaidaConferenciaPanel nfeId={103} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('saida-input-pedido-cliente-rapido')).toBeInTheDocument();
+    });
+
+    // Inicialmente limpo (sem alterações não salvas) e sem OC na sidebar
+    expect(screen.getByTestId('footer-btn-salvar')).toBeDisabled();
+    expect(screen.queryByTestId('sidebar-pedido-cliente-valor')).not.toBeInTheDocument();
+
+    // Edita pedido_cliente_numero > 15 chars: preserva valor digitado, exibe aviso e atualiza sidebar + dirty state
+    const inputRapido = screen.getByTestId('saida-input-pedido-cliente-rapido') as HTMLInputElement;
+    fireEvent.change(inputRapido, { target: { value: 'OC-CLIENTE-2026-0099' } });
+    expect(inputRapido.value).toBe('OC-CLIENTE-2026-0099');
+    expect(screen.getByTestId('saida-aviso-xped-limite')).toBeInTheDocument();
+    expect(screen.getByTestId('sidebar-pedido-cliente-valor')).toHaveTextContent('OC-CLIENTE-2026-0099');
+    expect(screen.getByTestId('footer-btn-salvar')).not.toBeDisabled();
+
+    // Expande item #1 -> aba Complementos -> define override por item e nItemPed
+    fireEvent.click(within(screen.getByTestId('saida-item-row-1')).getByRole('button'));
+    fireEvent.click(screen.getByTestId('saida-tab-complementos-1'));
+    const inputItemXped = screen.getByTestId('saida-input-pedido-cliente-numero-1') as HTMLInputElement;
+    expect(inputItemXped.placeholder).toContain('OC-CLIENTE-2026-0099');
+    fireEvent.change(inputItemXped, { target: { value: 'OC-ITEM-77' } });
+    fireEvent.change(screen.getByTestId('saida-input-pedido-cliente-item-1'), {
+      target: { value: '0010' },
+    });
+
+    // Navega para aba Atendimento pelo atalho "Observação →" e edita pedido_cliente_observacao
+    fireEvent.click(screen.getByTestId('saida-btn-ir-pedido-cliente-atendimento'));
+    expect(screen.getByTestId('saida-tabpanel-atendimento')).toBeInTheDocument();
+    expect((screen.getByTestId('saida-input-pedido-cliente-numero') as HTMLInputElement).value).toBe(
+      'OC-CLIENTE-2026-0099',
+    );
+    expect(screen.getByTestId('saida-aviso-xped-limite-atendimento')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('saida-input-pedido-cliente-observacao'), {
+      target: { value: 'Entregar com certificado EN10204' },
+    });
+
+    // Salva e valida payload enviado ao backend
+    fireEvent.click(screen.getByTestId('footer-btn-salvar'));
+    await waitFor(() => {
+      expect(spySalvar).toHaveBeenCalledWith(
+        103,
+        expect.objectContaining({
+          pedido_cliente_numero: 'OC-CLIENTE-2026-0099',
+          pedido_cliente_observacao: 'Entregar com certificado EN10204',
+          itens: [
+            expect.objectContaining({
+              id: 1,
+              pedido_cliente_numero: 'OC-ITEM-77',
+              pedido_cliente_item: '0010',
+            }),
+          ],
+        }),
+      );
+    });
+  });
 });

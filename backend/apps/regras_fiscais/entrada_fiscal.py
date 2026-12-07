@@ -87,6 +87,7 @@ class ImpostosSnapshotDict(TypedDict, total=False):
 class ResultadoFiscalEntradaOpcionalDict(TypedDict, total=False):
     tem_reforma_configurada: bool
     reforma_tributaria_esperada: dict[str, str]
+    reforma_entrada: dict[str, Any]
     ajustes_fiscais_ativos: list[dict[str, Any]]
     total_ajustes_fiscais: int
     impostos_xml_originais: ImpostosSnapshotDict
@@ -1372,6 +1373,177 @@ def encontrar_regra_fiscal_entrada(
     return melhor
 
 
+def avaliar_reforma_item_entrada(
+    item_conf: ItemNFeEntradaConferencia,
+    contexto: ContextoFiscalEntrada,
+    *,
+    trib: dict[str, Any] | None = None,
+    data_operacao=None,
+    regime_destinatario: str = '',
+) -> dict[str, Any]:
+    """
+    Extrai e valida `<IBSCBS>` e `<IS>` do XML do fornecedor contra catálogos/regras
+    vigentes na data de emissão e calcula o crédito estimado de CBS/IBS por vigência/regime.
+
+    100% read-only e aditivo: não bloqueia nem altera o fluxo de estoque de 2026.
+    """
+    from datetime import date, datetime
+    from django.utils import timezone
+
+    from apps.regras_fiscais.reforma_2027_service import (
+        resolver_calendario_transicao_vigente,
+        resolver_classificacao_tributaria_vigente,
+        resolver_cst_ibs_cbs_vigente,
+        resolver_regra_reforma_vigente,
+    )
+
+    if trib is None:
+        prod_xml = item_conf.item_nfe_historico.prod_json
+        imp_xml = item_conf.item_nfe_historico.imposto_json
+        trib = extrair_tributos_item(
+            prod_xml if isinstance(prod_xml, dict) else {},
+            imp_xml if isinstance(imp_xml, dict) else {},
+        )
+
+    nf_hist = item_conf.conferencia.nf_entrada_historica
+    dt_ref = data_operacao
+    if dt_ref is None:
+        dh = getattr(nf_hist, 'dh_emissao', None)
+        if isinstance(dh, datetime):
+            dt_ref = dh.date()
+        elif isinstance(dh, date):
+            dt_ref = dh
+        else:
+            dt_ref = timezone.localdate()
+
+    reg_dest = (regime_destinatario or '').strip().lower()
+    if not reg_dest and getattr(nf_hist, 'empresa_destinataria_id', None):
+        reg_dest = (getattr(nf_hist.empresa_destinataria, 'regime_tributario', '') or '').strip().lower()
+
+    ibscbs = dict(trib.get('ibscbs_xml') or {})
+    is_xml = dict(trib.get('is_xml') or {})
+    presente_ibscbs = bool(ibscbs.get('presente'))
+    presente_is = bool(is_xml.get('presente'))
+
+    cal = resolver_calendario_transicao_vigente(dt_ref, empresa_id=contexto.empresa_id)
+    alertas: list[str] = []
+    divergencias_reforma: list[dict[str, str]] = []
+
+    cst_xml = str(ibscbs.get('cst') or '').strip()
+    cclass_xml = str(ibscbs.get('cclass_trib') or '').strip()
+    cst_cat = resolver_cst_ibs_cbs_vigente(cst_xml, dt_ref) if cst_xml else None
+    cclass_cat = resolver_classificacao_tributaria_vigente(cclass_xml, dt_ref) if cclass_xml else None
+
+    if presente_ibscbs:
+        if cst_xml and cst_cat is None:
+            alertas.append(f'CST IBS/CBS {cst_xml} do XML não cadastrado/vigente em {dt_ref.isoformat()}.')
+        if cclass_xml and cclass_cat is None:
+            alertas.append(
+                f'cClassTrib {cclass_xml} do XML não cadastrada/vigente em {dt_ref.isoformat()}.'
+            )
+        if cst_cat is not None and cclass_cat is not None and cclass_cat.cst_id != cst_cat.pk:
+            divergencias_reforma.append(
+                {
+                    'campo': 'cClassTrib',
+                    'mensagem': (
+                        f'cClassTrib {cclass_xml} pertence ao CST {cclass_cat.cst.codigo}, '
+                        f'divergente do CST {cst_xml} informado no XML.'
+                    ),
+                }
+            )
+
+    # Validação opcional contra RegraReformaTributaria de entrada vigente
+    prod_json = item_conf.item_nfe_historico.prod_json if isinstance(item_conf.item_nfe_historico.prod_json, dict) else {}
+    ncm_nf = str(prod_json.get('NCM') or '').strip()
+    regra_ref_res = resolver_regra_reforma_vigente(
+        data_referencia=dt_ref,
+        direcao='ENTRADA',
+        empresa_id=contexto.empresa_id,
+        produto_id=item_conf.produto_id,
+        ncm=ncm_nf,
+        uf_origem=contexto.uf_origem,
+        uf_destino=contexto.uf_destino,
+        regime_tributario=reg_dest,
+        tipo_operacao=contexto.tipo_operacao_fiscal,
+    )
+    compat_esperado = regra_ref_res.get('reforma_json_compat') or {}
+    if presente_ibscbs and compat_esperado.get('cst_ibs_cbs') and cst_xml:
+        if str(compat_esperado['cst_ibs_cbs']).strip() != cst_xml:
+            divergencias_reforma.append(
+                {
+                    'campo': 'cst_ibs_cbs',
+                    'mensagem': (
+                        f'CST IBS/CBS no XML ({cst_xml}) diverge da regra esperada '
+                        f'({compat_esperado["cst_ibs_cbs"]}).'
+                    ),
+                }
+            )
+
+    # Cálculo de crédito estimado de CBS/IBS conforme vigência, catálogo e regime da destinatária
+    v_cbs_xml = Decimal(str(ibscbs.get('cbs_valor') or 0))
+    v_ibs_uf_xml = Decimal(str(ibscbs.get('ibs_uf_valor') or 0))
+    v_ibs_mun_xml = Decimal(str(ibscbs.get('ibs_mun_valor') or 0))
+    v_ibs_xml = Decimal(str(ibscbs.get('ibs_valor') or 0))
+    if v_ibs_xml <= 0 and (v_ibs_uf_xml + v_ibs_mun_xml) > 0:
+        v_ibs_xml = v_ibs_uf_xml + v_ibs_mun_xml
+    v_is_xml = Decimal(str(is_xml.get('valor_is') or 0))
+
+    regime_bloqueia_credito = reg_dest in ('simples_nacional', 'mei', 'nao_contribuinte', 'isento')
+    catalogo_permite_credito = True
+    if cclass_cat is not None:
+        catalogo_permite_credito = bool(cclass_cat.permite_aproveitamento_credito)
+    elif cst_cat is not None:
+        catalogo_permite_credito = not bool(cst_cat.isento_ou_imune)
+
+    cbs_ativa_cal = cal.cbs_ativa if cal is not None else presente_ibscbs
+    ibs_ativo_cal = cal.ibs_ativo if cal is not None else presente_ibscbs
+    compensavel_cal = bool(cal.compensavel_com_tributos_atuais) if cal is not None else False
+
+    motivo_credito = ''
+    if not presente_ibscbs:
+        cred_cbs = Decimal('0.00')
+        cred_ibs = Decimal('0.00')
+        motivo_credito = 'XML_SEM_IBSCBS'
+    elif regime_bloqueia_credito:
+        cred_cbs = Decimal('0.00')
+        cred_ibs = Decimal('0.00')
+        motivo_credito = 'REGIME_DESTINATARIO_SEM_CREDITO_INTEGRAL'
+    elif not catalogo_permite_credito:
+        cred_cbs = Decimal('0.00')
+        cred_ibs = Decimal('0.00')
+        motivo_credito = 'CST_OU_CCLASSTRIB_SEM_DIREITO_A_CREDITO'
+    elif compensavel_cal:
+        cred_cbs = Decimal('0.00')
+        cred_ibs = Decimal('0.00')
+        motivo_credito = 'FASE_TESTE_COMPENSAVEL_SEM_CREDITO_CUMULATIVO'
+    else:
+        cred_cbs = v_cbs_xml.quantize(Decimal('0.01')) if cbs_ativa_cal else Decimal('0.00')
+        cred_ibs = v_ibs_xml.quantize(Decimal('0.01')) if ibs_ativo_cal else Decimal('0.00')
+        motivo_credito = 'CREDITO_ESTIMADO_PELO_XML_E_VIGENCIA'
+
+    return {
+        'data_referencia': dt_ref.isoformat(),
+        'regime_destinatario': reg_dest,
+        'presente_ibscbs': presente_ibscbs,
+        'presente_is': presente_is,
+        'ibscbs_xml': ibscbs,
+        'is_xml': is_xml,
+        'calendario_transicao_id': cal.pk if cal else None,
+        'calendario_transicao_fase': cal.fase if cal else '',
+        'regra_reforma_origem': regra_ref_res.get('origem') or 'NAO_ENCONTRADA',
+        'regra_reforma_id': regra_ref_res.get('regra_reforma_id'),
+        'credito_estimado': {
+            'cbs': f'{cred_cbs:.2f}',
+            'ibs': f'{cred_ibs:.2f}',
+            'total': f'{(cred_cbs + cred_ibs):.2f}',
+            'imposto_seletivo_xml': f'{v_is_xml.quantize(Decimal("0.01")):.2f}',
+            'motivo': motivo_credito,
+        },
+        'divergencias_reforma': divergencias_reforma,
+        'alertas': alertas,
+    }
+
+
 def avaliar_item_entrada_fiscal(
     item_conf: ItemNFeEntradaConferencia,
     contexto: ContextoFiscalEntrada,
@@ -1392,6 +1564,12 @@ def avaliar_item_entrada_fiscal(
     imposto_xml = item_conf.item_nfe_historico.imposto_json
     trib = extrair_tributos_item(prod, imposto_xml if isinstance(imposto_xml, dict) else {})
     resultado = _resultado_base(trib, prod)
+    if trib.get('ibscbs_xml', {}).get('presente') or trib.get('is_xml', {}).get('presente'):
+        resultado['reforma_entrada'] = avaliar_reforma_item_entrada(
+            item_conf,
+            contexto,
+            trib=trib,
+        )
     situacao_atual = sugestao.get('situacao_atual') or {}
     situacao_codigo = situacao_atual.get('situacao') or 'PENDENTE_DECISAO'
     decisao_humana = sugestao.get('decisao_humana')

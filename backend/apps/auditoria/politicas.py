@@ -844,6 +844,754 @@ CTE_HISTORICO_IMPORTADO_ALLOWLIST: frozenset[str] = (
     CTE_HISTORICO_IMPORTADO_CAMPOS_VALOR | CTE_HISTORICO_IMPORTADO_CAMPOS_MASCARADOS
 )
 
+# Representação Comercial (Etapa 1): cadastros de representadas e contratos versionados.
+EMPRESA_REPRESENTADA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'razao_social',
+        'nome_fantasia',
+        'ie',
+        'inscricao_municipal',
+        'cnae',
+        'regime_tributario',
+        'codigo_municipio_ibge',
+        'uf',
+        'fornecedor_vinculado_id',
+        'cliente_faturamento_id',
+        'ativo',
+    }
+)
+
+EMPRESA_REPRESENTADA_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'cnpj',
+        'logradouro',
+        'numero',
+        'complemento',
+        'bairro',
+        'cidade',
+        'cep',
+        'telefone',
+        'telefone_alternativo',
+        'email_comercial',
+        'email_financeiro',
+        'email_fiscal',
+        'contato_responsavel',
+        'observacoes',
+    }
+)
+
+EMPRESA_REPRESENTADA_ALLOWLIST: frozenset[str] = (
+    EMPRESA_REPRESENTADA_CAMPOS_VALOR | EMPRESA_REPRESENTADA_CAMPOS_MASCARADOS
+)
+
+CONTRATO_REPRESENTACAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'numero',
+        'empresa_id',
+        'representada_id',
+        'titulo',
+        'status',
+    }
+)
+
+CONTRATO_REPRESENTACAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'observacoes',
+    }
+)
+
+CONTRATO_REPRESENTACAO_ALLOWLIST: frozenset[str] = (
+    CONTRATO_REPRESENTACAO_CAMPOS_VALOR | CONTRATO_REPRESENTACAO_CAMPOS_MASCARADOS
+)
+
+CONTRATO_REPRESENTACAO_VERSAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'contrato_id',
+        'versao',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'status',
+        'tomador_nfse_modo',
+        'tomador_custom_razao_social',
+        'tomador_custom_im',
+        'tomador_custom_cliente_erp_id',
+        'tipo_fato_gerador',
+        'referencia_vigencia_regra',
+        'base_calculo_comissao',
+        'incluir_ipi',
+        'incluir_icms_st',
+        'incluir_frete',
+        'incluir_seguro',
+        'incluir_outras_despesas',
+        'abater_desconto',
+        'abater_icms',
+        'abater_pis_cofins',
+        'abater_ibs_cbs',
+        'aliquota_comissao_padrao',
+        'periodicidade_fechamento',
+        'dia_corte_fechamento',
+        'dia_fechamento',
+        'tipo_regra_vencimento',
+        'prazo_vencimento_dias',
+        'dia_fixo_pagamento',
+        'ajustar_dia_util',
+        'regra_estorno_devolucao',
+        'regra_cancelamento_pos_fechamento',
+        'exige_nfse_para_pagamento',
+        'ativado_em',
+        'ativado_por_id',
+        'encerrado_em',
+        'encerrado_por_id',
+    }
+)
+
+CONTRATO_REPRESENTACAO_VERSAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'tomador_custom_cnpj',
+        'tomador_custom_email_fiscal',
+        'observacoes',
+    }
+)
+
+CONTRATO_REPRESENTACAO_VERSAO_ALLOWLIST: frozenset[str] = (
+    CONTRATO_REPRESENTACAO_VERSAO_CAMPOS_VALOR | CONTRATO_REPRESENTACAO_VERSAO_CAMPOS_MASCARADOS
+)
+
+PEDIDO_REPRESENTACAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'numero',
+        'empresa_id',
+        'representada_id',
+        'contrato_versao_id',
+        'cliente_id',
+        'vendedor_id',
+        'colaborador_responsavel_id',
+        'numero_pedido_cliente',
+        'numero_pedido_representada',
+        'data_emissao',
+        'previsao_faturamento',
+        'condicao_pagamento_texto',
+        'valor_total_estimado',
+        'valor_faturado_acumulado',
+        'valor_cancelado_devolvido',
+        'status',
+        'enviado_em',
+        'confirmado_em',
+        'cancelado_em',
+        'encerrado_em',
+    }
+)
+
+PEDIDO_REPRESENTACAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'motivo_cancelamento',
+        'observacoes',
+    }
+)
+
+PEDIDO_REPRESENTACAO_ALLOWLIST: frozenset[str] = (
+    PEDIDO_REPRESENTACAO_CAMPOS_VALOR | PEDIDO_REPRESENTACAO_CAMPOS_MASCARADOS
+)
+
+# Representação Comercial (Etapa 3): documentos de terceiros e 3 domínios de eventos.
+DOCUMENTO_TERCEIRO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'cliente_id',
+        'tipo_documento',
+        'chave_acesso',
+        'numero',
+        'serie',
+        'modelo',
+        'data_emissao',
+        'finalidade_nfe',
+        'chave_referenciada',
+        'documento_referenciado_id',
+        'razao_emitente',
+        'razao_destinatario',
+        'v_prod',
+        'v_nf',
+        'v_ipi',
+        'v_icms',
+        'v_icms_st',
+        'status_fiscal',
+        'status_validacao_operacional',
+        'excecao_categoria',
+        'excecao_autorizada_por_id',
+        'excecao_autorizada_em',
+        'status_vinculacao',
+        'valor_vinculado_total',
+    }
+)
+
+DOCUMENTO_TERCEIRO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'cnpj_emitente',
+        'cnpj_destinatario',
+        'excecao_justificativa',
+        'observacoes',
+    }
+)
+
+DOCUMENTO_TERCEIRO_ALLOWLIST: frozenset[str] = (
+    DOCUMENTO_TERCEIRO_CAMPOS_VALOR | DOCUMENTO_TERCEIRO_CAMPOS_MASCARADOS
+)
+
+EVENTO_FISCAL_TERCEIRO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'documento_id',
+        'documento_correlato_id',
+        'tipo_evento_fiscal',
+        'codigo_tp_evento',
+        'protocolo_evento',
+        'sequencial_evento',
+        'data_evento',
+        'descricao_oficial',
+        'valor_impacto_fiscal',
+        'processado_comissao',
+    }
+)
+
+EVENTO_FISCAL_TERCEIRO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {'justificativa_sefaz'}
+)
+
+EVENTO_FISCAL_TERCEIRO_ALLOWLIST: frozenset[str] = (
+    EVENTO_FISCAL_TERCEIRO_CAMPOS_VALOR | EVENTO_FISCAL_TERCEIRO_CAMPOS_MASCARADOS
+)
+
+EVENTO_COMERCIAL_REP_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'pedido_id',
+        'documento_id',
+        'vinculo_faturamento_id',
+        'tipo_evento_comercial',
+        'categoria_motivo',
+        'valor_base_impacto',
+        'valor_comissao_impacto',
+        'status',
+        'aprovado_por_id',
+        'aprovado_em',
+    }
+)
+
+EVENTO_COMERCIAL_REP_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'justificativa',
+        'motivo_decisao',
+    }
+)
+
+EVENTO_COMERCIAL_REP_ALLOWLIST: frozenset[str] = (
+    EVENTO_COMERCIAL_REP_CAMPOS_VALOR | EVENTO_COMERCIAL_REP_CAMPOS_MASCARADOS
+)
+
+EVENTO_FINANCEIRO_REP_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'documento_id',
+        'numero_parcela_duplicata',
+        'vencimento_duplicata',
+        'tipo_evento_financeiro',
+        'data_evento_financeiro',
+        'valor_parcela_original',
+        'valor_liquidado',
+        'processado_comissao',
+        'estornado',
+        'evento_origem_id',
+    }
+)
+
+EVENTO_FINANCEIRO_REP_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'referencia_comprovante',
+        'observacoes',
+        'motivo_estorno',
+    }
+)
+
+EVENTO_FINANCEIRO_REP_ALLOWLIST: frozenset[str] = (
+    EVENTO_FINANCEIRO_REP_CAMPOS_VALOR | EVENTO_FINANCEIRO_REP_CAMPOS_MASCARADOS
+)
+
+# Representação Comercial (Etapa 4): lançamentos e fechamentos periódicos de comissão.
+LANCAMENTO_COMISSAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'contrato_versao_id',
+        'pedido_id',
+        'documento_id',
+        'vinculo_faturamento_id',
+        'evento_fiscal_id',
+        'evento_comercial_id',
+        'evento_financeiro_id',
+        'tipo_lancamento',
+        'competencia_referencia',
+        'valor_base_calculo',
+        'aliquota_aplicada',
+        'valor_comissao',
+        'sinal',
+        'status',
+    }
+)
+
+LANCAMENTO_COMISSAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+
+LANCAMENTO_COMISSAO_ALLOWLIST: frozenset[str] = (
+    LANCAMENTO_COMISSAO_CAMPOS_VALOR | LANCAMENTO_COMISSAO_CAMPOS_MASCARADOS
+)
+
+FECHAMENTO_COMISSAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'numero',
+        'empresa_id',
+        'representada_id',
+        'contrato_versao_id',
+        'competencia_inicio',
+        'competencia_fim',
+        'data_corte',
+        'data_vencimento_prevista',
+        'total_base_calculo',
+        'total_creditos',
+        'total_estornos_fiscais',
+        'total_ajustes_comerciais',
+        'valor_liquido_comissao',
+        'status',
+        'versao_fechamento',
+        'aprovado_em',
+        'aprovado_por_id',
+        'enviado_em',
+        'fechado_em',
+        'fechado_por_id',
+        'reaberto_em',
+        'reaberto_por_id',
+    }
+)
+
+FECHAMENTO_COMISSAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'motivo_contestacao',
+        'motivo_reabertura',
+        'observacoes',
+    }
+)
+
+FECHAMENTO_COMISSAO_ALLOWLIST: frozenset[str] = (
+    FECHAMENTO_COMISSAO_CAMPOS_VALOR | FECHAMENTO_COMISSAO_CAMPOS_MASCARADOS
+)
+
+# Representação Comercial (Etapa 5): parametrização tributária e NFS-e de comissões.
+PARAMETRO_TRIBUTARIO_REP_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'descricao',
+        'regime_tributario',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'codigo_servico_lc116',
+        'codigo_tributacao_municipio',
+        'codigo_cnae',
+        'codigo_nbs',
+        'aliquota_iss',
+        'iss_retido_padrao',
+        'municipio_incidencia_ibge',
+        'aliquota_pis',
+        'aliquota_cofins',
+        'base_presuncao_irpj_percentual',
+        'aliquota_irpj',
+        'base_presuncao_csll_percentual',
+        'aliquota_csll',
+        'reter_irrf',
+        'aliquota_irrf',
+        'valor_minimo_retencao_irrf',
+        'criterio_minimo_irrf',
+        'reter_pcc',
+        'aliquota_pis_retido',
+        'aliquota_cofins_retido',
+        'aliquota_csll_retido',
+        'valor_minimo_retencao_pcc',
+        'criterio_minimo_pcc',
+        'reter_inss',
+        'aliquota_inss_retido',
+        'valor_minimo_retencao_inss',
+        'criterio_minimo_inss',
+        'habilitar_ibs_cbs_servicos',
+        'cst_ibs_cbs_servico',
+        'classificacao_tributaria_ibs_cbs',
+        'aliquota_ibs_estadual',
+        'aliquota_ibs_municipal',
+        'aliquota_cbs',
+        'reducao_base_ibs_cbs_percentual',
+    }
+)
+
+PARAMETRO_TRIBUTARIO_REP_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+
+PARAMETRO_TRIBUTARIO_REP_ALLOWLIST: frozenset[str] = (
+    PARAMETRO_TRIBUTARIO_REP_CAMPOS_VALOR | PARAMETRO_TRIBUTARIO_REP_CAMPOS_MASCARADOS
+)
+
+CONFIG_NFSE_EMPRESA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'provedor_nfse',
+        'ambiente',
+        'padrao_layout',
+        'codigo_municipio_ibge',
+        'inscricao_municipal_prestador',
+        'usa_controle_rps_dps',
+        'serie_rps',
+        'proximo_numero_rps',
+        'ativo',
+    }
+)
+
+CONFIG_NFSE_EMPRESA_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {'template_discriminacao_padrao'}
+)
+
+CONFIG_NFSE_EMPRESA_ALLOWLIST: frozenset[str] = (
+    CONFIG_NFSE_EMPRESA_CAMPOS_VALOR | CONFIG_NFSE_EMPRESA_CAMPOS_MASCARADOS
+)
+
+NFSE_COMISSAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'representada_id',
+        'fechamento_id',
+        'parametro_tributario_id',
+        'nfse_substituida_id',
+        'provedor_utilizado',
+        'ambiente',
+        'numero_rps',
+        'serie_rps',
+        'numero_nfse',
+        'codigo_verificacao',
+        'chave_nfse_nacional',
+        'competencia',
+        'data_emissao_rps',
+        'data_emissao_nfse',
+        'tomador_modo',
+        'tomador_razao_social',
+        'tomador_im',
+        'codigo_servico_lc116',
+        'codigo_nbs',
+        'valor_servicos',
+        'valor_deducoes',
+        'base_calculo_iss',
+        'aliquota_iss',
+        'valor_iss',
+        'iss_retido',
+        'valor_irrf_retido',
+        'valor_pis_retido',
+        'valor_cofins_retido',
+        'valor_csll_retido',
+        'valor_inss_retido',
+        'total_retencoes',
+        'valor_ibs_estimado',
+        'valor_cbs_estimado',
+        'valor_liquido_nfse',
+        'status',
+        'cancelada_em',
+        'cancelada_por_id',
+    }
+)
+
+NFSE_COMISSAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'tomador_cnpj',
+        'tomador_email',
+        'discriminacao_servicos',
+        'motivo_cancelamento',
+        'observacoes',
+    }
+)
+
+NFSE_COMISSAO_ALLOWLIST: frozenset[str] = (
+    NFSE_COMISSAO_CAMPOS_VALOR | NFSE_COMISSAO_CAMPOS_MASCARADOS
+)
+
+CONTA_RECEBER_COMISSAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'numero',
+        'empresa_id',
+        'representada_id',
+        'fechamento_id',
+        'nfse_id',
+        'numero_parcela',
+        'pagador_modo',
+        'pagador_razao_social',
+        'pagador_cliente_erp_id',
+        'competencia',
+        'data_emissao',
+        'data_vencimento',
+        'regra_vencimento_aplicada',
+        'valor_bruto',
+        'valor_retencoes',
+        'valor_liquido',
+        'valor_recebido',
+        'valor_aberto',
+        'status',
+        'titulo_financeiro_erp_id',
+        'sincronizado_financeiro_em',
+        'cancelada_em',
+        'cancelada_por_id',
+    }
+)
+
+CONTA_RECEBER_COMISSAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'pagador_cnpj',
+        'motivo_cancelamento',
+        'observacoes',
+    }
+)
+
+CONTA_RECEBER_COMISSAO_ALLOWLIST: frozenset[str] = (
+    CONTA_RECEBER_COMISSAO_CAMPOS_VALOR | CONTA_RECEBER_COMISSAO_CAMPOS_MASCARADOS
+)
+
+# Reforma Tributária 2027+ (Etapa 1): vigências, catálogos oficiais, alíquotas e regras estruturadas.
+ALIQUOTA_ICMS_UF_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'uf',
+        'alias',
+        'aliquota_interna',
+        'aliquota_interestadual',
+        'aliquota_fcp',
+        'usa_base_dupla',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+    }
+)
+ALIQUOTA_ICMS_UF_CAMPOS_MASCARADOS: frozenset[str] = frozenset()
+ALIQUOTA_ICMS_UF_ALLOWLIST: frozenset[str] = (
+    ALIQUOTA_ICMS_UF_CAMPOS_VALOR | ALIQUOTA_ICMS_UF_CAMPOS_MASCARADOS
+)
+
+CATALOGO_CST_IBS_CBS_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'codigo',
+        'descricao',
+        'tributado_integralmente',
+        'permite_reducao_aliquota',
+        'permite_diferimento',
+        'permite_credito_presumido',
+        'sujeito_monofasia',
+        'isento_ou_imune',
+        'exige_classificacao_tributaria',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+CATALOGO_CST_IBS_CBS_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CATALOGO_CST_IBS_CBS_ALLOWLIST: frozenset[str] = (
+    CATALOGO_CST_IBS_CBS_CAMPOS_VALOR | CATALOGO_CST_IBS_CBS_CAMPOS_MASCARADOS
+)
+
+CATALOGO_CCLASS_TRIB_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'cst_id',
+        'codigo',
+        'descricao',
+        'percentual_reducao_cbs',
+        'percentual_reducao_ibs',
+        'permite_diferimento',
+        'permite_credito_presumido',
+        'permite_aproveitamento_credito',
+        'exige_imposto_seletivo',
+        'exige_motivo_desoneracao',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+CATALOGO_CCLASS_TRIB_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CATALOGO_CCLASS_TRIB_ALLOWLIST: frozenset[str] = (
+    CATALOGO_CCLASS_TRIB_CAMPOS_VALOR | CATALOGO_CCLASS_TRIB_CAMPOS_MASCARADOS
+)
+
+CALENDARIO_TRANSICAO_REFORMA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'empresa_id',
+        'nome',
+        'fase',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'fator_pis_cofins',
+        'fator_icms',
+        'fator_iss',
+        'fator_ipi',
+        'fator_cbs',
+        'fator_ibs_uf',
+        'fator_ibs_municipal',
+        'cbs_ativa',
+        'ibs_ativo',
+        'is_ativo',
+        'compensavel_com_tributos_atuais',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+CALENDARIO_TRANSICAO_REFORMA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CALENDARIO_TRANSICAO_REFORMA_ALLOWLIST: frozenset[str] = (
+    CALENDARIO_TRANSICAO_REFORMA_CAMPOS_VALOR | CALENDARIO_TRANSICAO_REFORMA_CAMPOS_MASCARADOS
+)
+
+ALIQUOTA_IBS_CBS_VIGENCIA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'tributo',
+        'esfera',
+        'uf',
+        'codigo_municipio_ibge',
+        'nome_localidade',
+        'aliquota',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+ALIQUOTA_IBS_CBS_VIGENCIA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+ALIQUOTA_IBS_CBS_VIGENCIA_ALLOWLIST: frozenset[str] = (
+    ALIQUOTA_IBS_CBS_VIGENCIA_CAMPOS_VALOR | ALIQUOTA_IBS_CBS_VIGENCIA_CAMPOS_MASCARADOS
+)
+
+ALIQUOTA_IS_VIGENCIA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'descricao',
+        'tipo_escopo',
+        'ncm',
+        'produto_id',
+        'modalidade_calculo',
+        'aliquota_ad_valorem',
+        'valor_especifico_unidade',
+        'unidade_tributavel',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+ALIQUOTA_IS_VIGENCIA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+ALIQUOTA_IS_VIGENCIA_ALLOWLIST: frozenset[str] = (
+    ALIQUOTA_IS_VIGENCIA_CAMPOS_VALOR | ALIQUOTA_IS_VIGENCIA_CAMPOS_MASCARADOS
+)
+
+REGRA_REFORMA_TRIBUTARIA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'nome',
+        'codigo',
+        'empresa_id',
+        'direcao',
+        'regra_saida_id',
+        'regra_entrada_id',
+        'tipo_escopo',
+        'ncm',
+        'produto_id',
+        'uf_origem',
+        'uf_destino',
+        'codigo_municipio_destino_ibge',
+        'regime_tributario',
+        'tipo_operacao',
+        'cst_id',
+        'classificacao_tributaria_id',
+        'aliquota_is_id',
+        'aliquota_cbs_override',
+        'aliquota_ibs_uf_override',
+        'aliquota_ibs_municipal_override',
+        'reducao_cbs_override',
+        'reducao_ibs_override',
+        'diferimento_cbs',
+        'diferimento_ibs',
+        'credito_presumido_cbs',
+        'credito_presumido_ibs',
+        'modo_base_ibs_cbs',
+        'deduzir_icms_base',
+        'deduzir_pis_base',
+        'deduzir_cofins_base',
+        'deduzir_ipi_base',
+        'deduzir_iss_base',
+        'fonte_regra_base',
+        'prioridade',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'ativo',
+        'fundamento_legal',
+    }
+)
+REGRA_REFORMA_TRIBUTARIA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+REGRA_REFORMA_TRIBUTARIA_ALLOWLIST: frozenset[str] = (
+    REGRA_REFORMA_TRIBUTARIA_CAMPOS_VALOR | REGRA_REFORMA_TRIBUTARIA_CAMPOS_MASCARADOS
+)
+
+REGRA_FISCAL_SAIDA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'cenario_id',
+        'escopo_id',
+        'nome',
+        'codigo',
+        'ativo',
+        'prioridade',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'uf_origem',
+        'uf_destino',
+        'destinatario_contribuinte',
+        'consumidor_final',
+        'cfop_venda',
+        'cfop_venda_st',
+        'tipo_operacao',
+        'cst_icms',
+        'csosn',
+        'aliquota_icms',
+        'cst_pis',
+        'aliquota_pis',
+        'cst_cofins',
+        'aliquota_cofins',
+    }
+)
+REGRA_FISCAL_SAIDA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+REGRA_FISCAL_SAIDA_ALLOWLIST: frozenset[str] = (
+    REGRA_FISCAL_SAIDA_CAMPOS_VALOR | REGRA_FISCAL_SAIDA_CAMPOS_MASCARADOS
+)
+
+REGRA_FISCAL_ENTRADA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'cenario_id',
+        'escopo_id',
+        'nome',
+        'codigo',
+        'ativo',
+        'prioridade',
+        'vigencia_inicio',
+        'vigencia_fim',
+        'cfop_origem',
+        'cfop_entrada',
+        'uf_origem',
+        'uf_destino',
+        'tipo_operacao_fiscal',
+        'cst_icms_esperado',
+        'csosn_esperado',
+        'aliquota_icms',
+    }
+)
+REGRA_FISCAL_ENTRADA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+REGRA_FISCAL_ENTRADA_ALLOWLIST: frozenset[str] = (
+    REGRA_FISCAL_ENTRADA_CAMPOS_VALOR | REGRA_FISCAL_ENTRADA_CAMPOS_MASCARADOS
+)
+
 # Bloqueio semântico obrigatório (nunca armazenar valor).
 CAMPOS_BLOQUEADOS_SEMPRE: frozenset[str] = frozenset(
     {

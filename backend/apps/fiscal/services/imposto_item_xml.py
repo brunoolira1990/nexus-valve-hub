@@ -171,6 +171,15 @@ def extrair_tributos_item(
     valor_icms_uf_remet = dec(uf_dest.get('vICMSUFRemet'))
     valor_fcp_uf_dest = dec(uf_dest.get('vFCPUFDest'))
 
+    # Reforma Tributária (NT 2025.002-RTC): <IBSCBS> e <IS> (aditivo — não altera chaves legadas)
+    from apps.fiscal.services.reforma_tributaria import (
+        extrair_ibscbs_item_imposto,
+        extrair_is_item_imposto,
+    )
+
+    ibscbs_xml = extrair_ibscbs_item_imposto(imp)
+    is_xml = extrair_is_item_imposto(imp)
+
     return {
         'cst_icms': cst_icms,
         'cst_icms_detalhe': csosn if cst_icms and csosn else '',
@@ -220,6 +229,8 @@ def extrair_tributos_item(
         'cst_pis': cst_pis,
         'cst_cofins': cst_cofins,
         'cst_ipi': cst_ipi,
+        'ibscbs_xml': {k: v for k, v in ibscbs_xml.items() if not str(k).startswith('_')},
+        'is_xml': {k: v for k, v in is_xml.items() if not str(k).startswith('_')},
     }
 
 

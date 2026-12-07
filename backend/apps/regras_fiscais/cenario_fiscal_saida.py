@@ -286,6 +286,8 @@ def serializar_configuracao_matriz_saida(regra: RegraFiscalSaida) -> dict[str, A
             'movimenta_estoque': regra.movimenta_estoque,
             'gera_financeiro': regra.gera_financeiro,
         },
+        'vigencia_inicio': regra.vigencia_inicio.isoformat() if regra.vigencia_inicio else None,
+        'vigencia_fim': regra.vigencia_fim.isoformat() if regra.vigencia_fim else None,
         'ativo': regra.ativo,
     }
 

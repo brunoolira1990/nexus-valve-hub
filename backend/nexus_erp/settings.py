@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'apps.crm',
     'apps.notificacoes',
     'apps.chatter',
+    'apps.representacao',
 ]
 
 MIDDLEWARE = [

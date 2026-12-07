@@ -1265,6 +1265,8 @@ export interface CenarioFiscalSaida {
   regime_tributario: string;
   ativo: boolean;
   padrao: boolean;
+  vigencia_inicio?: string | null;
+  vigencia_fim?: string | null;
   observacoes: string;
   total_escopos?: number;
   total_configuracoes?: number;
@@ -1581,6 +1583,8 @@ export interface ConfiguracaoMatrizFiscalSaida {
     movimenta_estoque: boolean;
     gera_financeiro: boolean;
   };
+  vigencia_inicio?: string | null;
+  vigencia_fim?: string | null;
   ativo: boolean;
 }
 
@@ -1604,6 +1608,8 @@ export interface RegraFiscalSaida {
   codigo: string;
   ativo: boolean;
   prioridade: number;
+  vigencia_inicio?: string | null;
+  vigencia_fim?: string | null;
   uf_origem: string;
   uf_destino: string;
   destinatario_contribuinte: DestinatarioContribuinteSaida;
@@ -2532,8 +2538,19 @@ export interface NFeReformaTributariaPayload {
     aplicavel?: boolean;
     cst?: string;
     classificacao_tributaria?: string;
-    cbs?: { valor?: string };
-    ibs?: { total?: string };
+    base_calculo?: string;
+    cbs?: { aliquota?: string; valor?: string };
+    ibs?: {
+      uf?: { aliquota?: string; valor?: string };
+      municipio?: { aliquota?: string; valor?: string };
+      total?: string;
+    };
+    imposto_seletivo?: {
+      aplicavel?: boolean;
+      base_calculo?: string;
+      aliquota?: string;
+      valor?: string;
+    };
   }>;
   totais: {
     valor_cbs: string;

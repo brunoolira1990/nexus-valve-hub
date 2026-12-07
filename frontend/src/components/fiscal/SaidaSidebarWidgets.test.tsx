@@ -149,4 +149,19 @@ describe('SaidaSidebarWidgets (identidade read-only V4)', () => {
     expect(screen.getByTestId('saida-widget-documento').className).toContain('px-3');
     expect(screen.getByTestId('saida-widget-documento').className).not.toContain('p-4');
   });
+
+  it('exibe Pedido do Cliente (OC) no widget Documento quando preenchido e mantém zero botões', () => {
+    const conf = buildConf({
+      nfe: {
+        ...buildConf().nfe,
+        pedido_cliente_numero: 'OC-45001234',
+      },
+    });
+
+    render(<SaidaSidebarWidgets nfeId={10} conf={conf} />);
+
+    const pedidoCli = screen.getByTestId('sidebar-pedido-cliente-valor');
+    expect(pedidoCli).toHaveTextContent('OC-45001234');
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
 });

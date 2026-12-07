@@ -98,6 +98,11 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
 
   const pedidoVendaId = Number(nfe.pedido_venda_id || 0);
   const pedidoVendaNumero = String(nfe.pedido_venda_numero || apresentacao?.numero_pedido_venda || '');
+  const pedidoClienteNumero = String(
+    nfe.pedido_cliente_numero !== undefined
+      ? (nfe.pedido_cliente_numero ?? '')
+      : (apresentacao?.numero_pedido_cliente ?? ''),
+  ).trim();
 
   const itensProblematicos = (cenarioFiscal?.por_item || []).filter(
     (item) => item.divergente || !item.regra_encontrada,
@@ -211,6 +216,18 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
               )}
             </dd>
           </div>
+          {pedidoClienteNumero ? (
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-muted-foreground shrink-0">Pedido cliente</dt>
+              <dd
+                data-testid="sidebar-pedido-cliente-valor"
+                title={pedidoClienteNumero}
+                className="font-mono font-semibold text-foreground truncate text-right min-w-0"
+              >
+                {pedidoClienteNumero}
+              </dd>
+            </div>
+          ) : null}
         </dl>
 
         {permissoes.origem_comercial_travada ? (

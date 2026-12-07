@@ -8,6 +8,7 @@ import { MobileTableEnhancer } from '@/components/nexus/MobileTableEnhancer';
 import { PageContainer } from '@/components/nexus/PageContainer';
 import { SIDEBAR_MENU_ITEMS } from '@/config/sidebarMenuConfig';
 import { isRotaSelosNoConteudo, resolveSidebarModule } from '@/lib/sidebarNav';
+import { resolveRegrasFiscaisBreadcrumbs } from '@/lib/regrasFiscaisBreadcrumbs';
 
 const DASHBOARD_MODULO_LABELS: Record<string, string> = {
   comercial: 'BI Comercial',
@@ -33,6 +34,35 @@ const breadcrumbMap: Record<string, { label: string; path?: string }[]> = {
   '/regras-fiscais': [{ label: 'Fiscal' }, { label: 'Regras Fiscais' }],
   '/propostas': [{ label: 'Comercial' }, { label: 'Propostas' }],
   '/pedidos-venda': [{ label: 'Comercial' }, { label: 'Pedidos de Venda' }],
+  '/representacao/dashboard': [{ label: 'Representação Comercial' }, { label: 'Painel Gerencial' }],
+  '/representacao/relatorios': [{ label: 'Representação Comercial' }, { label: 'Relatórios' }],
+  '/representacao/representadas': [{ label: 'Representação Comercial' }, { label: 'Empresas Representadas' }],
+  '/representacao/contratos': [{ label: 'Representação Comercial' }, { label: 'Contratos e Regras' }],
+  '/representacao/pedidos': [{ label: 'Representação Comercial' }, { label: 'Pedidos de Representação' }],
+  '/representacao/documentos-terceiros': [
+    { label: 'Representação Comercial' },
+    { label: 'XMLs e Docs. de Terceiros' },
+  ],
+  '/representacao/eventos': [
+    { label: 'Representação Comercial' },
+    { label: 'Eventos da Operação' },
+  ],
+  '/representacao/fechamentos': [
+    { label: 'Representação Comercial' },
+    { label: 'Comissões e Fechamentos' },
+  ],
+  '/representacao/parametros-tributarios': [
+    { label: 'Representação Comercial' },
+    { label: 'Parâmetros Tributários' },
+  ],
+  '/representacao/nfse': [
+    { label: 'Representação Comercial' },
+    { label: 'NFS-e de Comissões' },
+  ],
+  '/representacao/recebimentos': [
+    { label: 'Representação Comercial' },
+    { label: 'Recebimentos de Comissões' },
+  ],
   '/modulos/crm': [{ label: 'CRM' }, { label: 'Visão geral' }],
   '/modulos/gestao-resultado': [{ label: 'Gestão de Resultado' }, { label: 'Visão geral' }],
   '/modulos/folha-rh': [{ label: 'Folha / RH' }, { label: 'Visão geral' }],
@@ -108,6 +138,7 @@ export const MainLayout = () => {
   const isConferenciaEntrada = /^\/nfe-entrada\/[^/]+\/conferencia$/.test(location.pathname);
   const isConferenciaSaida = /^\/nfe-saida\/[^/]+\/conferencia$/.test(location.pathname);
   const dashModuloMatch = location.pathname.match(/^\/dashboard\/([^/]+)$/);
+  const regrasFiscaisBreadcrumbs = resolveRegrasFiscaisBreadcrumbs(location.pathname);
   const basePath = '/' + location.pathname.split('/')[1];
   const breadcrumbs = isConferenciaEntrada
     ? [{ label: 'Fiscal' }, { label: 'NF-e Entrada (base)' }, { label: 'Conferência de Entrada' }]
@@ -118,7 +149,9 @@ export const MainLayout = () => {
             { label: 'Dashboard', path: '/dashboard' },
             { label: DASHBOARD_MODULO_LABELS[dashModuloMatch[1]] ?? dashModuloMatch[1] },
           ]
-        : (breadcrumbMap[location.pathname] ?? breadcrumbMap[basePath] ?? [{ label: 'Página' }]);
+        : regrasFiscaisBreadcrumbs
+          ? regrasFiscaisBreadcrumbs
+          : (breadcrumbMap[location.pathname] ?? breadcrumbMap[basePath] ?? [{ label: 'Página' }]);
 
   /** Sem submenu próprio (Dashboard, blocos isolados, rota desconhecida) a Sidebar não aparece. */
   const showMenuButton = resolveSidebarModule(location.pathname, SIDEBAR_MENU_ITEMS) !== null;

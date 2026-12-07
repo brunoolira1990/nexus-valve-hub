@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CatalogCodigoFiscalSelect } from '@/components/fiscal/CatalogCodigoFiscalSelect';
 import { CatalogCfopSearchSelect } from '@/components/fiscal/CatalogCfopSearchSelect';
 import { RecomendacoesNfeSaidaEditor } from '@/components/fiscal/RecomendacoesNfeSaidaEditor';
@@ -33,6 +33,10 @@ type Props = {
   abaForm: AbaFormRegraFiscalSaida;
   form: FormRegraFiscalSaida;
   setForm: React.Dispatch<React.SetStateAction<FormRegraFiscalSaida>>;
+  /** 'modal' preserva altura limitada com scroll interno; 'page' libera fluxo natural de página completa. */
+  layoutMode?: 'modal' | 'page';
+  /** Bloco adicional opcional exibido na aba Reforma Tributária (ex.: vínculo estruturado 2027+). */
+  reforma2027Slot?: ReactNode;
 };
 
 function icmsPresetConflita(form: FormRegraFiscalSaida, patch: PatchPresetIcms): boolean {
@@ -50,7 +54,13 @@ function resolveModoCodigoBeneficio(val: string): '' | '__CUSTOM__' {
   return '__CUSTOM__';
 }
 
-export const EditorRegraFiscalSaidaForm = ({ abaForm, form, setForm }: Props) => {
+export const EditorRegraFiscalSaidaForm = ({
+  abaForm,
+  form,
+  setForm,
+  layoutMode = 'modal',
+  reforma2027Slot,
+}: Props) => {
   const [presetAviso, setPresetAviso] = useState('');
   const [modoCodigoBeneficio, setModoCodigoBeneficio] = useState<'' | '__CUSTOM__'>(
     () => resolveModoCodigoBeneficio(form.codigo_beneficio_icms),
@@ -75,7 +85,14 @@ export const EditorRegraFiscalSaidaForm = ({ abaForm, form, setForm }: Props) =>
   };
 
   return (
-    <div className="space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-1">
+    <div
+      className={
+        layoutMode === 'page'
+          ? 'space-y-5 text-sm'
+          : 'space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-1'
+      }
+      data-layout-mode={layoutMode}
+    >
       <ul className="text-[10px] text-muted-foreground list-disc list-inside space-y-0.5 border border-border/60 rounded px-2 py-1.5 bg-muted/20">
         {HINT_EDITOR_FISCAL_SAIDA.map((h) => (
           <li key={h}>{h}</li>
@@ -521,10 +538,13 @@ export const EditorRegraFiscalSaidaForm = ({ abaForm, form, setForm }: Props) =>
       ) : null}
 
       {abaForm === 'reforma' ? (
-        <ReformaTributariaSaidaEditor
-          reforma={form.reforma_tributaria}
-          onChange={(reforma) => f('reforma_tributaria', reforma)}
-        />
+        <div className="space-y-5">
+          {reforma2027Slot}
+          <ReformaTributariaSaidaEditor
+            reforma={form.reforma_tributaria}
+            onChange={(reforma) => f('reforma_tributaria', reforma)}
+          />
+        </div>
       ) : null}
 
       {abaForm === 'recomendacoes_nfe' ? (

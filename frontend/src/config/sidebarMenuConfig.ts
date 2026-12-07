@@ -15,6 +15,7 @@ import {
   TrendingUp,
   UserCircle,
   Calculator,
+  Briefcase,
 } from 'lucide-react';
 
 export type SidebarLinkChild = {
@@ -78,6 +79,53 @@ export const SIDEBAR_MENU_ITEMS: SidebarMenuItem[] = [
     children: [
       { type: 'link', label: 'Propostas', path: '/propostas' },
       { type: 'link', label: 'Pedidos de Venda', path: '/pedidos-venda' },
+    ],
+  },
+  {
+    label: 'Representação Comercial',
+    icon: Briefcase,
+    children: [
+      { type: 'group', label: 'Visão Geral' },
+      { type: 'link', label: 'Painel Gerencial', path: '/representacao/dashboard' },
+      { type: 'link', label: 'Relatórios', path: '/representacao/relatorios' },
+      { type: 'group', label: 'Cadastros & Regras' },
+      { type: 'link', label: 'Empresas Representadas', path: '/representacao/representadas' },
+      { type: 'link', label: 'Contratos e Regras', path: '/representacao/contratos' },
+      { type: 'group', label: 'Operação' },
+      { type: 'link', label: 'Pedidos de Representação', path: '/representacao/pedidos' },
+      {
+        type: 'link',
+        label: 'XMLs e Docs. de Terceiros',
+        path: '/representacao/documentos-terceiros',
+      },
+      {
+        type: 'link',
+        label: 'Eventos da Operação',
+        path: '/representacao/eventos',
+      },
+      { type: 'group', label: 'Comissões' },
+      {
+        type: 'link',
+        label: 'Comissões e Fechamentos',
+        path: '/representacao/fechamentos',
+      },
+      { type: 'group', label: 'Fiscal & NFS-e' },
+      {
+        type: 'link',
+        label: 'Parâmetros Tributários',
+        path: '/representacao/parametros-tributarios',
+      },
+      {
+        type: 'link',
+        label: 'NFS-e de Comissões',
+        path: '/representacao/nfse',
+      },
+      { type: 'group', label: 'Financeiro de Comissões' },
+      {
+        type: 'link',
+        label: 'Recebimentos de Comissões',
+        path: '/representacao/recebimentos',
+      },
     ],
   },
   {

@@ -589,6 +589,17 @@ export function NFeSaidaConferenciaPanel({
     numeracao_volumes: String(transporte.numeracao_volumes ?? ''),
   });
 
+  const pedidoClienteNumero = String(nfe.pedido_cliente_numero ?? '');
+  const pedidoClienteObservacao = String(nfe.pedido_cliente_observacao ?? '');
+  const pedidoClienteExcedeXped = pedidoClienteNumero.trim().length > 15;
+
+  const patchNfe = (
+    key: 'pedido_cliente_numero' | 'pedido_cliente_observacao',
+    value: string,
+  ) => {
+    setConf((p) => (p ? { ...p, nfe: { ...p.nfe, [key]: value } } : p));
+  };
+
   const patchField = (section: 'observacoes' | 'transporte', key: string, value: unknown) => {
     setConf((p) => {
       if (!p) return p;
@@ -638,7 +649,11 @@ export function NFeSaidaConferenciaPanel({
 
   const patchItemComplementar = (
     itemId: number,
-    key: 'pedido_cliente_item_editavel' | 'observacao_item' | 'informacao_adicional_item',
+    key:
+      | 'pedido_cliente_numero_editavel'
+      | 'pedido_cliente_item_editavel'
+      | 'observacao_item'
+      | 'informacao_adicional_item',
     value: string,
   ) => {
     setConf((p) => {
@@ -1374,6 +1389,61 @@ export function NFeSaidaConferenciaPanel({
                     </div>
                   </div>
 
+                  {/* Acesso rápido: Pedido de Compra do Cliente (xPed) */}
+                  <div
+                    data-testid="saida-barra-pedido-cliente"
+                    className="shrink-0 mb-3 rounded-lg border border-border bg-card px-3 py-2 shadow-xs"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 text-xs">
+                      <div className="flex items-center gap-2 min-w-0 md:flex-1">
+                        <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                        <label
+                          htmlFor="saida-pedido-cliente-rapido"
+                          className="text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0"
+                        >
+                          Pedido de Compra do Cliente (xPed)
+                        </label>
+                        <input
+                          id="saida-pedido-cliente-rapido"
+                          data-testid="saida-input-pedido-cliente-rapido"
+                          className="erp-input h-8 text-xs flex-1 min-w-[160px] max-w-xs font-mono"
+                          readOnly={!complementosEditaveis}
+                          value={pedidoClienteNumero}
+                          placeholder="Ex.: OC-12345 (herdado pelos itens)"
+                          onChange={(e) => patchNfe('pedido_cliente_numero', e.target.value)}
+                        />
+                        <span className="text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">
+                          {pedidoClienteNumero.trim().length}/15
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between md:justify-end gap-3 text-[11px] text-muted-foreground">
+                        <span className="truncate">
+                          Propaga para &lt;xPed&gt;, &lt;infAdProd&gt; e &lt;infCpl&gt; (DANFE/XML)
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="saida-btn-ir-pedido-cliente-atendimento"
+                          onClick={() => setActiveTab('atendimento')}
+                          className="text-primary hover:underline font-medium whitespace-nowrap shrink-0"
+                        >
+                          Observação →
+                        </button>
+                      </div>
+                    </div>
+                    {pedidoClienteExcedeXped ? (
+                      <p
+                        role="alert"
+                        data-testid="saida-aviso-xped-limite"
+                        className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          A tag &lt;xPed&gt; do XML NF-e 4.00 aceita no máximo 15 caracteres (o valor digitado será preservado na NF-e, mas &lt;xPed&gt; no XML usará os 15 primeiros caracteres).
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+
                   {/* Área rolável da lista de itens (scroll próprio só quando estourar) */}
                   <div
                     data-testid="saida-items-scroll-area"
@@ -1421,6 +1491,7 @@ export function NFeSaidaConferenciaPanel({
                                 complementosEditaveis={complementosEditaveis}
                                 podeAtualizarImpostos={podeAtualizarImpostos}
                                 autorizada={autorizada}
+                                pedidoClienteCabecalho={pedidoClienteNumero}
                                 onPatchComplemento={patchItemComplementar}
                                 onAplicarRegraVigente={() => setAtualizarImpostosOpen(true)}
                               />
@@ -1997,6 +2068,70 @@ export function NFeSaidaConferenciaPanel({
                         ) : null}
                       </div>
                     ) : null}
+                  </div>
+
+                  {/* Pedido de Compra do Cliente (xPed / OC) */}
+                  <div
+                    data-testid="saida-card-pedido-cliente"
+                    className="rounded-lg border border-border bg-card p-4 space-y-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Pedido de Compra do Cliente (OC / xPed)
+                        </h3>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        Enviado no XML (&lt;xPed&gt;, &lt;infAdProd&gt;, &lt;infCpl&gt;) e DANFE
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <label className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Pedido de Compra do Cliente (xPed)
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                            {pedidoClienteNumero.trim().length}/15 (XML xPed)
+                          </span>
+                        </div>
+                        <input
+                          data-testid="saida-input-pedido-cliente-numero"
+                          className="erp-input h-8 text-xs w-full font-mono"
+                          readOnly={!complementosEditaveis}
+                          value={pedidoClienteNumero}
+                          placeholder="Ex.: OC-12345 (aplicado aos itens sem override)"
+                          onChange={(e) => patchNfe('pedido_cliente_numero', e.target.value)}
+                        />
+                        {pedidoClienteExcedeXped ? (
+                          <p
+                            role="alert"
+                            data-testid="saida-aviso-xped-limite-atendimento"
+                            className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300 pt-0.5"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                              O valor excede 15 caracteres: será salvo integralmente na NF-e, mas a tag &lt;xPed&gt; do XML NF-e 4.00 utiliza até 15 caracteres.
+                            </span>
+                          </p>
+                        ) : null}
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          Observação do Pedido do Cliente
+                        </span>
+                        <input
+                          data-testid="saida-input-pedido-cliente-observacao"
+                          className="erp-input h-8 text-xs w-full"
+                          readOnly={!complementosEditaveis}
+                          value={pedidoClienteObservacao}
+                          placeholder="Observação ou referência complementar da OC do cliente"
+                          onChange={(e) => patchNfe('pedido_cliente_observacao', e.target.value)}
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   {/* Transporte, Volumes & Observações */}

@@ -235,12 +235,13 @@ def criar_rascunho(dados: dict[str, Any], *, usuario) -> ApuracaoFiscal:
 
 
 def _persistir_reforma(apuracao: ApuracaoFiscal, payload: dict[str, Any]) -> ApuracaoReforma:
-    """Preenche ApuracaoReforma a partir do bloco reforma_tributaria do snapshot."""
+    """Preenche ApuracaoReforma consolidando débito, crédito, diferimento, estorno e saldo de CBS/IBS/IS."""
     reforma = payload.get('reforma_tributaria') or {}
     por_doc = reforma.get('por_documento') or {}
     entrada = por_doc.get('entrada') or {}
     saida = por_doc.get('saida') or {}
     cte = por_doc.get('cte') or {}
+    estornos = reforma.get('estornos') or {}
 
     def _f(block: dict, *keys: str) -> Decimal:
         for k in keys:
@@ -250,11 +251,22 @@ def _persistir_reforma(apuracao: ApuracaoFiscal, payload: dict[str, Any]) -> Apu
 
     cbs_credito = _f(entrada, 'valor_cbs')
     cbs_debito = _f(saida, 'valor_cbs') + _f(cte, 'valor_cbs')
-    ibs_credito = _f(entrada, 'valor_ibs_total', 'valor_ibs_uf') + _f(entrada, 'valor_ibs_municipio')
+    cbs_diferimento = _f(saida, 'valor_diferimento_cbs') + _f(cte, 'valor_diferimento_cbs')
+    cbs_credito_presumido = _f(saida, 'valor_credito_presumido_cbs') + _f(
+        entrada, 'valor_credito_presumido_cbs'
+    )
+    cbs_estorno = _f(estornos, 'cbs', 'valor_estorno_cbs') + _f(entrada, 'valor_estorno_cbs')
+    cbs_saldo = cbs_debito - cbs_credito - cbs_diferimento - cbs_credito_presumido + cbs_estorno
+
+    ibs_uf_credito = _f(entrada, 'valor_ibs_uf')
+    ibs_mun_credito = _f(entrada, 'valor_ibs_municipio')
     if entrada.get('valor_ibs_total') is not None:
         ibs_credito = _f(entrada, 'valor_ibs_total')
     else:
-        ibs_credito = _f(entrada, 'valor_ibs_uf') + _f(entrada, 'valor_ibs_municipio')
+        ibs_credito = ibs_uf_credito + ibs_mun_credito
+
+    ibs_uf_debito = _f(saida, 'valor_ibs_uf') + _f(cte, 'valor_ibs_uf')
+    ibs_mun_debito = _f(saida, 'valor_ibs_municipio') + _f(cte, 'valor_ibs_municipio')
     if saida.get('valor_ibs_total') is not None:
         ibs_sai = _f(saida, 'valor_ibs_total')
     else:
@@ -264,27 +276,60 @@ def _persistir_reforma(apuracao: ApuracaoFiscal, payload: dict[str, Any]) -> Apu
     else:
         ibs_cte = _f(cte, 'valor_ibs_uf') + _f(cte, 'valor_ibs_municipio')
     ibs_debito = ibs_sai + ibs_cte
+    ibs_diferimento = _f(saida, 'valor_diferimento_ibs') + _f(cte, 'valor_diferimento_ibs')
+    ibs_credito_presumido = _f(saida, 'valor_credito_presumido_ibs') + _f(
+        entrada, 'valor_credito_presumido_ibs'
+    )
+    ibs_estorno = _f(estornos, 'ibs', 'valor_estorno_ibs') + _f(entrada, 'valor_estorno_ibs')
+    ibs_saldo = ibs_debito - ibs_credito - ibs_diferimento - ibs_credito_presumido + ibs_estorno
+
+    is_debito = _f(saida, 'valor_is') + _f(cte, 'valor_is')
+    is_credito = _f(entrada, 'valor_is')
+    is_estorno = _f(estornos, 'is', 'valor_estorno_is') + _f(entrada, 'valor_estorno_is')
     is_valor = _f(reforma, 'valor_is')
+    if is_valor == 0 and (is_debito > 0 or is_credito > 0):
+        is_valor = is_debito
+    is_saldo = is_debito - is_credito + is_estorno
 
     obj, _ = ApuracaoReforma.objects.update_or_create(
         apuracao=apuracao,
         defaults={
             'cbs_credito': cbs_credito,
             'cbs_debito': cbs_debito,
+            'cbs_diferimento': cbs_diferimento,
+            'cbs_credito_presumido': cbs_credito_presumido,
+            'cbs_estorno': cbs_estorno,
+            'cbs_saldo': cbs_saldo,
+            'ibs_uf_debito': ibs_uf_debito,
+            'ibs_uf_credito': ibs_uf_credito,
+            'ibs_mun_debito': ibs_mun_debito,
+            'ibs_mun_credito': ibs_mun_credito,
             'ibs_credito': ibs_credito,
             'ibs_debito': ibs_debito,
+            'ibs_diferimento': ibs_diferimento,
+            'ibs_credito_presumido': ibs_credito_presumido,
+            'ibs_estorno': ibs_estorno,
+            'ibs_saldo': ibs_saldo,
             'is_valor': is_valor,
+            'is_debito': is_debito,
+            'is_credito': is_credito,
+            'is_estorno': is_estorno,
+            'is_saldo': is_saldo,
             'detalhe_json': {
                 'consolidado': {
                     'valor_cbs': reforma.get('valor_cbs'),
                     'valor_ibs_total': reforma.get('valor_ibs_total'),
-                    'valor_is': reforma.get('valor_is'),
+                    'valor_is': str(is_valor),
+                    'cbs_saldo': str(cbs_saldo),
+                    'ibs_saldo': str(ibs_saldo),
+                    'is_saldo': str(is_saldo),
                 },
                 'por_documento': {
                     'entrada': entrada,
                     'saida': saida,
                     'cte': cte,
                 },
+                'estornos': estornos,
             },
         },
     )

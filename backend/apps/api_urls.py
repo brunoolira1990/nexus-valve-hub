@@ -114,11 +114,18 @@ from apps.qualidade.views import (
     CertificadoViewSet,
 )
 from apps.regras_fiscais.views import (
+    AliquotaIbsCbsVigenciaViewSet,
+    AliquotaIcmsUFViewSet,
+    AliquotaImpostoSeletivoVigenciaViewSet,
+    CalendarioTransicaoReformaViewSet,
+    CatalogoClassificacaoTributariaViewSet,
+    CatalogoCstIbsCbsViewSet,
     CenarioFiscalEntradaViewSet,
     CenarioFiscalSaidaViewSet,
     RegraFiscalEntradaViewSet,
     RegraFiscalSaidaViewSet,
     RegraFiscalViewSet,
+    RegraReformaTributariaViewSet,
 )
 
 router = DefaultRouter()
@@ -162,6 +169,41 @@ router.register(
     r'cenarios-fiscais-saida',
     CenarioFiscalSaidaViewSet,
     basename='cenario-fiscal-saida',
+)
+router.register(
+    r'aliquotas-icms-uf',
+    AliquotaIcmsUFViewSet,
+    basename='aliquota-icms-uf',
+)
+router.register(
+    r'reforma-cst-ibs-cbs',
+    CatalogoCstIbsCbsViewSet,
+    basename='reforma-cst-ibs-cbs',
+)
+router.register(
+    r'reforma-classificacoes-tributarias',
+    CatalogoClassificacaoTributariaViewSet,
+    basename='reforma-classificacao-tributaria',
+)
+router.register(
+    r'reforma-calendario-transicao',
+    CalendarioTransicaoReformaViewSet,
+    basename='reforma-calendario-transicao',
+)
+router.register(
+    r'reforma-aliquotas-ibs-cbs',
+    AliquotaIbsCbsVigenciaViewSet,
+    basename='reforma-aliquota-ibs-cbs',
+)
+router.register(
+    r'reforma-aliquotas-is',
+    AliquotaImpostoSeletivoVigenciaViewSet,
+    basename='reforma-aliquota-is',
+)
+router.register(
+    r'reforma-regras',
+    RegraReformaTributariaViewSet,
+    basename='reforma-regra',
 )
 router.register(r'vendedores', VendedorViewSet, basename='vendedor')
 router.register(r'propostas', PropostaViewSet, basename='proposta')
@@ -246,6 +288,7 @@ urlpatterns = [
     # Após alterar apps/api_urls.py ou views, reinicie: docker compose restart backend
     path('auditoria/', include('apps.auditoria.urls')),
     path('chatter/', include('apps.chatter.urls')),
+    path('representacao/', include('apps.representacao.urls')),
     path(
         'central-dfe/',
         CentralDfeViewSet.as_view({'get': 'list'}),
@@ -305,6 +348,11 @@ urlpatterns = [
         'pedidos-compra/<int:pk>/pdf/',
         PedidoCompraViewSet.as_view({'get': 'pdf'}),
         name='pedidocompra-pdf',
+    ),
+    path(
+        'regras-fiscais/simular/',
+        RegraFiscalViewSet.as_view({'post': 'simular'}),
+        name='regrafiscal-simular-explicit',
     ),
     path(
         'cenarios-fiscais-saida/',

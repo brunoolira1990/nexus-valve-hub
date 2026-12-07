@@ -16,9 +16,14 @@ export type SaidaItemDetalhesTabsProps = {
   podeAtualizarImpostos: boolean;
   autorizada: boolean;
   initialTab?: SaidaItemAbaId;
+  pedidoClienteCabecalho?: string;
   onPatchComplemento: (
     itemId: number,
-    key: 'pedido_cliente_item_editavel' | 'observacao_item' | 'informacao_adicional_item',
+    key:
+      | 'pedido_cliente_numero_editavel'
+      | 'pedido_cliente_item_editavel'
+      | 'observacao_item'
+      | 'informacao_adicional_item',
     value: string,
   ) => void;
   onAplicarRegraVigente: () => void;
@@ -49,7 +54,7 @@ function calcularAliquotaEfetiva(aliqRaw: unknown, reducaoRaw: unknown, efetivaE
   return null;
 }
 
-function buildXmlDetPreview(item: SaidaItemView): string {
+function buildXmlDetPreview(item: SaidaItemView, pedidoClienteCabecalho?: string): string {
   const icms = item.fiscal_atual?.icms || {};
   const cst = String(icms.cst_icms || icms.csosn || '');
   const infAdProdPartes = [
@@ -64,6 +69,18 @@ function buildXmlDetPreview(item: SaidaItemView): string {
     : [];
   const descontoNum = num(item.desconto);
   const vDescLinha = descontoNum > 0 ? [`    <vDesc>${descontoNum.toFixed(2)}</vDesc>`] : [];
+  const rawXPed =
+    pedidoClienteCabecalho !== undefined
+      ? String(item.pedido_cliente_numero_editavel ?? '').trim() || pedidoClienteCabecalho.trim()
+      : String(item.pedido_cliente_numero_editavel ?? '').trim() ||
+        String(item.pedido_cliente_numero ?? '').trim();
+  const xPed = rawXPed.slice(0, 15);
+  const rawNItemPed = String(item.pedido_cliente_item_editavel ?? item.pedido_cliente_item ?? '')
+    .trim()
+    .replace(/\D/g, '')
+    .slice(0, 6);
+  const xPedLinha = xPed ? [`    <xPed>${xPed}</xPed>`] : [];
+  const nItemPedLinha = rawNItemPed ? [`    <nItemPed>${rawNItemPed}</nItemPed>`] : [];
   return [
     `<det nItem="${item.n_item ?? 1}">`,
     `  <prod>`,
@@ -76,6 +93,8 @@ function buildXmlDetPreview(item: SaidaItemView): string {
     `    <vUnCom>${item.valor_unitario ?? '0'}</vUnCom>`,
     `    <vProd>${item.valor_total ?? '0'}</vProd>`,
     ...vDescLinha,
+    ...xPedLinha,
+    ...nItemPedLinha,
     `  </prod>`,
     `  <imposto>`,
     `    <ICMS><CST>${cst}</CST><vBC>${icms.base_icms ?? '0.00'}</vBC><pICMS>${icms.aliquota ?? '0.00'}</pICMS><vICMS>${icms.valor ?? '0.00'}</vICMS></ICMS>`,
@@ -94,6 +113,7 @@ export function SaidaItemDetalhesTabs({
   podeAtualizarImpostos,
   autorizada,
   initialTab,
+  pedidoClienteCabecalho,
   onPatchComplemento,
   onAplicarRegraVigente,
 }: SaidaItemDetalhesTabsProps) {
@@ -595,11 +615,46 @@ export function SaidaItemDetalhesTabs({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Pedido de Compra do Item (xPed — opcional)
+                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                    {String(item.pedido_cliente_numero_editavel ?? '').trim().length}/15
+                  </span>
+                </div>
+                <input
+                  data-testid={`saida-input-pedido-cliente-numero-${item.item_id}`}
+                  className="erp-input h-9 text-xs w-full font-mono"
+                  disabled={!complementosEditaveis}
+                  value={String(item.pedido_cliente_numero_editavel ?? '')}
+                  placeholder={
+                    pedidoClienteCabecalho?.trim()
+                      ? `Vazio = herda do cabeçalho (${pedidoClienteCabecalho.trim()})`
+                      : 'Vazio = herda o pedido do cabeçalho da NF-e'
+                  }
+                  onChange={(e) =>
+                    onPatchComplemento(item.item_id, 'pedido_cliente_numero_editavel', e.target.value)
+                  }
+                />
+                {String(item.pedido_cliente_numero_editavel ?? '').trim().length > 15 ? (
+                  <span
+                    role="alert"
+                    data-testid={`saida-aviso-xped-item-${item.item_id}`}
+                    className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300"
+                  >
+                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    XML &lt;xPed&gt; usa até 15 caracteres (valor integral mantido na NF-e).
+                  </span>
+                ) : null}
+              </label>
+              <label className="space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">
                   Item no Pedido do Cliente (nItemPed)
                 </span>
                 <input
-                  className="erp-input h-9 text-xs w-full"
+                  data-testid={`saida-input-pedido-cliente-item-${item.item_id}`}
+                  className="erp-input h-9 text-xs w-full font-mono"
                   disabled={!complementosEditaveis}
                   value={String(item.pedido_cliente_item_editavel ?? item.pedido_cliente_item ?? '')}
                   placeholder="Ex.: 0010"
@@ -608,19 +663,20 @@ export function SaidaItemDetalhesTabs({
                   }
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Observação do item (infAdProd)
-                </span>
-                <input
-                  className="erp-input h-9 text-xs w-full"
-                  disabled={!complementosEditaveis}
-                  value={String(item.observacao_item ?? '')}
-                  placeholder="Observação complementar do item"
-                  onChange={(e) => onPatchComplemento(item.item_id, 'observacao_item', e.target.value)}
-                />
-              </label>
             </div>
+
+            <label className="space-y-1 block">
+              <span className="text-xs font-medium text-muted-foreground">
+                Observação do item (infAdProd)
+              </span>
+              <input
+                className="erp-input h-9 text-xs w-full"
+                disabled={!complementosEditaveis}
+                value={String(item.observacao_item ?? '')}
+                placeholder="Observação complementar do item"
+                onChange={(e) => onPatchComplemento(item.item_id, 'observacao_item', e.target.value)}
+              />
+            </label>
 
             <label className="space-y-1 block">
               <div className="flex items-center justify-between gap-2">
@@ -678,7 +734,7 @@ export function SaidaItemDetalhesTabs({
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground">XML &lt;det&gt; (prévia)</p>
               <pre className="rounded-md border border-border bg-muted/40 p-2.5 text-[11px] font-mono overflow-x-auto max-h-40">
-                {buildXmlDetPreview(item)}
+                {buildXmlDetPreview(item, pedidoClienteCabecalho)}
               </pre>
             </div>
 

@@ -337,7 +337,7 @@ def _build_ipi(snap: dict):
     return wrap
 
 
-def _build_det(linha: dict) -> Any:
+def _build_det(linha: dict, *, contexto_reforma: dict[str, Any] | None = None) -> Any:
     from nfelib.nfe.bindings.v4_0 import nfe_v4_00 as nfe
 
     snap = linha.get('snapshot_fiscal') or {}
@@ -385,7 +385,10 @@ def _build_det(linha: dict) -> Any:
         prod.nItemPed = n_item_ped[:6]
 
     ipi = _build_ipi(snap)
-    from apps.fiscal.reforma_tributaria.xml import build_reforma_tributaria_item_bindings
+    from apps.fiscal.reforma_tributaria.xml import (
+        build_imposto_seletivo_item_bindings,
+        build_reforma_tributaria_item_bindings,
+    )
     from nfelib.nfe.bindings.v4_0 import nfe_v4_00 as nfe
 
     icms_wrap = _build_icms(snap, linha)
@@ -401,7 +404,10 @@ def _build_det(linha: dict) -> Any:
     }
     if uf_dest_target == 'imposto' and icms_uf_dest is not None:
         imposto_kw['ICMSUFDest'] = icms_uf_dest
-    ibscbs = build_reforma_tributaria_item_bindings(linha)
+    is_bindings = build_imposto_seletivo_item_bindings(linha, contexto=contexto_reforma)
+    if is_bindings is not None:
+        imposto_kw['IS'] = is_bindings
+    ibscbs = build_reforma_tributaria_item_bindings(linha, contexto=contexto_reforma)
     if ibscbs is not None:
         imposto_kw['IBSCBS'] = ibscbs
     imposto = nfe.Tnfe.InfNfe.Det.Imposto(**imposto_kw)
@@ -427,14 +433,26 @@ def preparar_dados_serializacao_xml(dados: dict[str, Any]) -> None:
         raise NFeXmlNfelibError(erros[0])
 
 
-def build_total_nfe_bindings(nfe_module: Any, dados: dict[str, Any]) -> Any:
-    """Monta bloco ``Total`` (ICMSTot + IBSCBSTot quando aplicável) — camada central."""
+def build_total_nfe_bindings(
+    nfe_module: Any,
+    dados: dict[str, Any],
+    *,
+    contexto_reforma: dict[str, Any] | None = None,
+) -> Any:
+    """Monta bloco ``Total`` (ICMSTot + ISTot + IBSCBSTot quando aplicável) — camada central."""
     from apps.fiscal.nfe_emissao.xml_serializacao import build_icms_tot_bindings
-    from apps.fiscal.reforma_tributaria.xml import build_reforma_tributaria_total_bindings
+    from apps.fiscal.reforma_tributaria.xml import (
+        build_imposto_seletivo_total_bindings,
+        build_reforma_tributaria_total_bindings,
+    )
 
     tot = dados.get('totais') or {}
+    itens = dados.get('itens') or []
     total_kw: dict[str, Any] = {'ICMSTot': build_icms_tot_bindings(nfe_module, tot)}
-    ibscbs_tot = build_reforma_tributaria_total_bindings(dados.get('itens') or [])
+    is_tot = build_imposto_seletivo_total_bindings(itens, contexto=contexto_reforma)
+    if is_tot is not None:
+        total_kw['ISTot'] = is_tot
+    ibscbs_tot = build_reforma_tributaria_total_bindings(itens, contexto=contexto_reforma)
     if ibscbs_tot is not None:
         total_kw['IBSCBSTot'] = ibscbs_tot
     return nfe_module.Tnfe.InfNfe.Total(**total_kw)
@@ -546,14 +564,27 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
 
         enriquecer_linhas_xml_nfe(nfe_saida, dados)
 
-    inf.det = [_build_det(linha) for linha in dados.get('itens') or []]
+    contexto_reforma = {
+        'empresa_id': getattr(nfe_saida, 'empresa_emitente_id', None) if nfe_saida is not None else None,
+        'ambiente': tp_amb,
+        'data_operacao': (
+            getattr(nfe_saida, 'data', None)
+            if nfe_saida is not None
+            else (dh_emi[:10] if dh_emi else None)
+        ),
+    }
+
+    inf.det = [
+        _build_det(linha, contexto_reforma=contexto_reforma)
+        for linha in dados.get('itens') or []
+    ]
     if not inf.det:
         raise NFeXmlNfelibError('NF-e sem itens: não é possível gerar XML oficial.')
 
     from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
 
     aplicar_totais_difal_em_dados(dados, det_list=inf.det)
-    inf.total = build_total_nfe_bindings(nfe, dados)
+    inf.total = build_total_nfe_bindings(nfe, dados, contexto_reforma=contexto_reforma)
 
     if nfe_saida is not None:
         from apps.fiscal.nfe_emissao.xml_serializacao import build_cobr_bindings, build_pag_bindings

@@ -60,6 +60,10 @@ def calcular_reforma_tributaria_nfe_item(item, contexto: dict[str, Any] | None =
     ibs_uf = dec(ex.get('valor_ibs_estadual', 0))
     ibs_mun = dec(ex.get('valor_ibs_municipal', 0))
     cbs = dec(ex.get('valor_cbs', 0))
+    is_val = dec(reforma.get('valor_is', 0))
+    is_aliq = dec(reforma.get('aliquota_is', 0))
+    is_base = dec(reforma.get('base_is', 0)) if reforma.get('base_is') not in (None, '') else dec(ex.get('base_calculo', valor_produto))
+    is_aplicavel = is_val > 0 or is_aliq > 0
 
     return {
         'aplicavel': True,
@@ -82,10 +86,10 @@ def calcular_reforma_tributaria_nfe_item(item, contexto: dict[str, Any] | None =
             'valor': _money(cbs),
         },
         'imposto_seletivo': {
-            'aplicavel': False,
-            'base_calculo': '0.00',
-            'aliquota': '0.0000',
-            'valor': '0.00',
+            'aplicavel': is_aplicavel,
+            'base_calculo': _money(is_base) if is_aplicavel else '0.00',
+            'aliquota': _rate(is_aliq),
+            'valor': _money(is_val),
         },
         'observacoes': list(ex.get('observacoes') or [])[:5],
         'modo': cfg['modo'],

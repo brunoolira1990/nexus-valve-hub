@@ -21,6 +21,7 @@ export const APP_SWITCHER_PRIMARY_SECTIONS = [
   'Catálogo',
   'Compras',
   'Comercial',
+  'Representação Comercial',
   'Estoque & Logística',
   'Fiscal',
   'Qualidade',

@@ -5,12 +5,6 @@ import RegrasFiscais from '@/pages/RegrasFiscais';
 import { ChecklistFiscalMinimo } from '@/components/fiscal/ChecklistFiscalMinimo';
 import { regrasFiscaisService } from '@/services/api/regras-fiscais';
 
-vi.mock('@/components/RegrasFiscaisSaidaTab', () => ({
-  RegrasFiscaisSaidaTab: () => <div>Saída tab</div>,
-}));
-vi.mock('@/components/RegrasFiscaisLegadoTab', () => ({
-  RegrasFiscaisLegadoTab: () => <div>Legado tab</div>,
-}));
 vi.mock('@/components/RegrasFiscaisEntradaTab', () => ({
   RegrasFiscaisEntradaTab: () => <div>Entrada tab</div>,
 }));
@@ -27,7 +21,7 @@ describe('RegrasFiscais 401410', () => {
     });
   });
 
-  it('exibe checklist fiscal mínimo', async () => {
+  it('exibe checklist fiscal mínimo e atalhos da Central', async () => {
     render(
       <MemoryRouter>
         <RegrasFiscais />
@@ -37,6 +31,7 @@ describe('RegrasFiscais 401410', () => {
       expect(screen.getByText(/Checklist fiscal mínimo para produção/i)).toBeInTheDocument();
       expect(screen.getByText(/Regra fiscal de venda ativa/i)).toBeInTheDocument();
     });
+    expect(screen.getByTestId('hub-link-saida')).toHaveAttribute('href', '/regras-fiscais/saida');
   });
 });
 

@@ -20,6 +20,7 @@ export type SaidaItemView = {
   valor_total?: string | number;
   corrida_numero?: string;
   pedido_cliente_numero?: string;
+  pedido_cliente_numero_editavel?: string;
   pedido_cliente_item?: string;
   pedido_cliente_item_editavel?: string;
   observacao_item?: string;

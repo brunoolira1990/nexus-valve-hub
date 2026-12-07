@@ -638,9 +638,9 @@ describe('App shell 3.8 — tela de Aplicativos é a primeira após o login', ()
     const main = document.querySelector('main') ?? document.body;
     const esperados = buildAppSwitcherModules(APP_SWITCHER_PRIMARY_SECTIONS);
     const outros = buildAppSwitcherModules(APP_SWITCHER_OTHER_SECTIONS);
-    expect(esperados).toHaveLength(8);
+    expect(esperados).toHaveLength(9);
     const cards = within(main).getAllByRole('link');
-    // as 15 rotas da tela são exatamente as do modal, sem rota inventada: 8 módulos + 7 áreas
+    // as 16 rotas da tela são exatamente as do modal, sem rota inventada: 9 módulos + 7 áreas
     expect(cards.map((card) => card.getAttribute('href'))).toEqual(
       [...esperados, ...outros].map((m) => m.path),
     );

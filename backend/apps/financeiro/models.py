@@ -97,6 +97,7 @@ class TituloFinanceiro(models.Model):
         AJUSTE = 'AJUSTE', 'Ajuste manual'
         IMPORTACAO = 'IMPORTACAO', 'Importação futura'
         APURACAO_FISCAL = 'APURACAO_FISCAL', 'Apuração fiscal (futuro)'
+        REP_COMISSAO = 'REP_COMISSAO', 'Representação comercial (comissão)'
 
     class TipoLancamentoPagar(models.TextChoices):
         FORNECEDOR = 'FORNECEDOR', 'Fornecedor'

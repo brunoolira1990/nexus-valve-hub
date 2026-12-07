@@ -25,6 +25,31 @@ MODELOS_AUDITADOS: frozenset[tuple[str, str]] = frozenset(
         ('fiscal', 'nfeentradahistoricaimportada'),
         ('fiscal', 'nfeentradaconferencia'),
         ('fiscal', 'ctehistoricoimportado'),
+        # Módulo de Representação Comercial (Etapas 1, 2, 3, 4, 5 e 6)
+        ('representacao', 'empresarepresentada'),
+        ('representacao', 'contratorepresentacao'),
+        ('representacao', 'contratorepresentacaoversao'),
+        ('representacao', 'pedidorepresentacao'),
+        ('representacao', 'documentofiscalterceiro'),
+        ('representacao', 'eventofiscaldocumentoterceiro'),
+        ('representacao', 'eventocomercialrepresentacao'),
+        ('representacao', 'eventofinanceirooperacaorepresentacao'),
+        ('representacao', 'lancamentocomissao'),
+        ('representacao', 'fechamentocomissao'),
+        ('representacao', 'parametrotributariorepresentacao'),
+        ('representacao', 'configuracaonfseempresa'),
+        ('representacao', 'nfsecomissao'),
+        ('representacao', 'contarecebercomissao'),
+        # Reforma Tributária 2027+ (Etapa 1): vigências, catálogos, alíquotas e regras estruturadas
+        ('regras_fiscais', 'aliquotaicmsuf'),
+        ('regras_fiscais', 'catalogocstibscbs'),
+        ('regras_fiscais', 'catalogoclassificacaotributaria'),
+        ('regras_fiscais', 'calendariotransicaoreforma'),
+        ('regras_fiscais', 'aliquotaibscbsvigencia'),
+        ('regras_fiscais', 'aliquotaimpostoseletivovigencia'),
+        ('regras_fiscais', 'regrareformatributaria'),
+        ('regras_fiscais', 'regrafiscalsaida'),
+        ('regras_fiscais', 'regrafiscalentrada'),
     }
 )
 

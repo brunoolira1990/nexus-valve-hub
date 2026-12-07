@@ -243,7 +243,7 @@ class ApuracaoAjusteManual(models.Model):
 
 
 class ApuracaoReforma(models.Model):
-    """Snapshot CBS/IBS/IS da reforma tributária no fechamento (F3)."""
+    """Snapshot CBS/IBS/IS da reforma tributária no fechamento (débito, crédito, saldo, diferimento e estorno)."""
 
     apuracao = models.OneToOneField(
         ApuracaoFiscal,
@@ -252,9 +252,28 @@ class ApuracaoReforma(models.Model):
     )
     cbs_credito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     cbs_debito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    cbs_diferimento = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    cbs_credito_presumido = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    cbs_estorno = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    cbs_saldo = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+
+    ibs_uf_debito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_uf_credito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_mun_debito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_mun_credito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     ibs_credito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
     ibs_debito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_diferimento = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_credito_presumido = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_estorno = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    ibs_saldo = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+
     is_valor = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    is_debito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    is_credito = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    is_estorno = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    is_saldo = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+
     detalhe_json = models.JSONField(default=dict, blank=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
@@ -263,4 +282,7 @@ class ApuracaoReforma(models.Model):
         verbose_name_plural = 'Apurações reforma tributária'
 
     def __str__(self) -> str:
-        return f'Reforma apuração={self.apuracao_id} CBS D={self.cbs_debito} C={self.cbs_credito}'
+        return (
+            f'Reforma apuração={self.apuracao_id} '
+            f'CBS D={self.cbs_debito} C={self.cbs_credito} S={self.cbs_saldo}'
+        )

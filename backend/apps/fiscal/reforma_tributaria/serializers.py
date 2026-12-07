@@ -20,7 +20,7 @@ STATUS_LABELS = {
 
 
 def montar_payload_reforma_tributaria_nfe(nf: NFeSaida) -> dict[str, Any]:
-    cfg = reforma_nfe_config()
+    cfg = reforma_nfe_config(nf=nf)
     status = status_reforma_nfe_documento(nf)
     itens = []
     if hasattr(nf, 'itens'):
@@ -29,10 +29,11 @@ def montar_payload_reforma_tributaria_nfe(nf: NFeSaida) -> dict[str, Any]:
             if calc.get('aplicavel'):
                 itens.append({'item_id': item.pk, **calc})
 
-    tot_cbs = tot_ibs = tot_is = 0
+    tot_cbs = tot_ibs = tot_is = 0.0
     for row in itens:
         tot_cbs += float(row.get('cbs', {}).get('valor', 0) or 0)
         tot_ibs += float(row.get('ibs', {}).get('total', 0) or 0)
+        tot_is += float(row.get('imposto_seletivo', {}).get('valor', 0) or 0)
 
     alerta = alerta_reforma_antes_homologacao(nf)
 

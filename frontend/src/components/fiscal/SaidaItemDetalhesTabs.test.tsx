@@ -174,4 +174,68 @@ describe('SaidaItemDetalhesTabs', () => {
       'Lote 42 - Certificado EN10204',
     );
   });
+
+  it('permite override de pedido_cliente_numero_editavel na aba Complementos e reflete <xPed>/<nItemPed> na prévia técnica <det>', () => {
+    const onPatch = vi.fn();
+    const { rerender } = render(
+      <SaidaItemDetalhesTabs
+        item={{
+          ...baseItem,
+          pedido_cliente_numero_editavel: '',
+          pedido_cliente_item_editavel: '0020',
+        }}
+        modoTecnico={true}
+        origemComercialTravada={true}
+        complementosEditaveis={true}
+        podeAtualizarImpostos={true}
+        autorizada={false}
+        initialTab="complementos"
+        pedidoClienteCabecalho="OC-CAB-999"
+        onPatchComplemento={onPatch}
+        onAplicarRegraVigente={vi.fn()}
+      />,
+    );
+
+    const inputXped = screen.getByTestId('saida-input-pedido-cliente-numero-501') as HTMLInputElement;
+    expect(inputXped.value).toBe('');
+    expect(inputXped.placeholder).toContain('OC-CAB-999');
+
+    fireEvent.change(inputXped, { target: { value: 'OC-ITEM-EXCLUSIVO-2026' } });
+    expect(onPatch).toHaveBeenCalledWith(
+      501,
+      'pedido_cliente_numero_editavel',
+      'OC-ITEM-EXCLUSIVO-2026',
+    );
+
+    // Sem override: prévia técnica herda o cabeçalho
+    fireEvent.click(screen.getByTestId('saida-tab-tecnicos-501'));
+    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('<xPed>OC-CAB-999</xPed>');
+    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('<nItemPed>0020</nItemPed>');
+
+    // Com override > 15 chars: exibe aviso na aba Complementos e reflete 15 chars no <xPed> técnico
+    rerender(
+      <SaidaItemDetalhesTabs
+        item={{
+          ...baseItem,
+          pedido_cliente_numero_editavel: 'OC-ITEM-EXCLUSIVO-2026',
+          pedido_cliente_item_editavel: '0020',
+        }}
+        modoTecnico={true}
+        origemComercialTravada={true}
+        complementosEditaveis={true}
+        podeAtualizarImpostos={true}
+        autorizada={false}
+        initialTab="complementos"
+        pedidoClienteCabecalho="OC-CAB-999"
+        onPatchComplemento={onPatch}
+        onAplicarRegraVigente={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent(
+      '<xPed>OC-ITEM-EXCLUSI</xPed>',
+    );
+    fireEvent.click(screen.getByTestId('saida-tab-complementos-501'));
+    expect(screen.getByTestId('saida-aviso-xped-item-501')).toBeInTheDocument();
+  });
 });

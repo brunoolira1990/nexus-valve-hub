@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count
 from rest_framework import serializers
 
@@ -121,6 +122,8 @@ class CenarioFiscalEntradaSerializer(serializers.ModelSerializer):
             'regime_tributario',
             'ativo',
             'padrao',
+            'vigencia_inicio',
+            'vigencia_fim',
             'observacoes',
             'total_escopos',
             'total_configuracoes',
@@ -128,6 +131,30 @@ class CenarioFiscalEntradaSerializer(serializers.ModelSerializer):
             'atualizado_em',
         )
         read_only_fields = ('criado_em', 'atualizado_em', 'total_escopos', 'total_configuracoes')
+
+    def validate(self, attrs):
+        inst = self.instance
+        candidato = CenarioFiscalEntrada(
+            id=inst.pk if inst else None,
+            nome=attrs.get('nome', inst.nome if inst else ''),
+            empresa=attrs.get('empresa', inst.empresa if inst else None),
+            regime_tributario=attrs.get(
+                'regime_tributario', inst.regime_tributario if inst else ''
+            ),
+            ativo=attrs.get('ativo', inst.ativo if inst else True),
+            padrao=attrs.get('padrao', inst.padrao if inst else False),
+            vigencia_inicio=attrs.get(
+                'vigencia_inicio', inst.vigencia_inicio if inst else None
+            ),
+            vigencia_fim=attrs.get('vigencia_fim', inst.vigencia_fim if inst else None),
+        )
+        try:
+            candidato.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, 'message_dict') else {'detail': exc.messages}
+            ) from exc
+        return attrs
 
 
 class CenarioFiscalEntradaDetailSerializer(CenarioFiscalEntradaSerializer):
@@ -183,6 +210,8 @@ class RegraFiscalEntradaSerializer(serializers.ModelSerializer):
             'codigo',
             'ativo',
             'prioridade',
+            'vigencia_inicio',
+            'vigencia_fim',
             'cfop',
             'cfop_origem',
             'cfop_entrada',
@@ -317,6 +346,7 @@ class RegraFiscalEntradaSerializer(serializers.ModelSerializer):
             )
 
         if escopo:
+            self._validar_vigencia_regra_entrada(attrs, inst)
             return attrs
 
         tem = any(
@@ -334,7 +364,37 @@ class RegraFiscalEntradaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'detail': 'Informe ao menos um critério de match (CFOP, NCM, UF, produto, fornecedor, etc.).'},
             )
+        self._validar_vigencia_regra_entrada(attrs, inst)
         return attrs
+
+    def _validar_vigencia_regra_entrada(self, attrs, inst) -> None:
+        vig_ini = attrs.get('vigencia_inicio', inst.vigencia_inicio if inst else None)
+        vig_fim = attrs.get('vigencia_fim', inst.vigencia_fim if inst else None)
+        if vig_ini is None and vig_fim is None:
+            return
+        candidato = RegraFiscalEntrada(
+            id=inst.pk if inst else None,
+            cenario=attrs.get('cenario', inst.cenario if inst else None),
+            escopo=attrs.get('escopo', inst.escopo if inst else None),
+            cfop=attrs.get('cfop', inst.cfop if inst else ''),
+            cfop_origem=attrs.get('cfop_origem', inst.cfop_origem if inst else ''),
+            uf_origem=attrs.get('uf_origem', inst.uf_origem if inst else ''),
+            uf_destino=attrs.get('uf_destino', inst.uf_destino if inst else ''),
+            tipo_operacao_fiscal=attrs.get(
+                'tipo_operacao_fiscal', inst.tipo_operacao_fiscal if inst else ''
+            ),
+            fornecedor=attrs.get('fornecedor', inst.fornecedor if inst else None),
+            produto=attrs.get('produto', inst.produto if inst else None),
+            ativo=attrs.get('ativo', inst.ativo if inst else True),
+            vigencia_inicio=vig_ini,
+            vigencia_fim=vig_fim,
+        )
+        try:
+            candidato.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, 'message_dict') else {'detail': exc.messages}
+            ) from exc
 
     def create(self, validated_data):
         instance = RegraFiscalEntrada(**validated_data)
@@ -462,6 +522,8 @@ class CenarioFiscalSaidaSerializer(serializers.ModelSerializer):
             'regime_tributario',
             'ativo',
             'padrao',
+            'vigencia_inicio',
+            'vigencia_fim',
             'observacoes',
             'total_escopos',
             'total_configuracoes',
@@ -469,6 +531,30 @@ class CenarioFiscalSaidaSerializer(serializers.ModelSerializer):
             'atualizado_em',
         )
         read_only_fields = ('criado_em', 'atualizado_em', 'total_escopos', 'total_configuracoes')
+
+    def validate(self, attrs):
+        inst = self.instance
+        candidato = CenarioFiscalSaida(
+            id=inst.pk if inst else None,
+            nome=attrs.get('nome', inst.nome if inst else ''),
+            empresa=attrs.get('empresa', inst.empresa if inst else None),
+            regime_tributario=attrs.get(
+                'regime_tributario', inst.regime_tributario if inst else ''
+            ),
+            ativo=attrs.get('ativo', inst.ativo if inst else True),
+            padrao=attrs.get('padrao', inst.padrao if inst else False),
+            vigencia_inicio=attrs.get(
+                'vigencia_inicio', inst.vigencia_inicio if inst else None
+            ),
+            vigencia_fim=attrs.get('vigencia_fim', inst.vigencia_fim if inst else None),
+        )
+        try:
+            candidato.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, 'message_dict') else {'detail': exc.messages}
+            ) from exc
+        return attrs
 
 
 class CenarioFiscalSaidaDetailSerializer(CenarioFiscalSaidaSerializer):
@@ -512,6 +598,8 @@ class RegraFiscalSaidaSerializer(serializers.ModelSerializer):
             'codigo',
             'ativo',
             'prioridade',
+            'vigencia_inicio',
+            'vigencia_fim',
             'uf_origem',
             'uf_destino',
             'destinatario_contribuinte',
@@ -619,12 +707,46 @@ class RegraFiscalSaidaSerializer(serializers.ModelSerializer):
         uf_o = (attrs.get('uf_origem') if 'uf_origem' in attrs else (inst.uf_origem if inst else '')) or ''
         uf_d = (attrs.get('uf_destino') if 'uf_destino' in attrs else (inst.uf_destino if inst else '')) or ''
         if escopo:
+            self._validar_vigencia_regra_saida(attrs, inst)
             return attrs
         if not any([cfop.strip(), uf_o.strip(), uf_d.strip()]):
             raise serializers.ValidationError(
                 {'detail': 'Informe escopo_id ou ao menos CFOP de venda / UF origem / UF destino.'},
             )
+        self._validar_vigencia_regra_saida(attrs, inst)
         return attrs
+
+    def _validar_vigencia_regra_saida(self, attrs, inst) -> None:
+        vig_ini = attrs.get('vigencia_inicio', inst.vigencia_inicio if inst else None)
+        vig_fim = attrs.get('vigencia_fim', inst.vigencia_fim if inst else None)
+        if vig_ini is None and vig_fim is None:
+            return
+        candidato = RegraFiscalSaida(
+            id=inst.pk if inst else None,
+            cenario=attrs.get('cenario', inst.cenario if inst else None),
+            escopo=attrs.get('escopo', inst.escopo if inst else None),
+            uf_origem=attrs.get('uf_origem', inst.uf_origem if inst else ''),
+            uf_destino=attrs.get('uf_destino', inst.uf_destino if inst else ''),
+            destinatario_contribuinte=attrs.get(
+                'destinatario_contribuinte',
+                inst.destinatario_contribuinte if inst else '',
+            ),
+            consumidor_final=attrs.get(
+                'consumidor_final', inst.consumidor_final if inst else None
+            ),
+            tipo_operacao=attrs.get(
+                'tipo_operacao', inst.tipo_operacao if inst else 'VENDA'
+            ),
+            ativo=attrs.get('ativo', inst.ativo if inst else True),
+            vigencia_inicio=vig_ini,
+            vigencia_fim=vig_fim,
+        )
+        try:
+            candidato.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, 'message_dict') else {'detail': exc.messages}
+            ) from exc
 
     def create(self, validated_data):
         instance = RegraFiscalSaida(**validated_data)

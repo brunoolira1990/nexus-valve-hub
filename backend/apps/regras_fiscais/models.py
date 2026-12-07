@@ -1,5 +1,12 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Q
+
+from apps.regras_fiscais.vigencia import (
+    faixas_vigencia_sobrepoem,
+    validar_ordem_vigencia,
+)
 
 
 class RegraFiscal(models.Model):
@@ -49,6 +56,8 @@ class CenarioFiscalEntrada(models.Model):
         default=False,
         help_text='Cenário usado na conferência quando nenhum outro é informado.',
     )
+    vigencia_inicio = models.DateField(null=True, blank=True, db_index=True)
+    vigencia_fim = models.DateField(null=True, blank=True, db_index=True)
     observacoes = models.TextField(blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -57,6 +66,44 @@ class CenarioFiscalEntrada(models.Model):
         ordering = ['-padrao', 'nome', 'id']
         verbose_name = 'Cenário fiscal de entrada'
         verbose_name_plural = 'Cenários fiscais de entrada'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(vigencia_inicio__isnull=True)
+                    | Q(vigencia_fim__isnull=True)
+                    | Q(vigencia_fim__gte=F('vigencia_inicio'))
+                ),
+                name='rf_cen_ent_vig_ordem_chk',
+            ),
+        ]
+
+    def clean(self) -> None:
+        super().clean()
+        validar_ordem_vigencia(self.vigencia_inicio, self.vigencia_fim)
+        if self.ativo and self.padrao and (self.vigencia_inicio or self.vigencia_fim):
+            conflitos = CenarioFiscalEntrada.objects.filter(
+                empresa_id=self.empresa_id,
+                regime_tributario=self.regime_tributario,
+                ativo=True,
+                padrao=True,
+            ).filter(Q(vigencia_inicio__isnull=False) | Q(vigencia_fim__isnull=False))
+            if self.pk:
+                conflitos = conflitos.exclude(pk=self.pk)
+            for outro in conflitos:
+                if faixas_vigencia_sobrepoem(
+                    self.vigencia_inicio,
+                    self.vigencia_fim,
+                    outro.vigencia_inicio,
+                    outro.vigencia_fim,
+                ):
+                    raise ValidationError(
+                        {
+                            'vigencia_inicio': (
+                                'Já existe cenário fiscal de entrada padrão ativo com vigência '
+                                'sobreposta para esta empresa/regime.'
+                            ),
+                        },
+                    )
 
     def __str__(self) -> str:
         return self.nome
@@ -246,6 +293,8 @@ class RegraFiscalEntrada(models.Model):
         choices=Severidade.choices,
         default=Severidade.INFORMATIVO,
     )
+    vigencia_inicio = models.DateField(null=True, blank=True, db_index=True)
+    vigencia_fim = models.DateField(null=True, blank=True, db_index=True)
     mensagem_padrao = models.CharField(max_length=255, blank=True)
     observacoes = models.TextField(blank=True)
 
@@ -256,13 +305,66 @@ class RegraFiscalEntrada(models.Model):
         ordering = ['-prioridade', 'nome', 'id']
         verbose_name = 'Regra fiscal de entrada'
         verbose_name_plural = 'Regras fiscais de entrada'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(vigencia_inicio__isnull=True)
+                    | Q(vigencia_fim__isnull=True)
+                    | Q(vigencia_fim__gte=F('vigencia_inicio'))
+                ),
+                name='rf_reg_ent_vig_ordem_chk',
+            ),
+        ]
         indexes = [
             models.Index(fields=['ativo', '-prioridade']),
             models.Index(fields=['cfop']),
             models.Index(fields=['cfop_origem']),
             models.Index(fields=['ncm']),
             models.Index(fields=['cenario', 'escopo', 'ativo']),
+            models.Index(
+                fields=['cenario', 'ativo', 'vigencia_inicio', 'vigencia_fim'],
+                name='rf_reg_ent_cen_vig_idx',
+            ),
         ]
+
+    def clean(self) -> None:
+        super().clean()
+        validar_ordem_vigencia(self.vigencia_inicio, self.vigencia_fim)
+        if self.ativo and (self.vigencia_inicio or self.vigencia_fim):
+            cfop_chave = (self.cfop_origem or self.cfop or '').strip()
+            conflitos = RegraFiscalEntrada.objects.filter(
+                cenario_id=self.cenario_id,
+                cfop_origem=cfop_chave,
+                uf_origem=self.uf_origem,
+                uf_destino=self.uf_destino,
+                tipo_operacao_fiscal=self.tipo_operacao_fiscal,
+                fornecedor_id=self.fornecedor_id,
+                produto_id=self.produto_id,
+                ativo=True,
+            ).filter(Q(vigencia_inicio__isnull=False) | Q(vigencia_fim__isnull=False))
+            if self.escopo_id is not None:
+                conflitos = conflitos.filter(escopo_id=self.escopo_id)
+            else:
+                conflitos = conflitos.filter(
+                    Q(escopo_id__isnull=True) | Q(escopo__tipo_escopo='GERAL')
+                )
+            if self.pk:
+                conflitos = conflitos.exclude(pk=self.pk)
+            for outro in conflitos:
+                if faixas_vigencia_sobrepoem(
+                    self.vigencia_inicio,
+                    self.vigencia_fim,
+                    outro.vigencia_inicio,
+                    outro.vigencia_fim,
+                ):
+                    raise ValidationError(
+                        {
+                            'vigencia_inicio': (
+                                'Já existe regra fiscal de entrada ativa para o mesmo escopo/chave '
+                                'com vigência sobreposta.'
+                            ),
+                        },
+                    )
 
     def _sync_cfop_compat(self) -> None:
         """Mantém cfop legado alinhado a cfop_origem durante a transição de API."""
@@ -306,6 +408,8 @@ class CenarioFiscalSaida(models.Model):
         default=False,
         help_text='Cenário usado por padrão quando nenhum outro for informado.',
     )
+    vigencia_inicio = models.DateField(null=True, blank=True, db_index=True)
+    vigencia_fim = models.DateField(null=True, blank=True, db_index=True)
     observacoes = models.TextField(blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -314,6 +418,44 @@ class CenarioFiscalSaida(models.Model):
         ordering = ['-padrao', 'nome', 'id']
         verbose_name = 'Cenário fiscal de saída'
         verbose_name_plural = 'Cenários fiscais de saída'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(vigencia_inicio__isnull=True)
+                    | Q(vigencia_fim__isnull=True)
+                    | Q(vigencia_fim__gte=F('vigencia_inicio'))
+                ),
+                name='rf_cen_sai_vig_ordem_chk',
+            ),
+        ]
+
+    def clean(self) -> None:
+        super().clean()
+        validar_ordem_vigencia(self.vigencia_inicio, self.vigencia_fim)
+        if self.ativo and self.padrao and (self.vigencia_inicio or self.vigencia_fim):
+            conflitos = CenarioFiscalSaida.objects.filter(
+                empresa_id=self.empresa_id,
+                regime_tributario=self.regime_tributario,
+                ativo=True,
+                padrao=True,
+            ).filter(Q(vigencia_inicio__isnull=False) | Q(vigencia_fim__isnull=False))
+            if self.pk:
+                conflitos = conflitos.exclude(pk=self.pk)
+            for outro in conflitos:
+                if faixas_vigencia_sobrepoem(
+                    self.vigencia_inicio,
+                    self.vigencia_fim,
+                    outro.vigencia_inicio,
+                    outro.vigencia_fim,
+                ):
+                    raise ValidationError(
+                        {
+                            'vigencia_inicio': (
+                                'Já existe cenário fiscal de saída padrão ativo com vigência '
+                                'sobreposta para esta empresa/regime.'
+                            ),
+                        },
+                    )
 
     def __str__(self) -> str:
         return self.nome
@@ -490,6 +632,8 @@ class RegraFiscalSaida(models.Model):
 
     movimenta_estoque = models.BooleanField(default=True)
     gera_financeiro = models.BooleanField(default=True)
+    vigencia_inicio = models.DateField(null=True, blank=True, db_index=True)
+    vigencia_fim = models.DateField(null=True, blank=True, db_index=True)
     informacoes_complementares = models.TextField(blank=True)
     observacoes = models.TextField(blank=True)
     recomendacoes_nfe = models.JSONField(null=True, blank=True)
@@ -501,11 +645,62 @@ class RegraFiscalSaida(models.Model):
         ordering = ['-prioridade', 'nome', 'id']
         verbose_name = 'Regra fiscal de saída'
         verbose_name_plural = 'Regras fiscais de saída'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(vigencia_inicio__isnull=True)
+                    | Q(vigencia_fim__isnull=True)
+                    | Q(vigencia_fim__gte=F('vigencia_inicio'))
+                ),
+                name='rf_reg_sai_vig_ordem_chk',
+            ),
+        ]
         indexes = [
             models.Index(fields=['ativo', '-prioridade']),
             models.Index(fields=['cfop_venda']),
             models.Index(fields=['cenario', 'escopo', 'ativo']),
+            models.Index(
+                fields=['cenario', 'ativo', 'vigencia_inicio', 'vigencia_fim'],
+                name='rf_reg_sai_cen_vig_idx',
+            ),
         ]
+
+    def clean(self) -> None:
+        super().clean()
+        validar_ordem_vigencia(self.vigencia_inicio, self.vigencia_fim)
+        if self.ativo and (self.vigencia_inicio or self.vigencia_fim):
+            conflitos = RegraFiscalSaida.objects.filter(
+                cenario_id=self.cenario_id,
+                uf_origem=self.uf_origem,
+                uf_destino=self.uf_destino,
+                destinatario_contribuinte=self.destinatario_contribuinte,
+                consumidor_final=self.consumidor_final,
+                tipo_operacao=self.tipo_operacao,
+                ativo=True,
+            ).filter(Q(vigencia_inicio__isnull=False) | Q(vigencia_fim__isnull=False))
+            if self.escopo_id is not None:
+                conflitos = conflitos.filter(escopo_id=self.escopo_id)
+            else:
+                conflitos = conflitos.filter(
+                    Q(escopo_id__isnull=True) | Q(escopo__tipo_escopo='GERAL')
+                )
+            if self.pk:
+                conflitos = conflitos.exclude(pk=self.pk)
+            for outro in conflitos:
+                if faixas_vigencia_sobrepoem(
+                    self.vigencia_inicio,
+                    self.vigencia_fim,
+                    outro.vigencia_inicio,
+                    outro.vigencia_fim,
+                ):
+                    raise ValidationError(
+                        {
+                            'vigencia_inicio': (
+                                'Já existe regra fiscal de saída ativa para o mesmo escopo/chave '
+                                'com vigência sobreposta.'
+                            ),
+                        },
+                    )
 
     def save(self, *args, **kwargs):
         from apps.regras_fiscais.cenario_fiscal_saida import associar_cenario_e_escopo_regra_saida
@@ -523,15 +718,15 @@ class RegraFiscalSaida(models.Model):
 
 
 class AliquotaIcmsUF(models.Model):
-    """Tabela de referência de alíquotas de ICMS por UF (interna, interestadual e FCP) para DIFAL."""
+    """Tabela versionada de alíquotas de ICMS por UF (interna, interestadual, FCP e base dupla)."""
 
-    uf = models.CharField(max_length=2, unique=True)
+    uf = models.CharField(max_length=2, db_index=True)
     alias = models.CharField(max_length=32, blank=True)
     aliquota_interna = models.DecimalField(max_digits=7, decimal_places=4)
     aliquota_interestadual = models.DecimalField(
         max_digits=7,
         decimal_places=4,
-        help_text='Alíquota interestadual de/para a UF (12% Sul/Sudeste, 7% demais, 4% áreas incentivadas).',
+        help_text='Alíquota interestadual de/para a UF (configurável por vigência).',
     )
     aliquota_fcp = models.DecimalField(
         max_digits=7,
@@ -552,9 +747,16 @@ class AliquotaIcmsUF(models.Model):
     vigencia_inicio = models.DateField(
         null=True,
         blank=True,
-        help_text='Data em que esta alíquota passou a valer. NULL = vigência não informada.',
+        db_index=True,
+        help_text='Data em que esta alíquota passou a valer. NULL = vigência base (sem início datado).',
     )
-    ativo = models.BooleanField(default=True)
+    vigencia_fim = models.DateField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Data final de vigência (inclusive). NULL = vigente em aberto.',
+    )
+    ativo = models.BooleanField(default=True, db_index=True)
     atualizado_em = models.DateTimeField(auto_now=True)
     atualizado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -567,9 +769,81 @@ class AliquotaIcmsUF(models.Model):
     )
 
     class Meta:
-        ordering = ['uf']
+        ordering = ['uf', '-vigencia_inicio', '-id']
         verbose_name = 'Alíquota ICMS por UF'
         verbose_name_plural = 'Alíquotas ICMS por UF'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(vigencia_inicio__isnull=True)
+                    | Q(vigencia_fim__isnull=True)
+                    | Q(vigencia_fim__gte=F('vigencia_inicio'))
+                ),
+                name='rf_aliq_uf_vig_ordem_chk',
+            ),
+            models.UniqueConstraint(
+                fields=['uf', 'vigencia_inicio'],
+                condition=Q(vigencia_inicio__isnull=False, ativo=True),
+                name='rf_aliq_uf_vig_ini_ativa_uniq',
+            ),
+            models.UniqueConstraint(
+                fields=['uf'],
+                condition=Q(vigencia_inicio__isnull=True, ativo=True),
+                name='rf_aliq_uf_sem_vig_ativa_uniq',
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=['uf', 'ativo', 'vigencia_inicio', 'vigencia_fim'],
+                name='rf_aliq_uf_vig_idx',
+            ),
+        ]
 
     def __str__(self):
-        return f'{self.uf} interna {self.aliquota_interna}% inter {self.aliquota_interestadual}%'
+        vig = f' [{self.vigencia_inicio}→{self.vigencia_fim or "aberto"}]' if self.vigencia_inicio else ''
+        return f'{self.uf}{vig} interna {self.aliquota_interna}% inter {self.aliquota_interestadual}%'
+
+    def clean(self) -> None:
+        super().clean()
+        self.uf = (self.uf or '').strip().upper()
+        if len(self.uf) != 2:
+            raise ValidationError({'uf': 'Informe a UF com 2 letras.'})
+        validar_ordem_vigencia(self.vigencia_inicio, self.vigencia_fim)
+
+        if self.ativo:
+            conflitos = AliquotaIcmsUF.objects.filter(uf=self.uf, ativo=True)
+            if self.pk:
+                conflitos = conflitos.exclude(pk=self.pk)
+            if self.vigencia_inicio is None:
+                if conflitos.filter(vigencia_inicio__isnull=True).exists():
+                    raise ValidationError(
+                        {'uf': f'Já existe uma alíquota base (sem data inicial) ativa para a UF {self.uf}.'},
+                    )
+            else:
+                for outro in conflitos.filter(vigencia_inicio__isnull=False):
+                    if faixas_vigencia_sobrepoem(
+                        self.vigencia_inicio,
+                        self.vigencia_fim,
+                        outro.vigencia_inicio,
+                        outro.vigencia_fim,
+                    ):
+                        raise ValidationError(
+                            {
+                                'vigencia_inicio': (
+                                    f'Já existe alíquota ativa para a UF {self.uf} com vigência '
+                                    f'sobreposta ({outro.vigencia_inicio} a '
+                                    f'{outro.vigencia_fim or "aberto"}).'
+                                ),
+                            },
+                        )
+
+
+# Re-exporta os modelos da Reforma Tributária 2027+ no namespace canônico de `regras_fiscais.models`
+from apps.regras_fiscais.models_reforma import (  # noqa: E402, F401
+    AliquotaIbsCbsVigencia,
+    AliquotaImpostoSeletivoVigencia,
+    CalendarioTransicaoReforma,
+    CatalogoClassificacaoTributaria,
+    CatalogoCstIbsCbs,
+    RegraReformaTributaria,
+)

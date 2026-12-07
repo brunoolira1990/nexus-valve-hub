@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
@@ -8,6 +9,22 @@ from rest_framework.response import Response
 
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_ordering
 from nexus_erp.pagination import NexusPageNumberPagination
+
+from .auditoria_reforma import (
+    registrar_auditoria_regras_fiscais,
+    snapshot_modelo_regras_fiscais,
+)
+from .views_reforma import (
+    AliquotaIbsCbsVigenciaViewSet,
+    AliquotaIcmsUFViewSet,
+    AliquotaImpostoSeletivoVigenciaViewSet,
+    CalendarioTransicaoReformaViewSet,
+    CatalogoClassificacaoTributariaViewSet,
+    CatalogoCstIbsCbsViewSet,
+    RegraReformaTributariaViewSet,
+    _filtrar_vigente_em,
+    executar_simulacao_dual_tax_request,
+)
 
 from .cenario_fiscal_entrada import (
     copiar_configuracao_escopo,
@@ -99,6 +116,10 @@ class RegraFiscalViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
 
         return Response(validar_regras_fiscais_minimas())
 
+    @action(detail=False, methods=['post'], url_path='simular')
+    def simular(self, request):
+        return executar_simulacao_dual_tax_request(request)
+
 
 class RegraFiscalEntradaViewSet(viewsets.ModelViewSet):
     queryset = RegraFiscalEntrada.objects.select_related(
@@ -117,7 +138,45 @@ class RegraFiscalEntradaViewSet(viewsets.ModelViewSet):
         cenario_id = self.request.query_params.get('cenario_id')
         if cenario_id:
             qs = qs.filter(cenario_id=cenario_id)
-        return qs
+        return _filtrar_vigente_em(qs, self.request.query_params.get('vigente_em'))
+
+    def perform_create(self, serializer):
+        usuario = getattr(self.request, 'user', None)
+        with transaction.atomic():
+            instance = serializer.save()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='CREATE',
+                estado_anterior={},
+            )
+
+    def perform_update(self, serializer):
+        usuario = getattr(self.request, 'user', None)
+        antes = snapshot_modelo_regras_fiscais(serializer.instance)
+        with transaction.atomic():
+            instance = serializer.save()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='UPDATE',
+                estado_anterior=antes,
+            )
+
+    def perform_destroy(self, instance):
+        usuario = getattr(self.request, 'user', None)
+        antes = snapshot_modelo_regras_fiscais(instance)
+        obj_id = instance.pk
+        with transaction.atomic():
+            instance.delete()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='DELETE',
+                estado_anterior=antes,
+                estado_posterior={},
+                object_id=obj_id,
+            )
 
     @action(detail=True, methods=['post'], url_path='duplicar')
     def duplicar(self, request, pk=None):
@@ -277,7 +336,45 @@ class RegraFiscalSaidaViewSet(viewsets.ModelViewSet):
         cenario_id = self.request.query_params.get('cenario_id')
         if cenario_id:
             qs = qs.filter(cenario_id=cenario_id)
-        return qs
+        return _filtrar_vigente_em(qs, self.request.query_params.get('vigente_em'))
+
+    def perform_create(self, serializer):
+        usuario = getattr(self.request, 'user', None)
+        with transaction.atomic():
+            instance = serializer.save()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='CREATE',
+                estado_anterior={},
+            )
+
+    def perform_update(self, serializer):
+        usuario = getattr(self.request, 'user', None)
+        antes = snapshot_modelo_regras_fiscais(serializer.instance)
+        with transaction.atomic():
+            instance = serializer.save()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='UPDATE',
+                estado_anterior=antes,
+            )
+
+    def perform_destroy(self, instance):
+        usuario = getattr(self.request, 'user', None)
+        antes = snapshot_modelo_regras_fiscais(instance)
+        obj_id = instance.pk
+        with transaction.atomic():
+            instance.delete()
+            registrar_auditoria_regras_fiscais(
+                usuario=usuario,
+                instance=instance,
+                operacao='DELETE',
+                estado_anterior=antes,
+                estado_posterior={},
+                object_id=obj_id,
+            )
 
     @action(detail=False, methods=['get'], url_path='buscar')
     def buscar(self, request):

@@ -41,6 +41,14 @@ import FamiliaList from "./pages/Familias/FamiliaList";
 import FamiliaFormPage from "./pages/Familias/FamiliaFormPage";
 import Corridas from "./pages/Corridas";
 import RegrasFiscais from "./pages/RegrasFiscais";
+import RegrasFiscaisSaidaPage from "./pages/regrasFiscais/RegrasFiscaisSaidaPage";
+import CenarioSaidaDetalhePage from "./pages/regrasFiscais/CenarioSaidaDetalhePage";
+import EscopoSaidaMatrizPage from "./pages/regrasFiscais/EscopoSaidaMatrizPage";
+import RegraFiscalSaidaFormPage from "./pages/regrasFiscais/RegraFiscalSaidaFormPage";
+import RegrasFiscaisEntradaPage from "./pages/regrasFiscais/RegrasFiscaisEntradaPage";
+import RegrasFiscaisLegadoPage from "./pages/regrasFiscais/RegrasFiscaisLegadoPage";
+import SimuladorDualTaxPage from "./pages/regrasFiscais/SimuladorDualTaxPage";
+import CockpitReforma2027Page from "./pages/regrasFiscais/CockpitReforma2027Page";
 import Propostas from "./pages/Propostas";
 import PropostaDetalhe from "./pages/Propostas/PropostaDetalhe";
 import CotacoesFornecedores from "./pages/CotacoesFornecedores";
@@ -85,6 +93,21 @@ import RelatorioFluxoPrevistoPage from "./pages/financeiro/relatorios/RelatorioF
 import RelatorioCategoriasPage from "./pages/financeiro/relatorios/RelatorioCategoriasPage";
 import RelatorioClientesPage from "./pages/financeiro/relatorios/RelatorioClientesPage";
 import RelatorioFornecedoresPage from "./pages/financeiro/relatorios/RelatorioFornecedoresPage";
+import RepresentadasListPage from "./pages/representacao/RepresentadasListPage";
+import RepresentadaFormPage from "./pages/representacao/RepresentadaFormPage";
+import ContratosListPage from "./pages/representacao/ContratosListPage";
+import ContratoDetalhePage from "./pages/representacao/ContratoDetalhePage";
+import PedidosRepresentacaoListPage from "./pages/representacao/PedidosRepresentacaoListPage";
+import PedidoRepresentacaoDetalhePage from "./pages/representacao/PedidoRepresentacaoDetalhePage";
+import DocumentosTerceirosPage from "./pages/representacao/DocumentosTerceirosPage";
+import EventosRepresentacaoPage from "./pages/representacao/EventosRepresentacaoPage";
+import FechamentosComissaoListPage from "./pages/representacao/FechamentosComissaoListPage";
+import FechamentoComissaoDetalhePage from "./pages/representacao/FechamentoComissaoDetalhePage";
+import ParametrosTributariosRepPage from "./pages/representacao/ParametrosTributariosRepPage";
+import NfseComissoesPage from "./pages/representacao/NfseComissoesPage";
+import FinanceiroComissoesPage from "./pages/representacao/FinanceiroComissoesPage";
+import RepresentacaoDashboardPage from "./pages/representacao/RepresentacaoDashboardPage";
+import RelatoriosRepresentacaoPage from "./pages/representacao/RelatoriosRepresentacaoPage";
 
 // Ternario com import.meta.env.DEV (substituido por false no build) faz o Rollup
 // descartar o import() — o chunk do demo nem chega a existir no build de producao.
@@ -167,6 +190,21 @@ const App = () => (
         <Route path="familias/:id/editar" element={<FamiliaFormPage />} />
         <Route path="corridas" element={<Corridas />} />
         <Route path="regras-fiscais" element={<RegrasFiscais />} />
+        <Route path="regras-fiscais/saida" element={<RegrasFiscaisSaidaPage />} />
+        <Route path="regras-fiscais/saida/cenarios/:cenarioId" element={<CenarioSaidaDetalhePage />} />
+        <Route
+          path="regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId"
+          element={<EscopoSaidaMatrizPage />}
+        />
+        <Route
+          path="regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId/regras/nova"
+          element={<RegraFiscalSaidaFormPage />}
+        />
+        <Route path="regras-fiscais/saida/regras/:regraId" element={<RegraFiscalSaidaFormPage />} />
+        <Route path="regras-fiscais/entrada" element={<RegrasFiscaisEntradaPage />} />
+        <Route path="regras-fiscais/legado" element={<RegrasFiscaisLegadoPage />} />
+        <Route path="regras-fiscais/simulador" element={<SimuladorDualTaxPage />} />
+        <Route path="regras-fiscais/reforma-2027" element={<CockpitReforma2027Page />} />
         <Route path="propostas" element={<Propostas />} />
         <Route path="propostas/nova" element={<PropostaDetalhe />} />
         <Route path="propostas/:id" element={<PropostaDetalhe />} />
@@ -176,6 +214,25 @@ const App = () => (
         <Route path="pedidos-venda" element={<PedidosVenda />} />
         <Route path="pedidos-venda/novo" element={<PedidoVendaDetalhe />} />
         <Route path="pedidos-venda/:id" element={<PedidoVendaDetalhe />} />
+        <Route path="representacao" element={<Navigate to="/representacao/dashboard" replace />} />
+        <Route path="representacao/dashboard" element={<RepresentacaoDashboardPage />} />
+        <Route path="representacao/relatorios" element={<RelatoriosRepresentacaoPage />} />
+        <Route path="representacao/representadas" element={<RepresentadasListPage />} />
+        <Route path="representacao/representadas/nova" element={<RepresentadaFormPage />} />
+        <Route path="representacao/representadas/:id" element={<RepresentadaFormPage />} />
+        <Route path="representacao/contratos" element={<ContratosListPage />} />
+        <Route path="representacao/contratos/novo" element={<ContratoDetalhePage />} />
+        <Route path="representacao/contratos/:id" element={<ContratoDetalhePage />} />
+        <Route path="representacao/pedidos" element={<PedidosRepresentacaoListPage />} />
+        <Route path="representacao/pedidos/novo" element={<PedidoRepresentacaoDetalhePage />} />
+        <Route path="representacao/pedidos/:id" element={<PedidoRepresentacaoDetalhePage />} />
+        <Route path="representacao/documentos-terceiros" element={<DocumentosTerceirosPage />} />
+        <Route path="representacao/eventos" element={<EventosRepresentacaoPage />} />
+        <Route path="representacao/fechamentos" element={<FechamentosComissaoListPage />} />
+        <Route path="representacao/fechamentos/:id" element={<FechamentoComissaoDetalhePage />} />
+        <Route path="representacao/parametros-tributarios" element={<ParametrosTributariosRepPage />} />
+        <Route path="representacao/nfse" element={<NfseComissoesPage />} />
+        <Route path="representacao/recebimentos" element={<FinanceiroComissoesPage />} />
         <Route path="pedidos-compra" element={<PedidosCompra />} />
         <Route path="pedidos-compra/novo" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id" element={<PedidoCompraDetalhe />} />
