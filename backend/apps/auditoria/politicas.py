@@ -428,6 +428,7 @@ PEDIDO_VENDA_CAMPOS_VALOR: frozenset[str] = frozenset(
         'vendedor_ref_id',
         'prazo_entrega',
         'prazo_entrega_texto',
+        'pedido_cliente_numero',
         'cliente_id',
         'empresa_emitente_id',
         'proposta_id',
@@ -435,7 +436,7 @@ PEDIDO_VENDA_CAMPOS_VALOR: frozenset[str] = frozenset(
 )
 
 PEDIDO_VENDA_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
-    {'observacoes_comerciais', 'observacoes_internas'}
+    {'observacoes_comerciais', 'observacoes_internas', 'pedido_cliente_observacao'}
 )
 
 PEDIDO_VENDA_CAMPOS_EXCLUIDOS: frozenset[str] = frozenset(

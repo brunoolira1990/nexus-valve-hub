@@ -151,6 +151,8 @@ def gerar_nfe_saida_from_faturamento(
         pedido_venda=pedido,
         faturamento_pedido_venda=fat,
         observacao_origem='\n'.join(obs_parts),
+        pedido_cliente_numero=(pedido.pedido_cliente_numero or '').strip(),
+        pedido_cliente_observacao=(pedido.pedido_cliente_observacao or '').strip(),
         condicao_pagamento_texto=pedido.condicao_pagamento_texto or '',
         dias_parcelas=list(pedido.dias_parcelas or []),
         quantidade_parcelas=pedido.quantidade_parcelas or 0,
@@ -186,6 +188,16 @@ def gerar_nfe_saida_from_faturamento(
             quantidade=linha.quantidade,
             valor=linha.valor_unitario,
             corrida=linha.item_pedido.corrida if linha.item_pedido_id else None,
+            pedido_cliente_numero=(
+                (linha.item_pedido.pedido_cliente_numero or '').strip()
+                if linha.item_pedido_id
+                else ''
+            ),
+            pedido_cliente_item=(
+                (linha.item_pedido.pedido_cliente_item or '').strip()
+                if linha.item_pedido_id
+                else ''
+            ),
             snapshot_produto=build_produto_snapshot(produto),
             snapshot_fiscal=normalize_snapshot_fiscal_for_nfe(snap_fiscal_origem),
             snapshot_comercial=snapshot_comercial,

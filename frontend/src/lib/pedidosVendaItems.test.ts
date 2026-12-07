@@ -60,4 +60,29 @@ describe('pedidosVendaItems', () => {
     };
     expect(computePedidoTotal([item])).toBeCloseTo(30.375, 5);
   });
+
+  it('normaliza e envia pedido_cliente_numero e pedido_cliente_item no payload do item', () => {
+    const norm = normalizeItemPedidoForForm({
+      ...itemBase(),
+      pedido_cliente_numero: 'OC-ITEM-77',
+      pedido_cliente_item: '0010',
+    });
+    expect(norm.pedido_cliente_numero).toBe('OC-ITEM-77');
+    expect(norm.pedido_cliente_item).toBe('0010');
+
+    const payload = buildItemPayload(
+      {
+        ...norm,
+        pedido_cliente_numero: '  OC-ITEM-77  ',
+        pedido_cliente_item: ' 0010 ',
+      },
+      0,
+    );
+    expect(payload.pedido_cliente_numero).toBe('OC-ITEM-77');
+    expect(payload.pedido_cliente_item).toBe('0010');
+
+    const payloadVazio = buildItemPayload(normalizeItemPedidoForForm(itemBase()), 0);
+    expect(payloadVazio.pedido_cliente_numero).toBe('');
+    expect(payloadVazio.pedido_cliente_item).toBe('');
+  });
 });

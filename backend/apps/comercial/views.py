@@ -364,6 +364,7 @@ class PedidoVendaViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, vi
                 qs,
                 search,
                 'numero',
+                'pedido_cliente_numero',
                 q_extra=(
                     Q(cliente__razao_social__icontains=search)
                     | Q(cliente__nome_fantasia__icontains=search)

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Download, ExternalLink, FileDown, Plus, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Download, ExternalLink, FileDown, FileText, Plus, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { MSG_PDF_PEDIDO_SEM_ID, resolvePedidoVendaId } from '@/lib/pedidoVendaId';
 import { MotivoAcaoDestrutivaModal } from '@/components/comercial/MotivoAcaoDestrutivaModal';
@@ -109,6 +109,8 @@ type PedidoForm = {
   prazo_entrega_texto: string;
   observacoes_comerciais: string;
   observacoes_internas: string;
+  pedido_cliente_numero: string;
+  pedido_cliente_observacao: string;
   desconto_cabecalho: number;
   desconto_cabecalho_tipo: 'valor' | 'percentual';
 };
@@ -219,6 +221,8 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
     prazo_entrega_texto: '',
     observacoes_comerciais: '',
     observacoes_internas: '',
+    pedido_cliente_numero: '',
+    pedido_cliente_observacao: '',
     desconto_cabecalho: 0,
     desconto_cabecalho_tipo: 'valor',
   });
@@ -249,6 +253,8 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
         prazo_entrega_texto: pedido.prazo_entrega_texto ?? '',
         observacoes_comerciais: pedido.observacoes_comerciais ?? '',
         observacoes_internas: pedido.observacoes_internas ?? '',
+        pedido_cliente_numero: pedido.pedido_cliente_numero ?? '',
+        pedido_cliente_observacao: pedido.pedido_cliente_observacao ?? '',
         desconto_cabecalho: pedido.desconto_cabecalho ?? 0,
         desconto_cabecalho_tipo: pedido.desconto_cabecalho_tipo || 'valor',
       });
@@ -424,6 +430,8 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
         preco_por_unidade_negociada: 0,
         corrida_id: undefined,
         corrida_numero: '',
+        pedido_cliente_numero: '',
+        pedido_cliente_item: '',
       },
     ]);
   const removeItem = (id: number) => setItens((p) => p.filter((i) => i.id !== id));
@@ -459,7 +467,13 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
       const vencimentos = buildDueDates(form.data, dias);
       const { proposta_id: _propostaId, ...formSemProposta } = form;
       const itensPayload = buildItensPayload();
-      const data = { ...formSemProposta, itens: itensPayload, valor_total: total };
+      const data = {
+        ...formSemProposta,
+        pedido_cliente_numero: form.pedido_cliente_numero.trim(),
+        pedido_cliente_observacao: form.pedido_cliente_observacao.trim(),
+        itens: itensPayload,
+        valor_total: total,
+      };
       const payload = { ...data, dias_parcelas: dias, quantidade_parcelas: dias.length, vencimentos_previstos: vencimentos };
       if (!form.numero?.trim()) {
         delete (payload as { numero?: string }).numero;
@@ -516,6 +530,8 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
         status: p.status || f.status,
         observacoes_comerciais: p.observacoes_comerciais ?? f.observacoes_comerciais,
         observacoes_internas: p.observacoes_internas ?? f.observacoes_internas,
+        pedido_cliente_numero: p.pedido_cliente_numero ?? f.pedido_cliente_numero,
+        pedido_cliente_observacao: p.pedido_cliente_observacao ?? f.pedido_cliente_observacao,
       }));
       setItens((p.itens ?? []).map(normalizeItemPedidoForForm));
       setFaturamentoLoading(false);
@@ -567,6 +583,26 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
     (faturamentoResumo?.faturamentos_nfe ?? []).length === 0 &&
     (faturamentoResumo?.historico_nfe_saida ?? []).length === 0;
   const itensSomenteLeitura = pedidoItensBloqueados(form.status);
+  const pedidoClienteCabecalhoTrim = form.pedido_cliente_numero.trim();
+  const pedidoClienteCabecalhoExcedeXped = pedidoClienteCabecalhoTrim.length > 15;
+  const itensOrigemPorId = new Map((editing?.itens ?? []).map((it) => [it.id, it]));
+  const temPedidoClienteNaoSalvo = Boolean(
+    editing &&
+      (pedidoClienteCabecalhoTrim !== (editing.pedido_cliente_numero ?? '').trim() ||
+        form.pedido_cliente_observacao.trim() !== (editing.pedido_cliente_observacao ?? '').trim() ||
+        itens.some((it) => {
+          const orig = itensOrigemPorId.get(it.id);
+          if (!orig) {
+            return Boolean(
+              (it.pedido_cliente_numero ?? '').trim() || (it.pedido_cliente_item ?? '').trim(),
+            );
+          }
+          return (
+            (it.pedido_cliente_numero ?? '').trim() !== (orig.pedido_cliente_numero ?? '').trim() ||
+            (it.pedido_cliente_item ?? '').trim() !== (orig.pedido_cliente_item ?? '').trim()
+          );
+        })),
+  );
   const alertaAtendimentoFaturado = pedidoFaturadoSemAtendimento(
     statusExib,
     editing?.resumo_atendimento_operacional ?? faturamentoResumo?.resumo_atendimento_operacional,
@@ -851,6 +887,67 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                   ) : null}
                 </div>
               </div>
+
+              <div className="space-y-3 border-t border-border pt-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Pedido de Compra do Cliente
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Herdado automaticamente ao gerar a NF-e de Saída (&lt;xPed&gt;, &lt;infAdProd&gt; e &lt;infCpl&gt;)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="pv-pedido-cliente-numero" className="erp-label">
+                        Pedido de Compra do Cliente (xPed)
+                      </label>
+                      <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                        {pedidoClienteCabecalhoTrim.length}/15 (XML xPed)
+                      </span>
+                    </div>
+                    <input
+                      id="pv-pedido-cliente-numero"
+                      data-testid="pv-input-pedido-cliente-numero"
+                      className="erp-input mt-1 font-mono"
+                      maxLength={64}
+                      placeholder="Ex.: OC-12345 (aplicado aos itens sem override)"
+                      value={form.pedido_cliente_numero}
+                      onChange={(e) => setForm((p) => ({ ...p, pedido_cliente_numero: e.target.value }))}
+                    />
+                    {pedidoClienteCabecalhoExcedeXped ? (
+                      <p
+                        role="alert"
+                        data-testid="pv-aviso-xped-limite"
+                        className="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          O valor excede 15 caracteres: será salvo integralmente no pedido e na NF-e, mas a tag
+                          &lt;xPed&gt; do XML NF-e 4.00 utiliza até 15 caracteres.
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label htmlFor="pv-pedido-cliente-observacao" className="erp-label">
+                      Observação do Pedido do Cliente
+                    </label>
+                    <input
+                      id="pv-pedido-cliente-observacao"
+                      data-testid="pv-input-pedido-cliente-observacao"
+                      className="erp-input mt-1"
+                      placeholder="Observação ou referência complementar da OC do cliente"
+                      value={form.pedido_cliente_observacao}
+                      onChange={(e) => setForm((p) => ({ ...p, pedido_cliente_observacao: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
             </TabsContent>
 
             <TabsContent value="itens" className="mt-0 space-y-3">
@@ -906,6 +1003,16 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                 <span className="font-medium block truncate" title={item.produto_nome}>
                                   {item.produto_nome || (item.produto_id ? 'Produto' : '—')}
                                 </span>
+                                {(item.pedido_cliente_numero || item.pedido_cliente_item) ? (
+                                  <span className="text-[11px] font-mono text-muted-foreground block truncate">
+                                    {[
+                                      item.pedido_cliente_numero ? `OC: ${item.pedido_cliente_numero}` : '',
+                                      item.pedido_cliente_item ? `Item: ${item.pedido_cliente_item}` : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="text-right tabular-nums">{formatQuantidadeBR(qtd, un)}</td>
                               <td className="text-right tabular-nums">{formatQuantidadeBR(qFat, un)}</td>
@@ -982,6 +1089,16 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                   <span className="font-medium block truncate">
                                     {item.produto_nome || (item.produto_id ? 'Produto' : '—')}
                                   </span>
+                                  {(item.pedido_cliente_numero || item.pedido_cliente_item) ? (
+                                    <span className="text-[11px] font-mono text-muted-foreground block truncate">
+                                      {[
+                                        item.pedido_cliente_numero ? `OC: ${item.pedido_cliente_numero}` : '',
+                                        item.pedido_cliente_item ? `Item: ${item.pedido_cliente_item}` : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </span>
+                                  ) : null}
                                 </td>
                                 <td>{(item.unidade_negociada || '—').toUpperCase()}</td>
                                 <td className="text-right tabular-nums">
@@ -1115,6 +1232,59 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                         </div>
                                       </div>
                                       <p className="text-xs text-muted-foreground">{previewConversaoItem(item)}</p>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-border/70 bg-background/60 p-3">
+                                        <div>
+                                          <div className="flex items-center justify-between gap-2">
+                                            <label className="text-xs text-muted-foreground">
+                                              Pedido de Compra do Item (xPed — opcional)
+                                            </label>
+                                            <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                                              {(item.pedido_cliente_numero ?? '').trim().length}/15
+                                            </span>
+                                          </div>
+                                          <input
+                                            data-testid={`pv-input-item-pedido-cliente-numero-${idx}`}
+                                            className="erp-input mt-1 h-8 text-xs w-full font-mono"
+                                            maxLength={64}
+                                            disabled={!qtdEditavel}
+                                            placeholder={
+                                              pedidoClienteCabecalhoTrim
+                                                ? `Vazio = herda do cabeçalho (${pedidoClienteCabecalhoTrim})`
+                                                : 'Vazio = herda o pedido do cabeçalho'
+                                            }
+                                            value={item.pedido_cliente_numero ?? ''}
+                                            onChange={(e) =>
+                                              updateItem(idx, { pedido_cliente_numero: e.target.value })
+                                            }
+                                          />
+                                          {(item.pedido_cliente_numero ?? '').trim().length > 15 ? (
+                                            <span
+                                              role="alert"
+                                              data-testid={`pv-aviso-xped-item-${idx}`}
+                                              className="mt-1 flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300"
+                                            >
+                                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                              XML &lt;xPed&gt; usa até 15 caracteres (valor integral mantido).
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                        <div>
+                                          <label className="text-xs text-muted-foreground">
+                                            Item no Pedido do Cliente (nItemPed)
+                                          </label>
+                                          <input
+                                            data-testid={`pv-input-item-pedido-cliente-item-${idx}`}
+                                            className="erp-input mt-1 h-8 text-xs w-full font-mono"
+                                            maxLength={64}
+                                            disabled={!qtdEditavel}
+                                            placeholder="Ex.: 0010"
+                                            value={item.pedido_cliente_item ?? ''}
+                                            onChange={(e) =>
+                                              updateItem(idx, { pedido_cliente_item: e.target.value })
+                                            }
+                                          />
+                                        </div>
+                                      </div>
                                       <details className="rounded-md border border-border bg-muted/10 text-xs">
                                         <summary className="cursor-pointer px-3 py-2 font-medium text-muted-foreground select-none">
                                           Conversão dimensional e preços equivalentes
@@ -1200,6 +1370,28 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
 
             {pedidoId ? (
               <TabsContent value="faturamento" className="mt-0 space-y-3">
+                {temPedidoClienteNaoSalvo ? (
+                  <div
+                    role="alert"
+                    data-testid="pv-alerta-pedido-cliente-nao-salvo"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        Existem alterações não salvas no Pedido de Compra do Cliente. Salve o pedido antes de gerar a
+                        NF-e para garantir a herança automática.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="erp-btn-outline erp-btn-sm shrink-0"
+                      onClick={() => setModalTab('resumo')}
+                    >
+                      Revisar e salvar
+                    </button>
+                  </div>
+                ) : null}
                 <PedidoFaturamentoPanel
                   embedded
                   pedidoId={pedidoId}

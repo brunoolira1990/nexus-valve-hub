@@ -2469,6 +2469,8 @@ export interface ItemPedido {
   quantidade_pendente?: number;
   quantidade_disponivel?: number;
   status_item?: 'PENDENTE' | 'PARCIAL' | 'FATURADO' | 'CANCELADO';
+  pedido_cliente_numero?: string;
+  pedido_cliente_item?: string;
 }
 
 export interface ResumoFaturamentoItemPedido {
@@ -2700,6 +2702,8 @@ export interface PedidoVenda {
   prazo_entrega_texto?: string;
   observacoes_comerciais?: string;
   observacoes_internas?: string;
+  pedido_cliente_numero?: string;
+  pedido_cliente_observacao?: string;
   condicao_pagamento_texto: string;
   dias_parcelas: number[];
   quantidade_parcelas: number;

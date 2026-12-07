@@ -1086,6 +1086,8 @@ class ItemPedidoVendaSerializer(serializers.ModelSerializer):
             'snapshot_produto',
             'quantidade_faturada',
             'status_item',
+            'pedido_cliente_numero',
+            'pedido_cliente_item',
         )
 
     def get_produto_nome(self, obj):
@@ -1111,6 +1113,9 @@ class ItemPedidoVendaSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         normalize_operational_fields(attrs, {'unidade_negociada'})
+        for campo_pc in ('pedido_cliente_numero', 'pedido_cliente_item'):
+            if campo_pc in attrs:
+                attrs[campo_pc] = (attrs.get(campo_pc) or '').strip()
         incoming = getattr(self, 'initial_data', None) or {}
         if 'snapshot_fiscal' not in attrs and incoming.get('snapshot_fiscal') is not None:
             attrs['snapshot_fiscal'] = incoming.get('snapshot_fiscal')
@@ -1227,6 +1232,8 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
             'prazo_entrega_texto',
             'observacoes_comerciais',
             'observacoes_internas',
+            'pedido_cliente_numero',
+            'pedido_cliente_observacao',
             'snapshot_conversao',
             'condicao_pagamento_texto',
             'dias_parcelas',
@@ -1292,6 +1299,9 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         normalize_operational_fields(attrs, {'numero', 'status', 'condicao_pagamento_texto', 'vendedor'})
+        for campo_pc in ('pedido_cliente_numero', 'pedido_cliente_observacao'):
+            if campo_pc in attrs:
+                attrs[campo_pc] = (attrs.get(campo_pc) or '').strip()
         aplicar_vendedor_padrao_usuario(attrs, request=self.context.get('request'), instance=self.instance)
         sincronizar_texto_vendedor(attrs)
         n = Empresa.objects.count()

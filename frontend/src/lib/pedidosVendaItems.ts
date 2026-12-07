@@ -22,6 +22,8 @@ export function normalizeItemPedidoForForm(it: ItemPedido): ItemPedido {
     valor_unitario: toNumber(it.valor_unitario, espelhoValorUnitarioLegado(preco)),
     desconto_valor: toNumber((it as ItemPedido & { desconto?: number }).desconto ?? it.desconto_valor, 0),
     quantidade_faturada: toNumber(it.quantidade_faturada, 0),
+    pedido_cliente_numero: it.pedido_cliente_numero ?? '',
+    pedido_cliente_item: it.pedido_cliente_item ?? '',
   };
 }
 
@@ -63,5 +65,7 @@ export function buildItemPayload(it: ItemPedido, idx: number): Record<string, un
     icms_st_valor: toNumber(it.icms_st_valor, 0),
     frete_valor: toNumber(it.frete_valor, 0),
     outras_despesas_valor: toNumber(it.outras_despesas_valor, 0),
+    pedido_cliente_numero: (it.pedido_cliente_numero ?? '').trim(),
+    pedido_cliente_item: (it.pedido_cliente_item ?? '').trim(),
   };
 }

@@ -81,6 +81,14 @@ def _campos_item_alterados(existing: ItemPedidoVenda, row: dict) -> list[str]:
         if novo != antigo:
             alterados.append('quantidade')
         break
+
+    for campo_pc in ('pedido_cliente_numero', 'pedido_cliente_item'):
+        if campo_pc not in row:
+            continue
+        novo_txt = (row.get(campo_pc) or '').strip()
+        antigo_txt = (getattr(existing, campo_pc, '') or '').strip()
+        if novo_txt != antigo_txt:
+            alterados.append(campo_pc)
     return alterados
 
 

@@ -510,3 +510,81 @@ class NFeSaidaFaturamentoTests(TestCase):
         ser = self._payload_entrega(entrega_cpf='12345678901')
         self.assertTrue(ser.is_valid(), msg=f"Expected valid, got: {ser.errors}")
         self.assertEqual(ser.validated_data['entrega_cpf'], '12345678901')
+
+    def test_gerar_nfe_herda_pedido_cliente_cabecalho_e_itens_preservando_dinamica(self):
+        pedido, item_sem_override = _pedido_item(qtd=Decimal('10'), preco=Decimal('100'))
+        pedido.pedido_cliente_numero = 'OC-CLIENTE-2026-0099'
+        pedido.pedido_cliente_observacao = 'Entregar com certificado EN10204'
+        pedido.save(update_fields=['pedido_cliente_numero', 'pedido_cliente_observacao'])
+
+        item_sem_override.pedido_cliente_numero = ''
+        item_sem_override.pedido_cliente_item = '0010'
+        item_sem_override.save(update_fields=['pedido_cliente_numero', 'pedido_cliente_item'])
+
+        item_com_override = ItemPedidoVenda.objects.create(
+            pedido=pedido,
+            produto=_produto(),
+            quantidade=Decimal('3'),
+            quantidade_negociada=Decimal('3'),
+            valor_unitario=Decimal('50'),
+            preco_por_unidade_negociada=Decimal('50'),
+            pedido_cliente_numero='OC-ITEM-77',
+            pedido_cliente_item='0020',
+            snapshot_fiscal={'origem_regra_fiscal_saida': 'LEGADO', 'ncm': '84818200', 'cfop': '5102'},
+        )
+
+        criado = criar_faturamento_pedido(
+            pedido,
+            {
+                'itens': [
+                    {'item_pedido_id': item_sem_override.pk, 'quantidade': '4'},
+                    {'item_pedido_id': item_com_override.pk, 'quantidade': '3'},
+                ],
+            },
+        )
+        confirmar_faturamento_pedido(pedido, criado['faturamento_id'])
+        fat = FaturamentoPedidoVenda.objects.get(pk=criado['faturamento_id'])
+
+        r = gerar_nfe_saida_from_faturamento(pedido, fat.pk)
+        nf = NFeSaida.objects.prefetch_related('itens').get(pk=r['nfe_saida_id'])
+
+        # Cabeçalho herdado integralmente (sem truncar > 15 chars no BD)
+        self.assertEqual(nf.pedido_cliente_numero, 'OC-CLIENTE-2026-0099')
+        self.assertEqual(nf.pedido_cliente_observacao, 'Entregar com certificado EN10204')
+
+        nf_itens = list(nf.itens.order_by('id'))
+        self.assertEqual(len(nf_itens), 2)
+        # Item sem override mantém pedido_cliente_numero vazio para herdar dinamicamente o cabeçalho
+        self.assertEqual(nf_itens[0].pedido_cliente_numero, '')
+        self.assertEqual(nf_itens[0].pedido_cliente_item, '0010')
+        # Item com override preserva o próprio número e nItemPed
+        self.assertEqual(nf_itens[1].pedido_cliente_numero, 'OC-ITEM-77')
+        self.assertEqual(nf_itens[1].pedido_cliente_item, '0020')
+
+        # Conferência e XML/DANFE: herança dinâmica + truncamento apenas na tag <xPed> (15 chars)
+        from apps.fiscal.nfe_integracao.danfe_xml_adicionais import resolver_xped_nitemped_item
+        from apps.fiscal.nfe_saida_conferencia import montar_conferencia_nfe_saida
+
+        conf = montar_conferencia_nfe_saida(nf)
+        self.assertEqual(conf['nfe']['pedido_cliente_numero'], 'OC-CLIENTE-2026-0099')
+        self.assertEqual(conf['nfe']['pedido_cliente_observacao'], 'Entregar com certificado EN10204')
+        self.assertEqual(conf['itens'][0]['pedido_cliente_numero'], 'OC-CLIENTE-2026-0099')
+        self.assertEqual(conf['itens'][0]['pedido_cliente_numero_editavel'], '')
+        self.assertEqual(conf['itens'][0]['pedido_cliente_item'], '0010')
+        self.assertEqual(conf['itens'][1]['pedido_cliente_numero'], 'OC-ITEM-77')
+        self.assertEqual(conf['itens'][1]['pedido_cliente_numero_editavel'], 'OC-ITEM-77')
+        self.assertEqual(conf['itens'][1]['pedido_cliente_item'], '0020')
+
+        xped0, nitem0 = resolver_xped_nitemped_item(nf_itens[0], pedido_cabecalho=nf.pedido_cliente_numero)
+        self.assertEqual(xped0, 'OC-CLIENTE-2026')
+        self.assertEqual(nitem0, '0010')
+
+        xped1, nitem1 = resolver_xped_nitemped_item(nf_itens[1], pedido_cabecalho=nf.pedido_cliente_numero)
+        self.assertEqual(xped1, 'OC-ITEM-77')
+        self.assertEqual(nitem1, '0020')
+
+        # Edição posterior no PedidoVenda não altera NF-e já gerada (snapshot independente)
+        pedido.pedido_cliente_numero = 'OC-ALTERADO-DEPOIS'
+        pedido.save(update_fields=['pedido_cliente_numero'])
+        nf.refresh_from_db()
+        self.assertEqual(nf.pedido_cliente_numero, 'OC-CLIENTE-2026-0099')

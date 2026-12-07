@@ -430,6 +430,17 @@ class PedidoVenda(models.Model):
     )
     observacoes_comerciais = models.TextField(blank=True)
     observacoes_internas = models.TextField(blank=True)
+    pedido_cliente_numero = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text='Número do pedido de compra / ordem de compra do cliente (herdado na NF-e como xPed).',
+    )
+    pedido_cliente_observacao = models.TextField(
+        blank=True,
+        default='',
+        help_text='Observação ou referência complementar do pedido de compra do cliente.',
+    )
     snapshot_conversao = models.JSONField(null=True, blank=True, help_text='Snapshot comercial/fiscal no momento da conversão.')
     proposta = models.ForeignKey(
         Proposta,
@@ -497,6 +508,18 @@ class ItemPedidoVenda(models.Model):
         max_length=16,
         choices=StatusItem.choices,
         default=StatusItem.PENDENTE,
+    )
+    pedido_cliente_numero = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text='Override opcional do nº do pedido de compra do cliente neste item (vazio = herda do cabeçalho).',
+    )
+    pedido_cliente_item = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text='Número do item/linha no pedido de compra do cliente (herdado na NF-e como nItemPed).',
     )
 
     class Meta:
