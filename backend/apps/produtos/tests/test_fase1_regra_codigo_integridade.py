@@ -311,6 +311,66 @@ class MateriaisDimensionaisFase1Tests(TestCase):
         self.assertIn('dim_aba_polegada_ref_id', ser_vazio.errors)
         self.assertNotIn('polegada_principal_ref_id', ser_vazio.errors)
 
+    def test_perfil_retangular_mm_preview_save_e_cantoneira_alias_id(self):
+        fam_perfil = FamiliaProduto.objects.create(
+            codigo_figura='7108',
+            descricao_base='PERFIL RETANGULAR ACO CARBONO',
+            categoria_produto=FamiliaProduto.CategoriaProduto.MATERIAL_DIMENSIONAL,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.PERFIL_RETANGULAR_MM,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_POLEGADA,
+        )
+        preview = PreviewCodigoSerializer(
+            data={
+                'familia_id': fam_perfil.id,
+                'dim_altura_mm': '80',
+                'dim_largura_mm': '40',
+                'dim_espessura_mm': '2.5',
+            },
+        )
+        self.assertTrue(preview.is_valid(), preview.errors)
+        self.assertEqual(preview.validated_data['_codigo'], '7108.80X40X2P5')
+        self.assertEqual(
+            preview.validated_data['_descricao'],
+            'PERFIL RETANGULAR ACO CARBONO 80 X 40 X 2,5MM',
+        )
+
+        ser_perfil = ProdutoSerializer(
+            data=self._base_produto_payload(
+                fam_perfil,
+                descricao=preview.validated_data['_descricao'],
+                dim_altura_mm='80',
+                dim_largura_mm='40',
+                dim_espessura_mm='2.5',
+            ),
+        )
+        self.assertTrue(ser_perfil.is_valid(), ser_perfil.errors)
+        prod_perfil = ser_perfil.save()
+        self.assertEqual(prod_perfil.codigo_completo, '7108.80X40X2P5')
+        self.assertEqual(
+            fam_perfil.gerar_descricao_para_produto(prod_perfil),
+            'PERFIL RETANGULAR ACO CARBONO 80 X 40 X 2,5MM',
+        )
+
+        # ProdutoSerializer também aceita alias dim_*_polegada_ref_id
+        fam_cant_pol = FamiliaProduto.objects.create(
+            codigo_figura='7109',
+            descricao_base='CANTONEIRA ALIAS ID',
+            categoria_produto=FamiliaProduto.CategoriaProduto.MATERIAL_DIMENSIONAL,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.CANTONEIRA_POLEGADA,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_POLEGADA,
+        )
+        ser_alias = ProdutoSerializer(
+            data=self._base_produto_payload(
+                fam_cant_pol,
+                descricao='CANTONEIRA ALIAS ID 2" X 1/4"',
+                dim_aba_polegada_ref_id=self.pol_od_2.id,
+                dim_espessura_polegada_ref_id=self.pol_od_14.id,
+            ),
+        )
+        self.assertTrue(ser_alias.is_valid(), ser_alias.errors)
+        prod_alias = ser_alias.save()
+        self.assertEqual(prod_alias.codigo_completo, '7109.P08X02')
+
 
 class ReducaoMmParidadePreviewSaveTests(TestCase):
     def test_dn_mm_reducao_auto_swap_identico_no_preview_e_no_save(self):
@@ -523,6 +583,46 @@ class UnicidadeCodigoCompletoEManometroFase1Tests(TestCase):
         )
         self.assertFalse(ser2.is_valid())
         self.assertIn('codigo_completo', ser2.errors)
+
+    def test_unicidade_case_insensitive_em_manual_legado_e_interno(self):
+        Produto.objects.create(
+            modo_codigo=Produto.ModoCodigo.MANUAL,
+            codigo_completo='fab-uniq-01',
+            descricao='MANUAL CAIXA BAIXA EXISTENTE',
+        )
+        ser_manual = ProdutoSerializer(
+            data={
+                'modo_codigo': Produto.ModoCodigo.MANUAL,
+                'codigo_completo': 'FAB-UNIQ-01',
+                'descricao': 'MANUAL DUPLICADO CASE',
+                'preco_custo': '0',
+                'preco_venda': '0',
+                'estoque_minimo': '0',
+            },
+        )
+        self.assertFalse(ser_manual.is_valid())
+        self.assertIn('codigo_completo', ser_manual.errors)
+        self.assertIn('FAB-UNIQ-01', str(ser_manual.errors['codigo_completo']))
+
+        Produto.objects.create(
+            modo_codigo=Produto.ModoCodigo.LEGADO,
+            figura='abc',
+            polegada_principal='1/2"',
+            descricao='LEGADO CAIXA BAIXA EXISTENTE',
+        )
+        ser_legado = ProdutoSerializer(
+            data={
+                'modo_codigo': Produto.ModoCodigo.LEGADO,
+                'figura': 'ABC',
+                'polegada_principal': '1/2"',
+                'descricao': 'LEGADO DUPLICADO CASE',
+                'preco_custo': '0',
+                'preco_venda': '0',
+                'estoque_minimo': '0',
+            },
+        )
+        self.assertFalse(ser_legado.is_valid())
+        self.assertIn('codigo_completo', ser_legado.errors)
 
     def test_manometro_sem_fk_obrigatoria_nao_lanca_does_not_exist(self):
         pol = Polegada.objects.create(

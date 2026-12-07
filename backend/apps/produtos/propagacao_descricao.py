@@ -161,7 +161,7 @@ def aplicar_propagacao_familia(
     *,
     usuario=None,
 ) -> dict[str, Any]:
-    """Atualiza ``Produto.descricao`` apenas dos SKUs divergentes (nunca altera ``codigo_completo``)."""
+    """Atualiza ``Produto.descricao`` e ``Produto.complemento_descricao`` dos SKUs divergentes (nunca altera ``codigo_completo``)."""
     previa = calcular_previa_propagacao_familia(familia)
     divergentes = previa['divergentes']
     bloqueados = [item for item in divergentes if item['excede_limite_xprod']]

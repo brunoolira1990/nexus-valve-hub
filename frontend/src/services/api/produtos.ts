@@ -86,6 +86,8 @@ export type PropagacaoDescricaoSkuItem = {
   descricao_sugerida: string;
   complemento_atual?: string;
   complemento_sugerido?: string;
+  diverge_descricao?: boolean;
+  diverge_complemento?: boolean;
   diverge: boolean;
   tamanho: number;
   limite: number;

@@ -18,6 +18,7 @@ _CAMPOS_BUSCA = (
     'material_ref__nome_curto',
     'norma',
     'ncm',
+    'ncm_especifico',
     'figura',
     'sufixo',
     'schedule',

@@ -36,6 +36,7 @@ const ProdutoFormPage = () => {
   >([]);
   const produtosOpcoesCarregadoRef = useRef(false);
   const aguardandoNovaFamiliaRef = useRef(false);
+  const familiasRequestSeqRef = useRef(0);
   const montadoRef = useRef(true);
 
   useEffect(() => {
@@ -64,14 +65,15 @@ const ProdutoFormPage = () => {
   }, []);
 
   const carregarFamilias = useCallback(async () => {
+    const seq = ++familiasRequestSeqRef.current;
     setCarregandoFamilias(true);
     try {
       const list = await familiasProdutoService.getAll({ apenas_ativas: '1' });
-      if (montadoRef.current) setFamilias(list);
+      if (montadoRef.current && seq === familiasRequestSeqRef.current) setFamilias(list);
     } catch {
-      if (montadoRef.current) setFamilias([]);
+      if (montadoRef.current && seq === familiasRequestSeqRef.current) setFamilias([]);
     } finally {
-      if (montadoRef.current) setCarregandoFamilias(false);
+      if (montadoRef.current && seq === familiasRequestSeqRef.current) setCarregandoFamilias(false);
     }
   }, []);
 

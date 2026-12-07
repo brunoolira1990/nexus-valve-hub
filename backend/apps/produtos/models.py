@@ -12,11 +12,15 @@ def _norm_polegada(polegada: str) -> str:
 
 
 def q_produto_sem_ncm_efetivo() -> models.Q:
-    """Filtro ORM para produtos sem NCM próprio nem NCM padrão herdado da família."""
-    return (models.Q(ncm='') | models.Q(ncm__isnull=True)) & (
-        models.Q(familia__isnull=True)
-        | models.Q(familia__ncm_padrao__isnull=True)
-        | models.Q(familia__ncm_padrao__codigo='')
+    """Filtro ORM para produtos sem NCM próprio (ncm/ncm_especifico) nem NCM padrão herdado da família."""
+    return (
+        (models.Q(ncm='') | models.Q(ncm__isnull=True))
+        & (models.Q(ncm_especifico='') | models.Q(ncm_especifico__isnull=True))
+        & (
+            models.Q(familia__isnull=True)
+            | models.Q(familia__ncm_padrao__isnull=True)
+            | models.Q(familia__ncm_padrao__codigo='')
+        )
     )
 
 
@@ -769,7 +773,7 @@ class Produto(models.Model):
         return 'M'
 
     def get_ncm_efetivo(self, ncm_por_codigo=None):
-        codigo = (self.ncm or '').strip()
+        codigo = (self.ncm or '').strip() or (self.ncm_especifico or '').strip()
         if codigo:
             if ncm_por_codigo is not None:
                 ncm_obj = ncm_por_codigo.get(codigo)
@@ -783,7 +787,7 @@ class Produto(models.Model):
         return None
 
     def get_ncm_origem(self):
-        if (self.ncm or '').strip():
+        if (self.ncm or '').strip() or (self.ncm_especifico or '').strip():
             return 'produto'
         if self.familia_id and self.familia.ncm_padrao_id:
             return 'familia'

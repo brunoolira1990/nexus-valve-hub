@@ -285,4 +285,188 @@ describe('useProdutoForm — Fase 3 (validação, erro imediato e fallback de fa
     expect(result.current.familiaSelecionada?.id).toBe(404);
     expect(result.current.familiaSelecionada?.codigo_figura).toBe('INAT01');
   });
+
+  it('valida campos obrigatórios de CANTONEIRA_POLEGADA, PERFIL_RETANGULAR_MM e DIMENSIONAL_LIVRE_CONTROLADO antes de chamar API', async () => {
+    const famCantPol: FamiliaProduto = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 501,
+      codigo_figura: '7107',
+      categoria_produto: 'MATERIAL_DIMENSIONAL',
+      tipo_dimensional: 'CANTONEIRA_POLEGADA',
+      tipo_regra_codigo: 'BASE_POLEGADA',
+    };
+    const famPerfil: FamiliaProduto = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 502,
+      codigo_figura: '7108',
+      categoria_produto: 'MATERIAL_DIMENSIONAL',
+      tipo_dimensional: 'PERFIL_RETANGULAR_MM',
+      tipo_regra_codigo: 'BASE_POLEGADA',
+    };
+    const famLivre: FamiliaProduto = {
+      ...FAMILIA_DOIS_SCHEDULES,
+      id: 503,
+      codigo_figura: '7106',
+      categoria_produto: 'MATERIAL_DIMENSIONAL',
+      tipo_dimensional: 'DIMENSIONAL_LIVRE_CONTROLADO',
+      tipo_regra_codigo: 'BASE_POLEGADA',
+    };
+
+    const { result } = renderHook(() =>
+      useProdutoForm(undefined, [famCantPol, famPerfil, famLivre], undefined, []),
+    );
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        modo_codigo: 'INTERNO',
+        familia_id: 501,
+        descricao: 'CANTONEIRA POLEGADA TESTE',
+        dim_aba_polegada_ref: null,
+        dim_espessura_polegada_ref: null,
+      }));
+    });
+    let r1: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      r1 = await result.current.salvar();
+    });
+    expect(r1?.sucesso).toBe(false);
+    expect(r1?.campo).toBe('dim_aba_polegada_ref');
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        familia_id: 502,
+        descricao: 'PERFIL RETANGULAR TESTE',
+        dim_altura_mm: null,
+        dim_largura_mm: 40,
+        dim_espessura_mm: 2,
+      }));
+    });
+    let r2: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      r2 = await result.current.salvar();
+    });
+    expect(r2?.sucesso).toBe(false);
+    expect(r2?.campo).toBe('dim_altura_mm');
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        familia_id: 503,
+        descricao: 'PERFIL LIVRE TESTE',
+        dimensao_codigo: '',
+        dimensao_descricao: '',
+      }));
+    });
+    let r3: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      r3 = await result.current.salvar();
+    });
+    expect(r3?.sucesso).toBe(false);
+    expect(r3?.campo).toBe('dimensao_codigo');
+    expect(produtosService.create).not.toHaveBeenCalled();
+  });
+
+  it('detecta código duplicado em tempo real no modo LEGADO e não mascara erro não-duplicado no modo MANUAL', async () => {
+    vi.mocked(produtosService.search).mockResolvedValue([
+      { id: 88, codigo_completo: '8801.1/2', descricao: 'EXISTENTE LEGADO' } as never,
+    ]);
+
+    const { result } = renderHook(() => useProdutoForm(undefined, [], undefined, []));
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        modo_codigo: 'LEGADO',
+        figura: '8801',
+        polegada_principal: '1/2"',
+        descricao: 'LEGADO DUPLICADO',
+      }));
+    });
+
+    await waitFor(() => {
+      expect(result.current.duplicateCodigo).toBe('8801.1/2');
+      expect(result.current.duplicateProdutoId).toBe(88);
+    });
+
+    // No modo MANUAL, erro 400 por descrição > 120 chars NÃO deve virar erro de duplicidade
+    vi.mocked(produtosService.create).mockRejectedValueOnce({
+      response: {
+        data: {
+          descricao: ['Descrição excede 120 chars do <xProd> (130/120); reduza atributos ou use infAdProd.'],
+        },
+      },
+    });
+
+    act(() => {
+      result.current.setForm((prev) => ({
+        ...prev,
+        modo_codigo: 'MANUAL',
+        codigo_completo: 'FAB-UNICO-999',
+        descricao: 'X'.repeat(130),
+      }));
+    });
+
+    let ret: Awaited<ReturnType<typeof result.current.salvar>> | undefined;
+    await act(async () => {
+      ret = await result.current.salvar();
+    });
+    expect(ret?.sucesso).toBe(false);
+    expect(ret?.erro).toContain('120 chars');
+    expect(result.current.duplicateCodigo).toBeNull();
+  });
+
+  it('evita race condition em getById e na busca de código duplicado ao trocar de produto/código', async () => {
+    let resolveProd10!: (value: unknown) => void;
+    let resolveProd20!: (value: unknown) => void;
+    vi.mocked(produtosService.getById)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveProd10 = resolve;
+          }) as never,
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveProd20 = resolve;
+          }) as never,
+      );
+
+    const { result, rerender } = renderHook(
+      ({ prodId }: { prodId?: number }) => useProdutoForm(prodId, [], undefined, []),
+      { initialProps: { prodId: 10 as number | undefined } },
+    );
+
+    // Troca rapidamente para o produto 20 antes de 10 responder
+    rerender({ prodId: 20 });
+
+    await act(async () => {
+      resolveProd20({
+        id: 20,
+        modo_codigo: 'MANUAL',
+        codigo_completo: 'COD-20',
+        descricao: 'PRODUTO 20 ATUAL',
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.editing?.id).toBe(20);
+      expect(result.current.form.descricao).toBe('PRODUTO 20 ATUAL');
+    });
+
+    // Resposta atrasada do produto 10 NÃO pode sobrescrever o produto 20
+    await act(async () => {
+      resolveProd10({
+        id: 10,
+        modo_codigo: 'MANUAL',
+        codigo_completo: 'COD-10',
+        descricao: 'PRODUTO 10 OBSOLETO',
+      });
+    });
+
+    expect(result.current.editing?.id).toBe(20);
+    expect(result.current.form.descricao).toBe('PRODUTO 20 ATUAL');
+  });
 });

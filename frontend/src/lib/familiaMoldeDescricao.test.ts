@@ -223,5 +223,21 @@ describe('familiaMoldeDescricao (SPEC H)', () => {
         tipoDimensional: 'PERFIL_RETANGULAR_MM',
       }),
     ).toBe('PR01.50X30X2');
+    expect(
+      exemploCodigoRegraFamilia({
+        codigoFigura: '0153',
+        tipoRegraCodigo: 'BASE_SCHEDULE_POLEGADA',
+        tipoDimensional: 'NPS_SCHEDULE',
+      }),
+    ).toBe('015340.09');
+
+    const sugMet = sugerirConfiguracaoFamilia('METALON ACO CARBONO');
+    expect(sugMet.tipo_dimensional).toBe('METALON_MM');
+    expect(sugMet.campos_obrigatorios_labels).toEqual([
+      'Altura (mm)',
+      'Largura (mm)',
+      'Espessura (mm)',
+    ]);
+    expect(sugMet.observacao).toContain('altura × largura × espessura');
   });
 });

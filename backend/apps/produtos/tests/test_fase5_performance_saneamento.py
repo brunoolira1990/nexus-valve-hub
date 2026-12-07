@@ -265,3 +265,68 @@ class Fase5PerformanceNcmESaneamentoTests(TestCase):
         self.assertIn('count', pag_body)
         self.assertEqual(pag_body['page'], 1)
         self.assertEqual(pag_body['page_size'], 20)
+
+    def test_ncm_especifico_e_unidade_especifica_paridade_sem_ncm_lote_e_modos_manual_legado(self):
+        # Produto legado com apenas ncm_especifico preenchido (ncm vazio)
+        prod_legado_db = Produto.objects.create(
+            familia=self.familia_sem_ncm,
+            descricao='PRODUTO LEGADO NCM ESPECIFICO',
+            modo_codigo=Produto.ModoCodigo.MANUAL,
+            codigo_completo='LEG.NCM.001',
+            unidade='',
+            ncm='',
+            ncm_especifico=self.ncms_proprios[0].codigo,
+            unidade_especifica='MT',
+        )
+
+        # Não deve constar em ?sem_ncm=1
+        res_sem_ncm = self.client.get('/api/produtos/', {'sem_ncm': '1', 'limit': 50})
+        self.assertEqual(res_sem_ncm.status_code, 200)
+        ids_sem_ncm = {r['id'] for r in res_sem_ncm.json()}
+        self.assertNotIn(prod_legado_db.id, ids_sem_ncm)
+
+        # Paridade single vs many com 1 query em produtos_ncm (sem N+1)
+        qs = annotate_estoque_atual(
+            annotate_ultimos_precos(
+                Produto.objects.select_related(
+                    'familia',
+                    'familia__ncm_padrao',
+                    'material_ref',
+                    'rosca_conexao',
+                    'schedule_ref',
+                    'schedule_secundario_ref',
+                    'polegada_principal_ref',
+                    'polegada_secundaria_ref',
+                    'dim_aba_polegada_ref',
+                    'dim_espessura_polegada_ref',
+                ).filter(pk=prod_legado_db.pk)
+            )
+        )
+        instancias = list(qs)
+        with self.assertNumQueries(1):
+            many_data = ProdutoSerializer(instancias, many=True).data
+        single_data = ProdutoSerializer(instancias[0]).data
+        self.assertEqual(many_data[0]['ncm_efetivo']['id'], self.ncms_proprios[0].id)
+        self.assertEqual(many_data[0]['ncm_origem'], 'produto')
+        self.assertEqual(many_data[0]['ncm_efetivo'], single_data['ncm_efetivo'])
+        self.assertEqual(many_data[0]['unidade_efetiva'], 'MT')
+
+        # Save via serializer em modo MANUAL sincroniza ncm_especifico -> ncm e unidade_especifica -> unidade
+        ser_man = ProdutoSerializer(
+            data={
+                'modo_codigo': Produto.ModoCodigo.MANUAL,
+                'codigo_completo': 'MAN.LEG.002',
+                'descricao': 'PRODUTO MANUAL SYNC LEGADO',
+                'ncm': '',
+                'ncm_especifico': self.ncms_proprios[1].codigo,
+                'unidade': '',
+                'unidade_especifica': 'KG',
+                'preco_custo': '0',
+                'preco_venda': '0',
+                'estoque_minimo': '0',
+            },
+        )
+        self.assertTrue(ser_man.is_valid(), ser_man.errors)
+        p_man = ser_man.save()
+        self.assertEqual(p_man.ncm, self.ncms_proprios[1].codigo)
+        self.assertEqual(p_man.unidade, 'KG')

@@ -19,7 +19,10 @@ import {
   familiaEhManualFabricante as familiaEhManualFabricanteLib,
 } from '../lib/herancaFamilia';
 import type { CampoHerancaVisivel } from '../lib/herancaFamilia';
-import { codigoProdutoIgual as codigoProdutoIgualLib } from '../lib/codigoPreview';
+import {
+  codigoProdutoIgual as codigoProdutoIgualLib,
+  genCodigoLegadoPreview,
+} from '../lib/codigoPreview';
 
 // --- Utilitários copiados de ProdutoList.tsx (não exportados) ---
 
@@ -97,7 +100,7 @@ const emptyForm = (): ProdutoFormState => ({
 const familiaEhManualFabricante = familiaEhManualFabricanteLib;
 const aplicarHerancaFamiliaProduto = aplicarHerancaLib;
 
-function extractCodigoDuplicado(err: unknown): string | null {
+function coletarMensagensErroCodigo(err: unknown): string {
   const ax = err as { response?: { data?: { non_field_errors?: unknown; codigo_completo?: unknown; detail?: unknown } } };
   const msgs: string[] = [];
   const nfe = ax.response?.data?.non_field_errors;
@@ -105,11 +108,21 @@ function extractCodigoDuplicado(err: unknown): string | null {
   const cc = ax.response?.data?.codigo_completo;
   if (typeof cc === 'string') msgs.push(cc);
   if (Array.isArray(cc)) msgs.push(...cc.map(String));
-  const msg = msgs.join(' ');
+  return msgs.join(' ');
+}
+
+function isErroCodigoDuplicado(err: unknown): boolean {
+  const msg = coletarMensagensErroCodigo(err);
+  return /j[aá]\s+(existe|cadastrad)|duplicad/i.test(msg);
+}
+
+function extractCodigoDuplicado(err: unknown): string | null {
+  const msg = coletarMensagensErroCodigo(err);
+  if (!/j[aá]\s+(existe|cadastrad)|duplicad/i.test(msg)) return null;
   const m =
     msg.match(/c[oó]digo\s+"([^"]+)"/i) ||
     msg.match(/c[oó]digo\s+([A-Z0-9._-]+)/i) ||
-    msg.match(/["']([A-Z0-9._]+)["']/i);
+    msg.match(/["']([A-Z0-9._-]+)["']/i);
   return m?.[1]?.trim() || null;
 }
 
@@ -180,6 +193,7 @@ export function useProdutoForm(
   const [duplicateCodigo, setDuplicateCodigo] = useState<string | null>(null);
   const [duplicateProdutoId, setDuplicateProdutoId] = useState<number | null>(null);
   const previewRequestSeqRef = useRef(0);
+  const duplicateRequestSeqRef = useRef(0);
   const lastAutoDescRef = useRef('');
   const lastAutoCompRef = useRef('');
   const [herdouFamilia, setHerdouFamilia] = useState<CampoHerancaVisivel[]>([]);
@@ -198,27 +212,37 @@ export function useProdutoForm(
       : null);
   const famReq = getFamReq(familiaSelecionada);
 
-  // Carregar produto se id fornecido
+  // Carregar produto se id fornecido (com cancelamento contra race condition em troca de rota)
   useEffect(() => {
+    let ativo = true;
     lastAutoDescRef.current = '';
     lastAutoCompRef.current = '';
     if (!id) {
       setForm(emptyForm());
       setEditing(null);
       setCarregando(false);
-      return;
+      return () => {
+        ativo = false;
+      };
     }
     setCarregando(true);
     produtosService
       .getById(id)
       .then((produto) => {
+        if (!ativo) return;
         setForm(produtoParaFormState(produto));
         setEditing(produto);
       })
       .catch((e) => {
+        if (!ativo) return;
         setErro(apiErrorMessage(e, { fallback: 'Não foi possível carregar o produto.' }));
       })
-      .finally(() => setCarregando(false));
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+    return () => {
+      ativo = false;
+    };
   }, [id]);
 
   // Aplicar herança da família quando muda modo_codigo ou familia_id
@@ -460,28 +484,44 @@ export function useProdutoForm(
     refreshPreview,
   ]);
 
-  // Detecção de código duplicado
+  // Detecção de código duplicado em tempo real (INTERNO, MANUAL e LEGADO)
+  const codigoCandidatoDuplicado =
+    form.modo_codigo === 'INTERNO'
+      ? previewCodigo.trim()
+      : form.modo_codigo === 'MANUAL'
+        ? form.codigo_completo.trim()
+        : genCodigoLegadoPreview(form).trim();
+
   useEffect(() => {
-    if (form.modo_codigo !== 'INTERNO' || !previewCodigo) {
+    const seq = ++duplicateRequestSeqRef.current;
+    if (!codigoCandidatoDuplicado) {
       setDuplicateCodigo(null);
       setDuplicateProdutoId(null);
       return;
     }
+    let ativo = true;
     const t = setTimeout(() => {
       void produtosService
-        .search(previewCodigo, 50)
+        .search(codigoCandidatoDuplicado, 50)
         .then((hits) => {
-          const hit = hits.find((p) => codigoProdutoIgual(p.codigo_completo, previewCodigo) && (!id || p.id !== id));
-          setDuplicateCodigo(hit ? previewCodigo : null);
+          if (!ativo || seq !== duplicateRequestSeqRef.current) return;
+          const hit = hits.find(
+            (p) => codigoProdutoIgual(p.codigo_completo, codigoCandidatoDuplicado) && (!id || p.id !== id),
+          );
+          setDuplicateCodigo(hit ? codigoCandidatoDuplicado : null);
           setDuplicateProdutoId(hit?.id ?? null);
         })
         .catch(() => {
+          if (!ativo || seq !== duplicateRequestSeqRef.current) return;
           setDuplicateCodigo(null);
           setDuplicateProdutoId(null);
         });
     }, 250);
-    return () => clearTimeout(t);
-  }, [form.modo_codigo, previewCodigo, id]);
+    return () => {
+      ativo = false;
+      clearTimeout(t);
+    };
+  }, [codigoCandidatoDuplicado, id]);
 
   const setModoCodigo = useCallback((modo: ModoCodigoProduto) => {
     setForm((prev) => {
@@ -578,6 +618,58 @@ export function useProdutoForm(
       }
       if (mmDoProduto && famReq.exige_diametro_mostrador_mm && !form.diametro_mostrador_mm) {
         faltando.push({ campo: 'diametro_mostrador_mm', rotulo: 'Diâmetro do mostrador (mm)' });
+      }
+      if (getUsaDimensoesMateriais(familiaSelecionada)) {
+        const td = familiaSelecionada.tipo_dimensional;
+        if (td === 'CANTONEIRA_POLEGADA') {
+          if (!form.dim_aba_polegada_ref) {
+            faltando.push({ campo: 'dim_aba_polegada_ref', rotulo: 'Aba (polegada)' });
+          }
+          if (!form.dim_espessura_polegada_ref) {
+            faltando.push({ campo: 'dim_espessura_polegada_ref', rotulo: 'Espessura (polegada)' });
+          }
+        } else if (td === 'DIMENSIONAL_LIVRE_CONTROLADO') {
+          if (!(form.dimensao_codigo || '').trim()) {
+            faltando.push({ campo: 'dimensao_codigo', rotulo: 'Código da dimensão' });
+          }
+          if (!(form.dimensao_descricao || '').trim()) {
+            faltando.push({ campo: 'dimensao_descricao', rotulo: 'Descrição da dimensão' });
+          }
+        } else {
+          if (td === 'CHAPA_FURO_MM' && !form.dim_furo_mm) {
+            faltando.push({ campo: 'dim_furo_mm', rotulo: 'Furo (mm)' });
+          }
+          if ((td === 'METALON_MM' || td === 'PERFIL_RETANGULAR_MM') && !form.dim_altura_mm) {
+            faltando.push({ campo: 'dim_altura_mm', rotulo: 'Altura (mm)' });
+          }
+          if (td === 'CANTONEIRA_MM' && !form.dim_aba_mm) {
+            faltando.push({ campo: 'dim_aba_mm', rotulo: 'Aba (mm)' });
+          }
+          if (
+            (td === 'CHAPA_MM' ||
+              td === 'CHAPA_FURO_MM' ||
+              td === 'BARRA_CHATA_MM' ||
+              td === 'METALON_MM' ||
+              td === 'PERFIL_RETANGULAR_MM') &&
+            !form.dim_largura_mm
+          ) {
+            faltando.push({ campo: 'dim_largura_mm', rotulo: 'Largura (mm)' });
+          }
+          if (
+            (td === 'CHAPA_MM' ||
+              td === 'CHAPA_FURO_MM' ||
+              td === 'BARRA_CHATA_MM' ||
+              td === 'METALON_MM' ||
+              td === 'PERFIL_RETANGULAR_MM' ||
+              td === 'CANTONEIRA_MM') &&
+            !form.dim_espessura_mm
+          ) {
+            faltando.push({ campo: 'dim_espessura_mm', rotulo: 'Espessura (mm)' });
+          }
+          if ((td === 'CHAPA_MM' || td === 'CHAPA_FURO_MM') && !form.dim_comprimento_mm) {
+            faltando.push({ campo: 'dim_comprimento_mm', rotulo: 'Comprimento (mm)' });
+          }
+        }
       }
       if (faltando.length > 0) {
         const msg =
@@ -725,8 +817,12 @@ export function useProdutoForm(
     } catch (e) {
       setSalvando(false);
       let codigo = extractCodigoDuplicado(e);
-      if (!codigo && form.modo_codigo === 'MANUAL') {
-        codigo = form.codigo_completo.trim() || null;
+      if (!codigo && isErroCodigoDuplicado(e)) {
+        if (form.modo_codigo === 'MANUAL') {
+          codigo = form.codigo_completo.trim() || null;
+        } else if (form.modo_codigo === 'LEGADO') {
+          codigo = genCodigoLegadoPreview(form).trim() || null;
+        }
       }
       if (codigo) {
         const msg = `Já existe um produto cadastrado com o código "${codigo}". Verifique o produto existente ou altere os parâmetros do código.`;

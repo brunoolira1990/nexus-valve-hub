@@ -378,7 +378,7 @@ export function hintTipoDimensional(td: TipoDimensional | undefined | null): str
     case 'DIMENSIONAL_LIVRE_CONTROLADO':
       return 'Dimensional livre controlado — campos estruturados sem NPS/SCH/OD técnico.';
     case 'PERFIL_RETANGULAR_MM':
-      return 'Perfil retangular mm — preparado para fluxo dimensional assistido.';
+      return 'Perfil retangular mm — altura, largura e espessura.';
     case 'MANOMETRO':
       return 'Manômetro — usa Polegada NPS + rosca e atributos técnicos de descrição.';
     case 'JUNTA_VEDACAO':
@@ -615,7 +615,7 @@ export function sugerirConfiguracaoFamilia(descricaoBase: string): SugestaoConfi
       hint = 'Barra chata mm.';
     } else if (_has(u, /\bMETALON\b/)) {
       td = 'METALON_MM';
-      hint = 'Metalon mm.';
+      hint = 'Metalon mm — altura × largura × espessura.';
     } else if (_has(u, /\bCANTONEIRA\b/)) {
       td = /\bCANTONEIRA\b.*\bPOLEGADA\b/i.test(u) ? 'CANTONEIRA_POLEGADA' : 'CANTONEIRA_MM';
       hint = td === 'CANTONEIRA_POLEGADA' ? 'Cantoneira em polegada (aba × espessura).' : 'Cantoneira mm.';

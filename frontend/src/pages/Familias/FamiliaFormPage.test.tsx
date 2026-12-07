@@ -356,4 +356,48 @@ describe('FamiliaFormPage (redesenho Sprint 3.7)', () => {
     fireEvent.change(codInput, { target: { value: '0114' } });
     expect(screen.getByText(/Código já cadastrado/i)).toBeInTheDocument();
   });
+
+  it('exibe complemento_atual e complemento_sugerido (infAdProd) na prévia de propagação', async () => {
+    vi.mocked(familiasProdutoService.propagarDescricoes).mockResolvedValueOnce({
+      familia_id: 7,
+      codigo_figura: '0007',
+      descricao_base: 'CURVA 90 ACO CARBONO',
+      molde_base_resolvido: 'CURVA 90 ACO CARBONO',
+      confirmado: false,
+      aplicado: false,
+      total_skus: 1,
+      total_divergentes: 1,
+      total_bloqueados_120: 0,
+      atualizados: 0,
+      itens: [],
+      divergentes: [
+        {
+          produto_id: 202,
+          sku: '0007.06',
+          descricao_atual: 'CURVA 90 ACO CARBONO 1"',
+          descricao_sugerida: 'CURVA 90 ACO CARBONO 1"',
+          complemento_atual: '',
+          complemento_sugerido: 'EXTREMIDADES CHANFRADAS CONFORME ASME B16.25',
+          diverge_descricao: false,
+          diverge_complemento: true,
+          diverge: true,
+          tamanho: 23,
+          limite: 120,
+          contagem: '23/120',
+          status_xprod: 'ok',
+          excede_limite_xprod: false,
+          alerta_xprod: '',
+        },
+      ],
+    });
+
+    renderEdicao();
+    await screen.findByDisplayValue('0007');
+
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar descrições dos SKUs/ }));
+
+    expect(await screen.findByText('0007.06')).toBeInTheDocument();
+    expect(screen.getByText(/EXTREMIDADES CHANFRADAS CONFORME ASME B16\.25/)).toBeInTheDocument();
+    expect(screen.getByText(/\(44\/500\)/)).toBeInTheDocument();
+  });
 });

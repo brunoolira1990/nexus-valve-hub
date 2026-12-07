@@ -906,7 +906,7 @@ def carregar_mapa_ncm_por_codigo(produtos) -> dict[str, Ncm]:
     """Carrega em uma única query todos os NCMs próprios referenciados por código na coleção."""
     codigos: set[str] = set()
     for p in produtos:
-        codigo = (getattr(p, 'ncm', '') or '').strip()
+        codigo = (getattr(p, 'ncm', '') or '').strip() or (getattr(p, 'ncm_especifico', '') or '').strip()
         if codigo:
             codigos.add(codigo)
     if not codigos:
@@ -1152,6 +1152,20 @@ class ProdutoSerializer(serializers.ModelSerializer):
                 return attrs[name]
             return getattr(inst, name, None) if inst else None
 
+        # Sincroniza campos legados (ncm_especifico / unidade_especifica) em TODOS os modos
+        # (MANUAL, LEGADO e INTERNO) para manter paridade entre persistência, filtros e leitura.
+        ncm_m_all = (attrs['ncm'] if 'ncm' in attrs else (inst.ncm if inst else '')) or ''
+        ncm_esp_all = (
+            attrs['ncm_especifico'] if 'ncm_especifico' in attrs else (inst.ncm_especifico if inst else '')
+        ) or ''
+        if ncm_esp_all.strip() and not ncm_m_all.strip():
+            attrs['ncm'] = ncm_esp_all.strip()
+        unidade_esp_all = (
+            attrs['unidade_especifica'] if 'unidade_especifica' in attrs else (inst.unidade_especifica if inst else '')
+        ) or ''
+        if unidade_esp_all.strip():
+            attrs['unidade'] = unidade_esp_all.strip()
+
         modo = pick('modo_codigo') or Produto.ModoCodigo.LEGADO
         familia = pick('familia')
         codigo_in = to_operational_upper(pick('codigo_completo')) or ''
@@ -1172,8 +1186,10 @@ class ProdutoSerializer(serializers.ModelSerializer):
             if '...' in codigo_in or '..' in codigo_in:
                 raise serializers.ValidationError({'codigo_completo': 'Código inválido (evite reticências ou segmentos vazios).'})
             qs = Produto.objects.exclude(pk=inst.pk) if inst else Produto.objects.all()
-            if qs.filter(codigo_completo=codigo_in).exists():
-                raise serializers.ValidationError({'codigo_completo': 'Já existe produto com este código.'})
+            if qs.filter(codigo_completo__iexact=codigo_in).exists():
+                raise serializers.ValidationError(
+                    {'codigo_completo': f'Já existe produto com o código "{codigo_in}".'},
+                )
             attrs['codigo_completo'] = codigo_in
             if attrs.get('descricao'):
                 attrs['descricao'] = normalizar_descricao_produto(attrs['descricao'])
@@ -1193,7 +1209,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
             ).gerar_codigo_legado()
             if codigo_legado:
                 qs = Produto.objects.exclude(pk=inst.pk) if inst else Produto.objects.all()
-                if qs.filter(codigo_completo=codigo_legado).exists():
+                if qs.filter(codigo_completo__iexact=codigo_legado).exists():
                     raise serializers.ValidationError(
                         {'codigo_completo': f'Já existe produto com o código "{codigo_legado}".'},
                     )
@@ -1291,7 +1307,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
                 codigo = proximo_codigo_manometro_sugerido(codigo, excluir_pk=inst.pk if inst else None)
 
         qs = Produto.objects.exclude(pk=inst.pk) if inst else Produto.objects.all()
-        if qs.filter(codigo_completo=codigo).exists():
+        if qs.filter(codigo_completo__iexact=codigo).exists():
             raise serializers.ValidationError({'non_field_errors': [f'Já existe produto com o código "{codigo}".']})
 
         attrs['codigo_completo'] = codigo

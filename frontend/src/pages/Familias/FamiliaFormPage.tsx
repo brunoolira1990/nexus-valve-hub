@@ -696,7 +696,7 @@ const FamiliaFormPage = () => {
       const res = await familiasProdutoService.propagarDescricoes(familiaId, true);
       toast.success(
         res.atualizados > 0
-          ? `${res.atualizados} SKU(s) tiveram a descrição atualizada.`
+          ? `${res.atualizados} SKU(s) tiveram descrição/complemento atualizados.`
           : 'Nenhum SKU precisava de atualização.',
       );
       const atualizada = await familiasProdutoService.propagarDescricoes(familiaId, false);
@@ -1322,7 +1322,7 @@ const FamiliaFormPage = () => {
               </div>
               <CardDescription className="text-xs">
                 Salvar a família nunca altera SKUs automaticamente. Clique acima para gerar a prévia
-                de divergências e confirmar a atualização em lote.
+                de divergências (descrição e complemento técnico infAdProd) e confirmar a atualização em lote.
               </CardDescription>
             </CardHeader>
             {(erroPropagacao || previaPropagacao) && (
@@ -1377,43 +1377,65 @@ const FamiliaFormPage = () => {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border">
-                            {previaPropagacao.divergentes.map((item) => (
-                              <tr key={item.produto_id} className="align-top">
-                                <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">
-                                  {item.sku || `#${item.produto_id}`}
-                                </td>
-                                <td className="px-3 py-2 text-muted-foreground">
-                                  {item.descricao_atual || '—'}
-                                </td>
-                                <td className="px-3 py-2 font-medium text-foreground">
-                                  {item.descricao_sugerida}
-                                  {item.alerta_xprod && (
-                                    <p
+                            {previaPropagacao.divergentes.map((item) => {
+                              const compAtual = (item.complemento_atual || '').trim();
+                              const compSug = (item.complemento_sugerido || '').trim();
+                              const mostraComp = Boolean(
+                                item.diverge_complemento || (compSug && compSug !== compAtual),
+                              );
+                              return (
+                                <tr key={item.produto_id} className="align-top">
+                                  <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">
+                                    {item.sku || `#${item.produto_id}`}
+                                  </td>
+                                  <td className="px-3 py-2 text-muted-foreground">
+                                    <div>{item.descricao_atual || '—'}</div>
+                                    {mostraComp && (
+                                      <p className="mt-1 text-[11px] text-muted-foreground/90">
+                                        <span className="font-medium">Complemento (infAdProd):</span>{' '}
+                                        {compAtual || '—'}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 font-medium text-foreground">
+                                    <div>{item.descricao_sugerida}</div>
+                                    {mostraComp && (
+                                      <p className="mt-1 text-[11px] font-normal text-primary">
+                                        <span className="font-medium">Complemento (infAdProd):</span>{' '}
+                                        {compSug}{' '}
+                                        <span className="font-mono text-[10px] text-muted-foreground">
+                                          ({compSug.length}/500)
+                                        </span>
+                                      </p>
+                                    )}
+                                    {item.alerta_xprod && (
+                                      <p
+                                        className={
+                                          item.excede_limite_xprod
+                                            ? 'mt-1 text-[11px] font-semibold text-destructive'
+                                            : 'mt-1 text-[11px] text-amber-700 dark:text-amber-300'
+                                        }
+                                      >
+                                        {item.alerta_xprod}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                                    <span
                                       className={
                                         item.excede_limite_xprod
-                                          ? 'mt-1 text-[11px] font-semibold text-destructive'
-                                          : 'mt-1 text-[11px] text-amber-700 dark:text-amber-300'
+                                          ? 'font-semibold text-destructive'
+                                          : item.status_xprod === 'aviso'
+                                            ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                            : 'text-muted-foreground'
                                       }
                                     >
-                                      {item.alerta_xprod}
-                                    </p>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
-                                  <span
-                                    className={
-                                      item.excede_limite_xprod
-                                        ? 'font-semibold text-destructive'
-                                        : item.status_xprod === 'aviso'
-                                          ? 'font-semibold text-amber-700 dark:text-amber-300'
-                                          : 'text-muted-foreground'
-                                    }
-                                  >
-                                    {item.contagem}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
+                                      {item.contagem}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

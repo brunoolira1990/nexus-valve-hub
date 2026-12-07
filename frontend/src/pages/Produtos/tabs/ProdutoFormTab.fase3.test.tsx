@@ -244,6 +244,22 @@ describe('ProdutoFormTab — Fase 3 (Manômetro, Materiais Dimensionais, Legado,
     expect(medidas.queryByText('Comprimento (mm)')).toBeNull();
     expect(medidas.queryByText('Furo (mm)')).toBeNull();
     expect(medidas.queryByText('Aba (mm)')).toBeNull();
+
+    rerender(
+      <ProdutoFormTab
+        form={formBase()}
+        setForm={vi.fn()}
+        familiaSelecionada={familiaBase({ tipo_dimensional: 'PERFIL_RETANGULAR_MM' })}
+      />,
+    );
+
+    medidas = cardPorTitulo('Medidas');
+    expect(medidas.getByText('Altura (mm)')).toBeInTheDocument();
+    expect(medidas.getByText('Largura (mm)')).toBeInTheDocument();
+    expect(medidas.getByText('Espessura (mm)')).toBeInTheDocument();
+    expect(medidas.queryByText('Comprimento (mm)')).toBeNull();
+    expect(medidas.queryByText('Furo (mm)')).toBeNull();
+    expect(medidas.queryByText('Aba (mm)')).toBeNull();
   });
 
   it('exibe campos de CANTONEIRA_POLEGADA sem duplicar polegadas genéricas e suporta DIMENSIONAL_LIVRE_CONTROLADO', () => {

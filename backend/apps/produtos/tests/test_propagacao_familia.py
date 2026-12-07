@@ -203,3 +203,47 @@ class PropagacaoFamiliaTests(TestCase):
 
         with self.assertRaises(CommandError):
             call_command('propagar_descricoes_familia', familia='H202', apply=True, stdout=StringIO())
+
+    def test_endpoint_propaga_descricao_e_complemento_juntos_e_metalon_altura_x_largura_x_espessura(self):
+        fam_met = FamiliaProduto.objects.create(
+            codigo_figura='H203',
+            descricao_base='METALON ACO CARBONO',
+            complemento_descricao_padrao='BARRA 6 METROS CONFORME NBR 6591',
+            categoria_produto=FamiliaProduto.CategoriaProduto.MATERIAL_DIMENSIONAL,
+            tipo_dimensional=FamiliaProduto.TipoDimensional.METALON_MM,
+            tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_POLEGADA,
+        )
+        sku = Produto.objects.create(
+            modo_codigo=Produto.ModoCodigo.INTERNO,
+            familia=fam_met,
+            dim_altura_mm=Decimal('50'),
+            dim_largura_mm=Decimal('30'),
+            dim_espessura_mm=Decimal('2'),
+            descricao='METALON ANTIGO 30X50X2',
+            complemento_descricao='COMPLEMENTO ANTIGO',
+        )
+        codigo_antes = sku.codigo_completo
+        self.assertEqual(codigo_antes, 'H203.50X30X2')
+
+        res_prev = self.client.post(f'/api/familias-produto/{fam_met.pk}/propagar-descricoes/', {}, format='json')
+        self.assertEqual(res_prev.status_code, 200, res_prev.data)
+        self.assertEqual(res_prev.data['total_divergentes'], 1)
+        item = res_prev.data['divergentes'][0]
+        self.assertTrue(item['diverge_descricao'])
+        self.assertTrue(item['diverge_complemento'])
+        self.assertEqual(item['descricao_sugerida'], 'METALON ACO CARBONO 50 X 30 X 2MM')
+        self.assertEqual(item['complemento_atual'], 'COMPLEMENTO ANTIGO')
+        self.assertEqual(item['complemento_sugerido'], 'BARRA 6 METROS CONFORME NBR 6591')
+
+        res_apply = self.client.post(
+            f'/api/familias-produto/{fam_met.pk}/propagar-descricoes/',
+            {'confirm': True},
+            format='json',
+        )
+        self.assertEqual(res_apply.status_code, 200, res_apply.data)
+        self.assertEqual(res_apply.data['atualizados'], 1)
+
+        sku.refresh_from_db()
+        self.assertEqual(sku.codigo_completo, codigo_antes)
+        self.assertEqual(sku.descricao, 'METALON ACO CARBONO 50 X 30 X 2MM')
+        self.assertEqual(sku.complemento_descricao, 'BARRA 6 METROS CONFORME NBR 6591')
