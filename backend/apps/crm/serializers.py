@@ -1,9 +1,22 @@
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.cadastros.models import Cliente, Colaborador
 from apps.cadastros.utils import normalizar_cnpj
+from apps.core.usuario_exibicao import resolver_nome_exibicao_usuario
+from apps.produtos.models import Produto
 
-from .models import Atividade, HistoricoLead, Lead, Oportunidade
+from .models import (
+    Atividade,
+    HistoricoLead,
+    HistoricoOportunidade,
+    ItemOportunidade,
+    Lead,
+    Oportunidade,
+    StakeholderOportunidade,
+)
 
 
 class AtividadeSerializer(serializers.ModelSerializer):
@@ -121,6 +134,188 @@ class HistoricoLeadSerializer(serializers.ModelSerializer):
         return obj.realizado_por.nome if obj.realizado_por else ''
 
 
+class HistoricoOportunidadeSerializer(serializers.ModelSerializer):
+    oportunidade_id = serializers.IntegerField(read_only=True)
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    usuario_id = serializers.IntegerField(read_only=True, allow_null=True)
+    usuario_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HistoricoOportunidade
+        fields = (
+            'id',
+            'oportunidade_id',
+            'tipo',
+            'tipo_label',
+            'titulo',
+            'descricao',
+            'usuario_id',
+            'usuario_nome',
+            'dados',
+            'criado_em',
+        )
+        read_only_fields = fields
+
+    def get_usuario_nome(self, obj):
+        usuario = obj.usuario
+        if not usuario:
+            return ''
+        cache = getattr(usuario, '_prefetched_objects_cache', None) or {}
+        if 'colaborador_vinculado' in cache:
+            colaboradores = list(cache['colaborador_vinculado'])
+        else:
+            colaboradores = list(usuario.colaborador_vinculado.order_by('-ativo', '-pk')[:1])
+        colaborador = colaboradores[0] if colaboradores else None
+        return resolver_nome_exibicao_usuario(usuario, colaborador)
+
+
+class NotaOportunidadeCreateSerializer(serializers.Serializer):
+    titulo = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    descricao = serializers.CharField(max_length=5000)
+
+    def validate_titulo(self, value):
+        return (value or '').strip()
+
+    def validate_descricao(self, value):
+        limpa = (value or '').strip()
+        if not limpa:
+            raise serializers.ValidationError('Informe o conteúdo da nota.')
+        return limpa
+
+
+class ItemOportunidadeSerializer(serializers.ModelSerializer):
+    oportunidade_id = serializers.IntegerField(read_only=True)
+    produto_id = serializers.PrimaryKeyRelatedField(
+        source='produto',
+        queryset=Produto.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+    produto_codigo = serializers.SerializerMethodField()
+    produto_descricao = serializers.SerializerMethodField()
+    produto_unidade = serializers.SerializerMethodField()
+    produto_ncm = serializers.SerializerMethodField()
+    valor_total_estimado = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ItemOportunidade
+        fields = (
+            'id',
+            'oportunidade_id',
+            'produto_id',
+            'produto_codigo',
+            'produto_descricao',
+            'produto_unidade',
+            'produto_ncm',
+            'descricao_tecnica',
+            'quantidade',
+            'valor_unitario_estimado',
+            'valor_total_estimado',
+            'observacao_tecnica',
+            'ordem',
+            'criado_em',
+            'atualizado_em',
+        )
+        read_only_fields = (
+            'id',
+            'oportunidade_id',
+            'produto_codigo',
+            'produto_descricao',
+            'produto_unidade',
+            'produto_ncm',
+            'valor_total_estimado',
+            'criado_em',
+            'atualizado_em',
+        )
+
+    def validate(self, attrs):
+        instance = self.instance
+        produto = attrs.get('produto', instance.produto if instance else None)
+        descricao_tecnica = attrs.get(
+            'descricao_tecnica',
+            instance.descricao_tecnica if instance else '',
+        )
+        descricao_limpa = (descricao_tecnica or '').strip()
+        if not descricao_limpa and produto is not None:
+            descricao_limpa = (getattr(produto, 'descricao', '') or '').strip()[:255]
+        attrs['descricao_tecnica'] = descricao_limpa
+
+        if 'observacao_tecnica' in attrs:
+            attrs['observacao_tecnica'] = (attrs.get('observacao_tecnica') or '').strip()
+
+        quantidade = attrs.get('quantidade', instance.quantidade if instance else Decimal('1.000'))
+        valor_unitario = attrs.get(
+            'valor_unitario_estimado',
+            instance.valor_unitario_estimado if instance else Decimal('0.00'),
+        )
+        errors = {}
+        if produto is None and not descricao_limpa:
+            errors['descricao_tecnica'] = 'Informe um produto ou uma descrição técnica para o item.'
+        if quantidade is None or quantidade <= 0:
+            errors['quantidade'] = 'A quantidade deve ser maior que zero.'
+        if valor_unitario is None or valor_unitario < 0:
+            errors['valor_unitario_estimado'] = 'O valor unitário estimado não pode ser negativo.'
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+    def get_produto_codigo(self, obj):
+        return obj.produto.codigo_completo if obj.produto_id and obj.produto else ''
+
+    def get_produto_descricao(self, obj):
+        return obj.produto.descricao if obj.produto_id and obj.produto else ''
+
+    def get_produto_unidade(self, obj):
+        return obj.produto.unidade if obj.produto_id and obj.produto else ''
+
+    def get_produto_ncm(self, obj):
+        return obj.produto.ncm if obj.produto_id and obj.produto else ''
+
+    def get_valor_total_estimado(self, obj):
+        return float(obj.valor_total_estimado)
+
+
+class StakeholderOportunidadeSerializer(serializers.ModelSerializer):
+    oportunidade_id = serializers.IntegerField(read_only=True)
+    papel_label = serializers.CharField(source='get_papel_display', read_only=True)
+
+    class Meta:
+        model = StakeholderOportunidade
+        fields = (
+            'id',
+            'oportunidade_id',
+            'nome',
+            'cargo',
+            'papel',
+            'papel_label',
+            'email',
+            'telefone',
+            'principal',
+            'observacoes',
+            'criado_em',
+            'atualizado_em',
+        )
+        read_only_fields = (
+            'id',
+            'oportunidade_id',
+            'papel_label',
+            'criado_em',
+            'atualizado_em',
+        )
+
+    def validate(self, attrs):
+        instance = self.instance
+        nome = attrs.get('nome', instance.nome if instance else '')
+        nome_limpo = (nome or '').strip()
+        if not nome_limpo:
+            raise serializers.ValidationError({'nome': 'Informe o nome do stakeholder/contato.'})
+        attrs['nome'] = nome_limpo
+        for field in ('cargo', 'email', 'telefone', 'observacoes'):
+            if field in attrs:
+                attrs[field] = (attrs.get(field) or '').strip()
+        return attrs
+
+
 class LeadSerializer(serializers.ModelSerializer):
     responsavel_id = serializers.PrimaryKeyRelatedField(
         source='responsavel',
@@ -136,6 +331,8 @@ class LeadSerializer(serializers.ModelSerializer):
     )
     responsavel_nome = serializers.SerializerMethodField()
     cliente_nome = serializers.SerializerMethodField()
+    oportunidades_count = serializers.SerializerMethodField()
+    oportunidades_resumo = serializers.SerializerMethodField()
 
     class Meta:
         model = Lead
@@ -163,6 +360,8 @@ class LeadSerializer(serializers.ModelSerializer):
             'cliente_id',
             'cliente_nome',
             'observacoes',
+            'oportunidades_count',
+            'oportunidades_resumo',
             'criado_em',
             'atualizado_em',
         )
@@ -171,6 +370,8 @@ class LeadSerializer(serializers.ModelSerializer):
             'external_id',
             'responsavel_nome',
             'cliente_nome',
+            'oportunidades_count',
+            'oportunidades_resumo',
             'criado_em',
             'atualizado_em',
         )
@@ -186,6 +387,27 @@ class LeadSerializer(serializers.ModelSerializer):
 
     def get_cliente_nome(self, obj):
         return obj.cliente.razao_social if obj.cliente else ''
+
+    def _oportunidades_ordenadas(self, obj):
+        if not obj.pk:
+            return []
+        return sorted(obj.oportunidades.all(), key=lambda opp: opp.pk, reverse=True)
+
+    def get_oportunidades_count(self, obj):
+        return len(self._oportunidades_ordenadas(obj))
+
+    def get_oportunidades_resumo(self, obj):
+        return [
+            {
+                'id': opp.pk,
+                'titulo': opp.titulo,
+                'status': opp.status,
+                'etapa': opp.etapa,
+                'valor_estimado': str(opp.valor_estimado or '0.00'),
+                'probabilidade': opp.probabilidade,
+            }
+            for opp in self._oportunidades_ordenadas(obj)
+        ]
 
 
 class OportunidadeSerializer(serializers.ModelSerializer):
@@ -210,6 +432,22 @@ class OportunidadeSerializer(serializers.ModelSerializer):
     responsavel_nome = serializers.SerializerMethodField()
     cliente_nome = serializers.SerializerMethodField()
     lead_nome = serializers.SerializerMethodField()
+    lead_uf = serializers.SerializerMethodField()
+    lead_cliente_id = serializers.SerializerMethodField()
+    lead_cliente_nome = serializers.SerializerMethodField()
+    vendedor_sugerido_id = serializers.SerializerMethodField()
+    vendedor_sugerido_nome = serializers.SerializerMethodField()
+    propostas_count = serializers.SerializerMethodField()
+    propostas_resumo = serializers.SerializerMethodField()
+    pedidos_venda_resumo = serializers.SerializerMethodField()
+    itens_escopo = serializers.SerializerMethodField()
+    itens_escopo_count = serializers.SerializerMethodField()
+    valor_escopo_estimado = serializers.SerializerMethodField()
+    stakeholders = serializers.SerializerMethodField()
+    stakeholders_count = serializers.SerializerMethodField()
+    ultima_movimentacao_em = serializers.SerializerMethodField()
+    dias_sem_movimentacao = serializers.SerializerMethodField()
+    estagnada = serializers.SerializerMethodField()
 
     class Meta:
         model = Oportunidade
@@ -220,24 +458,56 @@ class OportunidadeSerializer(serializers.ModelSerializer):
             'etapa',
             'lead_id',
             'lead_nome',
+            'lead_uf',
+            'lead_cliente_id',
+            'lead_cliente_nome',
             'cliente_id',
             'cliente_nome',
             'responsavel_id',
             'responsavel_nome',
+            'vendedor_sugerido_id',
+            'vendedor_sugerido_nome',
             'valor_estimado',
             'probabilidade',
             'previsao_fechamento',
             'proxima_acao',
             'motivo_perda',
             'observacoes',
+            'propostas_count',
+            'propostas_resumo',
+            'pedidos_venda_resumo',
+            'itens_escopo',
+            'itens_escopo_count',
+            'valor_escopo_estimado',
+            'stakeholders',
+            'stakeholders_count',
+            'ultima_movimentacao_em',
+            'dias_sem_movimentacao',
+            'estagnada',
             'criado_em',
             'atualizado_em',
         )
         read_only_fields = (
             'id',
             'lead_nome',
+            'lead_uf',
+            'lead_cliente_id',
+            'lead_cliente_nome',
             'cliente_nome',
             'responsavel_nome',
+            'vendedor_sugerido_id',
+            'vendedor_sugerido_nome',
+            'propostas_count',
+            'propostas_resumo',
+            'pedidos_venda_resumo',
+            'itens_escopo',
+            'itens_escopo_count',
+            'valor_escopo_estimado',
+            'stakeholders',
+            'stakeholders_count',
+            'ultima_movimentacao_em',
+            'dias_sem_movimentacao',
+            'estagnada',
             'criado_em',
             'atualizado_em',
         )
@@ -265,6 +535,153 @@ class OportunidadeSerializer(serializers.ModelSerializer):
 
     def get_lead_nome(self, obj):
         return obj.lead.nome if obj.lead else ''
+
+    def get_lead_uf(self, obj):
+        return (obj.lead.uf or '').strip().upper() if obj.lead else ''
+
+    def get_lead_cliente_id(self, obj):
+        return obj.lead.cliente_id if obj.lead else None
+
+    def get_lead_cliente_nome(self, obj):
+        if obj.lead and obj.lead.cliente_id and obj.lead.cliente:
+            return obj.lead.cliente.razao_social
+        return ''
+
+    def _vendedor_sugerido(self, obj):
+        if not obj.responsavel_id or not obj.responsavel:
+            return None
+        ativos = [v for v in obj.responsavel.vendedores.all() if v.ativo]
+        if not ativos:
+            return None
+        return sorted(ativos, key=lambda v: v.pk)[0]
+
+    def get_vendedor_sugerido_id(self, obj):
+        vendedor = self._vendedor_sugerido(obj)
+        return vendedor.pk if vendedor else None
+
+    def get_vendedor_sugerido_nome(self, obj):
+        vendedor = self._vendedor_sugerido(obj)
+        return vendedor.nome if vendedor else ''
+
+    def _propostas_ordenadas(self, obj):
+        if not obj.pk:
+            return []
+        return sorted(obj.propostas.all(), key=lambda p: (p.data, p.pk), reverse=True)
+
+    def get_propostas_count(self, obj):
+        return len(self._propostas_ordenadas(obj))
+
+    def get_propostas_resumo(self, obj):
+        resumo = []
+        for proposta in self._propostas_ordenadas(obj):
+            pedidos = sorted(proposta.pedidos_gerados.all(), key=lambda pv: pv.pk)
+            resumo.append(
+                {
+                    'id': proposta.pk,
+                    'numero': proposta.numero,
+                    'status': proposta.status,
+                    'data': proposta.data.isoformat() if proposta.data else None,
+                    'valor_total': float(proposta.valor_total or 0),
+                    'pedidos_gerados_resumo': [
+                        {
+                            'id': pedido.pk,
+                            'numero': pedido.numero,
+                            'status': pedido.status,
+                            'valor_total': float(pedido.valor_total or 0),
+                        }
+                        for pedido in pedidos
+                    ],
+                },
+            )
+        return resumo
+
+    def get_pedidos_venda_resumo(self, obj):
+        pedidos_por_id = {}
+        for proposta in self._propostas_ordenadas(obj):
+            for pedido in proposta.pedidos_gerados.all():
+                if pedido.pk in pedidos_por_id:
+                    continue
+                pedidos_por_id[pedido.pk] = {
+                    'id': pedido.pk,
+                    'numero': pedido.numero,
+                    'status': pedido.status,
+                    'data': pedido.data.isoformat() if pedido.data else None,
+                    'valor_total': float(pedido.valor_total or 0),
+                    'proposta_id': proposta.pk,
+                    'proposta_numero': proposta.numero,
+                }
+        return [pedidos_por_id[pid] for pid in sorted(pedidos_por_id)]
+
+    def _itens_escopo_ordenados(self, obj):
+        if not obj.pk:
+            return []
+        cache = getattr(obj, '_prefetched_objects_cache', None) or {}
+        if 'itens_escopo' not in cache:
+            return []
+        return sorted(cache['itens_escopo'], key=lambda it: (it.ordem, it.pk))
+
+    def get_itens_escopo(self, obj):
+        return ItemOportunidadeSerializer(self._itens_escopo_ordenados(obj), many=True).data
+
+    def get_itens_escopo_count(self, obj):
+        return len(self._itens_escopo_ordenados(obj))
+
+    def get_valor_escopo_estimado(self, obj):
+        total = sum(
+            (it.valor_total_estimado for it in self._itens_escopo_ordenados(obj)),
+            Decimal('0.00'),
+        )
+        return float(total.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+    def _stakeholders_ordenados(self, obj):
+        if not obj.pk:
+            return []
+        cache = getattr(obj, '_prefetched_objects_cache', None) or {}
+        if 'stakeholders' not in cache:
+            return []
+        return sorted(cache['stakeholders'], key=lambda st: (not st.principal, (st.nome or '').lower(), st.pk))
+
+    def get_stakeholders(self, obj):
+        return StakeholderOportunidadeSerializer(self._stakeholders_ordenados(obj), many=True).data
+
+    def get_stakeholders_count(self, obj):
+        return len(self._stakeholders_ordenados(obj))
+
+    def _dias_estagnacao_limite(self) -> int:
+        request = self.context.get('request')
+        raw = request.query_params.get('dias_estagnacao') if request is not None else None
+        try:
+            valor = int(str(raw).strip())
+            if 1 <= valor <= 365:
+                return valor
+        except (TypeError, ValueError):
+            pass
+        return 14
+
+    def _ultima_movimentacao(self, obj):
+        candidatos = [getattr(obj, 'atualizado_em', None)]
+        if hasattr(obj, 'ultima_atividade_em') and obj.ultima_atividade_em:
+            candidatos.append(obj.ultima_atividade_em)
+        if hasattr(obj, 'ultimo_historico_em') and obj.ultimo_historico_em:
+            candidatos.append(obj.ultimo_historico_em)
+        validos = [dt for dt in candidatos if dt is not None]
+        return max(validos) if validos else None
+
+    def get_ultima_movimentacao_em(self, obj):
+        dt = self._ultima_movimentacao(obj)
+        return dt.isoformat() if dt else None
+
+    def get_dias_sem_movimentacao(self, obj):
+        dt = self._ultima_movimentacao(obj)
+        if not dt:
+            return 0
+        delta = timezone.now() - dt
+        return max(0, delta.days)
+
+    def get_estagnada(self, obj):
+        if obj.status != Oportunidade.Status.ABERTA:
+            return False
+        return self.get_dias_sem_movimentacao(obj) >= self._dias_estagnacao_limite()
 
 
 class SiteLeadCaptureSerializer(serializers.Serializer):

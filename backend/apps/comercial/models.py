@@ -64,6 +64,14 @@ class Proposta(models.Model):
         null=True,
         blank=True,
     )
+    oportunidade = models.ForeignKey(
+        'crm.Oportunidade',
+        on_delete=models.SET_NULL,
+        related_name='propostas',
+        null=True,
+        blank=True,
+        help_text='Oportunidade de CRM vinculada a esta proposta comercial.',
+    )
     cliente_avulso_nome = models.CharField(max_length=255, blank=True)
     empresa_emitente = models.ForeignKey(
         'cadastros.Empresa',

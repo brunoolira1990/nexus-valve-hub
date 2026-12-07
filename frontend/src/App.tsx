@@ -16,8 +16,12 @@ import DashboardFinanceiro from "./pages/dashboard/DashboardFinanceiro";
 import ModuloEmBreve from "./pages/modulos/ModuloEmBreve";
 import CRM from "./pages/crm/CRM";
 import CRMLeads from "./pages/crm/CRMLeads";
+import CRMLeadDetalhe from "./pages/crm/CRMLeadDetalhe";
 import CRMOportunidades from "./pages/crm/CRMOportunidades";
+import CRMOportunidadeDetalhe from "./pages/crm/CRMOportunidadeDetalhe";
 import CRMAtividades from "./pages/crm/CRMAtividades";
+import CRMAtividadeDetalhe from "./pages/crm/CRMAtividadeDetalhe";
+import CRMContaDetalhe from "./pages/crm/CRMContaDetalhe";
 import Notificacoes from "./pages/Notificacoes";
 import ContadorExportarXmls from "./pages/contador/ContadorExportarXmls";
 import Empresas from "./pages/Empresas";
@@ -158,8 +162,15 @@ const App = () => (
         <Route path="modulos/:modulo" element={<ModuloEmBreve />} />
         <Route path="crm" element={<CRM />} />
         <Route path="crm/leads" element={<CRMLeads />} />
+        <Route path="crm/leads/novo" element={<CRMLeadDetalhe />} />
+        <Route path="crm/leads/:id" element={<CRMLeadDetalhe />} />
         <Route path="crm/oportunidades" element={<CRMOportunidades />} />
+        <Route path="crm/oportunidades/nova" element={<CRMOportunidadeDetalhe />} />
+        <Route path="crm/oportunidades/:id" element={<CRMOportunidadeDetalhe />} />
         <Route path="crm/atividades" element={<CRMAtividades />} />
+        <Route path="crm/atividades/nova" element={<CRMAtividadeDetalhe />} />
+        <Route path="crm/atividades/:id" element={<CRMAtividadeDetalhe />} />
+        <Route path="crm/contas/:clienteId" element={<CRMContaDetalhe />} />
         <Route path="notificacoes" element={<Notificacoes />} />
         <Route path="contador/exportar-xmls" element={<ContadorExportarXmls />} />
         <Route path="contador/sped" element={<ModuloEmBreve moduloKey="sped" />} />

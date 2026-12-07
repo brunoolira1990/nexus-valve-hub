@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 class PropostaViewSet(PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = (
         Proposta.objects.select_related(
-            'cliente', 'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
+            'cliente', 'oportunidade', 'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
         )
         .prefetch_related(
             'itens__produto',
@@ -97,6 +97,12 @@ class PropostaViewSet(PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPagin
         if cliente_id:
             try:
                 qs = qs.filter(cliente_id=int(cliente_id))
+            except (TypeError, ValueError):
+                pass
+        oportunidade_id = self.request.query_params.get('oportunidade_id')
+        if oportunidade_id:
+            try:
+                qs = qs.filter(oportunidade_id=int(oportunidade_id))
             except (TypeError, ValueError):
                 pass
         return aplicar_ordering(

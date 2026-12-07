@@ -32,6 +32,7 @@ from apps.comercial.serializers import (
     PedidoVendaSerializer,
     PropostaSerializer,
 )
+from apps.crm.models import Oportunidade
 from apps.fiscal.models import NFeEntrada, NFeSaida
 from apps.fiscal.serializers import NFeEntradaSerializer, NFeSaidaSerializer
 from apps.produtos.models import FamiliaProduto, Produto
@@ -178,6 +179,39 @@ class PropostaHistoricoTests(BaseDocumentoTests):
         r = self._consultar('comercial', 'proposta', proposta.pk)
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(r.data['count'], 1)
+
+    def test_vinculo_oportunidade_e_auditado_por_oportunidade_id(self):
+        oportunidade = Oportunidade.objects.create(
+            titulo=f'Oportunidade auditoria {_suf()}',
+            cliente=self.cliente,
+        )
+        serializer = PropostaSerializer(
+            data=self._payload(oportunidade_id=oportunidade.pk),
+            context={'request': None},
+        )
+        serializer.is_valid(raise_exception=True)
+        proposta = serializer.save()
+
+        registro = self._registro('proposta', 'CREATE', proposta.pk)
+        self.assertEqual(registro.alteracoes['oportunidade_id']['depois'], oportunidade.pk)
+        self.assertNotIn('oportunidade', registro.alteracoes)
+
+        RegistroAuditoria.objects.filter(model_name='proposta').delete()
+        update = PropostaSerializer(
+            instance=proposta,
+            data={'oportunidade_id': None},
+            partial=True,
+            context={'request': None},
+        )
+        update.is_valid(raise_exception=True)
+        update.save()
+
+        registro_upd = self._registro('proposta', 'UPDATE', proposta.pk)
+        self.assertEqual(
+            registro_upd.alteracoes['oportunidade_id'],
+            {'antes': oportunidade.pk, 'depois': None},
+        )
+        self.assertNotIn('oportunidade', registro_upd.alteracoes)
 
 
 class PedidoVendaHistoricoTests(BaseDocumentoTests):

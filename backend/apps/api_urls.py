@@ -38,6 +38,8 @@ from apps.crm.views import (
     HistoricoLeadViewSet,
     LeadViewSet,
     OportunidadeViewSet,
+    conta_crm_resumo,
+    crm_dashboard,
 )
 from apps.notificacoes.views import NotificacaoViewSet
 from apps.comercial.analise_financeira_views import AnaliseFinanceiraPropostaViewSet
@@ -283,6 +285,16 @@ urlpatterns = [
         'crm/public/site-leads/',
         site_lead_capture,
         name='crm-public-site-leads',
+    ),
+    path(
+        'crm/contas/<int:cliente_id>/resumo/',
+        conta_crm_resumo,
+        name='crm-conta-resumo',
+    ),
+    path(
+        'crm/dashboard/',
+        crm_dashboard,
+        name='crm-dashboard',
     ),
     # Rotas explícitas: garantem endpoints críticos mesmo com runserver --noreload (Docker).
     # Após alterar apps/api_urls.py ou views, reinicie: docker compose restart backend

@@ -1,5 +1,6 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -261,3 +262,174 @@ class HistoricoLead(models.Model):
 
     def __str__(self):
         return self.titulo
+
+
+class HistoricoOportunidade(models.Model):
+    class Tipo(models.TextChoices):
+        CRIADO = 'CRIADO', 'Oportunidade criada'
+        ETAPA_ALTERADA = 'ETAPA_ALTERADA', 'Etapa alterada'
+        STATUS_ALTERADO = 'STATUS_ALTERADO', 'Status alterado'
+        VALOR_ALTERADO = 'VALOR_ALTERADO', 'Valor alterado'
+        PROPOSTA_VINCULADA = 'PROPOSTA_VINCULADA', 'Proposta vinculada'
+        CONVERSAO = 'CONVERSAO', 'Conversão em pedido'
+        PEDIDO_EXCLUIDO = 'PEDIDO_EXCLUIDO', 'Pedido excluído'
+        ATIVIDADE = 'ATIVIDADE', 'Atividade'
+        NOTA = 'NOTA', 'Nota rápida'
+        OUTRO = 'OUTRO', 'Outro evento'
+
+    oportunidade = models.ForeignKey(
+        Oportunidade,
+        on_delete=models.CASCADE,
+        related_name='historicos',
+    )
+    tipo = models.CharField(
+        max_length=24,
+        choices=Tipo.choices,
+        default=Tipo.OUTRO,
+        db_index=True,
+    )
+    titulo = models.CharField(max_length=255, blank=True)
+    descricao = models.TextField(blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='historicos_oportunidade_crm',
+    )
+    chave_idempotencia = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        db_index=True,
+    )
+    dados = models.JSONField(default=dict, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Histórico de Oportunidade'
+        verbose_name_plural = 'Históricos de Oportunidades'
+        indexes = [
+            models.Index(
+                fields=['oportunidade', '-criado_em', '-id'],
+                name='crm_opp_hist_timeline_idx',
+            ),
+            models.Index(
+                fields=['oportunidade', 'tipo', '-criado_em'],
+                name='crm_opp_hist_tipo_idx',
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['oportunidade', 'chave_idempotencia'],
+                condition=Q(chave_idempotencia__gt=''),
+                name='crm_opp_hist_idempotencia_uniq',
+            ),
+        ]
+
+    def __str__(self):
+        return self.titulo or f'{self.get_tipo_display()} (#{self.oportunidade_id})'
+
+
+class ItemOportunidade(models.Model):
+    oportunidade = models.ForeignKey(
+        Oportunidade,
+        on_delete=models.CASCADE,
+        related_name='itens_escopo',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_oportunidade_crm',
+    )
+    descricao_tecnica = models.CharField(max_length=255, blank=True)
+    quantidade = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('1.000'))
+    valor_unitario_estimado = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+    observacao_tecnica = models.TextField(blank=True)
+    ordem = models.PositiveIntegerField(default=0)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['ordem', 'id']
+        verbose_name = 'Item de Escopo da Oportunidade'
+        verbose_name_plural = 'Itens de Escopo da Oportunidade'
+        indexes = [
+            models.Index(
+                fields=['oportunidade', 'ordem', 'id'],
+                name='crm_opp_item_order_idx',
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantidade__gt=0),
+                name='crm_opp_item_qty_gt_zero',
+            ),
+            models.CheckConstraint(
+                condition=Q(valor_unitario_estimado__gte=0),
+                name='crm_opp_item_unit_val_gte_zero',
+            ),
+        ]
+
+    @property
+    def valor_total_estimado(self) -> Decimal:
+        qtd = self.quantidade or Decimal('0')
+        unit = self.valor_unitario_estimado or Decimal('0')
+        return (qtd * unit).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    def __str__(self):
+        if self.descricao_tecnica:
+            return self.descricao_tecnica
+        if self.produto_id and self.produto:
+            return self.produto.descricao
+        return f'Item #{self.pk or "novo"} (Opp #{self.oportunidade_id})'
+
+
+class StakeholderOportunidade(models.Model):
+    class Papel(models.TextChoices):
+        DECISOR = 'DECISOR', 'Decisor'
+        COMPRADOR = 'COMPRADOR', 'Comprador'
+        ENGENHARIA_TECNICO = 'ENGENHARIA_TECNICO', 'Engenharia / Técnico'
+        FINANCEIRO = 'FINANCEIRO', 'Financeiro'
+        INFLUENCIADOR = 'INFLUENCIADOR', 'Influenciador'
+        OUTRO = 'OUTRO', 'Outro'
+
+    oportunidade = models.ForeignKey(
+        Oportunidade,
+        on_delete=models.CASCADE,
+        related_name='stakeholders',
+    )
+    nome = models.CharField(max_length=160)
+    cargo = models.CharField(max_length=120, blank=True)
+    papel = models.CharField(
+        max_length=24,
+        choices=Papel.choices,
+        default=Papel.COMPRADOR,
+    )
+    email = models.EmailField(blank=True)
+    telefone = models.CharField(max_length=64, blank=True)
+    principal = models.BooleanField(default=False)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-principal', 'nome', 'id']
+        verbose_name = 'Stakeholder da Oportunidade'
+        verbose_name_plural = 'Stakeholders da Oportunidade'
+        indexes = [
+            models.Index(
+                fields=['oportunidade', '-principal', 'nome'],
+                name='crm_opp_stakeholder_idx',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.nome} ({self.get_papel_display()})'

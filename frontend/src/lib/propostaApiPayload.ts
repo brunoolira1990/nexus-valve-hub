@@ -84,6 +84,9 @@ const ITEM_NUMERIC_KEYS = new Set<string>([
 
 const PROPOSTA_READONLY_KEYS = new Set([
   'cliente_nome',
+  'oportunidade_titulo',
+  'oportunidade_status',
+  'oportunidade_etapa',
   'empresa_emitente_nome',
   'cenario_fiscal_saida_nome',
   'origem_fiscal_resumo',

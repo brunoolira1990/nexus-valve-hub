@@ -17,6 +17,8 @@ from apps.auditoria.servico import (
 )
 from apps.cadastros.models import Cliente, Empresa, Fornecedor
 from apps.corridas.models import Corrida
+from apps.crm.models import Oportunidade
+from apps.crm.services.ciclo_comercial import sincronizar_proposta_no_crm
 from apps.produtos.models import Produto
 from apps.produtos.snapshot import build_produto_snapshot
 from apps.regras_fiscais.models import CenarioFiscalSaida
@@ -746,6 +748,15 @@ class PropostaSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    oportunidade_id = serializers.PrimaryKeyRelatedField(
+        queryset=Oportunidade.objects.select_related('cliente', 'lead').all(),
+        source='oportunidade',
+        allow_null=True,
+        required=False,
+    )
+    oportunidade_titulo = serializers.SerializerMethodField(read_only=True)
+    oportunidade_status = serializers.SerializerMethodField(read_only=True)
+    oportunidade_etapa = serializers.SerializerMethodField(read_only=True)
     empresa_emitente_id = serializers.PrimaryKeyRelatedField(
         queryset=Empresa.objects.all(),
         source='empresa_emitente',
@@ -789,6 +800,10 @@ class PropostaSerializer(serializers.ModelSerializer):
             'cliente_id',
             'cliente_nome',
             'cliente_avulso_nome',
+            'oportunidade_id',
+            'oportunidade_titulo',
+            'oportunidade_status',
+            'oportunidade_etapa',
             'empresa_emitente_id',
             'empresa_emitente_nome',
             'usar_cenario_fiscal_saida',
@@ -841,6 +856,21 @@ class PropostaSerializer(serializers.ModelSerializer):
         if obj.cliente_id:
             return obj.cliente.razao_social
         return obj.cliente_avulso_nome or 'Cliente avulso'
+
+    def get_oportunidade_titulo(self, obj):
+        if obj.oportunidade_id and obj.oportunidade:
+            return obj.oportunidade.titulo
+        return ''
+
+    def get_oportunidade_status(self, obj):
+        if obj.oportunidade_id and obj.oportunidade:
+            return obj.oportunidade.status
+        return ''
+
+    def get_oportunidade_etapa(self, obj):
+        if obj.oportunidade_id and obj.oportunidade:
+            return obj.oportunidade.etapa
+        return ''
 
     def get_empresa_emitente_nome(self, obj):
         if obj.empresa_emitente_id:
@@ -912,6 +942,7 @@ class PropostaSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['cliente_id'] = instance.cliente_id
+        data['oportunidade_id'] = instance.oportunidade_id
         data['empresa_emitente_id'] = instance.empresa_emitente_id
         data['cenario_fiscal_saida_id'] = instance.cenario_fiscal_saida_id
         data['usar_cenario_fiscal_saida'] = bool(instance.usar_cenario_fiscal_saida)
@@ -953,6 +984,21 @@ class PropostaSerializer(serializers.ModelSerializer):
         ) or ''
         if not cliente and not cliente_avulso_nome:
             raise serializers.ValidationError({'cliente_id': 'Selecione cliente cadastrado ou informe cliente avulso.'})
+        oportunidade = attrs.get('oportunidade', self.instance.oportunidade if self.instance else None)
+        if (
+            oportunidade is not None
+            and cliente is not None
+            and oportunidade.cliente_id
+            and cliente.pk != oportunidade.cliente_id
+        ):
+            raise serializers.ValidationError(
+                {
+                    'oportunidade_id': (
+                        'A oportunidade informada pertence a outro cliente. '
+                        'Selecione o mesmo cliente da oportunidade ou vincule a oportunidade correta.'
+                    ),
+                },
+            )
         attrs['cliente_avulso_nome'] = cliente_avulso_nome
 
         texto = attrs.get(
@@ -1002,6 +1048,8 @@ class PropostaSerializer(serializers.ModelSerializer):
                 estado_anterior={},
                 estado_posterior=snapshot_proposta(proposta),
             )
+        if proposta.oportunidade_id:
+            sincronizar_proposta_no_crm(proposta, usuario=usuario)
         return proposta
 
     def update(self, instance, validated_data):
@@ -1024,6 +1072,8 @@ class PropostaSerializer(serializers.ModelSerializer):
                 estado_anterior=antes,
                 estado_posterior=snapshot_proposta(instance),
             )
+        if instance.oportunidade_id:
+            sincronizar_proposta_no_crm(instance, usuario=usuario)
         return instance
 
 

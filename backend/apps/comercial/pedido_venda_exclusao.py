@@ -116,3 +116,13 @@ def excluir_pedido_venda(pedido: PedidoVenda, *, usuario=None) -> None:
                 'itens_revertidos': itens_revertidos_meta,
             },
         )
+
+    if proposta.oportunidade_id:
+        from apps.crm.services.ciclo_comercial import sincronizar_exclusao_pedido_no_crm
+
+        sincronizar_exclusao_pedido_no_crm(
+            proposta,
+            pedido_id=pedido_id,
+            pedido_numero=pedido_numero,
+            usuario=usuario,
+        )

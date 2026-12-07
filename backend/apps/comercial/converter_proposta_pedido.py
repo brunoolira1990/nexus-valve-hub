@@ -539,6 +539,15 @@ def gerar_pedido_venda_de_proposta(
         'Faturamento e NF-e serão tratados em etapa posterior.',
     )
     proposta.refresh_from_db()
+    if proposta.oportunidade_id:
+        from apps.crm.services.ciclo_comercial import sincronizar_conversao_proposta_no_crm
+
+        sincronizar_conversao_proposta_no_crm(
+            proposta,
+            pedido,
+            parcial=parcial,
+            usuario=usuario,
+        )
     return _resposta_converter(pedido, proposta, mensagens=mensagens_finais, ja_existia=False)
 
 

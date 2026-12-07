@@ -1,5 +1,5 @@
-﻿import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, ExternalLink, FileDown, MoreVertical, Pencil, RefreshCw, ShoppingCart, Trash2, Plus, X } from 'lucide-react';
 import {
   Tabs, TabsContent, TabsList, TabsTrigger,
@@ -17,6 +17,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { Modal } from '@/components/Modal';
 import { HomologacaoFiscalPropostaPanel } from '@/components/HomologacaoFiscalPropostaPanel';
 import { propostasService } from '@/services/api/comercial';
+import type { CrmOportunidade } from '@/services/api/crm';
+import { buildPrefillFromOportunidade } from '@/lib/oportunidadePropostaPrefill';
 import { clientesService } from '@/services/api/clientes';
 import { produtosService, ncmApiService } from '@/services/api/produtos';
 import { empresasService } from '@/services/api/empresas';
@@ -216,7 +218,15 @@ function itemFromBuscaRegra(row: ItemProposta, busca: BuscaRegraFiscalSaida): It
   };
 }
 
-export default function PropostaWorkspace({ proposta = null, onClose }: { proposta?: Proposta | null; onClose?: () => void }) {
+export default function PropostaWorkspace({
+  proposta = null,
+  oportunidadeInicial = null,
+  onClose,
+}: {
+  proposta?: Proposta | null;
+  oportunidadeInicial?: CrmOportunidade | null;
+  onClose?: () => void;
+}) {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -229,6 +239,7 @@ export default function PropostaWorkspace({ proposta = null, onClose }: { propos
     numero: '',
     cliente_id: null as number | null,
     cliente_avulso_nome: '',
+    oportunidade_id: null as number | null,
     empresa_emitente_id: null as number | null,
     data: '',
     validade_dias: VALIDADE_DIAS_PADRAO,
@@ -697,43 +708,65 @@ export default function PropostaWorkspace({ proposta = null, onClose }: { propos
 
   const initializeNew = () => {
     const hoje = dataHojeIso();
+    const prefill = oportunidadeInicial ? buildPrefillFromOportunidade(oportunidadeInicial) : null;
     setEditing(null);
-    setClienteAvulso(false);
-    setSelectedCliente(null);
-    setSelectedVendedor(null);
-    setSelectedColaboradorVendedor(null);
+    setClienteAvulso(prefill?.clienteAvulso ?? false);
+    if (prefill?.cliente_id) {
+      hydrateCliente(prefill.cliente_id, prefill.clienteNomeFallback);
+    } else {
+      setSelectedCliente(null);
+    }
+    if (prefill?.vendedor_id) {
+      hydrateVendedor(prefill.vendedor_id, prefill.vendedorNomeFallback);
+    } else {
+      setSelectedVendedor(null);
+      setSelectedColaboradorVendedor(null);
+    }
     setProdutoCache(new Map());
     setForm({
       numero: '',
-      cliente_id: null,
-      cliente_avulso_nome: '',
+      cliente_id: prefill?.cliente_id ?? null,
+      cliente_avulso_nome: prefill?.cliente_avulso_nome ?? '',
+      oportunidade_id: prefill?.oportunidade_id ?? null,
       empresa_emitente_id: empresas.length === 1 ? empresas[0]?.id ?? null : null,
       data: hoje,
       validade_dias: VALIDADE_DIAS_PADRAO,
       frete_texto: '',
       valor_frete: 0,
       mensagem_comercial: MENSAGEM_COMERCIAL_PADRAO,
-      observacoes_proposta: '',
+      observacoes_proposta: prefill?.observacoes_proposta ?? '',
       referencia_cliente: '',
-      vendedor_id: null,
+      vendedor_id: prefill?.vendedor_id ?? null,
       status: STATUS_PROPOSTA_INICIAL,
       condicao_pagamento_texto: CONDICAO_PAGAMENTO_PADRAO,
       prazo_entrega_texto: '',
-      uf_destino_avulso: '',
+      uf_destino_avulso: prefill?.uf_destino_avulso ?? '',
       usar_cenario_fiscal_saida: true,
       cenario_fiscal_saida_id: null,
     });
-    void propostasService.sugestaoNova(null).then((s) => {
+    void propostasService.sugestaoNova(prefill?.vendedor_id ?? null).then((s) => {
       setForm((p) => ({
         ...p,
         mensagem_comercial: (s.mensagem_comercial || '').trim() || MENSAGEM_COMERCIAL_PADRAO,
       }));
     });
-    setItens([]);
+    const itensIniciais = (prefill?.itens_iniciais ?? []).map((itemPrefill, idx) =>
+      normalizeItem({
+        ...itemPrefill,
+        id: Date.now() + idx + 1,
+      }),
+    );
+    setItens(itensIniciais);
+    if (itensIniciais.some((it) => Boolean(it.produto_id))) {
+      hydrateProdutosItens(itensIniciais);
+    }
     setHomologacaoStatus('NAO_INICIADA');
     setHomologacaoObservacao('');
     setHomologacaoEm(null);
     setModalOpen(true);
+    if (prefill?.vendedor_id) {
+      return;
+    }
     void colaboradoresService.getVinculado().then((c) => {
       if (c?.vendedor_id) {
         setSelectedColaboradorVendedor(c);
@@ -774,6 +807,7 @@ export default function PropostaWorkspace({ proposta = null, onClose }: { propos
       numero: e.numero,
       cliente_id: e.cliente_id ?? null,
       cliente_avulso_nome: e.cliente_avulso_nome ?? '',
+      oportunidade_id: e.oportunidade_id ?? null,
       empresa_emitente_id: e.empresa_emitente_id ?? (empresas.length === 1 ? empresas[0]?.id ?? null : null),
       data: e.data,
       validade_dias: e.validade_dias ?? diasValidadeEntreDatas(e.data, e.validade) ?? VALIDADE_DIAS_PADRAO,
@@ -802,7 +836,7 @@ export default function PropostaWorkspace({ proposta = null, onClose }: { propos
   useEffect(() => {
     if (proposta) initializeRef.current.initializeEdit(proposta);
     else initializeRef.current.initializeNew();
-  }, [proposta]);
+  }, [proposta, oportunidadeInicial]);
 
   const closeForm = () => {
     onClose?.();
@@ -1443,6 +1477,35 @@ return (
             <span className="font-semibold tabular-nums text-foreground">{formatMoneyBr(total)}</span>
           </div>
         </div>
+
+        {(editing?.oportunidade_id || form.oportunidade_id) ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-4 py-2 text-xs"
+            data-testid="proposta-oportunidade-banner"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold uppercase tracking-wide text-primary">Oportunidade CRM</span>
+              <span className="font-medium text-foreground">
+                {editing?.oportunidade_titulo || oportunidadeInicial?.titulo || `#${editing?.oportunidade_id ?? form.oportunidade_id}`}
+              </span>
+              {(editing?.oportunidade_etapa || oportunidadeInicial?.etapa) ? (
+                <span className="rounded bg-background/80 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  {editing?.oportunidade_etapa || oportunidadeInicial?.etapa}
+                </span>
+              ) : null}
+              {(editing?.oportunidade_status || oportunidadeInicial?.status) ? (
+                <StatusBadge status={editing?.oportunidade_status || oportunidadeInicial?.status || 'ABERTA'} />
+              ) : null}
+            </div>
+            <Link
+              to={`/crm/oportunidades/${editing?.oportunidade_id ?? form.oportunidade_id}`}
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              <span>Ver oportunidade</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : null}
 
         <Tabs value={propostaTab} onValueChange={setPropostaTab} className="flex flex-col min-h-0">
           <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 border border-border border-b-0 rounded-t-lg px-3 pt-2.5 pb-1 sm:px-4">

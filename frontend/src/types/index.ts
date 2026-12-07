@@ -2359,6 +2359,10 @@ export interface Proposta {
   cliente_id?: number | null;
   cliente_nome: string;
   cliente_avulso_nome?: string;
+  oportunidade_id?: number | null;
+  oportunidade_titulo?: string;
+  oportunidade_status?: string;
+  oportunidade_etapa?: string;
   empresa_emitente_id?: number | null;
   empresa_emitente_nome?: string;
   data: string;

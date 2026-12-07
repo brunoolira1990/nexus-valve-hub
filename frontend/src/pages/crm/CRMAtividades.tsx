@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
-import { Modal, ModalFooterActions } from '@/components/Modal';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
@@ -14,10 +15,8 @@ import {
   crmService,
   type CrmAtividade,
   type CrmAtividadeListParams,
-  type CrmAtividadePayload,
-  type CrmLead,
-  type CrmOportunidade,
 } from '@/services/api/crm';
+import { classificarAtividadePendente } from '@/lib/crmPipeline';
 import type { ListQueryParams } from '@/lib/apiList';
 
 const activityTypes = [
@@ -33,18 +32,6 @@ const activityTypes = [
 
 const activityTypeLabel = Object.fromEntries(activityTypes) as Record<string, string>;
 
-const emptyForm = {
-  titulo: '',
-  tipo: 'TAREFA',
-  status: 'PENDENTE',
-  lead_id: '',
-  oportunidade_id: '',
-  agendada_para: '',
-  descricao: '',
-};
-
-type ActivityForm = typeof emptyForm;
-
 const fetchActivitiesPage = (params: ListQueryParams) =>
   crmService.atividades.listPaginated(params as CrmAtividadeListParams);
 
@@ -58,15 +45,8 @@ const formatDateTime = (value: string | null) => {
   }).format(date);
 };
 
-const toDateTimeInput = (value: string | null) => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value.slice(0, 16);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 16);
-};
-
 const CRMAtividades = () => {
+  const navigate = useNavigate();
   const {
     items,
     count,
@@ -83,85 +63,22 @@ const CRMAtividades = () => {
     error,
     reload,
   } = usePaginatedList<CrmAtividade>({ fetchPage: fetchActivitiesPage });
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<CrmAtividade | null>(null);
-  const [form, setForm] = useState<ActivityForm>({ ...emptyForm });
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [leads, setLeads] = useState<CrmLead[]>([]);
-  const [oportunidades, setOportunidades] = useState<CrmOportunidade[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      crmService.leads.getAll({ limit: 200 }),
-      crmService.oportunidades.getAll({ limit: 200 }),
-    ])
-      .then(([loadedLeads, loadedOportunidades]) => {
-        if (!active) return;
-        setLeads(loadedLeads);
-        setOportunidades(loadedOportunidades);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const openNew = () => {
-    setEditing(null);
-    setForm({ ...emptyForm });
-    setFormError(null);
-    setModalOpen(true);
+    navigate('/crm/atividades/nova');
   };
 
   const openEdit = (atividade: CrmAtividade) => {
-    setEditing(atividade);
-    setForm({
-      titulo: atividade.titulo,
-      tipo: atividade.tipo || 'TAREFA',
-      status: atividade.status || 'PENDENTE',
-      lead_id: atividade.lead_id ? String(atividade.lead_id) : '',
-      oportunidade_id: atividade.oportunidade_id ? String(atividade.oportunidade_id) : '',
-      agendada_para: toDateTimeInput(atividade.agendada_para),
-      descricao: atividade.descricao || '',
-    });
-    setFormError(null);
-    setModalOpen(true);
+    navigate(`/crm/atividades/${atividade.id}`);
   };
 
-  const field = (key: keyof ActivityForm, value: string) =>
-    setForm((previous) => ({ ...previous, [key]: value }));
-
-  const save = async () => {
-    if (!form.titulo.trim()) {
-      setFormError('Informe o título da atividade.');
-      return;
-    }
-    if (!form.lead_id && !form.oportunidade_id) {
-      setFormError('Vincule a atividade a um Lead ou a uma Oportunidade.');
-      return;
-    }
-    setSaving(true);
-    setFormError(null);
+  const concluir = async (atividade: CrmAtividade) => {
     try {
-      const payload: CrmAtividadePayload = {
-        titulo: form.titulo.trim(),
-        tipo: form.tipo,
-        status: form.status,
-        lead_id: form.lead_id ? Number(form.lead_id) : null,
-        oportunidade_id: form.oportunidade_id ? Number(form.oportunidade_id) : null,
-        agendada_para: form.agendada_para || null,
-        descricao: form.descricao.trim(),
-      };
-      if (editing) await crmService.atividades.update(editing.id, payload);
-      else await crmService.atividades.create(payload);
-      setModalOpen(false);
+      await crmService.atividades.update(atividade.id, { status: 'CONCLUIDA' });
+      toast.success(`Atividade "${atividade.titulo}" concluída.`);
       void reload();
     } catch (err) {
-      setFormError(apiErrorMessage(err));
-    } finally {
-      setSaving(false);
+      alert(apiErrorMessage(err));
     }
   };
 
@@ -175,9 +92,19 @@ const CRMAtividades = () => {
     }
   };
 
-  const filteredOportunidades = form.lead_id
-    ? oportunidades.filter((oportunidade) => !oportunidade.lead_id || String(oportunidade.lead_id) === form.lead_id)
-    : oportunidades;
+  const resumoAtividades = useMemo(() => {
+    let pendentes = 0;
+    let vencidas = 0;
+    let hoje = 0;
+    for (const item of items) {
+      if (item.status !== 'PENDENTE') continue;
+      pendentes += 1;
+      const statusPrazo = classificarAtividadePendente(item);
+      if (statusPrazo === 'VENCIDA') vencidas += 1;
+      else if (statusPrazo === 'HOJE') hoje += 1;
+    }
+    return { pendentes, vencidas, hoje };
+  }, [items]);
 
   return (
     <div>
@@ -189,6 +116,21 @@ const CRMAtividades = () => {
         searchValue={search}
         onSearch={setSearch}
       />
+
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        <NexusCard className="p-3">
+          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Pendentes (página)</span>
+          <span className="mt-0.5 block text-lg font-bold tabular-nums text-foreground">{resumoAtividades.pendentes}</span>
+        </NexusCard>
+        <NexusCard className="p-3">
+          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Vencidas</span>
+          <span className="mt-0.5 block text-lg font-bold tabular-nums text-destructive">{resumoAtividades.vencidas}</span>
+        </NexusCard>
+        <NexusCard className="p-3">
+          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Para hoje</span>
+          <span className="mt-0.5 block text-lg font-bold tabular-nums text-primary">{resumoAtividades.hoje}</span>
+        </NexusCard>
+      </div>
 
       <NexusCard className="mb-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -225,7 +167,7 @@ const CRMAtividades = () => {
                 <th>Tipo</th>
                 <th>Agendamento</th>
                 <th>Status</th>
-                <th className="w-24">Ações</th>
+                <th className="w-32">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -239,18 +181,68 @@ const CRMAtividades = () => {
                 items.map((atividade) => (
                   <tr key={atividade.id}>
                     <td>
-                      <div className="font-medium">{atividade.titulo}</div>
+                      <Link
+                        to={`/crm/atividades/${atividade.id}`}
+                        className="font-medium text-foreground hover:text-primary hover:underline"
+                      >
+                        {atividade.titulo}
+                      </Link>
                       <div className="max-w-[20rem] truncate text-xs text-muted-foreground">{atividade.descricao || 'Sem descrição'}</div>
                     </td>
                     <td>
-                      <div>{atividade.lead_nome || 'Sem Lead'}</div>
-                      <div className="text-xs text-muted-foreground">{atividade.oportunidade_titulo || 'Sem oportunidade'}</div>
+                      <div>
+                        {atividade.lead_id ? (
+                          <Link
+                            to={`/crm/leads/${atividade.lead_id}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {atividade.lead_nome || `Lead #${atividade.lead_id}`}
+                          </Link>
+                        ) : (
+                          'Sem Lead'
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {atividade.oportunidade_id ? (
+                          <Link
+                            to={`/crm/oportunidades/${atividade.oportunidade_id}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {atividade.oportunidade_titulo || `Oportunidade #${atividade.oportunidade_id}`}
+                          </Link>
+                        ) : (
+                          'Sem oportunidade'
+                        )}
+                      </div>
                     </td>
                     <td>{activityTypeLabel[atividade.tipo] || atividade.tipo || 'Outra'}</td>
-                    <td>{formatDateTime(atividade.agendada_para)}</td>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{formatDateTime(atividade.agendada_para)}</span>
+                        {classificarAtividadePendente(atividade) === 'VENCIDA' ? (
+                          <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                            Vencida
+                          </span>
+                        ) : classificarAtividadePendente(atividade) === 'HOJE' ? (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Hoje
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
                     <td><StatusBadge status={atividade.status || 'PENDENTE'} /></td>
                     <td>
                       <div className="flex gap-1">
+                        {atividade.status === 'PENDENTE' ? (
+                          <button
+                            type="button"
+                            onClick={() => void concluir(atividade)}
+                            className="erp-btn-ghost erp-btn-sm text-primary"
+                            title="Concluir atividade"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </button>
+                        ) : null}
                         <button type="button" onClick={() => openEdit(atividade)} className="erp-btn-ghost erp-btn-sm" title="Editar">
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -276,51 +268,6 @@ const CRMAtividades = () => {
           ) : null}
         </DataTableShell>
       ) : null}
-
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Editar atividade' : 'Nova atividade'}
-        size="lg"
-        footer={<ModalFooterActions onCancel={() => setModalOpen(false)} onSave={() => void save()} saving={saving} />}
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2 text-sm font-medium">Título *
-            <input className="erp-input mt-1 w-full" value={form.titulo} onChange={(event) => field('titulo', event.target.value)} />
-          </label>
-          <label className="text-sm font-medium">Tipo
-            <select className="erp-select mt-1 w-full" value={form.tipo} onChange={(event) => field('tipo', event.target.value)}>
-              {activityTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Status
-            <select className="erp-select mt-1 w-full" value={form.status} onChange={(event) => field('status', event.target.value)}>
-              <option value="PENDENTE">Pendente</option>
-              <option value="CONCLUIDA">Concluída</option>
-              <option value="CANCELADA">Cancelada</option>
-            </select>
-          </label>
-          <label className="text-sm font-medium">Lead
-            <select className="erp-select mt-1 w-full" value={form.lead_id} onChange={(event) => field('lead_id', event.target.value)}>
-              <option value="">Selecionar Lead</option>
-              {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.nome}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Oportunidade
-            <select className="erp-select mt-1 w-full" value={form.oportunidade_id} onChange={(event) => field('oportunidade_id', event.target.value)}>
-              <option value="">Selecionar oportunidade</option>
-              {filteredOportunidades.map((oportunidade) => <option key={oportunidade.id} value={oportunidade.id}>{oportunidade.titulo}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Agendada para
-            <input type="datetime-local" className="erp-input mt-1 w-full" value={form.agendada_para} onChange={(event) => field('agendada_para', event.target.value)} />
-          </label>
-          <label className="sm:col-span-2 text-sm font-medium">Descrição
-            <textarea className="erp-input mt-1 min-h-24 w-full" value={form.descricao} onChange={(event) => field('descricao', event.target.value)} />
-          </label>
-        </div>
-        {formError ? <p className="mt-4 text-sm text-destructive">{formError}</p> : null}
-      </Modal>
     </div>
   );
 };
