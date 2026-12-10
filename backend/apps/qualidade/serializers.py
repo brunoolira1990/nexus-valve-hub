@@ -436,6 +436,7 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
                 )
         return attrs
 
+    @staticmethod
     def _json_safe(value):
         """Converte recursivamente valores para tipos JSON-serializaveis."""
         if isinstance(value, dict):
