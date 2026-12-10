@@ -64,7 +64,7 @@ import { UFS } from '@/types';
 
 type View = 'cenarios' | 'escopos' | 'configuracoes';
 
-type FormRegraEntrada = Omit<RegraFiscalEntrada, 'id' | 'criado_em' | 'atualizado_em' | 'fcp_aplicavel' | 'reforma_tributaria'> & {
+type FormRegraEntrada = Omit<RegraFiscalEntrada, 'id' | 'criado_em' | 'atualizado_em' | 'icms_st_aplicavel' | 'fcp_aplicavel' | 'reforma_tributaria'> & {
   icms_st_aplicavel: '' | 'sim' | 'nao';
   fcp_aplicavel: '' | 'sim' | 'nao';
   reforma_tributaria: ReformaTributariaForm;
@@ -210,7 +210,14 @@ function formFromEscopo(
     base.uf_origem = prefill.uf_origem || '';
     base.uf_destino = prefill.uf_destino || '';
     if (prefill.tipo_operacao_fiscal) {
-      base.tipo_operacao_fiscal = prefill.tipo_operacao_fiscal;
+      const tipo = prefill.tipo_operacao_fiscal;
+      const tiposValidos: readonly TipoOperacaoFiscalEntrada[] = [
+        'COMPRA', 'DEVOLUCAO_VENDA', 'DEVOLUCAO_COMPRA', 'REMESSA', 'BONIFICACAO',
+        'USO_CONSUMO', 'INDUSTRIALIZACAO', 'FRETE_TRANSPORTE', 'OUTROS', '',
+      ];
+      if ((tiposValidos as readonly string[]).includes(tipo)) {
+        base.tipo_operacao_fiscal = tipo as TipoOperacaoFiscalEntrada;
+      }
     }
     if (typeof prefill.movimenta_estoque === 'boolean') {
       base.movimenta_estoque = prefill.movimenta_estoque;
@@ -1116,7 +1123,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 />
                 <CatalogCodigoFiscalSelect
                   label="Alíquota ICMS (%)"
-                  value={form.aliquota_icms}
+                  value={String(form.aliquota_icms ?? '')}
                   onChange={(v) => f('aliquota_icms', v)}
                   opcoes={ALIQUOTA_ICMS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}
@@ -1159,7 +1166,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 />
                 <CatalogCodigoFiscalSelect
                   label="Alíquota ICMS ST (%)"
-                  value={form.aliquota_icms_st}
+                  value={String(form.aliquota_icms_st ?? '')}
                   onChange={(v) => f('aliquota_icms_st', v)}
                   opcoes={ALIQUOTA_ICMS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}
@@ -1263,7 +1270,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 />
                 <CatalogCodigoFiscalSelect
                   label="Alíquota PIS (%)"
-                  value={form.aliquota_pis}
+                  value={String(form.aliquota_pis ?? '')}
                   onChange={(v) => f('aliquota_pis', v)}
                   opcoes={ALIQUOTA_PIS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}
@@ -1278,7 +1285,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 </div>
                 <CatalogCodigoFiscalSelect
                   label="Alíquota PIS ST (%)"
-                  value={form.aliquota_pis_st}
+                  value={String(form.aliquota_pis_st ?? '')}
                   onChange={(v) => f('aliquota_pis_st', v)}
                   opcoes={ALIQUOTA_PIS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}
@@ -1307,7 +1314,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 />
                 <CatalogCodigoFiscalSelect
                   label="Alíquota COFINS (%)"
-                  value={form.aliquota_cofins}
+                  value={String(form.aliquota_cofins ?? '')}
                   onChange={(v) => f('aliquota_cofins', v)}
                   opcoes={ALIQUOTA_COFINS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}
@@ -1322,7 +1329,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                 </div>
                 <CatalogCodigoFiscalSelect
                   label="Alíquota COFINS ST (%)"
-                  value={form.aliquota_cofins_st}
+                  value={String(form.aliquota_cofins_st ?? '')}
                   onChange={(v) => f('aliquota_cofins_st', v)}
                   opcoes={ALIQUOTA_COFINS_OPCOES}
                   emptyLabel={EMPTY_LABEL_NAO_VALIDAR}

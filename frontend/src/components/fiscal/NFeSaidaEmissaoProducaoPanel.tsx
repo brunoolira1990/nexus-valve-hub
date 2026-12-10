@@ -172,7 +172,7 @@ export function NFeSaidaEmissaoProducaoPanel({
         nfeId,
         montarPayloadEmitirProducao(),
       );
-      setXsdErros(extrairErrosXsd(res));
+      setXsdErros(extrairErrosXsd({ ...res, erros: res.erros?.map((mensagem) => ({ mensagem })) }));
       const parsed = mensagemEmissaoProducaoResposta(res);
       setResultadoTipo(parsed.tipo);
       setResultadoMsg(parsed.texto);
@@ -204,7 +204,7 @@ export function NFeSaidaEmissaoProducaoPanel({
     } catch (err) {
       const ax = err as { response?: { data?: NFeEmissaoProducaoResponse } };
       const data = ax.response?.data;
-      if (data) setXsdErros(extrairErrosXsd(data));
+      if (data) setXsdErros(extrairErrosXsd({ ...data, erros: data.erros?.map((mensagem) => ({ mensagem })) }));
       const msg = apiErrorMessage(err, {
         fallback: 'Falha ao emitir em produção SEFAZ. Verifique certificado, numeração e pendências.',
       });

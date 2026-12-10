@@ -194,7 +194,7 @@ export function FornecedorOpcaoField({
       </button>
 
       <Modal
-        open={quickOpen}
+        isOpen={quickOpen}
         onClose={() => !quickSaving && setQuickOpen(false)}
         title="Cadastrar fornecedor"
         size="md"

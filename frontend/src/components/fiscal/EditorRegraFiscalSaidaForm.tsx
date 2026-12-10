@@ -73,6 +73,12 @@ export const EditorRegraFiscalSaidaForm = ({
   const f = <K extends keyof FormRegraFiscalSaida>(k: K, v: FormRegraFiscalSaida[K]) =>
     setForm((p) => ({ ...p, [k]: v }));
 
+  const toSimNaoVazio = (v: string): '' | 'sim' | 'nao' => {
+    if (v === 'sim') return 'sim';
+    if (v === 'nao') return 'nao';
+    return '';
+  };
+
   const aplicarPresetIcms = (preset: PresetIcmsSaida) => {
     if (icmsPresetConflita(form, preset.patch)) {
       const ok = window.confirm(
@@ -80,7 +86,17 @@ export const EditorRegraFiscalSaidaForm = ({
       );
       if (!ok) return;
     }
-    setForm((p) => ({ ...p, ...preset.patch }));
+    const { icms_st_aplicavel, fcp_aplicavel, ...restPatch } = preset.patch;
+    setForm((p) => ({
+      ...p,
+      ...restPatch,
+      ...(icms_st_aplicavel !== undefined
+        ? { icms_st_aplicavel: toSimNaoVazio(icms_st_aplicavel) }
+        : {}),
+      ...(fcp_aplicavel !== undefined
+        ? { fcp_aplicavel: toSimNaoVazio(fcp_aplicavel) }
+        : {}),
+    }));
     setPresetAviso(AVISO_PRESET_APLICADO);
   };
 

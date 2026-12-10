@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Download, FileDown, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -63,6 +64,36 @@ function temImpostosOuAdicionais(it: ItemPedido): boolean {
     (it.desconto_valor ?? 0) > 0 ||
     (it.frete_valor ?? 0) > 0 ||
     (it.outras_despesas_valor ?? 0) > 0
+  );
+}
+
+/**
+ * <details> com estado inicial (o React não tem "defaultOpen" no tipo):
+ * aplica o valor inicial uma única vez na montagem; depois o usuário
+ * abre/fecha livremente. Usar `open={...}` travaria a seção, pois o
+ * React reimporia o valor a cada render.
+ */
+function DetalhesAberturaInicial({
+  abertoInicial,
+  className,
+  children,
+}: {
+  abertoInicial: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const aplicadoRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!aplicadoRef.current && ref.current) {
+      ref.current.open = abertoInicial;
+      aplicadoRef.current = true;
+    }
+  }, [abertoInicial]);
+  return (
+    <details ref={ref} className={className}>
+      {children}
+    </details>
   );
 }
 
@@ -1130,9 +1161,9 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
                               <ReadonlyCalculatedField value={`${formatMoneyBRL(fin.valorProdutos)}`} className="erp-input mt-1 flex h-10 items-center justify-end tabular-nums" />
                             </div>
                           </div>
-                          <details
+                          <DetalhesAberturaInicial
+                            abertoInicial={temImpostosOuAdicionais(item)}
                             className="rounded-md border border-border bg-muted/10 text-sm open:bg-muted/15"
-                            defaultOpen={temImpostosOuAdicionais(item)}
                           >
                             <summary className="cursor-pointer select-none px-2 py-1.5 text-xs font-medium text-foreground/90">
                               Impostos / adicionais
@@ -1202,7 +1233,7 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
                                 <MoneyInput className="erp-input mt-1 w-full" value={item.outras_despesas_valor ?? 0} onChange={(value) => updateItem(idx, { outras_despesas_valor: value })} />
                               </div>
                             </div>
-                          </details>
+                          </DetalhesAberturaInicial>
                           <div className="flex items-center justify-between gap-2 rounded border border-border bg-background/70 px-2 py-1.5 text-sm">
                             <span className="font-medium text-foreground">Valor total do item</span>
                             <MoneyDisplay value={fin.valorTotalItem} className="font-semibold tabular-nums" />

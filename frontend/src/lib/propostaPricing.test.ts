@@ -45,7 +45,7 @@ const baseItem = {
   barras_total: 0,
   preco_por_kg: 0,
   preco_por_metro: 0,
-  regra_fiscal_origem: 'LEGADO',
+  regra_fiscal_origem: 'LEGADO' as const,
   deduzir_icms_base_pis: false,
   deduzir_icms_base_cofins: false,
   ncm_avulso: '',
@@ -53,6 +53,8 @@ const baseItem = {
   produto_id: null,
   item_avulso: false,
   id: 1,
+  produto_nome: 'Válvula Teste',
+  valor_unitario: 100,
 };
 
 // pctSaida total = 18 + 1.65 + 7.6 + 5 + 1.5 + 1 + 3 = 37.75%

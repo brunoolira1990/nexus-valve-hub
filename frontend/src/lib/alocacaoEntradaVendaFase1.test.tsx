@@ -187,6 +187,7 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
     vi.mocked(alocacaoAtendimentoService.alocarEntradaVenda).mockResolvedValue({
       alocacao: alocacaoItem() as never,
       resumo: resumoComAlocacao,
+      acao: 'criado' as const,
     });
 
     render(<AlocarEntradaParaVendaBlock itemConferenciaId={10} produtoId={1} />);
@@ -221,6 +222,7 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
       .mockResolvedValueOnce(resumoComAlocacao)
       .mockResolvedValue(resumoEditado);
     vi.mocked(alocacaoAtendimentoService.atualizarQuantidadeEntradaVenda).mockResolvedValue({
+      alocacao: alocacaoItem({ quantidade_alocada: '5.000' }) as never,
       resumo: resumoEditado,
     });
 

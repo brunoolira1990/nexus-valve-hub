@@ -188,7 +188,7 @@ export function NFeSaidaDetalheDrawer({ nfeId, open, onClose, onOpenConferencia 
         status: nfe.status,
         status_emissao_sefaz: nfe.status_emissao_sefaz || nfe.resumo_emissao_sefaz?.status_emissao_sefaz,
         protocolo_autorizacao: ap?.protocolo_autorizacao || sefaz?.nfe?.protocolo,
-        cstat_autorizacao: nfe.cstat_autorizacao,
+        cstat_autorizacao: sefaz?.nfe?.cstat,
       })
     : { pode: false, motivo: '' };
 
@@ -487,8 +487,8 @@ export function NFeSaidaDetalheDrawer({ nfeId, open, onClose, onOpenConferencia 
         onOpenChange={setDescarteOpen}
         title="Descartar NF-e rascunho"
         description={mensagemConfirmacaoDescarteRascunho({
-          numero_nfe: nfe?.numero_nfe,
-          serie_nfe: nfe?.serie_nfe,
+          numero_nfe: sefaz?.numero_nfe ?? nfe?.numero,
+          serie_nfe: sefaz?.serie_nfe ?? ap?.serie_fiscal,
         })}
         avisoSefaz="Nenhum evento será enviado à SEFAZ porque a NF-e não está autorizada."
         detalhes={

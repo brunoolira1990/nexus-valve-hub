@@ -59,7 +59,7 @@ describe('conferenciaNfeOperadorUi — uso e consumo', () => {
         }),
       ],
       resumo_fiscal: { bloqueado: 0, sem_regra: 0 },
-    } as NFeEntradaConferencia;
+    } as unknown as NFeEntradaConferencia;
     const progresso = computarProgressoConferencia(dados);
     expect(progresso.produtosFaltando).toBe(0);
     expect(progresso.produtosOk).toBe(1);

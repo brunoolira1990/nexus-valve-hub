@@ -134,6 +134,7 @@ export default function RelatorioContasPagarPage() {
         tituloId={detalheId}
         modo="PAGAR"
         onClose={() => setDetalheId(null)}
+        onBaixar={(titulo) => setBaixaTitulo(titulo)}
         onUpdated={() => void reload()}
       />
       <TituloFinanceiroBaixaModal

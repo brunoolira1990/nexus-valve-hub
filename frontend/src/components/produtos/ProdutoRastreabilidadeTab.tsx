@@ -133,7 +133,7 @@ export function ProdutoRastreabilidadeTab({ produtoId, active = true }: Props) {
       .catch((err) => {
         if (!cancelled) {
           setDados(null);
-          setErro(apiErrorMessage(err, 'Não foi possível carregar a rastreabilidade.'));
+          setErro(apiErrorMessage(err, { fallback: 'Não foi possível carregar a rastreabilidade.' }));
         }
       })
       .finally(() => {

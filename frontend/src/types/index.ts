@@ -983,6 +983,9 @@ export interface ItemCertificadoFornecedorCorrida {
   corrida: string;
   lote?: string;
   quantidade?: number | null;
+  composicao_json?: Record<string, unknown>;
+  ensaio_tracao_json?: Record<string, unknown>;
+  ensaio_impacto_json?: Record<string, unknown>;
   criado_em?: string;
 }
 
@@ -2473,6 +2476,7 @@ export interface ItemPedido {
   quantidade_pendente?: number;
   quantidade_disponivel?: number;
   status_item?: 'PENDENTE' | 'PARCIAL' | 'FATURADO' | 'CANCELADO';
+  snapshot_produto?: { descricao?: string };
   pedido_cliente_numero?: string;
   pedido_cliente_item?: string;
 }
@@ -2713,6 +2717,8 @@ export interface PedidoVenda {
   quantidade_parcelas: number;
   vencimentos_previstos: string[];
   valor_total: number;
+  desconto_cabecalho?: number;
+  desconto_cabecalho_tipo?: 'valor' | 'percentual';
   valor_frete?: number;
   proposta_id?: number;
   proposta_numero?: string;
@@ -2892,6 +2898,7 @@ export interface ItemConferenciaNFeEntrada {
   status: StatusItemConferenciaNFeEntrada;
   motivo_ignorado?: string;
   observacao?: string;
+  descricao_xml?: string;
   corrida?: string;
   lote?: string;
   corridas_split?: CorridaSplitConferencia[];

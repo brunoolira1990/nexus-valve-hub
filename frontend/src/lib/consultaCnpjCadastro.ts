@@ -37,7 +37,7 @@ function valoresEquivalentes(atual: string, sugerido: string, campo: CampoFormul
 }
 
 export function montarSugestoesCnpj<TCampo extends CampoFormularioCnpj>(
-  valoresAtuais: Record<TCampo, string>,
+  valoresAtuais: Partial<Record<TCampo, string>>,
   dados: ConsultaCnpjResponse,
   mapeamento: MapeamentoCampoCnpj<TCampo>[],
 ): CampoSugestaoCnpj<TCampo>[] {
@@ -60,7 +60,7 @@ export function montarSugestoesCnpj<TCampo extends CampoFormularioCnpj>(
 }
 
 export function aplicarConsultaCnpjCamposVazios<TCampo extends CampoFormularioCnpj>(
-  valoresAtuais: Record<TCampo, string>,
+  valoresAtuais: Partial<Record<TCampo, string>>,
   dados: ConsultaCnpjResponse,
   mapeamento: MapeamentoCampoCnpj<TCampo>[],
 ): Partial<Record<TCampo, string>> {

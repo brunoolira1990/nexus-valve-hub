@@ -233,6 +233,11 @@ const ensureMap = (v: unknown): Record<string, string> => {
   }, {});
 };
 
+const ensureJsonRecord = (v: unknown): Record<string, unknown> => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return v as Record<string, unknown>;
+};
+
 const ensureCorridaAdicional = (raw: unknown, ordem = 1): ItemCertificadoFornecedorCorrida => {
   const obj = (raw && typeof raw === 'object') ? (raw as Record<string, unknown>) : {};
   return {
@@ -241,9 +246,9 @@ const ensureCorridaAdicional = (raw: unknown, ordem = 1): ItemCertificadoFornece
     corrida: String(obj.corrida || ''),
     lote: String(obj.lote || ''),
     quantidade: obj.quantidade == null || obj.quantidade === '' ? null : Number(obj.quantidade),
-    composicao_json: obj.composicao_json || {},
-    ensaio_tracao_json: obj.ensaio_tracao_json || {},
-    ensaio_impacto_json: obj.ensaio_impacto_json || {},
+    composicao_json: ensureJsonRecord(obj.composicao_json),
+    ensaio_tracao_json: ensureJsonRecord(obj.ensaio_tracao_json),
+    ensaio_impacto_json: ensureJsonRecord(obj.ensaio_impacto_json),
     ...(obj.criado_em ? { criado_em: String(obj.criado_em) } : {}),
   };
 };

@@ -30,7 +30,7 @@ export function stripNfItens(itens: Array<ItemNFe | Record<string, unknown>>, op
     const item = raw as ItemNFe & Record<string, unknown>;
     const { id, produto_nome: _p, corrida_numero: _c, ...rest } = item;
     const row: Record<string, unknown> = { ...rest };
-    if (opts?.keepId && id != null && id !== '') {
+    if (opts?.keepId && id != null) {
       row.id = id;
     }
     return row;
@@ -334,6 +334,7 @@ export type DanfePreviewMeta = {
   renderer?: string;
   rendererLabel?: string;
   rendererOficial?: string;
+  filename?: string;
 };
 
 export type NFeSaidaEfeitosEvento = {
@@ -568,6 +569,8 @@ export type NFeSaidaConferenciaPayload = {
   emissao_sefaz?: {
     ambiente_emissao?: string;
     status_conferencia?: string;
+    emitente?: { id?: number | null; nome?: string };
+    destinatario?: { id?: number | null; nome?: string };
     serie_nfe?: string;
     numero_nfe?: string;
     chave_acesso?: string;

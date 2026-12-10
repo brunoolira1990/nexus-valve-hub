@@ -136,7 +136,7 @@ export default function CotacaoFornecedorNova() {
         if (!active) return;
         setPropostas(propostasRows);
         setFornecedores(fornecedoresRows.filter((fornecedor) => fornecedor.ativo));
-        setProdutos(produtosRows.filter((produto) => produto.ativo));
+        setProdutos(produtosRows);
       } catch (err) {
         if (active) {
           setError(apiErrorMessage(err, { fallback: 'Não foi possível carregar os dados da nova cotação.' }));

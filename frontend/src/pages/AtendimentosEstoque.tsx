@@ -248,19 +248,25 @@ const AtendimentosEstoque = () => {
                     <p className="text-xs text-muted-foreground mb-1.5">Indicadores documentais e operacionais</p>
                   ) : null}
                   <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
-                    {exibicao.documentais.map((card) => (
-                      <button
-                        key={card.key}
-                        type="button"
-                        className="text-left rounded-lg border border-border bg-card px-3 py-2 hover:bg-muted/50 transition-colors"
-                        onClick={() => applyKpiFilter(card.filter)}
-                      >
-                        <div className="text-2xl font-semibold tabular-nums">
-                          {typeof kpis[card.key] === 'number' ? kpis[card.key] : '—'}
-                        </div>
-                        <div className="text-xs text-muted-foreground leading-snug">{card.label}</div>
-                      </button>
-                    ))}
+                    {exibicao.documentais.map((card) => {
+                      // Extraído para variável local: o narrowing de
+                      // `typeof ... === 'number'` não funciona direto sobre
+                      // acesso indexado com chave de união.
+                      const valor = kpis[card.key];
+                      return (
+                        <button
+                          key={card.key}
+                          type="button"
+                          className="text-left rounded-lg border border-border bg-card px-3 py-2 hover:bg-muted/50 transition-colors"
+                          onClick={() => applyKpiFilter(card.filter)}
+                        >
+                          <div className="text-2xl font-semibold tabular-nums">
+                            {typeof valor === 'number' ? valor : '—'}
+                          </div>
+                          <div className="text-xs text-muted-foreground leading-snug">{card.label}</div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </>
@@ -387,13 +393,9 @@ const AtendimentosEstoque = () => {
               getOptionValue={(f) => f.id}
               getOptionLabel={(f) => f.label}
               renderOption={(f) => <span>{f.label}</span>}
-              onSelect={(f) => {
-                setSelFornecedor(f);
-                setFilter('fornecedor_id', String(f.id));
-              }}
-              onClear={() => {
-                setSelFornecedor(null);
-                setFilter('fornecedor_id', '');
+              onChange={(_value, option) => {
+                setSelFornecedor(option ?? null);
+                setFilter('fornecedor_id', option ? String(option.id) : '');
               }}
             />
           </div>

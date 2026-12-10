@@ -904,7 +904,10 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
     setSalvarError(null);
 
     try {
-      const payload = {
+      // Anotado com o tipo do create: a tipagem contextual impede o
+      // alargamento dos literais abaixo para string, e o update aceita o
+      // mesmo objeto como Partial<Colaborador>.
+      const payload: Omit<Colaborador, 'id' | 'vendedor_id' | 'criado_em' | 'atualizado_em' | 'usuario_login'> = {
         ...form,
         nome: form.nome.trim(),
         codigo: form.codigo.trim(),
@@ -913,6 +916,26 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
         cargo: form.cargo.trim(),
         departamento: form.departamento.trim(),
         observacoes: form.observacoes.trim(),
+        // O formulário guarda estes campos como string solta (selects); aqui
+        // estreitamos para as uniões aceitas por Colaborador — os selects só
+        // oferecem valores válidos, o resto cai no padrão do campo.
+        tipo_pessoa: form.tipo_pessoa === 'JURIDICA' ? 'JURIDICA' : 'FISICA',
+        identidade_tipo:
+          form.identidade_tipo === 'RG' || form.identidade_tipo === 'CIN' || form.identidade_tipo === 'OUTRO'
+            ? form.identidade_tipo
+            : '',
+        sexo:
+          form.sexo === 'M' || form.sexo === 'F' || form.sexo === 'OUTRO' || form.sexo === 'NAO_INFORMAR'
+            ? form.sexo
+            : '',
+        estado_civil:
+          form.estado_civil === 'SOLTEIRO' ||
+          form.estado_civil === 'CASADO' ||
+          form.estado_civil === 'DIVORCIADO' ||
+          form.estado_civil === 'VIUVO' ||
+          form.estado_civil === 'UNIAO_ESTAVEL'
+            ? form.estado_civil
+            : '',
         identidade_emissao: form.identidade_emissao || null,
         identidade_validade: form.identidade_validade || null,
         data_nascimento: form.data_nascimento || null,
@@ -1349,7 +1372,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
         },
       ]}
       activeTab={modalTab}
-      onTabChange={setModalTab}
+      onTabChange={(v: string) => setModalTab(v as typeof modalTab)}
     />
   );
 }

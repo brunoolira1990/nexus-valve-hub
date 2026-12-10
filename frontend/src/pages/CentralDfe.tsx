@@ -178,7 +178,7 @@ function CentralDfeAcoesLinha({
           <MoreVertical className="h-3.5 w-3.5 shrink-0 opacity-70" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" onOpenAutoFocus={(ev) => ev.preventDefault()}>
+      <DropdownMenuContent align="end" className="w-56">
         {nfe && (
           <>
             <DropdownMenuItem className="cursor-pointer" onSelect={onAbrirDetalhe}>
@@ -686,7 +686,6 @@ const CentralDfe = () => {
       const reconciliada = documentosCentralPorChave.get(prev.row.chave_acesso);
       return { ...prev, row: mesclarLinhaCentral(updated, reconciliada) };
     });
-    return response;
   }, [reload, carregarManifestacao, documentosCentralPorChave]);
 
   const abrirWorkspace = (

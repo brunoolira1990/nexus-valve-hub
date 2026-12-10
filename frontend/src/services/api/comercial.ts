@@ -324,7 +324,7 @@ export const pedidosVendaService = {
       .data,
   estornarFaturamento: async (pedidoId: number, faturamentoId: number, body?: { motivo?: string }) =>
     (
-      await api.post<{ mensagens: string[]; pedido_status?: string }>(
+      await api.post<{ mensagens: string[]; pedido_status?: string; ja_estava_estornado?: boolean }>(
         `${pvPath}${pedidoId}/faturamentos/${faturamentoId}/estornar/`,
         body ?? {},
       )

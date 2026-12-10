@@ -407,8 +407,31 @@ const PedidosVenda = ({ dedicated = false, pedido = null }: PedidosVendaProps) =
       toast.error(apiErrorMessage(e, { fallback: 'Não foi possível excluir o pedido de venda.' }));
     }
   };
-  const buildItensPayload = (): Array<Record<string, unknown>> =>
-    itens.map((it, idx) => buildItemPayload(it, idx));
+  // buildItemPayload (lib) devolve Record<string, unknown>; aqui re-tipamos
+  // cada item com os campos obrigatórios de ItemPedido. Os valores vêm do
+  // próprio registro — inclusive `desconto`, que o backend lê — e o serviço
+  // remove `id`/`produto_nome` antes de enviar.
+  const buildItensPayload = (): (ItemPedido & { desconto: number })[] =>
+    itens.map((it, idx) => {
+      const p = buildItemPayload(it, idx);
+      return {
+        id: typeof p.id === 'number' ? p.id : 0,
+        produto_id: Number(p.produto_id ?? 0),
+        produto_nome: it.produto_nome,
+        quantidade: Number(p.quantidade ?? 0),
+        quantidade_negociada: Number(p.quantidade_negociada ?? 0),
+        preco_por_unidade_negociada: Number(p.preco_por_unidade_negociada ?? 0),
+        valor_unitario: Number(p.valor_unitario ?? 0),
+        desconto: Number(p.desconto ?? 0),
+        unidade_negociada: typeof p.unidade_negociada === 'string' ? p.unidade_negociada : 'PC',
+        ipi_valor: Number(p.ipi_valor ?? 0),
+        icms_st_valor: Number(p.icms_st_valor ?? 0),
+        frete_valor: Number(p.frete_valor ?? 0),
+        outras_despesas_valor: Number(p.outras_despesas_valor ?? 0),
+        pedido_cliente_numero: typeof p.pedido_cliente_numero === 'string' ? p.pedido_cliente_numero : '',
+        pedido_cliente_item: typeof p.pedido_cliente_item === 'string' ? p.pedido_cliente_item : '',
+      };
+    });
 
   const handleSave = async () => {
     setSaveError(null);
@@ -435,7 +458,12 @@ const PedidosVenda = ({ dedicated = false, pedido = null }: PedidosVendaProps) =
       const vencimentos = buildDueDates(form.data, dias);
       const { proposta_id: _propostaId, ...formSemProposta } = form;
       const itensPayload = buildItensPayload();
-      const data = { ...formSemProposta, itens: itensPayload, valor_total: total };
+      const data = {
+        ...formSemProposta,
+        cliente_nome: selectedCliente?.razao_social ?? editing?.cliente_nome ?? '',
+        itens: itensPayload,
+        valor_total: total,
+      };
       const payload = { ...data, dias_parcelas: dias, quantidade_parcelas: dias.length, vencimentos_previstos: vencimentos };
       if (!form.numero?.trim()) {
         delete (payload as { numero?: string }).numero;
@@ -618,7 +646,7 @@ return (
                                  <MoreVertical className="h-4 w-4" />
                                </button>
                              </DropdownMenuTrigger>
-                             <DropdownMenuContent align="end" className="w-52" onOpenAutoFocus={(ev) => ev.preventDefault()}>
+                             <DropdownMenuContent align="end" className="w-52">
                                <DropdownMenuItem className="cursor-pointer" onSelect={() => navigate(`/pedidos-venda/${resolvePedidoVendaId(e)}`)}>
                                  <span className="flex items-center gap-2">
                                    <Pencil className="h-4 w-4" />

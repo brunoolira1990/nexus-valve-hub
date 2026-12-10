@@ -36,8 +36,10 @@ export function NFeFinanceiroAcoes({
   const navigate = useNavigate();
   const autorizadaHomolog = isAutorizadaHomologacao({
     status: status ?? '',
-    status_emissao_sefaz: statusEmissaoSefaz,
-    resumo_emissao_sefaz: resumoEmissaoSefaz ?? undefined,
+    resumo_emissao_sefaz: {
+      ...resumoEmissaoSefaz,
+      status_emissao_sefaz: statusEmissaoSefaz ?? resumoEmissaoSefaz?.status_emissao_sefaz,
+    },
   });
   const autorizadaProducao = isAutorizadaProducao(
     {

@@ -1,17 +1,20 @@
 import { cn } from '@/lib/utils';
-import { resolveStatusToken, statusToneClasses, type StatusBadgeVariant } from '@/design-system/tokens';
+import type { ReactNode } from 'react';
+import { resolveStatusToken, statusToneClasses, type StatusBadgeVariant, type StatusTone } from '@/design-system/tokens';
 
 interface StatusBadgeProps {
   status: string;
   label?: string;
+  children?: ReactNode;
+  tone?: StatusTone;
   variant?: StatusBadgeVariant;
   className?: string;
   tooltip?: string;
 }
 
-export function StatusBadge({ status, label, variant = 'soft', className, tooltip }: StatusBadgeProps) {
+export function StatusBadge({ status, label, children, tone, variant = 'soft', className, tooltip }: StatusBadgeProps) {
   const token = resolveStatusToken(status);
-  const toneClass = statusToneClasses[token.tone][variant];
+  const toneClass = statusToneClasses[tone ?? token.tone][variant];
   return (
     <span
       className={cn(
@@ -22,7 +25,7 @@ export function StatusBadge({ status, label, variant = 'soft', className, toolti
       )}
       title={tooltip ?? (token.homologacao ? 'Ambiente de homologação' : undefined)}
     >
-      {label ?? token.label}
+      {children ?? label ?? token.label}
     </span>
   );
 }

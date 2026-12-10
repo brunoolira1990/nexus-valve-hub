@@ -35,7 +35,6 @@ describe('consultaCnpjCadastro', () => {
     const valores = {
       razao_social: '',
       nome_fantasia: 'Já preenchido',
-      ie: '',
       cep: '',
       logradouro: '',
       numero: '',
@@ -52,7 +51,7 @@ describe('consultaCnpjCadastro', () => {
     const updates = aplicarConsultaCnpjCamposVazios(valores, dadosMock, MAPEAMENTO_CNPJ_CLIENTE);
 
     expect(updates.razao_social).toBe('Empresa Teste LTDA');
-    expect(updates.ie).toBeUndefined();
+    expect(updates).not.toHaveProperty('ie');
     expect(updates.nome_fantasia).toBeUndefined();
   });
 
@@ -60,7 +59,6 @@ describe('consultaCnpjCadastro', () => {
     const valores = {
       razao_social: 'Empresa Teste LTDA',
       nome_fantasia: '',
-      ie: '9999999999',
       cep: '',
       logradouro: '',
       numero: '',
@@ -75,7 +73,7 @@ describe('consultaCnpjCadastro', () => {
     };
 
     const sugestoes = montarSugestoesCnpj(valores, dadosMock, MAPEAMENTO_CNPJ_CLIENTE);
-    expect(sugestoes.find((item) => item.campo === 'ie')).toBeUndefined();
+    expect(sugestoes.some((item) => (item.campo as string) === 'ie')).toBe(false);
   });
 
   it('mensagem não trata consulta como sucesso completo sem IE', () => {

@@ -92,12 +92,13 @@ export const normalizeCorridaLoteBusca = (raw: string) => raw.trim().replace(/\s
 
 /** FK `produto` pode vir como numero ou (em edge cases) objeto serializado. */
 export const coerceProdutoItemId = (produto: ItemCertificadoQualidade['produto']): number | null => {
-  if (produto == null || produto === '') return null;
-  if (typeof produto === 'object' && produto !== null && 'id' in produto) {
-    const id = Number((produto as { id: unknown }).id);
+  const raw: unknown = produto;
+  if (raw == null) return null;
+  if (typeof raw === 'object') {
+    const id = Number((raw as { id: unknown }).id);
     return Number.isFinite(id) && id > 0 ? id : null;
   }
-  const n = Number(produto);
+  const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 

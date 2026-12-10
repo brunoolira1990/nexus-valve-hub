@@ -31,7 +31,7 @@ const baseConf = (): NFeSaidaConferenciaPayload =>
       uf_veiculo: '',
     },
     itens: [],
-  }) as NFeSaidaConferenciaPayload;
+  }) as unknown as NFeSaidaConferenciaPayload;
 
 describe('nfeSaidaConferenciaDirty', () => {
   it('detecta alteração de modalidade do frete', () => {

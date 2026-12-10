@@ -134,8 +134,6 @@ export function agruparValidacaoPorSeveridade(
       else out.informacoes.push(item);
     }
   };
-  push(v.pendencias);
-  push(v.alertas);
   if (v.grupos) {
     for (const lista of Object.values(v.grupos)) push(lista);
   }

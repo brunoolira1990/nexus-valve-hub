@@ -15,6 +15,13 @@ describe('reformaTributariaApi', () => {
       diferimento_ibs: '',
       credito_presumido_cbs: '',
       credito_presumido_ibs: '',
+      modo_base_ibs_cbs: '',
+      deduzir_icms_base_ibs_cbs: '',
+      deduzir_pis_base_ibs_cbs: '',
+      deduzir_cofins_base_ibs_cbs: '',
+      deduzir_ipi_base_ibs_cbs: '',
+      deduzir_iss_base_ibs_cbs: '',
+      fonte_regra_base_ibs_cbs: '',
       observacoes: '',
     });
     expect(api?.aliquota_ibs_estadual).toBe('0.1');

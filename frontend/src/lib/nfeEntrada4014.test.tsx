@@ -12,6 +12,7 @@ const paginatedListBase = {
   pageSize: 25,
   totalPages: 0,
   search: '',
+  debouncedSearch: '',
   setSearch: vi.fn(),
   setPage: vi.fn(),
   setPageSize: vi.fn(),

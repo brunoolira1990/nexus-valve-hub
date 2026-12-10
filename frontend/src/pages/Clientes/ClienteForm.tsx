@@ -140,6 +140,8 @@ function toApiPayload(
     celular: digitsOnly(values.celular, 11),
     limite_credito: values.limite_credito,
     condicao_pagamento_texto: values.condicao_pagamento_texto.trim(),
+    dias_parcelas: [],
+    quantidade_parcelas: 1,
     transportadora_padrao_id:
       values.transportadora_padrao_id === '' ? null : Number(values.transportadora_padrao_id),
     vendedor_padrao: values.vendedor_padrao,

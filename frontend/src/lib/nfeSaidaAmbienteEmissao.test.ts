@@ -11,6 +11,12 @@ describe('nfeSaidaAmbienteEmissao', () => {
   it('resolve ambiente da conferência', () => {
     expect(
       resolverAmbienteEmissaoNfeConferencia({
+        permissoes: {
+          origem_comercial_travada: false,
+          itens_comerciais_editaveis: true,
+          dados_complementares_editaveis: true,
+          fiscal_editavel: true,
+        },
         apresentacao: { ambiente_emissao: 'producao' },
         emissao_sefaz: { ambiente_emissao: 'homologacao' },
       }),

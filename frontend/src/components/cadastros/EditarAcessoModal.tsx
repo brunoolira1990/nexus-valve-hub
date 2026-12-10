@@ -13,7 +13,7 @@ type Props = {
 };
 
 export function EditarAcessoModal({ colaborador, onSuccess, onClose }: Props) {
-  const { data: ctx } = useAppContexto();
+  const { contexto: ctx } = useAppContexto();
   const actorSuper = Boolean(ctx?.usuario?.is_superuser);
 
   const [ativo, setAtivo] = useState(Boolean(colaborador.usuario_ativo));

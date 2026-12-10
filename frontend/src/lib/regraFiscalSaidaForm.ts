@@ -20,7 +20,7 @@ export type AbaFormRegraFiscalSaida =
 
 export type FormRegraFiscalSaida = Omit<
   RegraFiscalSaida,
-  'id' | 'criado_em' | 'atualizado_em' | 'label_configuracao' | 'status_configuracao' | 'resumo_impostos'
+  'id' | 'criado_em' | 'atualizado_em' | 'label_configuracao' | 'status_configuracao' | 'resumo_impostos' | 'icms_st_aplicavel' | 'difal_aplicavel' | 'fcp_aplicavel'
 > & {
     icms_st_aplicavel: '' | 'sim' | 'nao';
     difal_aplicavel: '' | 'sim' | 'nao';

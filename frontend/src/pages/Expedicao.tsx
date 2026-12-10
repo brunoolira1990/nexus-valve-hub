@@ -27,7 +27,7 @@ import {
   vinculosResumo,
 } from '@/lib/expedicaoUi';
 
-const KPI_CARDS: { key: keyof ExpedicaoResumo; label: string; filter?: { status: StatusExpedicao } }[] = [
+const KPI_CARDS: { key: Exclude<keyof ExpedicaoResumo, 'por_status'>; label: string; filter?: { status: StatusExpedicao } }[] = [
   { key: 'total', label: 'Total' },
   { key: 'aguardando_separacao', label: 'Aguard. separação', filter: { status: 'AGUARDANDO_SEPARACAO' } },
   { key: 'aguardando_retirada_fornecedor', label: 'Aguard. retirada fornec.', filter: { status: 'AGUARDANDO_RETIRADA_FORNECEDOR' } },

@@ -77,6 +77,12 @@ import {
 } from '@/lib/certificadoQualidadeConstants';
 
 /**
+ * Estado do botão/ação de PDF em andamento: 'modal' para a prévia/download
+ * aberto no modal, 'table-row' para a ação da linha da tabela.
+ */
+type PdfBusy = { kind: 'modal' } | { kind: 'table-row'; id: number };
+
+/**
  * Fase E.4 (Qualidade): o backend aplica permissões Django; o JWT não expõe codenames.
  * Não escondemos add/change/delete com base em suposições — só ocultamos «Novo» quando
  * o GET da lista retorna 403 (sem `view_*` para a coleção). Demais ações mostram
@@ -110,7 +116,8 @@ const Certificados = () => {
     error: listError,
     reload: reloadList,
   } = usePaginatedList<CertificadoQualidade>({ fetchPage: fetchCertificadosPage });
-  const [pdfBusy, setPdfBusy] = useState<PdfBusy>(null);
+  const [pdfBusy, setPdfBusy] = useState<PdfBusy | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewPdfTitulo, setPreviewPdfTitulo] = useState('Prévia PDF');
   const [nfHistoricas, setNfHistoricas] = useState<NFeSaidaHistoricaList[]>([]);
@@ -159,6 +166,11 @@ const Certificados = () => {
         searchPlaceholder="Digite parte do número do certificado."
       />
       {listError ? <ErrorState onRetry={() => void reloadList()} /> : null}
+      {saveError ? (
+        <p role="alert" className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {saveError}
+        </p>
+      ) : null}
       {listLoading ? <TableSkeleton rows={6} cols={6} /> : null}
       {!listLoading && !listError ? (
         <DataTableShell>

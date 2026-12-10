@@ -249,7 +249,7 @@ const Propostas = () => {
                           <MoreVertical className="h-4 w-4" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52" onOpenAutoFocus={(ev) => ev.preventDefault()}>
+                      <DropdownMenuContent align="end" className="w-52">
                         <DropdownMenuItem className="cursor-pointer" onSelect={() => openEdit(e)}>
                           <span className="flex items-center gap-2">
                             <Pencil className="h-4 w-4" />

@@ -5,6 +5,9 @@ import { agruparValidacaoPorSeveridade } from '@/lib/nfeSaidaConferenciaUx';
 describe('nfeReformaXml401369', () => {
   it('exibe pendência quando Reforma calculada mas ausente no XML', () => {
     const val = agruparValidacaoPorSeveridade({
+      nfe_saida_id: 1,
+      numero: '99',
+      status: 'COM_PENDENCIAS',
       status_prontidao: 'COM_PENDENCIAS',
       pode_emitir: false,
       total_pendencias: 1,
@@ -26,6 +29,9 @@ describe('nfeReformaXml401369', () => {
 
   it('exibe OK quando XML contém Reforma Tributária', () => {
     const val = agruparValidacaoPorSeveridade({
+      nfe_saida_id: 1,
+      numero: '99',
+      status: 'PRONTA',
       status_prontidao: 'PRONTA',
       pode_emitir: true,
       total_pendencias: 0,
@@ -47,6 +53,9 @@ describe('nfeReformaXml401369', () => {
 
   it('exibe pendência para cMun destinatário inconsistente', () => {
     const val = agruparValidacaoPorSeveridade({
+      nfe_saida_id: 1,
+      numero: '99',
+      status: 'COM_PENDENCIAS',
       status_prontidao: 'COM_PENDENCIAS',
       pode_emitir: false,
       total_pendencias: 1,

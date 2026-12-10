@@ -14,12 +14,13 @@ const STATUS_NFE_FINALIZADA = new Set([
 
 export type ResumoEmissaoSefazNfe = {
   status_emissao_sefaz?: string;
+  cstat_autorizacao?: string;
   serie_nfe?: string;
   numero_nfe?: string;
   ambiente_emissao?: string;
   chave_acesso?: string;
   tem_xml_autorizado?: boolean;
-  nfe?: { cstat?: string; xmotivo?: string; protocolo?: string };
+  nfe?: { cstat?: string; xmotivo?: string; protocolo?: string; dh_autorizacao?: string; data_autorizacao?: string };
   lote?: { cstat?: string; xmotivo?: string };
 };
 
@@ -33,6 +34,7 @@ export type NFeSaidaApresentacao = {
   serie_fiscal?: string;
   chave_acesso?: string;
   protocolo_autorizacao?: string;
+  data_autorizacao?: string;
   ambiente_emissao?: string;
   status_emissao_sefaz?: string;
   status_conferencia?: string;

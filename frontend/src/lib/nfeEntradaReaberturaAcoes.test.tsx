@@ -9,11 +9,13 @@ import type { NFeEntradaConferencia } from '@/types';
 
 const mocks = vi.hoisted(() => ({
   getConferencia: vi.fn(),
+  getEstado: vi.fn(),
 }));
 
 vi.mock('@/services/api/nfeEntradaConferencia', () => ({
   nfeEntradaConferenciaService: {
     get: mocks.getConferencia,
+    getEstado: mocks.getEstado,
     previewReabertura: vi.fn().mockResolvedValue(null),
     reabrir: vi.fn(),
   },
@@ -59,6 +61,12 @@ afterEach(() => {
 describe('ações de reabertura da entrada de fornecedor', () => {
   it('exibe a ação na tela de conferência', async () => {
     mocks.getConferencia.mockResolvedValue(conf);
+    mocks.getEstado.mockResolvedValue({
+      iniciada: true,
+      conferencia: conf,
+      pode_registrar_chegada: false,
+      motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+    });
     render(
       <MemoryRouter future={routerFuture}>
         <NFeEntradaConferenciaPanel nfeHistoricaId={10} />
@@ -77,6 +85,12 @@ describe('ações de reabertura da entrada de fornecedor', () => {
 
   it('exibe a ação no resumo final da Central DF-e', async () => {
     mocks.getConferencia.mockResolvedValue(conf);
+    mocks.getEstado.mockResolvedValue({
+      iniciada: true,
+      conferencia: conf,
+      pode_registrar_chegada: false,
+      motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+    });
     const row = {
       id: 10,
       tipo_documento: 'NFE_ENTRADA',

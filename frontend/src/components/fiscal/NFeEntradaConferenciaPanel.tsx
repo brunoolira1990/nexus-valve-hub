@@ -486,7 +486,16 @@ function NFeEntradaConferenciaPanelInstance({
         data_entrada: dados.data_entrada || null,
         divergencias_aceitas: dados.divergencias_aceitas,
         observacao_divergencias: dados.observacao_divergencias,
-        itens: dados.itens.map((it) => mapItemPayloadConferencia(it)),
+        itens: dados.itens.map((it) => ({
+          ...mapItemPayloadConferencia(it),
+          status: it.status,
+          corridas_split: it.corridas_split ?? [],
+          item_nfe_historico: it.item_nfe_historico,
+          unidade_nf: it.unidade_nf,
+          quantidade_nf: it.quantidade_nf,
+          valor_unitario_nf: it.valor_unitario_nf,
+          valor_total_nf: it.valor_total_nf,
+        })),
       };
       const next = await nfeEntradaConferenciaService.salvar(nfId, payload);
       if (!ativoRef.current) return;
@@ -549,6 +558,7 @@ function NFeEntradaConferenciaPanelInstance({
       observacao_divergencias: dados.observacao_divergencias,
       itens: dados.itens.map((it) => ({
         id: it.id,
+        item_nfe_historico: it.item_nfe_historico,
         produto_id: it.produto_id ?? null,
         item_pedido_compra_id: it.item_pedido_compra_id ?? null,
         corrida: it.corrida ?? '',
@@ -556,6 +566,10 @@ function NFeEntradaConferenciaPanelInstance({
         status: it.status,
         motivo_ignorado: it.motivo_ignorado ?? '',
         observacao: it.observacao ?? '',
+        unidade_nf: it.unidade_nf,
+        quantidade_nf: it.quantidade_nf,
+        valor_unitario_nf: it.valor_unitario_nf,
+        valor_total_nf: it.valor_total_nf,
       })),
     };
     return nfeEntradaConferenciaService.salvar(nfId, payload);
@@ -580,7 +594,16 @@ function NFeEntradaConferenciaPanelInstance({
         data_entrada: dados.data_entrada || null,
         divergencias_aceitas: dados.divergencias_aceitas,
         observacao_divergencias: dados.observacao_divergencias,
-        itens: dados.itens.map((it) => mapItemPayloadConferencia(it)),
+        itens: dados.itens.map((it) => ({
+          ...mapItemPayloadConferencia(it),
+          status: it.status,
+          corridas_split: it.corridas_split ?? [],
+          item_nfe_historico: it.item_nfe_historico,
+          unidade_nf: it.unidade_nf,
+          quantidade_nf: it.quantidade_nf,
+          valor_unitario_nf: it.valor_unitario_nf,
+          valor_total_nf: it.valor_total_nf,
+        })),
       };
       const saved = await nfeEntradaConferenciaService.salvar(nfId, payload);
       if (!ativoRef.current) return;

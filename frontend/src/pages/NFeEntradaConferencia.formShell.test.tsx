@@ -24,6 +24,7 @@ import type { ItemConferenciaNFeEntrada, NFeEntradaConferencia } from '@/types';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
+  getEstado: vi.fn(),
   salvar: vi.fn(),
   prepararEstoque: vi.fn(),
   previewAplicarEstoque: vi.fn(),
@@ -34,6 +35,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/services/api/nfeEntradaConferencia', () => ({
   nfeEntradaConferenciaService: {
     get: mocks.get,
+    getEstado: mocks.getEstado,
     salvar: mocks.salvar,
     prepararEstoque: mocks.prepararEstoque,
     previewAplicarEstoque: mocks.previewAplicarEstoque,
@@ -131,6 +133,12 @@ function renderStandalone(inicialEntries = ['/nfe-entrada/10/conferencia']) {
 async function renderCarregado(patch: Partial<NFeEntradaConferencia> = {}) {
   const dados = conf(patch);
   mocks.get.mockResolvedValue(dados);
+  mocks.getEstado.mockResolvedValue({
+    iniciada: true,
+    conferencia: dados,
+    pode_registrar_chegada: false,
+    motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+  });
   await renderStandalone();
   // A barra só existe com dados carregados; esperar o grupo é a barreira de sincronização.
   await screen.findByTestId('barra-acoes-conferencia');
@@ -154,6 +162,12 @@ beforeEach(() => {
     results: [],
   });
   mocks.salvar.mockResolvedValue(conf());
+  mocks.getEstado.mockResolvedValue({
+    iniciada: true,
+    conferencia: conf(),
+    pode_registrar_chegada: false,
+    motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+  });
   mocks.getAllPedidos.mockResolvedValue([]);
   mocks.prepararEstoque.mockResolvedValue(conf({ status: 'PREPARADA' }));
   mocks.previewAplicarEstoque.mockResolvedValue({

@@ -58,7 +58,7 @@ describe('percentualSaidaTotal', () => {
       icms_saida_percentual: '18.00',
       pis_saida_percentual: '1.65',
       cofins_saida_percentual: '7.60',
-    } as ItemProposta);
+    } as unknown as ItemProposta);
     expect(Number.isFinite(pct)).toBe(true);
     expect(pct).toBeGreaterThan(0);
   });

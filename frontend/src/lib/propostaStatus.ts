@@ -3,12 +3,14 @@ import {
   STATUS_PROPOSTA_PARCIALMENTE_CONVERTIDA,
   STATUS_PROPOSTA_REABERTA,
 } from '@/lib/comercialFormDefaults';
+import type { StatusTone } from '@/design-system/tokens';
 import type { ItemProposta, Proposta } from '@/types';
 
 export type PropostaStatusUi = {
   label: string;
   badgeClass: string;
   valor: string;
+  tone: StatusTone | 'default';
 };
 
 function normStatus(status: string | undefined): string {
@@ -54,27 +56,27 @@ export function statusPropostaUi(
   const st = (proposta.status || '').trim();
   const upper = normStatus(st);
   if (upper === STATUS_PROPOSTA_CONVERTIDA) {
-    return { label: 'Convertida', badgeClass: 'erp-badge-success', valor: st };
+    return { label: 'Convertida', badgeClass: 'erp-badge-success', valor: st, tone: 'success' };
   }
   if (upper === STATUS_PROPOSTA_PARCIALMENTE_CONVERTIDA) {
-    return { label: 'Parcialmente convertida', badgeClass: 'erp-badge-warning', valor: st };
+    return { label: 'Parcialmente convertida', badgeClass: 'erp-badge-warning', valor: st, tone: 'warning' };
   }
   if (upper === STATUS_PROPOSTA_REABERTA) {
-    return { label: 'Reaberta', badgeClass: 'erp-badge-warning', valor: st };
+    return { label: 'Reaberta', badgeClass: 'erp-badge-warning', valor: st, tone: 'warning' };
   }
   if (upper === 'APROVADA' || upper === 'APROVADO') {
-    return { label: 'Aprovada', badgeClass: 'erp-badge-success', valor: st };
+    return { label: 'Aprovada', badgeClass: 'erp-badge-success', valor: st, tone: 'success' };
   }
   if (upper === 'PENDENTE' || st === 'Pendente') {
-    return { label: 'Pendente', badgeClass: 'erp-badge-warning', valor: st };
+    return { label: 'Pendente', badgeClass: 'erp-badge-warning', valor: st, tone: 'warning' };
   }
   if (upper === 'REJEITADA' || upper === 'REJEITADO') {
-    return { label: 'Rejeitada', badgeClass: 'erp-badge-danger', valor: st };
+    return { label: 'Rejeitada', badgeClass: 'erp-badge-danger', valor: st, tone: 'danger' };
   }
   if (upper === 'CANCELADA' || upper === 'CANCELADO' || upper === 'PERDIDA' || upper === 'PERDIDO') {
-    return { label: upper.startsWith('PERD') ? 'Perdida' : 'Cancelada', badgeClass: 'erp-badge-danger', valor: st };
+    return { label: upper.startsWith('PERD') ? 'Perdida' : 'Cancelada', badgeClass: 'erp-badge-danger', valor: st, tone: 'danger' };
   }
-  return { label: st || '—', badgeClass: 'erp-badge-danger', valor: st };
+  return { label: st || '—', badgeClass: 'erp-badge-danger', valor: st, tone: 'danger' };
 }
 
 /** Item elegível para seleção na geração parcial de pedido (exige produto vinculado). */

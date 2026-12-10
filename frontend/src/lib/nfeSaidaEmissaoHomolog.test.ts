@@ -81,7 +81,7 @@ describe('nfeSaidaEmissaoHomolog', () => {
       ok: true,
       autorizado: true,
       lote: { cstat: '104', xmotivo: 'Lote processado' },
-      nfe: { cstat: '100', xmotivo: 'Autorizado', protocolo: '135' },
+      nfe: { cstat: '100', xmotivo: 'Autorizado' },
     });
     expect(r.tipo).toBe('sucesso');
     expect(r.texto).toContain('100');

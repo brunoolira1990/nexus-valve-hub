@@ -275,7 +275,12 @@ const NFeSaida = () => {
     setChecklistOpen(true);
   };
 
-  const previewDanfeLinha = async (row: NFeSaida) => {
+  const previewDanfeLinha = async (row: {
+    id: number;
+    status?: string | null;
+    status_emissao_sefaz?: string | null;
+    resumo_emissao_sefaz?: { status_emissao_sefaz?: string | null; tem_xml_autorizado?: boolean } | null;
+  }) => {
     if (danfeLoading) return;
     setDanfeLoading(true);
     try {
@@ -296,7 +301,12 @@ const NFeSaida = () => {
     }
   };
 
-  const previewXmlLinha = async (row: NFeSaida) => {
+  const previewXmlLinha = async (row: {
+    id: number;
+    status?: string | null;
+    status_emissao_sefaz?: string | null;
+    resumo_emissao_sefaz?: { status_emissao_sefaz?: string | null; tem_xml_autorizado?: boolean } | null;
+  }) => {
     try {
       const cancelada = isCanceladaNfe(row.status);
       const temXmlAutorizado = Boolean(row.resumo_emissao_sefaz?.tem_xml_autorizado);

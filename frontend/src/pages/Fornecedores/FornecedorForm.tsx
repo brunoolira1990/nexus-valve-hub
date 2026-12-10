@@ -118,6 +118,8 @@ function toApiPayload(values: FornecedorFormInput): Omit<Fornecedor, 'id'> {
     telefone_alternativo: values.telefone_alternativo,
     celular: values.celular,
     condicao_pagamento_texto: values.condicao_pagamento_texto.trim(),
+    dias_parcelas: [],
+    quantidade_parcelas: 1,
     transportadora_padrao_id:
       values.transportadora_padrao_id === '' ? null : Number(values.transportadora_padrao_id),
     prazo_entrega: values.prazo_entrega,

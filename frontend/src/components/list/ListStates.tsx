@@ -15,16 +15,19 @@ export function EmptyState({
   title,
   actionLabel,
   onAction,
+  description,
 }: {
   message?: string;
+  description?: string;
   title?: string;
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const texto = description ?? message;
   if (actionLabel && onAction) {
-    return <NexusEmptyState title={title ?? message} actionLabel={actionLabel} onAction={onAction} />;
+    return <NexusEmptyState title={title ?? texto} actionLabel={actionLabel} onAction={onAction} />;
   }
-  return <NexusEmptyState title={title ?? message} message={title ? message : undefined} />;
+  return <NexusEmptyState title={title ?? texto} message={title ? texto : undefined} />;
 }
 
 export function ErrorState({

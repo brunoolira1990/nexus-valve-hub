@@ -307,7 +307,7 @@ export function ProdutoPainelOperacionalTab({ produtoId, active = true }: Props)
         if (!cancelled) setResumo(data);
       })
       .catch((err) => {
-        if (!cancelled) setError(apiErrorMessage(err, 'Não foi possível carregar o painel operacional.'));
+        if (!cancelled) setError(apiErrorMessage(err, { fallback: 'Não foi possível carregar o painel operacional.' }));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

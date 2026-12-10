@@ -39,6 +39,10 @@ describe('familiaCodigo', () => {
     tipo_regra_codigo: 'BASE_POLEGADA' as const,
     tipo_dimensional: 'SIMPLES' as const,
     separador_base_medidas: '.',
+    usa_rosca_conexao: false,
+    usa_schedule: false,
+    usa_polegada_principal: true,
+    usa_polegada_secundaria: false,
     ativo: true,
     usa_conversao_dimensional: false,
     controla_composicao_fisica: false,
@@ -203,7 +207,7 @@ describe('familiaCodigo', () => {
           id: 1,
           codigo_figura: '0114',
           descricao_base: 'REDUCAO EXCENTRICA ACO CARBONO',
-          tipo_regra_codigo: 'BASE_SCHEDULE_DUAS_POLEGADAS',
+          tipo_regra_codigo: 'BASE_SCHEDULE_DUAS_POLEGADAS' as const,
         },
       ],
       null,
@@ -216,7 +220,7 @@ describe('familiaCodigo', () => {
       id: 33,
       codigo_figura: '0114',
       descricao_base: 'REDUCAO EXCENTRICA ACO CARBONO',
-      tipo_regra_codigo: 'BASE_SCHEDULE_DUAS_POLEGADAS',
+      tipo_regra_codigo: 'BASE_SCHEDULE_DUAS_POLEGADAS' as const,
     },
   ];
 

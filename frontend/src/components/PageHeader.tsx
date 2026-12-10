@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { NexusButton } from '@/components/nexus';
@@ -13,6 +13,8 @@ export interface BreadcrumbItem {
 
 interface PageHeaderProps {
   title: string;
+  subtitle?: string;
+  icon?: ComponentType<{ className?: string }>;
   description?: string;
   breadcrumbs?: BreadcrumbItem[];
   /** Slot para ações customizadas (prioridade sobre onAdd). */
@@ -43,6 +45,8 @@ interface PageHeaderProps {
  */
 export const PageHeader = ({
   title,
+  subtitle,
+  icon: Icon,
   description,
   breadcrumbs,
   actions,
@@ -105,10 +109,11 @@ export const PageHeader = ({
       <div className={cn('flex flex-col gap-4', hasToolbar ? 'lg:flex-row lg:items-center lg:justify-between' : '')}>
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
+            {Icon ? <Icon className="h-5 w-5 shrink-0 text-muted-foreground" /> : null}
             <h1 className="nexus-heading-lg">{title}</h1>
             {badges}
           </div>
-          {description ? <p className="text-sm text-muted-foreground max-w-3xl">{description}</p> : null}
+          {subtitle ?? description ? <p className="text-sm text-muted-foreground max-w-3xl">{subtitle ?? description}</p> : null}
           {meta ? <div className="text-xs text-muted-foreground">{meta}</div> : null}
         </div>
 

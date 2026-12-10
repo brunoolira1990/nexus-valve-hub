@@ -24,7 +24,9 @@ export type AsyncAutocompleteProps<T> = {
   inputClassName?: string;
   /** Classes do container externo (ex.: w-full). */
   wrapClassName?: string;
-  onChange: (value: Key | null, option?: T | null) => void;
+  onChange?: (value: Key | null, option?: T | null) => void;
+  onSelect?: (option: T) => void;
+  onClear?: () => void;
 };
 
 export function AsyncAutocomplete<T>({
@@ -44,6 +46,8 @@ export function AsyncAutocomplete<T>({
   inputClassName,
   wrapClassName,
   onChange,
+  onSelect,
+  onClear,
 }: AsyncAutocompleteProps<T>) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
@@ -147,7 +151,8 @@ export function AsyncAutocomplete<T>({
                           className="min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-muted whitespace-normal"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
-                            onChange(key, opt);
+                            onChange?.(key, opt);
+                            onSelect?.(opt);
                             setOpen(false);
                             setTerm('');
                           }}
@@ -173,7 +178,8 @@ export function AsyncAutocomplete<T>({
             type="button"
             className="erp-btn-outline erp-btn-sm mt-1 h-10 w-full shrink-0 px-2 sm:w-auto"
             onClick={() => {
-              onChange(null, null);
+              onChange?.(null, null);
+              onClear?.();
               setTerm('');
               setOptions([]);
               setOpen(false);

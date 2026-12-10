@@ -161,7 +161,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       pode_excluir: true,
       possui_apenas_movimentos_estornados: true,
       possui_movimento_ativo: false,
-      eventos: [{ id: 1, descricao: 'Uso estornado', criado_em: '2026-06-02T16:08:00Z' }],
+      eventos: [{ descricao: 'Uso estornado', criado_em: '2026-06-02T16:08:00Z' }],
     });
     render(
       <CreditoDetalheDrawer
@@ -181,7 +181,6 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       <FinanceiroDrawerHistoricoSection
         eventos={[
           {
-            id: 1,
             descricao: 'Crédito criado.',
             valor: '1500.00',
             criado_em: '2026-06-02T16:07:00Z',

@@ -80,7 +80,7 @@ function normalizeNf(value?: string): string {
   return clean.replace(/[^\w.-]+/g, '').slice(0, 20) || 'SEMNF';
 }
 
-type PdfFilenameInput = {
+export type PdfFilenameInput = {
   numero?: string;
   cliente?: string;
   nf?: string;

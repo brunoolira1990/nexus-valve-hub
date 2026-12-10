@@ -59,7 +59,7 @@ const dadosBase = {
     },
   ],
   cliente_sem_email: false,
-  destinatario_origem: 'contato',
+  destinatario_origem: 'contato' as const,
   aviso_sem_email_cliente: '',
 };
 
@@ -104,7 +104,7 @@ describe('NFeEnvioDanfeXmlModal multi-destinatários', () => {
       destinatario_sugerido: '',
       destinatarios_sugeridos: [],
       cliente_sem_email: true,
-      destinatario_origem: '',
+      destinatario_origem: '' as const,
       aviso_sem_email_cliente:
         'Cliente sem destinatários fiscais cadastrados. Selecione ou informe o destinatário manualmente.',
     });

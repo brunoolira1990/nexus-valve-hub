@@ -438,8 +438,31 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
 
   const total = computePedidoTotal(itens);
 
-  const buildItensPayload = (): Array<Record<string, unknown>> =>
-    itens.map((it, idx) => buildItemPayload(it, idx));
+  // buildItemPayload (lib) devolve Record<string, unknown>; aqui re-tipamos
+  // cada item com os campos obrigatórios de ItemPedido. Os valores vêm do
+  // próprio registro — inclusive `desconto`, que o backend lê — e o serviço
+  // remove `id`/`produto_nome` antes de enviar.
+  const buildItensPayload = (): (ItemPedido & { desconto: number })[] =>
+    itens.map((it, idx) => {
+      const p = buildItemPayload(it, idx);
+      return {
+        id: typeof p.id === 'number' ? p.id : 0,
+        produto_id: Number(p.produto_id ?? 0),
+        produto_nome: it.produto_nome,
+        quantidade: Number(p.quantidade ?? 0),
+        quantidade_negociada: Number(p.quantidade_negociada ?? 0),
+        preco_por_unidade_negociada: Number(p.preco_por_unidade_negociada ?? 0),
+        valor_unitario: Number(p.valor_unitario ?? 0),
+        desconto: Number(p.desconto ?? 0),
+        unidade_negociada: typeof p.unidade_negociada === 'string' ? p.unidade_negociada : 'PC',
+        ipi_valor: Number(p.ipi_valor ?? 0),
+        icms_st_valor: Number(p.icms_st_valor ?? 0),
+        frete_valor: Number(p.frete_valor ?? 0),
+        outras_despesas_valor: Number(p.outras_despesas_valor ?? 0),
+        pedido_cliente_numero: typeof p.pedido_cliente_numero === 'string' ? p.pedido_cliente_numero : '',
+        pedido_cliente_item: typeof p.pedido_cliente_item === 'string' ? p.pedido_cliente_item : '',
+      };
+    });
 
   const handleSave = async () => {
     setSaveError(null);
@@ -469,6 +492,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
       const itensPayload = buildItensPayload();
       const data = {
         ...formSemProposta,
+        cliente_nome: selectedCliente?.razao_social ?? editing?.cliente_nome ?? '',
         pedido_cliente_numero: form.pedido_cliente_numero.trim(),
         pedido_cliente_observacao: form.pedido_cliente_observacao.trim(),
         itens: itensPayload,

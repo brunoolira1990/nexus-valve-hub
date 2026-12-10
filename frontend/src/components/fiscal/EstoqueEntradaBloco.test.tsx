@@ -31,6 +31,7 @@ vi.mock('sonner', () => ({ toast }));
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
+  getEstado: vi.fn(),
   salvar: vi.fn(),
   prepararEstoque: vi.fn(),
   previewAplicarEstoque: vi.fn(),
@@ -41,6 +42,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/services/api/nfeEntradaConferencia', () => ({
   nfeEntradaConferenciaService: {
     get: api.get,
+    getEstado: api.getEstado,
     salvar: api.salvar,
     prepararEstoque: api.prepararEstoque,
     previewAplicarEstoque: api.previewAplicarEstoque,
@@ -119,6 +121,12 @@ beforeEach(() => {
   api.previewAplicarEstoque.mockResolvedValue(preview());
   api.aplicarEstoque.mockResolvedValue(preview({ aplicado: true }));
   api.get.mockResolvedValue(conf());
+  api.getEstado.mockResolvedValue({
+    iniciada: true,
+    conferencia: conf(),
+    pode_registrar_chegada: false,
+    motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+  });
   api.salvar.mockResolvedValue(conf());
   api.getAllPedidos.mockResolvedValue([]);
   vi.mocked(auditoriaService.historicoObjeto).mockResolvedValue({
@@ -290,7 +298,10 @@ describe('painel — as mutações de store do confirmar continuam no painel', (
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar aplicação' }));
 
     // setDados veio do resultado: o texto "Estoque aplicado em …" é lido de estado.dados.
-    await waitFor(() => expect(screen.getByText(/Estoque aplicado em/)).toBeInTheDocument());
+    // O rodapé é o único que renderiza data + hora; a linha de status do painel mostra só a data.
+    await waitFor(() =>
+      expect(screen.getByText(/Estoque aplicado em 03\/07\/2026, 07:00:00/)).toBeInTheDocument(),
+    );
     expect(onUpdated).toHaveBeenCalledTimes(1);
     // Sem `conferencia` ausente, o caminho é setDados — não load: o get não foi re-chamado.
     expect(api.get.mock.calls.length).toBe(1);

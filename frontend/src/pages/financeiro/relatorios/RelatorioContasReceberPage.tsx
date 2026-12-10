@@ -134,6 +134,7 @@ export default function RelatorioContasReceberPage() {
         tituloId={detalheId}
         modo="RECEBER"
         onClose={() => setDetalheId(null)}
+        onBaixar={(titulo) => setBaixaTitulo(titulo)}
         onUpdated={() => void reload()}
       />
       <TituloFinanceiroBaixaModal

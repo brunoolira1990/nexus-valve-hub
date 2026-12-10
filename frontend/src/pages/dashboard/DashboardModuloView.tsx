@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import {
   dashboardService,
-  type DashboardBIModulo,
   type DashboardModuloBI,
 } from '@/services/api/dashboard';
-import { useDashboardBI, type DashboardBIFetcher } from '@/hooks/useDashboardBI';
+import { useDashboardBI, type DashboardBIFetcher, type DashboardBIModulo } from '@/hooks/useDashboardBI';
 import { useDashboardPermissoes } from '@/hooks/useDashboardPermissoes';
 import { BIPageLayout } from '@/components/bi/BIPageLayout';
 import { BIFilterBar } from '@/components/bi/BIFilterBar';

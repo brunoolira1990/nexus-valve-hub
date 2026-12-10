@@ -62,12 +62,14 @@ vi.mock('sonner', () => ({ toast }));
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
+  getEstado: vi.fn(),
   getAllPedidos: vi.fn(),
 }));
 
 vi.mock('@/services/api/nfeEntradaConferencia', () => ({
   nfeEntradaConferenciaService: {
     get: api.get,
+    getEstado: api.getEstado,
     salvar: vi.fn(),
     prepararEstoque: vi.fn(),
     previewAplicarEstoque: vi.fn(),
@@ -152,6 +154,12 @@ beforeEach(() => {
     results: [],
   });
   api.get.mockResolvedValue(conf());
+  api.getEstado.mockResolvedValue({
+    iniciada: true,
+    conferencia: conf(),
+    pode_registrar_chegada: false,
+    motivo_chegada: 'CHEGADA_JA_REGISTRADA',
+  });
   api.getAllPedidos.mockResolvedValue([]);
 });
 

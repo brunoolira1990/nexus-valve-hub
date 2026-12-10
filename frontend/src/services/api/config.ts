@@ -82,7 +82,7 @@ function isAxiosStatusNoise(message: string): boolean {
 /** Extrai mensagem legível de erro da API (DRF). */
 export function apiErrorMessage(err: unknown, options: ApiErrorMessageOptions = {}): string {
   const { fallback = 'Não foi possível concluir a operação.', preferGeneric = false } = options;
-  const ax = err as AxiosError<{ detail?: string; non_field_errors?: string[]; [k: string]: unknown }>;
+  const ax = err as AxiosError<{ detail?: string | string[]; non_field_errors?: string[]; [k: string]: unknown }>;
   const d = ax.response?.data;
   const status = ax.response?.status;
 

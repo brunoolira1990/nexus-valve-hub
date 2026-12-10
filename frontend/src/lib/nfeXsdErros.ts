@@ -13,7 +13,6 @@ export type NFeRespostaValidacaoXsd = {
   erros?: NFeXsdErro[];
   erros_xsd?: NFeXsdErro[];
   validacao_xsd?: { erros?: NFeXsdErro[]; tipo?: string; ok?: boolean };
-  erros?: unknown[];
   etapa?: string;
   mensagem?: string;
   sefaz_transmitida?: boolean;

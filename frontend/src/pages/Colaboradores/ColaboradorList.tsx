@@ -36,7 +36,7 @@ function colaboradorToForm(c: Colaborador) {
 }
 
 function badgesFuncoes(c: Colaborador): { label: string; badgeClass: string }[] {
-  const FUNCAO_CAMPOS: { key: keyof ColaboradorForm; label: string; badgeClass: string }[] = [
+  const FUNCAO_CAMPOS: { key: keyof Colaborador; label: string; badgeClass: string }[] = [
     { key: 'eh_vendedor', label: 'Vendedor', badgeClass: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-200' },
     { key: 'eh_comprador', label: 'Comprador', badgeClass: 'bg-blue-600/15 text-blue-800 dark:text-blue-200' },
     { key: 'eh_responsavel_fiscal', label: 'Fiscal', badgeClass: 'bg-violet-600/15 text-violet-800 dark:text-violet-200' },

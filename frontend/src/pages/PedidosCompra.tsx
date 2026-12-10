@@ -165,7 +165,6 @@ const PedidosCompra = () => {
                     <DropdownMenuContent
                       align="end"
                       className="w-52"
-                      onOpenAutoFocus={(ev) => ev.preventDefault()}
                     >
                       <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleEditar(pedido.id)}>
                         <span className="flex items-center gap-2">

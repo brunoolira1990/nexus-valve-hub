@@ -43,6 +43,8 @@ const { docPendente, paginatedWithData, manifestacaoStub } = vi.hoisted(() => {
     setSearch: vi.fn(),
     setPage: vi.fn(),
     setPageSize: vi.fn(),
+    ordering: '',
+    setOrdering: vi.fn(),
     filters: {} as Record<string, string>,
     setFilter: vi.fn(),
     setFilters: vi.fn(),
