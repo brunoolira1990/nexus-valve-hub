@@ -5,7 +5,8 @@ validado e serializado quando a operação atender simultaneamente:
 - saída (`tpNF='1'`),
 - interestadual (`idDest='2'`),
 - consumidor final (`indFinal='1'`),
-- destinatário não contribuinte (`indIEDest='9'`; `indIEDest='1'` e `'2'` são rejeitados).
+- destinatário isento de IE (`indIEDest='2'`) ou não contribuinte (`indIEDest='9'`);
+  contribuinte com IE (`indIEDest='1'`) é rejeitado.
 """
 
 from __future__ import annotations
@@ -54,24 +55,27 @@ def _limpar_ns(xml: str) -> str:
 
 
 class OperacaoPermiteIcmsUfDestUnitTests(SimpleTestCase):
-    def test_permite_apenas_saida_interestadual_consumidor_final_nao_contribuinte(self):
-        ok, motivo = operacao_permite_icms_uf_dest(
-            tp_nf='1',
-            id_dest='2',
-            ind_final='1',
-            ind_ie_dest='9',
-        )
-        self.assertTrue(ok)
-        self.assertEqual(motivo, '')
+    def test_permite_saida_interestadual_consumidor_final_com_ind_ie_dest_2_ou_9(self):
+        for ind_ie_dest in ('2', '9'):
+            with self.subTest(ind_ie_dest=ind_ie_dest):
+                ok, motivo = operacao_permite_icms_uf_dest(
+                    tp_nf='1',
+                    id_dest='2',
+                    ind_final='1',
+                    ind_ie_dest=ind_ie_dest,
+                )
+                self.assertTrue(ok)
+                self.assertEqual(motivo, '')
 
-    def test_rejeita_entrada_interna_exterior_nao_consumidor_final_contribuinte_e_isento(self):
+    def test_rejeita_entrada_interna_exterior_nao_consumidor_final_e_contribuinte(self):
         casos = [
             ({'tp_nf': '0', 'id_dest': '2', 'ind_final': '1', 'ind_ie_dest': '9'}, 'tpNF=0'),
             ({'tp_nf': '1', 'id_dest': '1', 'ind_final': '1', 'ind_ie_dest': '9'}, 'idDest=1'),
+            ({'tp_nf': '1', 'id_dest': '1', 'ind_final': '1', 'ind_ie_dest': '2'}, 'idDest=1'),
             ({'tp_nf': '1', 'id_dest': '3', 'ind_final': '1', 'ind_ie_dest': '9'}, 'idDest=3'),
             ({'tp_nf': '1', 'id_dest': '2', 'ind_final': '0', 'ind_ie_dest': '9'}, 'indFinal=0'),
+            ({'tp_nf': '1', 'id_dest': '2', 'ind_final': '0', 'ind_ie_dest': '2'}, 'indFinal=0'),
             ({'tp_nf': '1', 'id_dest': '2', 'ind_final': '1', 'ind_ie_dest': '1'}, 'indIEDest=1'),
-            ({'tp_nf': '1', 'id_dest': '2', 'ind_final': '1', 'ind_ie_dest': '2'}, 'indIEDest=2'),
         ]
         for kwargs, trecho in casos:
             with self.subTest(**kwargs):
@@ -89,9 +93,10 @@ class OperacaoPermiteIcmsUfDestUnitTests(SimpleTestCase):
             'regra': regra,
         }
         self.assertTrue(deve_aplicar_difal(**base, ind_ie_dest='9', id_dest='2'))
-        self.assertFalse(deve_aplicar_difal(**base, ind_ie_dest='2', id_dest='2'))
+        self.assertTrue(deve_aplicar_difal(**base, ind_ie_dest='2', id_dest='2'))
         self.assertFalse(deve_aplicar_difal(**base, ind_ie_dest='1', id_dest='2'))
         self.assertFalse(deve_aplicar_difal(**base, ind_ie_dest='9', id_dest='1'))
+        self.assertFalse(deve_aplicar_difal(**base, ind_ie_dest='2', id_dest='1'))
 
 
 def _dados_xml_com_difal() -> dict:
@@ -117,12 +122,12 @@ def _dados_xml_com_difal() -> dict:
 
 
 class XmlBlindagemCStat695UnitTests(SimpleTestCase):
-    def test_xml_omite_icmsufdest_quando_operacao_interna_indfinal_0_ou_indiedest_1_2(self):
+    def test_xml_omite_icmsufdest_quando_operacao_interna_indfinal_0_ou_indiedest_1(self):
         cenarios = [
             ('operacao_interna', {'id_dest': '1'}, {}),
             ('nao_consumidor_final', {'ind_final': '0'}, {}),
+            ('nao_consumidor_final_isento', {'ind_final': '0'}, {'ind_ie_dest': '2', 'ie': ''}),
             ('contribuinte_icms', {}, {'ind_ie_dest': '1', 'ie': '123456789012'}),
-            ('contribuinte_isento', {}, {'ind_ie_dest': '2', 'ie': ''}),
         ]
         for nome, ide_patch, dest_patch in cenarios:
             with self.subTest(cenario=nome):
@@ -139,17 +144,21 @@ class XmlBlindagemCStat695UnitTests(SimpleTestCase):
                 xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
                 self.assertNotIn('<ICMSUFDest>', xml)
 
-    def test_xml_mantem_icmsufdest_quando_elegivel(self):
-        dados = _dados_xml_com_difal()
-        dados['ide']['id_dest'] = '2'
-        dados['ide']['ind_final'] = '1'
-        dados['destinatario']['ind_ie_dest'] = '9'
-        tnfe = montar_tnfe_oficial(dados)
-        validar_consistencia_difal_tnfe(tnfe)
-        self.assertIsNotNone(_icms_uf_dest_det(tnfe.infNFe.det[0]))
-        xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
-        self.assertIn('<ICMSUFDest>', xml)
-        self.assertIn('<vICMSUFDest>110.00</vICMSUFDest>', xml)
+    def test_xml_mantem_icmsufdest_quando_elegivel_ind_ie_dest_2_ou_9(self):
+        for ind_ie_dest in ('2', '9'):
+            with self.subTest(ind_ie_dest=ind_ie_dest):
+                dados = _dados_xml_com_difal()
+                dados['ide']['id_dest'] = '2'
+                dados['ide']['ind_final'] = '1'
+                dados['destinatario']['ind_ie_dest'] = ind_ie_dest
+                dados['destinatario']['ie'] = ''
+                tnfe = montar_tnfe_oficial(dados)
+                validar_consistencia_difal_tnfe(tnfe)
+                self.assertIsNotNone(_icms_uf_dest_det(tnfe.infNFe.det[0]))
+                xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
+                self.assertIn(f'<indIEDest>{ind_ie_dest}</indIEDest>', xml)
+                self.assertIn('<ICMSUFDest>', xml)
+                self.assertIn('<vICMSUFDest>110.00</vICMSUFDest>', xml)
 
     def test_validar_consistencia_difal_tnfe_bloqueia_cstat_695_se_tag_injetada(self):
         dados = _dados_xml_com_difal()
@@ -161,7 +170,6 @@ class XmlBlindagemCStat695UnitTests(SimpleTestCase):
             (('ide', 'idDest'), '1'),
             (('ide', 'indFinal'), '0'),
             (('dest', 'indIEDest'), '1'),
-            (('dest', 'indIEDest'), '2'),
         ):
             with self.subTest(campo=attr_alvo, valor=valor):
                 tnfe_mod = montar_tnfe_oficial(_dados_xml_com_difal())
@@ -239,23 +247,40 @@ class NFeSaidaCStat695IntegracaoTests(TestCase):
                     codigos.append(p.get('codigo', ''))
         return codigos
 
-    def test_cliente_ie_isento_ind_ie_dest_2_nao_calcula_nem_emite_icmsufdest(self):
+    def test_cliente_ie_isento_ind_ie_dest_2_calcula_e_emite_icmsufdest_em_saida_interestadual_consumidor_final(self):
         nf = self._criar_nf(uf='BA', ie='', ie_isento=True, ind_final='1')
-        aplicar_atualizacao_impostos_nfe(nf, usuario=self.user, motivo='Teste ie_isento')
+        aplicar_atualizacao_impostos_nfe(nf, usuario=self.user, motivo='Teste ie_isento DIFAL')
         nf = NFeSaida.objects.prefetch_related('itens', 'cliente').get(pk=nf.pk)
         item = nf.itens.first()
         assert item is not None
-        self.assertNotIn('difal', item.snapshot_fiscal or {})
+        difal = (item.snapshot_fiscal or {}).get('difal') or {}
+        self.assertTrue(difal.get('aplicavel'))
+        self.assertEqual(difal.get('v_icms_uf_dest'), '67.92')
 
         codigos = self._codigos_pendencias(nf)
         self.assertNotIn('DIFAL_NAO_CALCULADO', codigos)
         self.assertNotIn('DIFAL_INDEVIDO_OPERACAO', codigos)
 
+        conf = montar_conferencia_nfe_saida(nf, incluir_checklist=False)
+        self.assertTrue(conf['difal']['aplicavel'])
+
         preview = gerar_preview_xml_nfe_saida(nf)
         self.assertFalse(preview.get('bloqueado'), preview.get('mensagens'))
         xml = _limpar_ns(preview['xml'])
+        self.assertIn('<idDest>2</idDest>', xml)
+        self.assertIn('<indFinal>1</indFinal>', xml)
         self.assertIn('<indIEDest>2</indIEDest>', xml)
-        self.assertNotIn('<ICMSUFDest>', xml)
+        self.assertIn('<ICMSUFDest>', xml)
+        self.assertIn('<vICMSUFDest>67.92</vICMSUFDest>', xml)
+
+        # Ao mudar ind_final para 0 (não consumidor final), deve bloquear e limpar no recálculo
+        nf.ind_final = '0'
+        nf.save(update_fields=['ind_final'])
+        self.assertIn('DIFAL_INDEVIDO_OPERACAO', self._codigos_pendencias(nf))
+        aplicar_atualizacao_impostos_nfe(nf, usuario=self.user, motivo='Recalcula ie_isento indFinal=0')
+        item.refresh_from_db()
+        self.assertNotIn('difal', item.snapshot_fiscal or {})
+        self.assertNotIn('DIFAL_INDEVIDO_OPERACAO', self._codigos_pendencias(nf))
 
     def test_alterar_ind_final_para_0_apos_difal_bloqueia_validacao_e_suprime_xml_ate_recalculo(self):
         nf = self._criar_nf(uf='BA', ie='', ie_isento=False, ind_final='1')
@@ -349,7 +374,7 @@ class NFeSaidaCStat695IntegracaoTests(TestCase):
         self.assertIn('<idDest>1</idDest>', xml)
         self.assertNotIn('<ICMSUFDest>', xml)
 
-    def test_cliente_passa_para_contribuinte_ou_isento_com_difal_obsoleto_bloqueia_e_suprime_xml(self):
+    def test_cliente_passa_para_contribuinte_com_difal_obsoleto_bloqueia_e_suprime_xml(self):
         nf = self._criar_nf(uf='BA', ie='', ie_isento=False, ind_final='1')
         aplicar_atualizacao_impostos_nfe(nf, usuario=self.user, motivo='Calcula DIFAL inicial')
 

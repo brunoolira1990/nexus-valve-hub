@@ -31,6 +31,9 @@ def _norm_uf(uf: str) -> str:
     return _text(uf).upper()[:2]
 
 
+IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST = frozenset({'2', '9'})
+
+
 def operacao_permite_icms_uf_dest(
     *,
     tp_nf: str | None = '1',
@@ -44,7 +47,8 @@ def operacao_permite_icms_uf_dest(
     - saída (tpNF=1),
     - interestadual (idDest=2),
     - consumidor final (indFinal=1),
-    - destinatário não contribuinte (indIEDest=9; indIEDest=1 ou 2 geram rejeição 695).
+    - destinatário isento de IE (indIEDest=2) ou não contribuinte (indIEDest=9);
+      contribuinte com IE (indIEDest=1) gera rejeição 695.
     """
     tp = _text(tp_nf) or '1'
     dest_op = _text(id_dest)
@@ -57,15 +61,13 @@ def operacao_permite_icms_uf_dest(
         return False, f'operação não é interestadual (idDest={dest_op or "não informado"})'
     if final != '1':
         return False, f'operação não é para consumidor final (indFinal={final or "0"})'
-    if ie_dest != '9':
+    if ie_dest not in IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST:
         if ie_dest == '1':
             return False, 'destinatário é contribuinte de ICMS (indIEDest=1)'
-        if ie_dest == '2':
-            return (
-                False,
-                'destinatário é contribuinte isento de IE (indIEDest=2; SEFAZ exige indIEDest=9 para ICMSUFDest)',
-            )
-        return False, f'destinatário não é não contribuinte (indIEDest={ie_dest or "não informado"})'
+        return (
+            False,
+            f'destinatário não é elegível para ICMSUFDest (indIEDest={ie_dest or "não informado"})',
+        )
     return True, ''
 
 
@@ -154,7 +156,7 @@ def deve_aplicar_difal(
         return False
     if destinatario_contribuinte == RegraFiscalSaida.DestinatarioContribuinte.CONTRIBUINTE:
         return False
-    if ind_ie_dest is not None and _text(ind_ie_dest) != '9':
+    if ind_ie_dest is not None and _text(ind_ie_dest) not in IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST:
         return False
     if consumidor_final is not True:
         return False

@@ -492,8 +492,10 @@ def montar_snapshot_fiscal_de_regra_atual(
         if ufd != ufd_cadastral:
             regra_difal = _buscar_regra_para_item(nf, item, uf_destino=ufd)[1]
 
-    # Contribuinte ICMS (alínea "a"), isento de IE (indIEDest=2), não consumidor final
+    # Contribuinte ICMS com IE (indIEDest=1 / alínea "a"), não consumidor final (indFinal=0)
     # ou operação interna (idDest=1): o DIFAL/ICMSUFDest não se aplica (SEFAZ cStat 695).
+    # Isento de IE (indIEDest=2) e não contribuinte (indIEDest=9) em saída interestadual
+    # para consumidor final são elegíveis ao cálculo/emissão de DIFAL.
     id_dest_nf = '2' if (ufo and ufd_cadastral and ufo != ufd_cadastral) else '1'
     permite_difal_operacao, _ = operacao_permite_icms_uf_dest(
         tp_nf='1',

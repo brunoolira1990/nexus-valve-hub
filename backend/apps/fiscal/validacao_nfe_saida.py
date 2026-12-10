@@ -218,6 +218,7 @@ def _validar_difal_local_entrega(
     nada é adicionado (regressão preservada).
     """
     from apps.fiscal.nfe_difal_calculo import (
+        IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST,
         determinar_metodo_base_difal,
         resolver_aliquotas_difal,
     )
@@ -227,7 +228,7 @@ def _validar_difal_local_entrega(
     if (
         perfil_nf.destinatario_contribuinte
         != RegraFiscalSaida.DestinatarioContribuinte.NAO_CONTRIBUINTE
-        or getattr(perfil_nf, 'ind_ie_dest', '') != '9'
+        or getattr(perfil_nf, 'ind_ie_dest', '') not in IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST
         or perfil_nf.consumidor_final is not True
     ):
         return
