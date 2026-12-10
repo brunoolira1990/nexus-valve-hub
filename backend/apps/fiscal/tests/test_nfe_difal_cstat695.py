@@ -144,21 +144,37 @@ class XmlBlindagemCStat695UnitTests(SimpleTestCase):
                 xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
                 self.assertNotIn('<ICMSUFDest>', xml)
 
-    def test_xml_mantem_icmsufdest_quando_elegivel_ind_ie_dest_2_ou_9(self):
-        for ind_ie_dest in ('2', '9'):
-            with self.subTest(ind_ie_dest=ind_ie_dest):
+    def test_xml_mantem_icmsufdest_e_resolve_ind_ie_dest_9_quando_elegivel(self):
+        for ind_ie_entrada in ('2', '9'):
+            with self.subTest(ind_ie_entrada=ind_ie_entrada):
                 dados = _dados_xml_com_difal()
                 dados['ide']['id_dest'] = '2'
                 dados['ide']['ind_final'] = '1'
-                dados['destinatario']['ind_ie_dest'] = ind_ie_dest
+                dados['destinatario']['ind_ie_dest'] = ind_ie_entrada
                 dados['destinatario']['ie'] = ''
                 tnfe = montar_tnfe_oficial(dados)
                 validar_consistencia_difal_tnfe(tnfe)
+                self.assertEqual(tnfe.infNFe.dest.indIEDest, '9')
                 self.assertIsNotNone(_icms_uf_dest_det(tnfe.infNFe.det[0]))
                 xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
-                self.assertIn(f'<indIEDest>{ind_ie_dest}</indIEDest>', xml)
+                self.assertIn('<indIEDest>9</indIEDest>', xml)
+                self.assertNotIn('<indIEDest>2</indIEDest>', xml)
                 self.assertIn('<ICMSUFDest>', xml)
                 self.assertIn('<vICMSUFDest>110.00</vICMSUFDest>', xml)
+
+    def test_xml_preserva_ind_ie_dest_2_quando_sem_difal(self):
+        dados = _dados_xml_base()
+        dados['ide']['id_dest'] = '2'
+        dados['ide']['ind_final'] = '1'
+        dados['destinatario']['ind_ie_dest'] = '2'
+        dados['destinatario']['ie'] = ''
+        tnfe = montar_tnfe_oficial(dados)
+        validar_consistencia_difal_tnfe(tnfe)
+        self.assertEqual(tnfe.infNFe.dest.indIEDest, '2')
+        self.assertIsNone(_icms_uf_dest_det(tnfe.infNFe.det[0]))
+        xml = _limpar_ns(serializar_tnfe(tnfe, pretty=False))
+        self.assertIn('<indIEDest>2</indIEDest>', xml)
+        self.assertNotIn('<ICMSUFDest>', xml)
 
     def test_validar_consistencia_difal_tnfe_bloqueia_cstat_695_se_tag_injetada(self):
         dados = _dados_xml_com_difal()
@@ -166,10 +182,12 @@ class XmlBlindagemCStat695UnitTests(SimpleTestCase):
         self.assertIsNotNone(_icms_uf_dest_det(tnfe.infNFe.det[0]))
 
         # Simula divergência injetada no binding antes da assinatura/transmissão
+        # Inclusive indIEDest='2' + ICMSUFDest (rejeitado pela SEFAZ SP com cStat 695)
         for attr_alvo, valor in (
             (('ide', 'idDest'), '1'),
             (('ide', 'indFinal'), '0'),
             (('dest', 'indIEDest'), '1'),
+            (('dest', 'indIEDest'), '2'),
         ):
             with self.subTest(campo=attr_alvo, valor=valor):
                 tnfe_mod = montar_tnfe_oficial(_dados_xml_com_difal())
@@ -269,14 +287,60 @@ class NFeSaidaCStat695IntegracaoTests(TestCase):
         xml = _limpar_ns(preview['xml'])
         self.assertIn('<idDest>2</idDest>', xml)
         self.assertIn('<indFinal>1</indFinal>', xml)
-        self.assertIn('<indIEDest>2</indIEDest>', xml)
+        # Regra SEFAZ SP (NF-e 469): com ICMSUFDest, XML sai com indIEDest=9 (nunca 2)
+        self.assertIn('<indIEDest>9</indIEDest>', xml)
+        self.assertNotIn('<indIEDest>2</indIEDest>', xml)
         self.assertIn('<ICMSUFDest>', xml)
         self.assertIn('<vICMSUFDest>67.92</vICMSUFDest>', xml)
 
-        # Ao mudar ind_final para 0 (não consumidor final), deve bloquear e limpar no recálculo
+        # Verifica também o caminho de emissão oficial (montar_tnfe_emissao + validar_consistencia_difal_tnfe)
+        from apps.fiscal.nfe_integracao.nfe_chave_acesso import ChaveAcessoNFe
+        from apps.fiscal.nfe_emissao.xml_oficial import _preparar_dados_emissao, montar_tnfe_emissao
+
+        empresa = nf.pedido_venda.empresa_emitente
+        empresa.ie = '123456789012'
+        empresa.logradouro = 'Rua Emitente'
+        empresa.numero = '100'
+        empresa.bairro = 'Centro'
+        empresa.cidade = 'São Paulo'
+        empresa.cep = '01001000'
+        empresa.save(update_fields=['ie', 'logradouro', 'numero', 'bairro', 'cidade', 'cep'])
+        nf.serie_nfe = '1'
+        nf.numero_nfe = '469'
+        nf.codigo_numerico = '12345678'
+        nf.save(update_fields=['serie_nfe', 'numero_nfe', 'codigo_numerico'])
+        dados_emissao = _preparar_dados_emissao(nf)
+        # Mesmo se o payload chegar com ind_ie_dest='2' bruto, montar_tnfe_emissao resolve para '9'
+        dados_emissao['destinatario']['ind_ie_dest'] = '2'
+        chave = ChaveAcessoNFe(
+            chave_43='3526120000000000019155001000000469112345678',
+            digito_verificador='9',
+            chave_44='35261200000000000191550010000004691123456789',
+            inf_nfe_id='NFe35261200000000000191550010000004691123456789',
+        )
+        tnfe_emissao = montar_tnfe_emissao(
+            dados_emissao,
+            nfe_saida=nf,
+            chave=chave,
+            serie='1',
+            nnf='469',
+            codigo_numerico='12345678',
+            tp_amb='1',
+        )
+        validar_consistencia_difal_tnfe(tnfe_emissao)
+        self.assertEqual(tnfe_emissao.infNFe.dest.indIEDest, '9')
+        self.assertIsNone(tnfe_emissao.infNFe.dest.IE)
+        self.assertIsNotNone(_icms_uf_dest_det(tnfe_emissao.infNFe.det[0]))
+
+        # Ao mudar ind_final para 0 (não consumidor final), deve bloquear, suprimir ICMSUFDest e limpar no recálculo
         nf.ind_final = '0'
         nf.save(update_fields=['ind_final'])
         self.assertIn('DIFAL_INDEVIDO_OPERACAO', self._codigos_pendencias(nf))
+        preview_sem_difal = gerar_preview_xml_nfe_saida(nf)
+        xml_sem_difal = _limpar_ns(preview_sem_difal['xml'])
+        self.assertIn('<indFinal>0</indFinal>', xml_sem_difal)
+        self.assertIn('<indIEDest>2</indIEDest>', xml_sem_difal)
+        self.assertNotIn('<ICMSUFDest>', xml_sem_difal)
         aplicar_atualizacao_impostos_nfe(nf, usuario=self.user, motivo='Recalcula ie_isento indFinal=0')
         item.refresh_from_db()
         self.assertNotIn('difal', item.snapshot_fiscal or {})

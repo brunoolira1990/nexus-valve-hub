@@ -562,11 +562,31 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
     inf.emit = nfe.Tnfe.InfNfe.Emit(**emit_kw)
     inf.emit.enderEmit = _ender_emit(dados)
 
+    if nfe_saida is not None:
+        from apps.fiscal.nfe_integracao.danfe_xml_adicionais import enriquecer_linhas_xml_nfe
+
+        enriquecer_linhas_xml_nfe(nfe_saida, dados)
+
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        itens_possuem_difal_xml,
+        operacao_permite_icms_uf_dest,
+        resolver_ind_ie_dest_xml,
+    )
+
     dest = dados['destinatario']
     doc = _digits(dest.get('cnpj'))
+    ind_ie_dest_raw = _text(dest.get('ind_ie_dest')) or ('1' if _text(dest.get('ie')) else '9')
+    ind_ie_dest_xml = resolver_ind_ie_dest_xml(
+        ind_ie_dest_raw,
+        tp_nf=inf.ide.tpNF,
+        id_dest=inf.ide.idDest,
+        ind_final=inf.ide.indFinal,
+        possui_difal=itens_possuem_difal_xml(dados.get('itens')),
+    )
     dest_kw: dict[str, Any] = {
         'xNome': _text(dest.get('x_nome'))[:60] or 'Destinatário',
-        'indIEDest': _text(dest.get('ind_ie_dest')) or ('1' if _text(dest.get('ie')) else '9'),
+        'indIEDest': ind_ie_dest_xml,
     }
     if len(doc) == 14:
         dest_kw['CNPJ'] = doc
@@ -574,15 +594,10 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
         dest_kw['CPF'] = doc
     elif doc:
         dest_kw['CNPJ'] = doc
-    if _text(dest.get('ie')):
+    if _text(dest.get('ie')) and ind_ie_dest_xml != '9':
         dest_kw['IE'] = _text(dest.get('ie'))[:14]
     inf.dest = nfe.Tnfe.InfNfe.Dest(**dest_kw)
     inf.dest.enderDest = _ender_dest(dados)
-
-    if nfe_saida is not None:
-        from apps.fiscal.nfe_integracao.danfe_xml_adicionais import enriquecer_linhas_xml_nfe
-
-        enriquecer_linhas_xml_nfe(nfe_saida, dados)
 
     contexto_reforma = {
         'empresa_id': getattr(nfe_saida, 'empresa_emitente_id', None) if nfe_saida is not None else None,
@@ -594,16 +609,12 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
         ),
     }
 
-    from apps.fiscal.nfe_difal_calculo import (
-        aplicar_totais_difal_em_dados,
-        operacao_permite_icms_uf_dest,
-    )
-
     permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
         tp_nf=inf.ide.tpNF,
         id_dest=inf.ide.idDest,
         ind_final=inf.ide.indFinal,
         ind_ie_dest=inf.dest.indIEDest,
+        exigir_ind_ie_dest_9_xml=True,
     )
 
     inf.det = [

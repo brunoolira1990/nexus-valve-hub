@@ -40,6 +40,7 @@ def operacao_permite_icms_uf_dest(
     id_dest: str | None = None,
     ind_final: str | None = None,
     ind_ie_dest: str | None = None,
+    exigir_ind_ie_dest_9_xml: bool = False,
 ) -> tuple[bool, str]:
     """Regra SEFAZ NT 2015.003 (NA01-20 / cStat 695) para o grupo ICMSUFDest.
 
@@ -47,8 +48,10 @@ def operacao_permite_icms_uf_dest(
     - saída (tpNF=1),
     - interestadual (idDest=2),
     - consumidor final (indFinal=1),
-    - destinatário isento de IE (indIEDest=2) ou não contribuinte (indIEDest=9);
-      contribuinte com IE (indIEDest=1) gera rejeição 695.
+    - destinatário elegível: no cálculo/conferência aceita indIEDest=2 (isento no
+      cadastro) ou indIEDest=9 (não contribuinte); no XML final (exigir_ind_ie_dest_9_xml=True),
+      SEFAZ exige estritamente indIEDest=9 junto a ICMSUFDest (indIEDest=2 + ICMSUFDest
+      gera rejeição 695 na SEFAZ).
     """
     tp = _text(tp_nf) or '1'
     dest_op = _text(id_dest)
@@ -61,7 +64,20 @@ def operacao_permite_icms_uf_dest(
         return False, f'operação não é interestadual (idDest={dest_op or "não informado"})'
     if final != '1':
         return False, f'operação não é para consumidor final (indFinal={final or "0"})'
-    if ie_dest not in IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST:
+    if exigir_ind_ie_dest_9_xml:
+        if ie_dest != '9':
+            if ie_dest == '1':
+                return False, 'destinatário é contribuinte de ICMS (indIEDest=1)'
+            if ie_dest == '2':
+                return (
+                    False,
+                    'XML com indIEDest=2 junto a ICMSUFDest (SEFAZ exige indIEDest=9 com ICMSUFDest)',
+                )
+            return (
+                False,
+                f'destinatário não é não contribuinte (indIEDest={ie_dest or "não informado"})',
+            )
+    elif ie_dest not in IND_IE_DEST_ELEGIVEL_ICMS_UF_DEST:
         if ie_dest == '1':
             return False, 'destinatário é contribuinte de ICMS (indIEDest=1)'
         return (
@@ -69,6 +85,43 @@ def operacao_permite_icms_uf_dest(
             f'destinatário não é elegível para ICMSUFDest (indIEDest={ie_dest or "não informado"})',
         )
     return True, ''
+
+
+def itens_possuem_difal_xml(itens: list[dict[str, Any]] | None) -> bool:
+    """Indica se ao menos um item do payload serializará grupo ICMSUFDest no XML."""
+    from apps.fiscal.snapshot_fiscal_helpers import resolver_difal_snapshot_linha
+
+    for linha in itens or []:
+        if difal_emitido_no_item(resolver_difal_snapshot_linha(linha)):
+            return True
+    return False
+
+
+def resolver_ind_ie_dest_xml(
+    ind_ie_dest: str | None,
+    *,
+    tp_nf: str | None = '1',
+    id_dest: str | None = None,
+    ind_final: str | None = None,
+    possui_difal: bool = False,
+) -> str:
+    """Resolve indIEDest no XML para evitar rejeição SEFAZ cStat 695.
+
+    Quando a operação é saída interestadual para consumidor final com DIFAL/ICMSUFDest
+    aplicado e o cadastro do destinatário tem indIEDest='2' (isento de IE), o XML
+    deve sair com indIEDest='9' (não contribuinte) — nunca indIEDest='2' + ICMSUFDest.
+    """
+    ie_dest = _text(ind_ie_dest)
+    if not possui_difal or ie_dest != '2':
+        return ie_dest
+    permite, _ = operacao_permite_icms_uf_dest(
+        tp_nf=tp_nf,
+        id_dest=id_dest,
+        ind_final=ind_final,
+        ind_ie_dest=ie_dest,
+        exigir_ind_ie_dest_9_xml=False,
+    )
+    return '9' if permite else ie_dest
 
 
 def operacao_permite_icms_uf_dest_dados(
@@ -638,6 +691,7 @@ def validar_consistencia_difal_tnfe(tnfe) -> None:
             id_dest=getattr(ide, 'idDest', None),
             ind_final=getattr(ide, 'indFinal', None),
             ind_ie_dest=getattr(dest, 'indIEDest', None),
+            exigir_ind_ie_dest_9_xml=True,
         )
         tem_icms_uf_dest_itens = any(
             _icms_uf_dest_det(det) is not None for det in (inf_nfe.det or [])

@@ -564,6 +564,20 @@ def gerar_dados_preview_nfe_saida(
     else:
         v_nf_preview = v_nf_base
 
+    from apps.fiscal.nfe_difal_calculo import (
+        itens_possuem_difal_xml,
+        resolver_ind_ie_dest_xml,
+    )
+
+    ind_final_preview = '1' if perfil_dest.consumidor_final is True else '0'
+    ind_ie_dest_preview = resolver_ind_ie_dest_xml(
+        perfil_dest.ind_ie_dest,
+        tp_nf='1',
+        id_dest=id_dest,
+        ind_final=ind_final_preview,
+        possui_difal=itens_possuem_difal_xml(linhas),
+    )
+
     return {
         'preview': True,
         'bloqueado': False,
@@ -602,8 +616,8 @@ def gerar_dados_preview_nfe_saida(
         'destinatario': {
             'cnpj': _digits(cli.cnpj) if cli else '',
             'x_nome': _text(cli.razao_social) if cli else '',
-            'ie': _text(cli.ie) if cli else '',
-            'ind_ie_dest': perfil_dest.ind_ie_dest,
+            'ie': '' if ind_ie_dest_preview == '9' else (_text(cli.ie) if cli else ''),
+            'ind_ie_dest': ind_ie_dest_preview,
             'uf': uf_destino,
             'email': _text(cli.email_nf or cli.email) if cli else '',
             'exibir_email': bool(recs.get('exibir_email_destinatario') and cli),
@@ -875,17 +889,31 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
         fone=emit.get('fone') or emit.get('telefone'),
     )
 
-    from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        itens_possuem_difal_xml,
+        operacao_permite_icms_uf_dest,
+        resolver_ind_ie_dest_xml,
+    )
 
+    ide_d = dados.get('ide') or {}
     dest = dados['destinatario']
+    ind_ie_dest_raw = _text(dest.get('ind_ie_dest')) or ('1' if _text(dest.get('ie')) else '9')
+    ind_ie_dest_xml = resolver_ind_ie_dest_xml(
+        ind_ie_dest_raw,
+        tp_nf=_text(ide_d.get('tp_nf')) or '1',
+        id_dest=_text(ide_d.get('id_dest')) or '1',
+        ind_final=_text(ide_d.get('ind_final')) if ide_d.get('ind_final') is not None else '1',
+        possui_difal=itens_possuem_difal_xml(dados.get('itens')),
+    )
     dest_el = ET.SubElement(inf, 'dest')
     if len(dest['cnpj']) == 14:
         _sub(dest_el, 'CNPJ', dest['cnpj'])
     elif dest['cnpj']:
         _sub(dest_el, 'CPF', dest['cnpj'])
     _sub(dest_el, 'xNome', dest['x_nome'])
-    _sub(dest_el, 'indIEDest', dest.get('ind_ie_dest') or ('1' if dest['ie'] else '9'))
-    if dest['ie']:
+    _sub(dest_el, 'indIEDest', ind_ie_dest_xml)
+    if dest['ie'] and ind_ie_dest_xml != '9':
         _sub(dest_el, 'IE', dest['ie'])
     _ender(
         dest_el,
@@ -929,9 +957,13 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
             for tag, valor in grupo_vals.items():
                 _sub(grupo_el, tag, valor)
 
-    from apps.fiscal.nfe_difal_calculo import operacao_permite_icms_uf_dest_dados
-
-    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest_dados(dados)
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
+        tp_nf=_text(ide_d.get('tp_nf')) or '1',
+        id_dest=_text(ide_d.get('id_dest')) or '1',
+        ind_final=_text(ide_d.get('ind_final')) if ide_d.get('ind_final') is not None else '1',
+        ind_ie_dest=ind_ie_dest_xml,
+        exigir_ind_ie_dest_9_xml=True,
+    )
 
     for idx, linha in enumerate(dados['itens'], start=1):
         det = ET.SubElement(inf, 'det', nItem=str(idx))

@@ -143,11 +143,26 @@ def montar_tnfe_emissao(
     inf.emit = nfe.Tnfe.InfNfe.Emit(**emit_kw)
     inf.emit.enderEmit = _ender_emit(dados)
 
+    enriquecer_linhas_xml_nfe(nfe_saida, dados)
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        itens_possuem_difal_xml,
+        operacao_permite_icms_uf_dest,
+        resolver_ind_ie_dest_xml,
+    )
+
     dest = dados['destinatario']
     doc = _digits(dest.get('cnpj'))
     dest_nome = HOMOLOG_DEST_XNOME if tp_amb == '2' else (_text(dest.get('x_nome'))[:60] or 'Destinatário')
     dest_ie = normalizar_ie_xml(dest.get('ie'))
-    ind_ie = _text(dest.get('ind_ie_dest')) or ('1' if dest_ie else '9')
+    ind_ie_raw = _text(dest.get('ind_ie_dest')) or ('1' if dest_ie else '9')
+    ind_ie = resolver_ind_ie_dest_xml(
+        ind_ie_raw,
+        tp_nf=inf.ide.tpNF,
+        id_dest=inf.ide.idDest,
+        ind_final=inf.ide.indFinal,
+        possui_difal=itens_possuem_difal_xml(dados.get('itens')),
+    )
     dest_kw: dict[str, Any] = {
         'xNome': dest_nome,
         'indIEDest': ind_ie,
@@ -156,22 +171,17 @@ def montar_tnfe_emissao(
         dest_kw['CNPJ'] = doc
     elif len(doc) == 11:
         dest_kw['CPF'] = doc
-    if dest_ie:
+    if dest_ie and ind_ie == '1':
         dest_kw['IE'] = dest_ie
     inf.dest = nfe.Tnfe.InfNfe.Dest(**dest_kw)
     inf.dest.enderDest = _ender_dest(dados)
-
-    enriquecer_linhas_xml_nfe(nfe_saida, dados)
-    from apps.fiscal.nfe_difal_calculo import (
-        aplicar_totais_difal_em_dados,
-        operacao_permite_icms_uf_dest,
-    )
 
     permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
         tp_nf=inf.ide.tpNF,
         id_dest=inf.ide.idDest,
         ind_final=inf.ide.indFinal,
         ind_ie_dest=inf.dest.indIEDest,
+        exigir_ind_ie_dest_9_xml=True,
     )
     inf.det = [
         _build_det(linha, permitir_icms_uf_dest=permite_icms_uf_dest)
