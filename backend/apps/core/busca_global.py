@@ -11,6 +11,7 @@ from django.db.models import Q
 from apps.cadastros.models import Cliente, Colaborador, Empresa, Fornecedor
 from apps.comercial.models import PedidoCompra, PedidoVenda, Proposta
 from apps.core.pdf.formatters import format_cnpj, format_currency_br
+from apps.expedicao.models import Expedicao
 from apps.financeiro.models import CreditoFinanceiro, TituloFinanceiro
 from apps.fiscal.models import NFeEntrada, NFeEntradaConferencia, NFeEntradaHistoricaImportada, NFeSaida
 from apps.produtos.models import Produto
@@ -30,6 +31,7 @@ GRUPO_LABELS = {
     'pedido_compra': 'Documentos',
     'nfe_saida': 'Documentos',
     'nfe_entrada': 'Documentos',
+    'expedicao': 'Logística',
     'conta_receber': 'Financeiro',
     'conta_pagar': 'Financeiro',
     'credito': 'Financeiro',
@@ -376,6 +378,44 @@ def _buscar_creditos(q: str) -> list[dict[str, str]]:
     return out
 
 
+def _buscar_expedicoes(q: str) -> list[dict[str, str]]:
+    filtro = (
+        Q(codigo__icontains=q)
+        | Q(placa_veiculo__icontains=q)
+        | Q(motorista_nome__icontains=q)
+        | Q(nfe_saida__pedido_cliente_numero__icontains=q)
+        | Q(pedido_venda__pedido_cliente_numero__icontains=q)
+    )
+    qs = (
+        Expedicao.objects.select_related('cliente', 'transportadora', 'nfe_saida', 'pedido_venda')
+        .filter(filtro)
+        .order_by('-criado_em', '-id')[:MAX_POR_TIPO]
+    )
+    out: list[dict[str, str]] = []
+    for exp in qs:
+        partes = [
+            exp.cliente.razao_social if exp.cliente_id and exp.cliente else '',
+            exp.get_status_display(),
+        ]
+        oc = ''
+        if exp.nfe_saida_id and exp.nfe_saida and (exp.nfe_saida.pedido_cliente_numero or '').strip():
+            oc = exp.nfe_saida.pedido_cliente_numero.strip()
+        elif exp.pedido_venda_id and exp.pedido_venda and (exp.pedido_venda.pedido_cliente_numero or '').strip():
+            oc = exp.pedido_venda.pedido_cliente_numero.strip()
+        if oc:
+            partes.append(f'OC: {oc}')
+        out.append(
+            _item(
+                tipo='expedicao',
+                tipo_label='Expedição',
+                titulo=exp.codigo,
+                subtitulo=' · '.join(p for p in partes if p)[:120],
+                url=f'/expedicao/{exp.pk}',
+            ),
+        )
+    return out
+
+
 def _priorizar_exatos(resultados: list[dict[str, str]], q: str) -> list[dict[str, str]]:
     q_lower = q.lower()
     q_digits = _digits(q)
@@ -401,7 +441,12 @@ def executar_busca_global(query: str) -> dict[str, Any]:
     q_digits = _digits(q)
     resultados: list[dict[str, str]] = []
 
-    # Prioridade: números de documento / CR / CP / NF-e
+    # Prioridade: números de documento / EXP / CR / CP / NF-e
+    expedicoes_buscadas = False
+    if re.match(r'^EXP-', q, re.I):
+        resultados.extend(_buscar_expedicoes(q))
+        expedicoes_buscadas = True
+
     if re.match(r'^(CR|CP)-', q, re.I) or q_digits:
         resultados.extend(_buscar_titulos(q, q_digits))
         resultados.extend(_buscar_nfe_saida(q, q_digits))
@@ -415,6 +460,8 @@ def executar_busca_global(query: str) -> dict[str, Any]:
     resultados.extend(_buscar_propostas(q))
     resultados.extend(_buscar_pedidos_venda(q))
     resultados.extend(_buscar_pedidos_compra(q))
+    if not expedicoes_buscadas:
+        resultados.extend(_buscar_expedicoes(q))
 
     if not resultados:
         resultados.extend(_buscar_titulos(q, q_digits))

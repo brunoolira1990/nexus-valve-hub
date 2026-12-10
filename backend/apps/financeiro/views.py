@@ -51,7 +51,18 @@ from apps.financeiro.services.credito import (
     reembolsar_credito,
 )
 from apps.financeiro.services.movimento import MovimentoFinanceiroError, registrar_abatimento_devolucao
+from apps.financeiro.dre import pdf_dre_gerencial, relatorio_dre_gerencial
 from apps.financeiro.filtragem import aplicar_filtros_titulo
+from apps.financeiro.fluxo_caixa import (
+    anotar_saldos_contas_queryset,
+    relatorio_fluxo_caixa_previsto_realizado,
+    resumo_saldos_contas,
+)
+from apps.financeiro.gestao_resultado import (
+    relatorio_aging_cr_cp,
+    relatorio_centros_custo,
+)
+from apps.financeiro.margem import relatorio_margem_realizada_prevista
 from apps.financeiro.relatorios import (
     relatorio_categorias,
     relatorio_clientes,
@@ -110,11 +121,55 @@ class ContaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin
     serializer_class = ContaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
 
+    def get_queryset(self):
+        qs = ContaFinanceira.objects.all()
+        ativo = (self.request.query_params.get('ativo') or '').strip().lower()
+        if ativo in ('true', '1', 'sim'):
+            qs = qs.filter(ativo=True)
+        elif ativo in ('false', '0', 'nao', 'não'):
+            qs = qs.filter(ativo=False)
+        return anotar_saldos_contas_queryset(qs)
+
+    @action(detail=False, methods=['get'], url_path='saldos')
+    def saldos(self, request):
+        return Response(resumo_saldos_contas(request.query_params))
+
 
 class CategoriaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
     queryset = CategoriaFinanceira.objects.select_related('categoria_pai').all()
     serializer_class = CategoriaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
+
+    def get_queryset(self):
+        qs = CategoriaFinanceira.objects.select_related('categoria_pai').all()
+        params = self.request.query_params
+        tipo = (params.get('tipo') or '').strip().upper()
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        ativo = (params.get('ativo') or '').strip().lower()
+        if ativo in ('true', '1', 'sim'):
+            qs = qs.filter(ativo=True)
+        elif ativo in ('false', '0', 'nao', 'não'):
+            qs = qs.filter(ativo=False)
+        grupo_dre = (params.get('grupo_dre') or '').strip().upper()
+        if grupo_dre:
+            if grupo_dre in ('SEM_CLASSIFICACAO', 'SEM_GRUPO', 'VAZIO', 'NONE'):
+                qs = qs.filter(Q(grupo_dre__isnull=True) | Q(grupo_dre=''))
+            else:
+                qs = qs.filter(grupo_dre=grupo_dre)
+        search = (params.get('search') or params.get('q') or '').strip()
+        if search:
+            qs = qs.filter(nome__icontains=search)
+        return qs
+
+    @action(detail=False, methods=['get'], url_path='grupos-dre')
+    def grupos_dre(self, request):
+        return Response({
+            'grupos_dre': [
+                {'codigo': codigo, 'label': label}
+                for codigo, label in CategoriaFinanceira.GrupoDRE.choices
+            ],
+        })
 
 
 class CentroCustoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
@@ -555,6 +610,7 @@ _PDF_SLUGS = {
     pdf_relatorio_categorias: 'receitas-despesas-categoria',
     pdf_relatorio_clientes: 'relatorio-por-cliente',
     pdf_relatorio_fornecedores: 'relatorio-por-fornecedor',
+    pdf_dre_gerencial: 'dre-gerencial',
 }
 
 
@@ -622,3 +678,46 @@ def financeiro_relatorio_clientes_pdf(request):
 @renderer_classes([PdfBytesRenderer])
 def financeiro_relatorio_fornecedores_pdf(request):
     return _pdf_financeiro_response(request, pdf_relatorio_fornecedores)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def financeiro_relatorio_aging(request):
+    """Aging de Contas a Receber e Contas a Pagar + PMR/PMP (somente leitura)."""
+    return Response(relatorio_aging_cr_cp(request.query_params))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def financeiro_relatorio_centros_custo(request):
+    """Análise consolidada por Centro de Custo (somente leitura)."""
+    return Response(relatorio_centros_custo(request.query_params))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def financeiro_relatorio_fluxo_caixa(request):
+    """Fluxo de Caixa Previsto × Realizado com saldos de contas (somente leitura)."""
+    return Response(relatorio_fluxo_caixa_previsto_realizado(request.query_params))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def financeiro_relatorio_dre(request):
+    """DRE Gerencial (competência e caixa) com drill-down (somente leitura)."""
+    return Response(relatorio_dre_gerencial(request.query_params))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@renderer_classes([PdfBytesRenderer])
+def financeiro_relatorio_dre_pdf(request):
+    """Exportação PDF da DRE Gerencial (somente leitura)."""
+    return _pdf_financeiro_response(request, pdf_dre_gerencial)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def financeiro_relatorio_margem(request):
+    """Análise de Margem Realizada × Prevista (Proposta → Pedido → NF-e Saída, somente leitura)."""
+    return Response(relatorio_margem_realizada_prevista(request.query_params))

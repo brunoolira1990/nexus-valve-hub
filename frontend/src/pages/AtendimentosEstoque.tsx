@@ -578,6 +578,14 @@ const AtendimentosEstoque = () => {
                             NF-e
                           </Link>
                         ) : null}
+                        <Link
+                          to={`/expedicao/nova?alocacao_atendimento_id=${row.id}`}
+                          className="erp-btn-outline erp-btn-sm inline-flex w-full items-center justify-center gap-1 sm:w-auto text-primary"
+                          title="Gerar expedição a partir desta alocação"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Expedição
+                        </Link>
                       </div>
                     </td>
                   </tr>

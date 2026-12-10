@@ -1595,6 +1595,47 @@ REGRA_FISCAL_ENTRADA_ALLOWLIST: frozenset[str] = (
     REGRA_FISCAL_ENTRADA_CAMPOS_VALOR | REGRA_FISCAL_ENTRADA_CAMPOS_MASCARADOS
 )
 
+# Expedição / Logística (Fase 1B.1): dados operacionais com valor; PII de motorista e notas livres mascarados.
+EXPEDICAO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'codigo',
+        'tipo_operacao',
+        'status',
+        'cliente_id',
+        'fornecedor_id',
+        'transportadora_id',
+        'motorista_nome',
+        'placa_veiculo',
+        'volumes',
+        'peso_bruto',
+        'peso_liquido',
+        'data_prevista_retirada',
+        'data_prevista_entrega',
+        'data_hora_retirada_real',
+        'data_hora_entrega_real',
+        'pedido_venda_id',
+        'pedido_compra_id',
+        'faturamento_id',
+        'nfe_saida_id',
+        'alocacao_atendimento_id',
+        'nfe_entrada_id',
+        'cte_entrada_id',
+        'recebedor_nome',
+        'canhoto_registrado_em',
+    }
+)
+EXPEDICAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'motorista_documento',
+        'telefone_motorista',
+        'observacoes',
+        'ocorrencia_descricao',
+        'recebedor_documento',
+        'canhoto_observacao',
+    }
+)
+EXPEDICAO_ALLOWLIST: frozenset[str] = EXPEDICAO_CAMPOS_VALOR | EXPEDICAO_CAMPOS_MASCARADOS
+
 # Bloqueio semântico obrigatório (nunca armazenar valor).
 CAMPOS_BLOQUEADOS_SEMPRE: frozenset[str] = frozenset(
     {

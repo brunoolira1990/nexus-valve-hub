@@ -23,6 +23,18 @@ class ContaFinanceira(models.Model):
     banco = models.CharField(max_length=120, blank=True)
     agencia = models.CharField(max_length=32, blank=True)
     conta = models.CharField(max_length=32, blank=True)
+    saldo_inicial = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text='Saldo inicial opcional da conta na data de referência.',
+    )
+    data_saldo_inicial = models.DateField(
+        null=True,
+        blank=True,
+        help_text='Data de referência a partir da qual as movimentações compõem o saldo.',
+    )
     ativo = models.BooleanField(default=True)
     observacoes = models.TextField(blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -43,8 +55,29 @@ class CategoriaFinanceira(models.Model):
         DESPESA = 'DESPESA', 'Despesa'
         AMBOS = 'AMBOS', 'Ambos'
 
+    class GrupoDRE(models.TextChoices):
+        RECEITA_BRUTA = 'RECEITA_BRUTA', 'Receita bruta'
+        DEDUCOES_RECEITA = 'DEDUCOES_RECEITA', 'Deduções e tributos sobre vendas'
+        CUSTO_PRODUTOS_SERVICOS = 'CUSTO_PRODUTOS_SERVICOS', 'Custos de mercadorias e serviços (CMV/CSP)'
+        DESPESA_COMERCIAL = 'DESPESA_COMERCIAL', 'Despesas comerciais'
+        DESPESA_ADMINISTRATIVA = 'DESPESA_ADMINISTRATIVA', 'Despesas administrativas'
+        DESPESA_OPERACIONAL_LOGISTICA = 'DESPESA_OPERACIONAL_LOGISTICA', 'Despesas operacionais e logísticas'
+        RECEITA_FINANCEIRA = 'RECEITA_FINANCEIRA', 'Receitas financeiras'
+        DESPESA_FINANCEIRA = 'DESPESA_FINANCEIRA', 'Despesas financeiras'
+        OUTRAS_RECEITAS = 'OUTRAS_RECEITAS', 'Outras receitas operacionais'
+        OUTRAS_DESPESAS = 'OUTRAS_DESPESAS', 'Outras despesas operacionais'
+        NAO_OPERACIONAL = 'NAO_OPERACIONAL', 'Não operacional / movimentação patrimonial'
+
     nome = models.CharField(max_length=120)
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.AMBOS)
+    grupo_dre = models.CharField(
+        max_length=40,
+        choices=GrupoDRE.choices,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Classificação gerencial opcional para DRE e Gestão de Resultado.',
+    )
     categoria_pai = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,

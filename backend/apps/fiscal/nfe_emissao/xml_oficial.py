@@ -162,13 +162,29 @@ def montar_tnfe_emissao(
     inf.dest.enderDest = _ender_dest(dados)
 
     enriquecer_linhas_xml_nfe(nfe_saida, dados)
-    inf.det = [_build_det(linha) for linha in dados.get('itens') or []]
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        operacao_permite_icms_uf_dest,
+    )
+
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
+        tp_nf=inf.ide.tpNF,
+        id_dest=inf.ide.idDest,
+        ind_final=inf.ide.indFinal,
+        ind_ie_dest=inf.dest.indIEDest,
+    )
+    inf.det = [
+        _build_det(linha, permitir_icms_uf_dest=permite_icms_uf_dest)
+        for linha in dados.get('itens') or []
+    ]
     if not inf.det:
         raise NFeXmlEmissaoError('NF-e sem itens: não é possível gerar XML oficial.')
 
-    from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
-
-    aplicar_totais_difal_em_dados(dados, det_list=inf.det)
+    aplicar_totais_difal_em_dados(
+        dados,
+        det_list=inf.det,
+        permitir_icms_uf_dest=permite_icms_uf_dest,
+    )
     tot = dados.get('totais') or {}
     inf.total = build_total_nfe_bindings(nfe, dados)
     duplicatas = duplicatas_para_xml(nfe_saida)
@@ -220,7 +236,7 @@ def _preparar_dados_emissao(nfe_saida: NFeSaida, *, incluir_validacao_emissao: b
                 linha['snapshot_fiscal'] = linha.get('snapshot_fiscal') or {}
         itens_payload.append(linha)
     dados['itens'] = itens_payload
-    _enriquecer_totais_impostos(dados)
+    _enriquecer_totais_impostos(dados, nfe_saida=nfe_saida)
     _enriquecer_municipios_emissao(dados)
     return dados
 

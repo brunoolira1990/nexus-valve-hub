@@ -125,4 +125,24 @@ describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G)', (
       expect(screen.getByText('Nova NF-e Saída')).toBeInTheDocument();
     });
   });
+
+  it('permite gerar/abrir Expedição já no rascunho da NF-e de Saída com return_to para a conferência', async () => {
+    render(
+      <MemoryRouter initialEntries={['/nfe-saida']}>
+        <LocationSpy />
+        <Routes>
+          <Route path="/nfe-saida" element={<NFeSaida />} />
+          <Route path="/expedicao/nova" element={<div data-testid="nova-expedicao-rota">Nova Expedição</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expedição NF-e RASCUNHO-42' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location-spy')).toHaveTextContent(
+        '/expedicao/nova?nfe_saida_id=42&return_to=%2Fnfe-saida%2F42%2Fconferencia',
+      );
+    });
+  });
 });

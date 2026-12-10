@@ -31,6 +31,111 @@ def _norm_uf(uf: str) -> str:
     return _text(uf).upper()[:2]
 
 
+def operacao_permite_icms_uf_dest(
+    *,
+    tp_nf: str | None = '1',
+    id_dest: str | None = None,
+    ind_final: str | None = None,
+    ind_ie_dest: str | None = None,
+) -> tuple[bool, str]:
+    """Regra SEFAZ NT 2015.003 (NA01-20 / cStat 695) para o grupo ICMSUFDest.
+
+    O grupo ICMSUFDest só pode constar no XML quando a operação for simultaneamente:
+    - saída (tpNF=1),
+    - interestadual (idDest=2),
+    - consumidor final (indFinal=1),
+    - destinatário não contribuinte (indIEDest=9; indIEDest=1 ou 2 geram rejeição 695).
+    """
+    tp = _text(tp_nf) or '1'
+    dest_op = _text(id_dest)
+    final = _text(ind_final)
+    ie_dest = _text(ind_ie_dest)
+
+    if tp != '1':
+        return False, f'operação não é de saída (tpNF={tp})'
+    if dest_op != '2':
+        return False, f'operação não é interestadual (idDest={dest_op or "não informado"})'
+    if final != '1':
+        return False, f'operação não é para consumidor final (indFinal={final or "0"})'
+    if ie_dest != '9':
+        if ie_dest == '1':
+            return False, 'destinatário é contribuinte de ICMS (indIEDest=1)'
+        if ie_dest == '2':
+            return (
+                False,
+                'destinatário é contribuinte isento de IE (indIEDest=2; SEFAZ exige indIEDest=9 para ICMSUFDest)',
+            )
+        return False, f'destinatário não é não contribuinte (indIEDest={ie_dest or "não informado"})'
+    return True, ''
+
+
+def operacao_permite_icms_uf_dest_dados(
+    dados: dict[str, Any],
+    *,
+    nfe_saida: Any = None,
+) -> tuple[bool, str]:
+    """Avalia elegibilidade do grupo ICMSUFDest a partir do payload de serialização XML."""
+    from apps.fiscal.nfe_destinatario_fiscal import eh_devolucao_ao_fornecedor
+    from apps.fiscal.nfe_operacao_fiscal_indicadores import normalizar_ind_final
+    from apps.fiscal.nfe_xml_higienizacao import normalizar_ie_xml
+
+    ide = dados.get('ide') or {}
+    dest = dados.get('destinatario') or {}
+    tp_nf = _text(ide.get('tp_nf') or ide.get('tpNF')) or '1'
+    id_dest = _text(ide.get('id_dest') or ide.get('idDest')) or '1'
+
+    if nfe_saida is not None:
+        if eh_devolucao_ao_fornecedor(nfe_saida):
+            ind_final = '0'
+        else:
+            ind_final = normalizar_ind_final(getattr(nfe_saida, 'ind_final', None))
+    else:
+        raw_ind_final = ide.get('ind_final')
+        if raw_ind_final is None:
+            raw_ind_final = ide.get('indFinal')
+        ind_final = normalizar_ind_final(raw_ind_final) if raw_ind_final is not None else '1'
+
+    raw_ind_ie = _text(dest.get('ind_ie_dest') or dest.get('indIEDest'))
+    if not raw_ind_ie:
+        dest_ie = normalizar_ie_xml(dest.get('ie'))
+        raw_ind_ie = '1' if dest_ie else '9'
+
+    return operacao_permite_icms_uf_dest(
+        tp_nf=tp_nf,
+        id_dest=id_dest,
+        ind_final=ind_final,
+        ind_ie_dest=raw_ind_ie,
+    )
+
+
+def operacao_permite_icms_uf_dest_nf(
+    nf: Any,
+    *,
+    perfil_nf: Any = None,
+    uf_origem: str = '',
+    uf_destino: str = '',
+) -> tuple[bool, str]:
+    """Avalia elegibilidade do grupo ICMSUFDest a partir da instância NFeSaida."""
+    from apps.fiscal.nfe_destinatario_fiscal import (
+        eh_devolucao_ao_fornecedor,
+        resolver_perfil_destinatario_nf,
+    )
+    from apps.fiscal.nfe_operacao_fiscal_indicadores import normalizar_ind_final
+    from apps.fiscal.nfe_saida_atualizar_impostos import _uf_destino_nf, _uf_origem_nf
+
+    perfil = perfil_nf if perfil_nf is not None else resolver_perfil_destinatario_nf(nf)
+    ufo = _norm_uf(uf_origem) or _norm_uf(_uf_origem_nf(nf))
+    ufd = _norm_uf(uf_destino) or _norm_uf(_uf_destino_nf(nf))
+    id_dest = '2' if (len(ufo) == 2 and len(ufd) == 2 and ufo != ufd) else '1'
+    ind_final = '0' if eh_devolucao_ao_fornecedor(nf) else normalizar_ind_final(getattr(nf, 'ind_final', None))
+    return operacao_permite_icms_uf_dest(
+        tp_nf='1',
+        id_dest=id_dest,
+        ind_final=ind_final,
+        ind_ie_dest=getattr(perfil, 'ind_ie_dest', ''),
+    )
+
+
 def deve_aplicar_difal(
     *,
     uf_origem: str,
@@ -38,12 +143,18 @@ def deve_aplicar_difal(
     destinatario_contribuinte: str,
     consumidor_final: bool | None,
     regra: RegraFiscalSaida | None,
+    ind_ie_dest: str | None = None,
+    id_dest: str | None = None,
 ) -> bool:
     ufo = _norm_uf(uf_origem)
     ufd = _norm_uf(uf_destino)
     if len(ufo) != 2 or len(ufd) != 2 or ufo == ufd:
         return False
+    if id_dest is not None and _text(id_dest) != '2':
+        return False
     if destinatario_contribuinte == RegraFiscalSaida.DestinatarioContribuinte.CONTRIBUINTE:
+        return False
+    if ind_ie_dest is not None and _text(ind_ie_dest) != '9':
         return False
     if consumidor_final is not True:
         return False
@@ -390,23 +501,24 @@ def _icms_grupo_det(det) -> object | None:
     )
 
 
+def _valor_nao_classe(obj: object, *attrs: str) -> object | None:
+    """Retorna o primeiro atributo de instância (ignora classes aninhadas de bindings xsdata)."""
+    for attr in attrs:
+        val = getattr(obj, attr, None)
+        if val is not None and not isinstance(val, type):
+            return val
+    return None
+
+
 def _icms_uf_dest_det(det) -> object | None:
     imposto = det.imposto
-    ufdest = (
-        getattr(imposto, 'ICMSUFDest', None)
-        or getattr(imposto, 'Icmsufdest', None)
-        or getattr(imposto, 'icmsufdest', None)
-    )
+    ufdest = _valor_nao_classe(imposto, 'ICMSUFDest', 'Icmsufdest', 'icmsufdest')
     if ufdest is not None:
         return ufdest
     icms = _icms_grupo_det(det)
     if icms is None:
         return None
-    return (
-        getattr(icms, 'ICMSUFDest', None)
-        or getattr(icms, 'Icmsufdest', None)
-        or getattr(icms, 'icmsufdest', None)
-    )
+    return _valor_nao_classe(icms, 'ICMSUFDest', 'Icmsufdest', 'icmsufdest')
 
 
 def _valor_vfcp_uf_dest_item(ufdest: object | None) -> Decimal:
@@ -468,11 +580,26 @@ def _validar_snapshots_vs_det_difal(snap_tot: dict[str, str], det_tot: dict[str,
             )
 
 
-def aplicar_totais_difal_em_dados(dados: dict[str, Any], *, det_list: list | None = None) -> None:
+def aplicar_totais_difal_em_dados(
+    dados: dict[str, Any],
+    *,
+    det_list: list | None = None,
+    permitir_icms_uf_dest: bool = True,
+) -> None:
     """Recalcula totais DIFAL/FCP no payload antes de montar ICMSTot (XML SEFAZ)."""
     tot = dict(dados.get('totais') or {})
     for key in CHAVES_TOTAIS_DIFAL:
         tot.pop(key, None)
+    if not permitir_icms_uf_dest:
+        if det_list is not None:
+            det_tot = agregar_totais_difal_de_det(det_list)
+            if any(_dec(det_tot.get(k)) > 0 for k in CHAVES_TOTAIS_DIFAL):
+                raise NFeDifalXmlInconsistenteError(
+                    'Grupo ICMSUFDest informado em item de operação inelegível para DIFAL '
+                    '(SEFAZ cStat 695). Atualize impostos na conferência e valide novamente.'
+                )
+        dados['totais'] = tot
+        return
     snap_tot = agregar_totais_difal(coletar_snapshots_difal_de_linhas(dados.get('itens') or []))
     if det_list is not None:
         det_tot = agregar_totais_difal_de_det(det_list)
@@ -498,8 +625,31 @@ def somar_vicms_uf_dest_tnfe(tnfe) -> Decimal:
 
 
 def validar_consistencia_difal_tnfe(tnfe) -> None:
-    """Bloqueia transmissão se ICMSTot DIFAL/FCP não bater com a soma dos itens."""
-    icms_tot = tnfe.infNFe.total.ICMSTot
+    """Bloqueia transmissão em divergência cStat 695 (ICMSUFDest indevido) ou cStat 798 (totais)."""
+    inf_nfe = tnfe.infNFe
+    icms_tot = inf_nfe.total.ICMSTot
+    ide = getattr(inf_nfe, 'ide', None)
+    dest = getattr(inf_nfe, 'dest', None)
+    if ide is not None and dest is not None:
+        permite, motivo = operacao_permite_icms_uf_dest(
+            tp_nf=getattr(ide, 'tpNF', None),
+            id_dest=getattr(ide, 'idDest', None),
+            ind_final=getattr(ide, 'indFinal', None),
+            ind_ie_dest=getattr(dest, 'indIEDest', None),
+        )
+        tem_icms_uf_dest_itens = any(
+            _icms_uf_dest_det(det) is not None for det in (inf_nfe.det or [])
+        )
+        total_difal_nonzero = any(
+            _dec(getattr(icms_tot, attr, 0)) > 0
+            for attr in ('vFCPUFDest', 'vICMSUFDest', 'vICMSUFRemet')
+        )
+        if not permite and (tem_icms_uf_dest_itens or total_difal_nonzero):
+            raise NFeDifalXmlInconsistenteError(
+                'Grupo ICMSUFDest/totais DIFAL informado indevidamente no XML de transmissão '
+                f'({motivo}; SEFAZ cStat 695). Atualize os impostos na conferência e valide novamente.'
+            )
+
     soma_fcp = somar_vfcp_uf_dest_tnfe(tnfe)
     total_fcp = _dec(icms_tot.vFCPUFDest)
     if soma_fcp != total_fcp:

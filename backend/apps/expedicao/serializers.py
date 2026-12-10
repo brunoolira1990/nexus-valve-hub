@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import serializers
 
-from apps.expedicao.models import Expedicao, StatusExpedicao, TipoOperacaoExpedicao
+from apps.core.usuario_exibicao import resolver_nome_exibicao_usuario
+from apps.expedicao.models import (
+    Expedicao,
+    ExpedicaoEvento,
+    ItemExpedicao,
+    StatusExpedicao,
+    TipoOperacaoExpedicao,
+)
+from apps.expedicao.services.expedicao_service import _nfe_autorizada, transicoes_permitidas_para
 from apps.text_normalize import normalize_operational_fields
 
 
@@ -14,12 +24,27 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
     pedido_compra_numero = serializers.CharField(source='pedido_compra.numero', read_only=True)
     faturamento_numero = serializers.CharField(source='faturamento.numero_faturamento', read_only=True)
     nfe_saida_numero = serializers.SerializerMethodField()
+    nfe_saida_chave_acesso = serializers.SerializerMethodField()
+    nfe_saida_status = serializers.SerializerMethodField()
+    nfe_saida_autorizada = serializers.SerializerMethodField()
+    nfe_saida_numeracao_volumes = serializers.SerializerMethodField()
+    nfe_saida_modalidade_frete = serializers.SerializerMethodField()
     alocacao_atendimento_id_display = serializers.IntegerField(source='alocacao_atendimento_id', read_only=True)
     nfe_entrada_numero = serializers.CharField(source='nfe_entrada.numero', read_only=True)
     cte_entrada_numero = serializers.CharField(source='cte_entrada.numero', read_only=True)
+    pedido_cliente_numero = serializers.SerializerMethodField()
     tipo_operacao_label = serializers.CharField(source='get_tipo_operacao_display', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
+    transicoes_permitidas = serializers.SerializerMethodField()
     criado_por_nome = serializers.SerializerMethodField()
+    itens_total = serializers.SerializerMethodField()
+    itens_conferidos = serializers.SerializerMethodField()
+    itens_pendentes = serializers.SerializerMethodField()
+    canhoto_registrado_por_nome = serializers.SerializerMethodField()
+    canhoto_arquivo_nome = serializers.SerializerMethodField()
+    canhoto_arquivo_url = serializers.SerializerMethodField()
+    possui_canhoto = serializers.SerializerMethodField()
+    em_atraso = serializers.SerializerMethodField()
 
     class Meta:
         model = Expedicao
@@ -30,6 +55,7 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
             'tipo_operacao_label',
             'status',
             'status_label',
+            'transicoes_permitidas',
             'cliente',
             'cliente_nome',
             'fornecedor',
@@ -57,12 +83,31 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
             'faturamento_numero',
             'nfe_saida',
             'nfe_saida_numero',
+            'nfe_saida_chave_acesso',
+            'nfe_saida_status',
+            'nfe_saida_autorizada',
+            'nfe_saida_numeracao_volumes',
+            'nfe_saida_modalidade_frete',
             'alocacao_atendimento',
             'alocacao_atendimento_id_display',
             'nfe_entrada',
             'nfe_entrada_numero',
             'cte_entrada',
             'cte_entrada_numero',
+            'pedido_cliente_numero',
+            'itens_total',
+            'itens_conferidos',
+            'itens_pendentes',
+            'recebedor_nome',
+            'recebedor_documento',
+            'canhoto_observacao',
+            'canhoto_registrado_em',
+            'canhoto_registrado_por',
+            'canhoto_registrado_por_nome',
+            'canhoto_arquivo_nome',
+            'canhoto_arquivo_url',
+            'possui_canhoto',
+            'em_atraso',
             'criado_por',
             'criado_por_nome',
             'atualizado_por',
@@ -72,6 +117,11 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id',
             'codigo',
+            'recebedor_nome',
+            'recebedor_documento',
+            'canhoto_observacao',
+            'canhoto_registrado_em',
+            'canhoto_registrado_por',
             'criado_por',
             'atualizado_por',
             'criado_em',
@@ -84,11 +134,111 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
         nf = obj.nfe_saida
         return str(getattr(nf, 'numero_nfe', None) or getattr(nf, 'numero', '') or nf.pk)
 
+    def get_nfe_saida_chave_acesso(self, obj: Expedicao) -> str:
+        if not obj.nfe_saida_id or not obj.nfe_saida:
+            return ''
+        return (getattr(obj.nfe_saida, 'chave_acesso', '') or '').strip()
+
+    def get_nfe_saida_status(self, obj: Expedicao) -> str:
+        if not obj.nfe_saida_id or not obj.nfe_saida:
+            return ''
+        nf = obj.nfe_saida
+        return (getattr(nf, 'status_emissao_sefaz', '') or getattr(nf, 'status', '') or '').strip()
+
+    def get_nfe_saida_autorizada(self, obj: Expedicao) -> bool:
+        if not obj.nfe_saida_id or not obj.nfe_saida:
+            return False
+        return _nfe_autorizada(obj.nfe_saida)
+
+    def get_nfe_saida_numeracao_volumes(self, obj: Expedicao) -> str:
+        if not obj.nfe_saida_id or not obj.nfe_saida:
+            return ''
+        return (getattr(obj.nfe_saida, 'numeracao_volumes', '') or '').strip()
+
+    def get_nfe_saida_modalidade_frete(self, obj: Expedicao) -> str:
+        if not obj.nfe_saida_id or not obj.nfe_saida:
+            return ''
+        return (getattr(obj.nfe_saida, 'modalidade_frete', '') or '').strip()
+
     def get_criado_por_nome(self, obj: Expedicao) -> str:
         u = obj.criado_por
         if not u:
             return ''
         return (u.get_full_name() or u.username or '').strip()
+
+    def get_transicoes_permitidas(self, obj: Expedicao) -> list[str]:
+        return transicoes_permitidas_para(obj.status)
+
+    def get_pedido_cliente_numero(self, obj: Expedicao) -> str:
+        if obj.nfe_saida_id and obj.nfe_saida:
+            val = (getattr(obj.nfe_saida, 'pedido_cliente_numero', '') or '').strip()
+            if val:
+                return val
+        if obj.pedido_venda_id and obj.pedido_venda:
+            val = (getattr(obj.pedido_venda, 'pedido_cliente_numero', '') or '').strip()
+            if val:
+                return val
+        return ''
+
+    def _contagem_itens(self, obj: Expedicao) -> tuple[int, int]:
+        total = getattr(obj, '_itens_total', None)
+        conferidos = getattr(obj, '_itens_conferidos', None)
+        if total is not None and conferidos is not None:
+            return int(total), int(conferidos)
+        cache = getattr(obj, '_exp_itens_counts_cache', None)
+        if cache is None:
+            from django.db.models import Count, Q
+
+            agg = obj.itens.aggregate(
+                total=Count('id'),
+                conferidos=Count('id', filter=Q(conferido=True)),
+            )
+            cache = (int(agg.get('total') or 0), int(agg.get('conferidos') or 0))
+            obj._exp_itens_counts_cache = cache
+        return cache
+
+    def get_itens_total(self, obj: Expedicao) -> int:
+        return self._contagem_itens(obj)[0]
+
+    def get_itens_conferidos(self, obj: Expedicao) -> int:
+        return self._contagem_itens(obj)[1]
+
+    def get_itens_pendentes(self, obj: Expedicao) -> int:
+        total, conferidos = self._contagem_itens(obj)
+        return max(0, total - conferidos)
+
+    def get_canhoto_registrado_por_nome(self, obj: Expedicao) -> str:
+        u = obj.canhoto_registrado_por if obj.canhoto_registrado_por_id else None
+        if not u:
+            return ''
+        return (u.get_full_name() or u.username or '').strip()
+
+    def get_canhoto_arquivo_nome(self, obj: Expedicao) -> str:
+        arq = getattr(obj, 'canhoto_arquivo', None)
+        if not arq or not getattr(arq, 'name', ''):
+            return ''
+        return str(arq.name).rsplit('/', 1)[-1]
+
+    def get_canhoto_arquivo_url(self, obj: Expedicao) -> str:
+        arq = getattr(obj, 'canhoto_arquivo', None)
+        if not arq or not getattr(arq, 'name', ''):
+            return ''
+        return f'/api/expedicoes/{obj.pk}/canhoto-arquivo/'
+
+    def get_possui_canhoto(self, obj: Expedicao) -> bool:
+        return bool(obj.canhoto_registrado_em or (obj.recebedor_nome or '').strip() or getattr(obj.canhoto_arquivo, 'name', ''))
+
+    def get_em_atraso(self, obj: Expedicao) -> bool:
+        prev = obj.data_prevista_entrega
+        if not prev:
+            return False
+        if isinstance(prev, str):
+            prev = parse_date(prev)
+            if prev is None:
+                return False
+        if obj.status in (StatusExpedicao.ENTREGUE_CLIENTE, StatusExpedicao.CANCELADO):
+            return False
+        return prev < timezone.localdate()
 
     def validate(self, attrs):
         normalize_operational_fields(attrs, {'tipo_operacao', 'status', 'placa_veiculo'})
@@ -108,3 +258,114 @@ class ExpedicaoAlterarStatusSerializer(serializers.Serializer):
 
 class ExpedicaoCancelarSerializer(serializers.Serializer):
     motivo = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+class ExpedicaoEventoSerializer(serializers.ModelSerializer):
+    expedicao_id = serializers.IntegerField(read_only=True)
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    usuario_id = serializers.IntegerField(read_only=True, allow_null=True)
+    usuario_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExpedicaoEvento
+        fields = (
+            'id',
+            'expedicao_id',
+            'tipo',
+            'tipo_label',
+            'status_anterior',
+            'status_novo',
+            'descricao',
+            'dados',
+            'usuario_id',
+            'usuario_nome',
+            'criado_em',
+        )
+        read_only_fields = fields
+
+    def get_usuario_nome(self, obj: ExpedicaoEvento) -> str:
+        usuario = obj.usuario
+        if not usuario:
+            return ''
+        cache = getattr(usuario, '_prefetched_objects_cache', None) or {}
+        if 'colaborador_vinculado' in cache:
+            colaboradores = list(cache['colaborador_vinculado'])
+        else:
+            colaboradores = list(usuario.colaborador_vinculado.order_by('-ativo', '-pk')[:1])
+        colaborador = colaboradores[0] if colaboradores else None
+        return resolver_nome_exibicao_usuario(usuario, colaborador)
+
+
+class ItemExpedicaoSerializer(serializers.ModelSerializer):
+    expedicao_id = serializers.IntegerField(read_only=True)
+    conferido_por_id = serializers.IntegerField(read_only=True, allow_null=True)
+    conferido_por_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ItemExpedicao
+        fields = (
+            'id',
+            'expedicao_id',
+            'produto',
+            'item_nf_saida',
+            'item_pedido_venda',
+            'alocacao_atendimento',
+            'codigo_produto',
+            'descricao',
+            'unidade',
+            'lote_corrida',
+            'pedido_cliente_numero',
+            'pedido_cliente_item',
+            'quantidade_prevista',
+            'quantidade_separada',
+            'conferido',
+            'conferido_em',
+            'conferido_por_id',
+            'conferido_por_nome',
+            'observacao',
+            'criado_em',
+            'atualizado_em',
+        )
+        read_only_fields = (
+            'id',
+            'expedicao_id',
+            'item_nf_saida',
+            'item_pedido_venda',
+            'alocacao_atendimento',
+            'pedido_cliente_numero',
+            'pedido_cliente_item',
+            'conferido_em',
+            'conferido_por_id',
+            'conferido_por_nome',
+            'criado_em',
+            'atualizado_em',
+        )
+
+    def get_conferido_por_nome(self, obj: ItemExpedicao) -> str:
+        usuario = obj.conferido_por
+        if not usuario:
+            return ''
+        cache = getattr(usuario, '_prefetched_objects_cache', None) or {}
+        if 'colaborador_vinculado' in cache:
+            colaboradores = list(cache['colaborador_vinculado'])
+        else:
+            colaboradores = list(usuario.colaborador_vinculado.order_by('-ativo', '-pk')[:1])
+        colaborador = colaboradores[0] if colaboradores else None
+        return resolver_nome_exibicao_usuario(usuario, colaborador)
+
+
+class ExpedicaoCarregarItensSerializer(serializers.Serializer):
+    origem = serializers.ChoiceField(
+        choices=['auto', 'nfe_saida', 'pedido_venda', 'alocacao_atendimento'],
+        required=False,
+        default='auto',
+    )
+    substituir = serializers.BooleanField(required=False, default=False)
+
+
+class ExpedicaoRegistrarCanhotoSerializer(serializers.Serializer):
+    recebedor_nome = serializers.CharField(max_length=120)
+    recebedor_documento = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
+    canhoto_observacao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    data_hora_entrega_real = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    marcar_entregue = serializers.BooleanField(required=False, default=False)

@@ -567,14 +567,20 @@ def _montar_higienizacao_xml_conferencia(nf: NFeSaida) -> dict[str, Any]:
 def _montar_bloco_difal_conferencia(nf: NFeSaida, itens_rows: list[dict]) -> dict[str, Any]:
     """Bloco auditável do DIFAL: 3 UFs, destino eleito, base, alíquotas, valores e pendências."""
     from apps.fiscal.nfe_difal_calculo import agregar_totais_difal
+    from apps.fiscal.nfe_difal_calculo import operacao_permite_icms_uf_dest_nf
     from apps.fiscal.nfe_difal_destino import resolver_destino_tributario
     from apps.fiscal.nfe_destinatario_fiscal import resolver_perfil_destinatario_nf
     from apps.fiscal.nfe_saida_atualizar_impostos import _uf_origem_nf
     from apps.fiscal.snapshot_fiscal_helpers import get_difal_snapshot
 
-    resolucao = resolver_destino_tributario(nf, resolver_perfil_destinatario_nf(nf))
+    perfil_dest = resolver_perfil_destinatario_nf(nf)
+    resolucao = resolver_destino_tributario(nf, perfil_dest)
+    permite_difal_op, motivo_sem_difal = operacao_permite_icms_uf_dest_nf(
+        nf,
+        perfil_nf=perfil_dest,
+    )
     itens_difal: list[dict[str, Any]] = []
-    pendencias_gerais: list[str] = list(resolucao.pendencias)
+    pendencias_gerais: list[str] = list(resolucao.pendencias) if permite_difal_op else []
     snapshots_difal: list[dict] = []
     for row in itens_rows:
         snap_f = (row.get('fiscal_atual') or {}).get('snapshot_fiscal') or {}
@@ -605,9 +611,16 @@ def _montar_bloco_difal_conferencia(nf: NFeSaida, itens_rows: list[dict]) -> dic
                 'avisos': avisos_item,
             }
         )
+    if not permite_difal_op and any(snapshots_difal):
+        aviso_695 = (
+            f'DIFAL/ICMSUFDest presente no snapshot em operação inelegível ({motivo_sem_difal}; '
+            'SEFAZ rejeição 695). Clique em "Atualizar impostos" antes de transmitir.'
+        )
+        if aviso_695 not in pendencias_gerais:
+            pendencias_gerais.append(aviso_695)
     confirmado_por = nf.difal_confirmado_por if nf.difal_confirmado_por_id else None
     return {
-        'aplicavel': bool(itens_difal),
+        'aplicavel': bool(itens_difal) and permite_difal_op,
         'uf_origem': _uf_origem_nf(nf),
         'uf_destinatario': resolucao.uf_cadastral,
         'uf_entrega': resolucao.uf_entrega,

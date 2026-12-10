@@ -15,6 +15,8 @@ from apps.auditoria.politicas import (
     CLIENTE_CAMPOS_MASCARADOS,
     COTACAO_ALLOWLIST,
     COTACAO_CAMPOS_MASCARADOS,
+    EXPEDICAO_ALLOWLIST,
+    EXPEDICAO_CAMPOS_MASCARADOS,
     FAMILIA_ALLOWLIST,
     FAMILIA_CAMPOS_MASCARADOS,
     FORNECEDOR_ALLOWLIST,
@@ -512,6 +514,38 @@ def registrar_nfe_entrada(
         estado_posterior=depois,
         allowlist=NFE_ENTRADA_ALLOWLIST,
         mascarados=NFE_ENTRADA_CAMPOS_MASCARADOS,
+    )
+
+
+def snapshot_expedicao(expedicao) -> dict[str, Any]:
+    return capturar_snapshot(expedicao, EXPEDICAO_ALLOWLIST)
+
+
+def registrar_expedicao(
+    *,
+    usuario: AbstractBaseUser | None,
+    expedicao,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(expedicao, EXPEDICAO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='expedicao',
+        model_name='expedicao',
+        object_id=expedicao.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=EXPEDICAO_ALLOWLIST,
+        mascarados=EXPEDICAO_CAMPOS_MASCARADOS,
+        acao=acao,
     )
 
 

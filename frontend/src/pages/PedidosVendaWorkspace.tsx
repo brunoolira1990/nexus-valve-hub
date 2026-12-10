@@ -851,6 +851,25 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                     </button>
                   </div>
                 ) : null}
+                {pedidoId ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1"
+                      onClick={() => navigate(`/expedicao/nova?pedido_venda_id=${pedidoId}`)}
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Gerar expedição
+                    </button>
+                    <button
+                      type="button"
+                      className="erp-btn-ghost erp-btn-sm inline-flex items-center gap-1 text-primary"
+                      onClick={() => navigate(`/expedicao?pedido_venda_id=${pedidoId}`)}
+                    >
+                      Ver expedições
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 border-t border-border pt-3.5">

@@ -53,12 +53,12 @@ export function SaidaExecutiveKpis({
   return (
     <div
       data-testid="saida-executive-kpis"
-      className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full min-w-0"
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 w-full min-w-0"
     >
       {/* KPI 1: Prontidão (fonte única) */}
       <div
         data-testid="saida-kpi-prontidao"
-        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3 py-2 flex flex-col justify-between min-w-0"
+        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3.5 py-2.5 flex flex-col justify-between min-w-0"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground leading-tight">
@@ -82,7 +82,7 @@ export function SaidaExecutiveKpis({
       <div
         data-testid="saida-kpi-divergencias"
         title={etapaFiscal.tooltip}
-        className={`rounded-lg border transition-colors duration-200 px-3 py-2 flex items-center justify-between gap-2 min-w-0 ${
+        className={`rounded-lg border transition-colors duration-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5 min-w-0 ${
           divergenciasTotal > 0
             ? 'border-red-300/90 bg-red-50/80 hover:bg-red-100/70 dark:border-red-900 dark:bg-red-950/40'
             : 'border-border/60 bg-muted/50 hover:bg-muted/70'
@@ -114,7 +114,7 @@ export function SaidaExecutiveKpis({
       <div
         data-testid="saida-kpi-sefaz"
         title={derivado.etapas.sefaz.tooltip}
-        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3 py-2 flex flex-col justify-between min-w-0"
+        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3.5 py-2.5 flex flex-col justify-between min-w-0"
       >
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground leading-tight">
           SEFAZ
@@ -140,7 +140,7 @@ export function SaidaExecutiveKpis({
       {/* KPI 4: Valor Total + Qtde Itens */}
       <div
         data-testid="saida-kpi-valor"
-        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3 py-2 flex flex-col justify-between min-w-0"
+        className="rounded-lg border border-border/60 bg-muted/50 hover:bg-muted/70 transition-colors duration-200 px-3.5 py-2.5 flex flex-col justify-between min-w-0"
       >
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground leading-tight">

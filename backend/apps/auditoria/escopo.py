@@ -50,6 +50,8 @@ MODELOS_AUDITADOS: frozenset[tuple[str, str]] = frozenset(
         ('regras_fiscais', 'regrareformatributaria'),
         ('regras_fiscais', 'regrafiscalsaida'),
         ('regras_fiscais', 'regrafiscalentrada'),
+        # Expedição / Logística (Fase 1B.1)
+        ('expedicao', 'expedicao'),
     }
 )
 

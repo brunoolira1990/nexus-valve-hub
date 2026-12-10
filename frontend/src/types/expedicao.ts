@@ -31,6 +31,7 @@ export type ExpedicaoItem = {
   tipo_operacao_label: string;
   status: StatusExpedicao;
   status_label: string;
+  transicoes_permitidas?: StatusExpedicao[];
   cliente: number | null;
   cliente_nome: string;
   fornecedor: number | null;
@@ -58,9 +59,30 @@ export type ExpedicaoItem = {
   faturamento_numero: string;
   nfe_saida: number | null;
   nfe_saida_numero: string;
+  nfe_saida_chave_acesso?: string;
+  nfe_saida_status?: string;
+  nfe_saida_autorizada?: boolean;
+  nfe_saida_numeracao_volumes?: string;
+  nfe_saida_modalidade_frete?: string;
   alocacao_atendimento: number | null;
   nfe_entrada: number | null;
+  nfe_entrada_numero?: string;
   cte_entrada: number | null;
+  cte_entrada_numero?: string;
+  pedido_cliente_numero?: string;
+  itens_total?: number;
+  itens_conferidos?: number;
+  itens_pendentes?: number;
+  recebedor_nome?: string;
+  recebedor_documento?: string;
+  canhoto_observacao?: string;
+  canhoto_registrado_em?: string | null;
+  canhoto_registrado_por?: number | null;
+  canhoto_registrado_por_nome?: string;
+  canhoto_arquivo_nome?: string;
+  canhoto_arquivo_url?: string;
+  possui_canhoto?: boolean;
+  em_atraso?: boolean;
   criado_em: string;
   atualizado_em: string;
 };
@@ -74,6 +96,7 @@ export type ExpedicaoResumo = {
   entregue_cliente: number;
   ocorrencia: number;
   cancelado: number;
+  atrasadas?: number;
   por_status?: Record<string, number>;
 };
 
@@ -88,8 +111,175 @@ export type ExpedicaoListResponse = {
   resumo?: ExpedicaoResumo;
 };
 
+export type ExpedicaoEvento = {
+  id: number;
+  expedicao_id: number;
+  tipo: string;
+  tipo_label: string;
+  status_anterior: string;
+  status_novo: string;
+  descricao: string;
+  dados: Record<string, unknown>;
+  usuario_id: number | null;
+  usuario_nome: string;
+  criado_em: string;
+};
+
+export type ExpedicaoVinculoOpcao = {
+  id: number;
+  titulo: string;
+  subtitulo: string;
+};
+
+export type ItemExpedicao = {
+  id: number;
+  expedicao_id: number;
+  produto: number | null;
+  item_nf_saida: number | null;
+  item_pedido_venda: number | null;
+  alocacao_atendimento: number | null;
+  codigo_produto: string;
+  descricao: string;
+  unidade: string;
+  lote_corrida: string;
+  pedido_cliente_numero: string;
+  pedido_cliente_item: string;
+  quantidade_prevista: string;
+  quantidade_separada: string;
+  conferido: boolean;
+  conferido_em: string | null;
+  conferido_por_id: number | null;
+  conferido_por_nome: string;
+  observacao: string;
+  criado_em: string;
+  atualizado_em: string;
+};
+
+export type ItemExpedicaoResumo = {
+  total: number;
+  conferidos: number;
+  pendentes: number;
+  pronto_para_transito: boolean;
+};
+
+export type ItemExpedicaoListResponse = {
+  results: ItemExpedicao[];
+  resumo: ItemExpedicaoResumo;
+};
+
+export type ItemExpedicaoPayload = {
+  produto?: number | null;
+  codigo_produto?: string;
+  descricao?: string;
+  unidade?: string;
+  lote_corrida?: string;
+  quantidade_prevista?: string | number;
+  quantidade_separada?: string | number;
+  conferido?: boolean;
+  observacao?: string;
+};
+
+export type CarregarItensOrigemResponse = ItemExpedicaoListResponse & {
+  origem: 'nfe_saida' | 'pedido_venda' | 'alocacao_atendimento';
+  criados: number;
+  ignorados: number;
+  total_itens: number;
+};
+
+export type ConferirTodosItensResponse = ItemExpedicaoListResponse & {
+  conferidos_lote: number;
+  total_itens: number;
+};
+
+export type ExpedicaoCanhotoPayload = {
+  recebedor_nome: string;
+  recebedor_documento?: string;
+  canhoto_observacao?: string;
+  data_hora_entrega_real?: string | null;
+  marcar_entregue?: boolean;
+  canhoto_arquivo?: File | null;
+};
+
+export type TipoVinculoExpedicao =
+  | 'pedido_venda'
+  | 'pedido_compra'
+  | 'faturamento'
+  | 'alocacao_atendimento'
+  | 'nfe_saida'
+  | 'nfe_entrada'
+  | 'cte_entrada';
+
+export type ExpedicaoPrefillOrigem = {
+  tipo_operacao_sugerido: TipoOperacaoExpedicao;
+  cliente: number | null;
+  cliente_nome: string;
+  fornecedor: number | null;
+  fornecedor_nome: string;
+  transportadora: number | null;
+  transportadora_nome: string;
+  placa_veiculo: string;
+  volumes: number;
+  peso_bruto: string | null;
+  peso_liquido: string | null;
+  pedido_venda: number | null;
+  pedido_venda_numero: string;
+  pedido_compra: number | null;
+  pedido_compra_numero: string;
+  faturamento: number | null;
+  faturamento_numero: string;
+  nfe_saida: number | null;
+  nfe_saida_numero: string;
+  nfe_saida_chave_acesso?: string;
+  nfe_saida_status?: string;
+  nfe_saida_autorizada?: boolean;
+  nfe_saida_numeracao_volumes?: string;
+  nfe_saida_modalidade_frete?: string;
+  alocacao_atendimento: number | null;
+  nfe_entrada: number | null;
+  nfe_entrada_numero: string;
+  cte_entrada: number | null;
+  cte_entrada_numero: string;
+  pedido_cliente_numero: string;
+  expedicoes_existentes: Array<{
+    id: number;
+    codigo: string;
+    status: StatusExpedicao;
+    status_label: string;
+  }>;
+};
+
 export type ExpedicaoPayload = Partial<
-  Omit<ExpedicaoItem, 'id' | 'codigo' | 'tipo_operacao_label' | 'status_label' | 'criado_em' | 'atualizado_em'>
+  Omit<
+    ExpedicaoItem,
+    | 'id'
+    | 'codigo'
+    | 'tipo_operacao_label'
+    | 'status_label'
+    | 'transicoes_permitidas'
+    | 'nfe_entrada_numero'
+    | 'nfe_saida_chave_acesso'
+    | 'nfe_saida_status'
+    | 'nfe_saida_autorizada'
+    | 'nfe_saida_numeracao_volumes'
+    | 'nfe_saida_modalidade_frete'
+    | 'cte_entrada_numero'
+    | 'pedido_cliente_numero'
+    | 'itens_total'
+    | 'itens_conferidos'
+    | 'itens_pendentes'
+    | 'recebedor_nome'
+    | 'recebedor_documento'
+    | 'canhoto_observacao'
+    | 'canhoto_registrado_em'
+    | 'canhoto_registrado_por'
+    | 'canhoto_registrado_por_nome'
+    | 'canhoto_arquivo_nome'
+    | 'canhoto_arquivo_url'
+    | 'possui_canhoto'
+    | 'em_atraso'
+    | 'criado_em'
+    | 'atualizado_em'
+  >
 > & {
   tipo_operacao: TipoOperacaoExpedicao;
   status: StatusExpedicao;

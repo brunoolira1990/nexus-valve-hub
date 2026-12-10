@@ -230,11 +230,27 @@ def montar_tnfe_preliminar(
     inf.dest.enderDest = _ender_dest(dados)
 
     itens_db = enriquecer_linhas_xml_nfe(nfe_saida, dados)
-    inf.det = [_build_det(linha) for linha in dados.get('itens') or []]
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        operacao_permite_icms_uf_dest,
+    )
 
-    from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
+        tp_nf=inf.ide.tpNF,
+        id_dest=inf.ide.idDest,
+        ind_final=inf.ide.indFinal,
+        ind_ie_dest=inf.dest.indIEDest,
+    )
+    inf.det = [
+        _build_det(linha, permitir_icms_uf_dest=permite_icms_uf_dest)
+        for linha in dados.get('itens') or []
+    ]
 
-    aplicar_totais_difal_em_dados(dados, det_list=inf.det)
+    aplicar_totais_difal_em_dados(
+        dados,
+        det_list=inf.det,
+        permitir_icms_uf_dest=permite_icms_uf_dest,
+    )
     inf.total = build_total_nfe_bindings(nfe, dados)
 
     from apps.fiscal.nfe_emissao.xml_serializacao import build_cobr_bindings, build_pag_bindings
@@ -444,7 +460,7 @@ def gerar_xml_nfe_preliminar(nfe_saida: NFeSaida, *, persistir: bool | None = No
                 linha['snapshot_fiscal'] = item.snapshot_fiscal or {}
             except ItemNFeSaida.DoesNotExist:
                 linha['snapshot_fiscal'] = linha.get('snapshot_fiscal') or {}
-    _enriquecer_totais_impostos(dados)
+    _enriquecer_totais_impostos(dados, nfe_saida=nfe_saida)
 
     erros = validar_dados_para_xml_preliminar(nfe_saida, dados)
     if erros:

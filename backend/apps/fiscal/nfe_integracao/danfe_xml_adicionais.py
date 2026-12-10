@@ -325,28 +325,39 @@ def montar_linhas_inf_cpl_nfe(
         partes.append(manual)
 
     blocos = deduplicar_textos_inf_cpl(partes)
-    from apps.fiscal.nfe_difal_calculo import agregar_totais_difal, texto_difal_inf_complementar
+    from apps.fiscal.nfe_difal_calculo import (
+        agregar_totais_difal,
+        operacao_permite_icms_uf_dest_dados,
+        operacao_permite_icms_uf_dest_nf,
+        texto_difal_inf_complementar,
+    )
     from apps.fiscal.snapshot_fiscal_helpers import get_difal_snapshot
 
-    difal_totais = agregar_totais_difal(
-        [
-            get_difal_snapshot(
-                (itens_db or {}).get(linha.get('item_id')).snapshot_fiscal
-                if itens_db and linha.get('item_id') in itens_db
-                else linha.get('snapshot_fiscal')
-            )
-            for linha in linhas_payload
-        ],
-    )
-    texto_difal = texto_difal_inf_complementar(difal_totais)
-    if texto_difal:
-        blocos.append(texto_difal)
+    if dados is not None:
+        permite_difal_inf, _ = operacao_permite_icms_uf_dest_dados(dados, nfe_saida=nfe_saida)
+    else:
+        permite_difal_inf, _ = operacao_permite_icms_uf_dest_nf(nfe_saida)
 
-    # Memória de cálculo A4 (UF eleita, fundamento, base, alíquotas, FCP, valores)
-    # — só existe quando o DIFAL usa o local de entrada física (alínea "b").
-    from apps.fiscal.nfe_informacoes_adicionais import linhas_memoria_difal
+    if permite_difal_inf:
+        difal_totais = agregar_totais_difal(
+            [
+                get_difal_snapshot(
+                    (itens_db or {}).get(linha.get('item_id')).snapshot_fiscal
+                    if itens_db and linha.get('item_id') in itens_db
+                    else linha.get('snapshot_fiscal')
+                )
+                for linha in linhas_payload
+            ],
+        )
+        texto_difal = texto_difal_inf_complementar(difal_totais)
+        if texto_difal:
+            blocos.append(texto_difal)
 
-    blocos.extend(linhas_memoria_difal(linhas_payload, itens_db))
+        # Memória de cálculo A4 (UF eleita, fundamento, base, alíquotas, FCP, valores)
+        # — só existe quando o DIFAL usa o local de entrada física (alínea "b").
+        from apps.fiscal.nfe_informacoes_adicionais import linhas_memoria_difal
+
+        blocos.extend(linhas_memoria_difal(linhas_payload, itens_db))
     blocos = deduplicar_textos_inf_cpl(blocos)
     return _linhas_inf_cpl_de_blocos(blocos)
 

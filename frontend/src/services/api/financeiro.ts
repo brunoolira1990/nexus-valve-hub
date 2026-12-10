@@ -1,4 +1,5 @@
 import api from './config';
+import type { GrupoDREOpcao } from '@/lib/financeiroGruposDre';
 import {
   buildListParams,
   isPaginatedResponse,
@@ -222,8 +223,394 @@ export type ContaFinanceira = {
   banco?: string;
   agencia?: string;
   conta?: string;
+  saldo_inicial?: string | null;
+  data_saldo_inicial?: string | null;
+  possui_saldo_inicial?: boolean;
+  entradas_realizadas?: string;
+  saidas_realizadas?: string;
+  saldo_calculado?: string;
   ativo: boolean;
   observacoes?: string;
+};
+
+export type ContaFinanceiraSaldosResumo = {
+  data_referencia: string;
+  totais: {
+    quantidade_contas: number;
+    saldo_inicial_total: string;
+    entradas_realizadas: string;
+    saidas_realizadas: string;
+    saldo_calculado_total: string;
+  };
+  contas: ContaFinanceira[];
+};
+
+export type FluxoCaixaLinha = {
+  chave: string;
+  label: string;
+  ajuste_saldo_inicial: string;
+  entradas_realizadas: string;
+  saidas_realizadas: string;
+  saldo_realizado_periodo: string;
+  saldo_acumulado_realizado: string;
+  entradas_previstas: string;
+  saidas_previstas: string;
+  saldo_previsto_periodo: string;
+  entradas_projetadas: string;
+  saidas_projetadas: string;
+  saldo_projetado_periodo: string;
+  saldo_acumulado_projetado: string;
+  diferenca_realizado_vs_projetado: string;
+};
+
+export type FluxoCaixaPorConta = {
+  conta_id: number;
+  conta_nome: string;
+  tipo: string;
+  tipo_label: string;
+  saldo_inicial_cadastrado: string | null;
+  data_saldo_inicial: string | null;
+  saldo_inicial_periodo: string;
+  ajuste_saldo_inicial_periodo: string;
+  entradas_realizadas: string;
+  saidas_realizadas: string;
+  saldo_final_realizado: string;
+  entradas_previstas: string;
+  saidas_previstas: string;
+  saldo_final_projetado: string;
+};
+
+export type FluxoCaixaMovimentoRealizado = {
+  id: number;
+  data_baixa: string;
+  direcao: 'ENTRADA' | 'SAIDA';
+  tipo_movimento: string;
+  tipo_movimento_label: string;
+  forma_pagamento_codigo: string;
+  forma_pagamento_label: string;
+  conta_financeira_id: number | null;
+  conta_financeira_nome?: string | null;
+  titulo_id?: number | null;
+  numero_documento: string;
+  contraparte_nome: string;
+  valor: string;
+};
+
+export type FluxoCaixaTituloPrevisto = {
+  id: number;
+  tipo: 'RECEBER' | 'PAGAR';
+  numero: string;
+  contraparte_nome: string;
+  data_vencimento: string;
+  data_projetada: string;
+  vencido_anterior: boolean;
+  valor_original: string;
+  valor_baixado: string;
+  valor_aberto: string;
+  conta_financeira_prevista_id?: number | null;
+  conta_financeira_prevista_nome?: string | null;
+  categoria_nome?: string | null;
+  centro_custo_nome?: string | null;
+};
+
+export type DreLinha = {
+  codigo: string;
+  label: string;
+  nivel: 0 | 1;
+  tipo: 'subtotal' | 'detalhe' | 'total' | 'resultado_final';
+  valor: string;
+  av_pct: string;
+  drilldown_key: string | null;
+};
+
+export type DreDrilldownItem = {
+  origem: string;
+  id: number;
+  data: string;
+  documento: string;
+  contraparte: string;
+  categoria?: string;
+  centro_custo?: string;
+  descricao: string;
+  valor: string;
+};
+
+export type DreDespesaCentroCusto = {
+  centro_custo_id: number | null;
+  centro_custo_nome: string;
+  valor: string;
+  quantidade: number;
+  participacao_pct: string;
+};
+
+export type DreEvolucaoMensal = {
+  mes: string;
+  receita_bruta: string;
+  deducoes: string;
+  receita_liquida: string;
+  custos: string;
+  lucro_bruto: string;
+  despesas_operacionais: string;
+  resultado_operacional: string;
+  resultado_financeiro: string;
+  resultado_liquido: string;
+};
+
+export type MargemFonteResumo = {
+  fonte: string;
+  label: string;
+  disponivel: boolean;
+  quantidade_itens: number;
+  custo_total: string | null;
+  frete_cte_total: string | null;
+};
+
+export type MargemAgrupamentoLinha = {
+  id: number | null;
+  nome: string;
+  quantidade_itens: number;
+  itens_com_custo: number;
+  itens_sem_custo: number;
+  receita_bruta: string;
+  tributos: string;
+  receita_liquida: string;
+  custo_realizado: string | null;
+  frete_cte_rateado: string;
+  lucro_realizado: string | null;
+  margem_realizada_pct: string | null;
+  margem_prevista_pct: string | null;
+  desvio_margem_pp: string | null;
+};
+
+export type MargemItemLinha = {
+  item_nfe_id: number;
+  nfe_id: number;
+  nfe_numero: string;
+  data_emissao: string;
+  proposta_id: number | null;
+  proposta_numero: string | null;
+  pedido_venda_id: number | null;
+  pedido_venda_numero: string | null;
+  cliente_id: number | null;
+  cliente_nome: string;
+  vendedor_nome: string;
+  produto_id: number | null;
+  produto_codigo: string | null;
+  produto_descricao: string;
+  corrida_id: number | null;
+  corrida_numero: string | null;
+  quantidade: string;
+  receita_bruta: string;
+  tributos_vendas: string;
+  receita_liquida: string;
+  previsto: {
+    disponivel: boolean;
+    fonte: string;
+    receita: string | null;
+    custo: string | null;
+    lucro: string | null;
+    margem_pct: string | null;
+    margem_proposta_cadastrada_pct: string | null;
+  };
+  custo_realizado: {
+    disponivel: boolean;
+    fonte: string;
+    fonte_label: string;
+    nfe_entrada_ref: string | null;
+    custo_unitario_mercadoria: string | null;
+    frete_cte_rateado_unitario: string | null;
+    custo_unitario_total: string | null;
+    custo_mercadoria_total: string | null;
+    frete_cte_rateado_total: string | null;
+    custo_total: string | null;
+  };
+  realizado: {
+    disponivel: boolean;
+    lucro: string | null;
+    margem_pct: string | null;
+  };
+  desvio_margem_pp: string | null;
+};
+
+export type RelatorioMargemRealizadaPrevista = {
+  tipo: 'margem_realizada_prevista';
+  periodo: {
+    periodo: string;
+    data_inicio: string | null;
+    data_fim: string | null;
+  };
+  filtros: {
+    cliente_id: number | null;
+    produto_id: number | null;
+    vendedor_id: number | null;
+    proposta_id: number | null;
+    pedido_venda_id: number | null;
+    nfe_id: number | null;
+    apenas_com_custo_indisponivel: boolean;
+  };
+  nota_metodologica: string;
+  cards: {
+    receita_bruta_realizada: string;
+    tributos_vendas: string;
+    receita_liquida_realizada: string;
+    receita_liquida_com_custo: string;
+    custo_realizado_total: string | null;
+    frete_cte_rateado_total: string;
+    lucro_realizado_total: string | null;
+    margem_realizada_pct: string | null;
+    receita_prevista_comparavel: string;
+    custo_previsto_comparavel: string | null;
+    lucro_previsto_comparavel: string | null;
+    margem_prevista_pct: string | null;
+    desvio_margem_pp: string | null;
+    cobertura: {
+      total_itens: number;
+      itens_com_custo_realizado: number;
+      itens_sem_custo_realizado: number;
+      itens_com_previsto: number;
+      itens_com_frete_cte: number;
+      cobertura_custo_pct: string | null;
+    };
+  };
+  por_fonte_custo: MargemFonteResumo[];
+  por_cliente: MargemAgrupamentoLinha[];
+  por_produto: MargemAgrupamentoLinha[];
+  por_vendedor: MargemAgrupamentoLinha[];
+  total_itens: number;
+  itens_truncados: boolean;
+  itens: MargemItemLinha[];
+};
+
+export type RelatorioDreGerencial = {
+  tipo: 'dre_gerencial';
+  regime: 'competencia' | 'caixa';
+  visao: 'mensal' | 'anual';
+  periodo: {
+    label: string;
+    data_inicio: string;
+    data_fim: string;
+  };
+  filtros: {
+    centro_custo: string | null;
+    empresa_id: number | null;
+  };
+  nota_metodologica: string;
+  cards: {
+    receita_bruta: string;
+    deducoes: string;
+    receita_liquida: string;
+    custos_cmv: string;
+    lucro_bruto: string;
+    despesas_operacionais: string;
+    resultado_operacional: string;
+    resultado_financeiro: string;
+    resultado_liquido: string;
+    margem_bruta_pct: string | null;
+    margem_operacional_pct: string | null;
+    margem_liquida_pct: string | null;
+  };
+  reconciliacao: {
+    vendas_nfe_a_vista: string;
+    titulos_nfe_reconciliados_sem_duplicidade: number;
+    pendencias_classificacao_dre: {
+      quantidade: number;
+      valor: string;
+    };
+    cmv_rastreabilidade: {
+      itens_com_custo: number;
+      itens_sem_custo: number;
+      cobertura_pct: string | null;
+    };
+    nao_operacional: {
+      receitas: string;
+      despesas: string;
+      liquido: string;
+    };
+  };
+  tributos_sobre_vendas: {
+    icms: string;
+    difal: string;
+    ipi: string;
+    pis: string;
+    cofins: string;
+    ibs_estadual: string;
+    ibs_municipal: string;
+    cbs: string;
+    total: string;
+  };
+  resultado_financeiro_detalhe: {
+    juros_recebidos: string;
+    multas_recebidas: string;
+    descontos_obtidos: string;
+    juros_pagos: string;
+    multas_pagas: string;
+    descontos_concedidos: string;
+    tarifas_bancarias: string;
+  };
+  linhas: DreLinha[];
+  despesas_por_centro_custo: DreDespesaCentroCusto[];
+  evolucao_mensal: DreEvolucaoMensal[];
+  drilldown: Record<
+    string,
+    {
+      total: number;
+      truncado: boolean;
+      itens: DreDrilldownItem[];
+    }
+  >;
+};
+
+export type RelatorioFluxoCaixaPrevistoRealizado = {
+  tipo: 'fluxo_caixa_previsto_realizado';
+  periodo: {
+    periodo: string;
+    data_inicio: string;
+    data_fim: string;
+    agrupamento: 'diario' | 'mensal';
+  };
+  filtros: {
+    conta_financeira_id: number | null;
+    categoria_id: number | null;
+    centro_custo_id: number | null;
+    grupo_dre: string | null;
+    projetar_vencidos_no_inicio: boolean;
+    saldo_inicial_aplicavel: boolean;
+  };
+  nota_reconciliacao: string;
+  cards: {
+    saldo_inicial_periodo: string;
+    ajustes_saldo_inicial_periodo: string;
+    entradas_realizadas: string;
+    saidas_realizadas: string;
+    saldo_realizado_periodo: string;
+    saldo_final_realizado: string;
+    entradas_previstas: string;
+    saidas_previstas: string;
+    saldo_previsto_periodo: string;
+    entradas_projetadas: string;
+    saidas_projetadas: string;
+    saldo_final_projetado: string;
+    vencidos_anteriores: {
+      quantidade: number;
+      entradas: string;
+      saidas: string;
+      liquido: string;
+      projetado_no_inicio: boolean;
+    };
+  };
+  por_conta: FluxoCaixaPorConta[];
+  sem_conta_prevista: {
+    quantidade: number;
+    entradas_previstas: string;
+    saidas_previstas: string;
+  };
+  linhas: FluxoCaixaLinha[];
+  total_movimentos_realizados: number;
+  movimentos_truncados: boolean;
+  movimentos_realizados: FluxoCaixaMovimentoRealizado[];
+  total_titulos_previstos: number;
+  titulos_truncados: boolean;
+  titulos_previstos: FluxoCaixaTituloPrevisto[];
 };
 
 export type FormaPagamentoFixa = {
@@ -238,14 +625,224 @@ export type CentroCusto = {
   observacoes?: string;
 };
 
+export { GRUPOS_DRE_OPCOES, type GrupoDREOpcao } from '@/lib/financeiroGruposDre';
+
 export type CategoriaFinanceira = {
   id: number;
   nome: string;
   tipo: string;
   tipo_label?: string;
+  grupo_dre?: string | null;
+  grupo_dre_label?: string | null;
   categoria_pai?: number | null;
   ativo: boolean;
   observacoes?: string;
+};
+
+export type AgingFaixa = {
+  codigo: string;
+  label: string;
+  tipo_faixa: 'a_vencer' | 'vencido';
+  dias_min: number | null;
+  dias_max: number | null;
+  quantidade: number;
+  valor: string;
+  percentual: string;
+};
+
+export type AgingSegmentoResumo = {
+  codigo: 'VENDA_PROPRIA' | 'REP_COMISSAO';
+  label: string;
+  total_em_aberto: string;
+  total_vencido: string;
+  total_a_vencer: string;
+  quantidade_abertos: number;
+  quantidade_vencidos: number;
+  quantidade_a_vencer: number;
+  percentual_vencido: string;
+  atraso_medio_vencidos_dias: number | null;
+  faixas: AgingFaixa[];
+  a_vencer_faixas: AgingFaixa[];
+};
+
+export type AgingContraparteTop = {
+  contraparte_id: number | null;
+  contraparte_nome: string;
+  total_em_aberto: string;
+  total_vencido: string;
+  total_a_vencer: string;
+  quantidade_abertos: number;
+  quantidade_vencidos: number;
+  maior_atraso_dias: number;
+};
+
+export type AgingLado = {
+  total_em_aberto: string;
+  total_vencido: string;
+  total_a_vencer: string;
+  quantidade_abertos: number;
+  quantidade_vencidos: number;
+  quantidade_a_vencer: number;
+  percentual_vencido: string;
+  atraso_medio_vencidos_dias: number | null;
+  faixas: AgingFaixa[];
+  a_vencer_faixas: AgingFaixa[];
+  por_segmento: {
+    venda_propria: AgingSegmentoResumo;
+    rep_comissao: AgingSegmentoResumo;
+  };
+  top_contrapartes: AgingContraparteTop[];
+};
+
+export type AgingTituloLinha = {
+  id: number;
+  tipo: 'RECEBER' | 'PAGAR';
+  numero: string;
+  contraparte_id: number | null;
+  contraparte_nome: string;
+  origem_tipo: string;
+  segmento: 'VENDA_PROPRIA' | 'REP_COMISSAO';
+  segmento_label: string;
+  data_emissao: string;
+  data_vencimento: string;
+  dias_atraso: number;
+  vencido: boolean;
+  faixa_codigo: string;
+  faixa_label: string;
+  valor_original: string;
+  valor_aberto: string;
+  categoria_nome?: string | null;
+  grupo_dre?: string | null;
+  grupo_dre_label?: string | null;
+  centro_custo_id?: number | null;
+  centro_custo_nome?: string | null;
+};
+
+export type RelatorioAgingCrCp = {
+  tipo: 'aging_cr_cp';
+  data_base: string;
+  filtros: {
+    tipo: 'RECEBER' | 'PAGAR' | 'AMBOS';
+    segmento: 'TODOS' | 'VENDA_PROPRIA' | 'REP_COMISSAO';
+    cortes_dias: number[];
+    data_inicio_pm: string | null;
+    data_fim_pm: string | null;
+  };
+  indicadores: {
+    pmr_dias: number | null;
+    pmr_venda_propria_dias: number | null;
+    pmr_rep_comissao_dias: number | null;
+    pmp_dias: number | null;
+    ciclo_financeiro_dias: number | null;
+    base_baixas_pmr: number;
+    base_baixas_pmr_venda_propria: number;
+    base_baixas_pmr_rep_comissao: number;
+    valor_base_pmr: string;
+    base_baixas_pmp: number;
+    valor_base_pmp: string;
+    saldo_liquido_em_aberto: string;
+  };
+  receber: AgingLado;
+  pagar: AgingLado;
+  total_titulos_abertos: number;
+  titulos_truncados: boolean;
+  titulos: AgingTituloLinha[];
+};
+
+export type CentroCustoGrupoDreLinha = {
+  grupo_dre: string | null;
+  grupo_dre_label: string;
+  receitas: string;
+  despesas: string;
+  resultado: string;
+  quantidade: number;
+};
+
+export type CentroCustoConsolidadoLinha = {
+  centro_custo_id: number | null;
+  centro_custo_nome: string;
+  sem_centro_custo: boolean;
+  receitas: string;
+  despesas: string;
+  resultado: string;
+  em_aberto_receber: string;
+  em_aberto_pagar: string;
+  realizado_receitas: string;
+  realizado_despesas: string;
+  qtd_titulos: number;
+  qtd_baixas: number;
+  participacao_receitas_pct: string;
+  participacao_despesas_pct: string;
+  grupos_dre: CentroCustoGrupoDreLinha[];
+};
+
+export type CentroCustoTituloVinculado = {
+  id: number;
+  tipo: 'RECEBER' | 'PAGAR';
+  numero: string;
+  contraparte_nome: string;
+  origem_tipo: string;
+  data_referencia: string | null;
+  data_emissao: string;
+  data_vencimento: string;
+  competencia: string | null;
+  valor_original: string;
+  valor_aberto: string;
+  valor_baixado: string;
+  status: string;
+  categoria_nome?: string | null;
+  grupo_dre?: string | null;
+  grupo_dre_label?: string | null;
+  centro_custo_id: number | null;
+  centro_custo_nome: string;
+};
+
+export type CentroCustoBaixaVinculada = {
+  id: number;
+  titulo_id: number;
+  tipo: 'RECEBER' | 'PAGAR';
+  numero_titulo: string;
+  contraparte_nome: string;
+  data_baixa: string;
+  valor: string;
+  forma_pagamento_codigo: string;
+  conta_financeira_nome?: string | null;
+  categoria_nome?: string | null;
+  grupo_dre?: string | null;
+  grupo_dre_label?: string | null;
+  centro_custo_id: number | null;
+  centro_custo_nome: string;
+};
+
+export type RelatorioCentrosCusto = {
+  tipo: 'centros_custo';
+  regime: 'competencia' | 'vencimento' | 'caixa';
+  periodo: {
+    periodo: string;
+    data_inicio: string | null;
+    data_fim: string | null;
+  };
+  filtros: {
+    tipo: 'RECEBER' | 'PAGAR' | 'AMBOS';
+    incluir_sem_centro: boolean;
+    grupo_dre: string | null;
+    centro_custo: string | null;
+  };
+  cards: {
+    total_receitas: string;
+    total_despesas: string;
+    resultado_liquido: string;
+    centros_com_movimento: number;
+    sem_centro_custo: {
+      quantidade: number;
+      valor_movimentado: string;
+    };
+  };
+  linhas: CentroCustoConsolidadoLinha[];
+  total_itens_vinculados: number;
+  itens_truncados: boolean;
+  titulos: CentroCustoTituloVinculado[];
+  baixas: CentroCustoBaixaVinculada[];
 };
 
 export type ParcelaFinanceira = {
@@ -567,6 +1164,8 @@ export const financeiroService = {
     (await api.get<FinanceiroResumo>('financeiro/resumo/', { params })).data,
 
   listContas: (params?: ListQueryParams) => listAll<ContaFinanceira>(contasPath, params),
+  listContasSaldos: async (params?: RelatorioQueryParams) =>
+    (await api.get<ContaFinanceiraSaldosResumo>(`${contasPath}saldos/`, { params })).data,
   createConta: async (data: Partial<ContaFinanceira>) =>
     (await api.post<ContaFinanceira>(contasPath, data)).data,
   updateConta: async (id: number, data: Partial<ContaFinanceira>) =>
@@ -576,6 +1175,8 @@ export const financeiroService = {
   },
 
   listCategorias: (params?: ListQueryParams) => listAll<CategoriaFinanceira>(categoriasPath, params),
+  listGruposDre: async () =>
+    (await api.get<{ grupos_dre: GrupoDREOpcao[] }>(`${categoriasPath}grupos-dre/`)).data,
   createCategoria: async (data: Partial<CategoriaFinanceira>) =>
     (await api.post<CategoriaFinanceira>(categoriasPath, data)).data,
   updateCategoria: async (id: number, data: Partial<CategoriaFinanceira>) =>
@@ -708,4 +1309,33 @@ export const financeiroService = {
 
   relatorioFornecedores: async (params?: RelatorioQueryParams) =>
     (await api.get<RelatorioFornecedores>('financeiro/relatorios/fornecedores/', { params })).data,
+
+  relatorioAging: async (params?: RelatorioQueryParams) =>
+    (await api.get<RelatorioAgingCrCp>('financeiro/relatorios/aging/', { params })).data,
+
+  relatorioCentrosCusto: async (params?: RelatorioQueryParams) =>
+    (await api.get<RelatorioCentrosCusto>('financeiro/relatorios/centros-custo/', { params })).data,
+
+  relatorioFluxoCaixa: async (params?: RelatorioQueryParams) =>
+    (
+      await api.get<RelatorioFluxoCaixaPrevistoRealizado>('financeiro/relatorios/fluxo-caixa/', {
+        params,
+      })
+    ).data,
+
+  relatorioDre: async (params?: RelatorioQueryParams) =>
+    (await api.get<RelatorioDreGerencial>('financeiro/relatorios/dre/', { params })).data,
+
+  relatorioMargem: async (params?: RelatorioQueryParams) =>
+    (await api.get<RelatorioMargemRealizadaPrevista>('financeiro/relatorios/margem/', { params }))
+      .data,
+
+  baixarDrePdf: async (params?: RelatorioQueryParams) => {
+    const resp = await api.get<Blob>('financeiro/relatorios/dre/pdf/', {
+      params,
+      responseType: 'blob',
+      headers: { Accept: 'application/pdf' },
+    });
+    return resp.data;
+  },
 };

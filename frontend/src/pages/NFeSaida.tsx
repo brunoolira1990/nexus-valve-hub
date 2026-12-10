@@ -619,6 +619,40 @@ const NFeSaida = () => {
                             {LABEL_SINCRONIZAR_SEFAZ}
                           </button>
                         ) : null}
+                        {(() => {
+                          const stUp = String(e.status || '').trim().toUpperCase();
+                          const sefazUp = String(e.status_emissao_sefaz || '').trim().toUpperCase();
+                          const ambLow = String((e as { ambiente_emissao?: string }).ambiente_emissao || '')
+                            .trim()
+                            .toLowerCase();
+                          const badgeLow = String(e.listagem_resumo?.fiscal_resumo?.badge || '').toLowerCase();
+                          const canceladaLinha =
+                            stUp.startsWith('CANCELADA') || sefazUp.startsWith('CANCELADA') || badgeLow.includes('cancelad');
+                          const homologLinha =
+                            ambLow === 'homologacao' || sefazUp.endsWith('_HOMOLOGACAO') || badgeLow.includes('homologa');
+                          if (canceladaLinha || homologLinha) return null;
+                          const autorizadaProdLinha =
+                            sefazUp === 'AUTORIZADA_PRODUCAO' || badgeLow.includes('produção autorizada');
+                          return (
+                            <button
+                              type="button"
+                              className="erp-btn-ghost erp-btn-sm text-xs text-primary"
+                              onClick={() =>
+                                navigate(
+                                  `/expedicao/nova?nfe_saida_id=${e.id}&return_to=${encodeURIComponent(`/nfe-saida/${e.id}/conferencia`)}`,
+                                )
+                              }
+                              title={
+                                autorizadaProdLinha
+                                  ? 'Gerar ou consultar expedição vinculada a esta NF-e autorizada'
+                                  : 'Gerar ou abrir expedição em rascunho para obter código EXP-... e numeração de volumes'
+                              }
+                              aria-label={`Expedição NF-e ${e.numero || e.id}`}
+                            >
+                              Expedição
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           className="erp-btn-ghost erp-btn-sm p-1"

@@ -227,6 +227,7 @@ def _validar_difal_local_entrega(
     if (
         perfil_nf.destinatario_contribuinte
         != RegraFiscalSaida.DestinatarioContribuinte.NAO_CONTRIBUINTE
+        or getattr(perfil_nf, 'ind_ie_dest', '') != '9'
         or perfil_nf.consumidor_final is not True
     ):
         return
@@ -856,14 +857,40 @@ def validar_nfe_saida_para_emissao(
                     mensagem=str(msg_aviso_difal),
                     item_id=item.pk,
                 )
-            from apps.fiscal.nfe_difal_calculo import validar_parametros_difal_regra
+            from apps.fiscal.nfe_difal_calculo import (
+                difal_emitido_no_item,
+                operacao_permite_icms_uf_dest_nf,
+                validar_parametros_difal_regra,
+            )
             from apps.fiscal.nfe_destinatario_fiscal import resolver_perfil_destinatario_nf
             from apps.regras_fiscais.models import RegraFiscalSaida
 
             perfil_nf = resolver_perfil_destinatario_nf(nf)
+            permite_difal_xml, motivo_sem_difal = operacao_permite_icms_uf_dest_nf(
+                nf,
+                perfil_nf=perfil_nf,
+                uf_origem=uf_origem,
+                uf_destino=uf_destino,
+            )
+            if not permite_difal_xml and (
+                difal_emitido_no_item(snap_f.get('difal')) or bool(snap_f.get('difal_aplicavel'))
+            ):
+                _add(
+                    grupos,
+                    tipo=TIPO_PENDENCIA,
+                    codigo='DIFAL_INDEVIDO_OPERACAO',
+                    grupo='fiscal',
+                    mensagem=(
+                        f'{rotulo}: grupo ICMSUFDest/DIFAL presente no snapshot fiscal em '
+                        f'operação inelegível ({motivo_sem_difal}; SEFAZ rejeição 695). '
+                        'Atualize os impostos da NF-e ou revise os indicadores fiscais/cadastro do destinatário.'
+                    ),
+                    item_id=item.pk,
+                )
             regra_id = snap_f.get('regra_fiscal_saida_id')
             if (
                 regra_id
+                and permite_difal_xml
                 and uf_origem
                 and uf_destino
                 and uf_origem != uf_destino

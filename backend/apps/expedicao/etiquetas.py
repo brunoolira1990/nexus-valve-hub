@@ -4,6 +4,7 @@ from io import BytesIO
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import HttpResponse
 from reportlab.graphics.barcode import code128
 from reportlab.lib import colors
@@ -14,8 +15,13 @@ from PIL import Image, ImageChops, ImageOps
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
+from apps.cadastros.models import EnderecoEntregaCliente
 from apps.comercial.comercial_pdf_shared import pdf_http_response
 from apps.expedicao.models import Expedicao, StatusExpedicao
+from apps.expedicao.romaneio import (
+    resolver_endereco_entrega_expedicao,
+    resolver_pedido_cliente_numero,
+)
 from apps.expedicao.services.expedicao_service import ExpedicaoErro, sincronizar_numeracao_nfe
 
 
@@ -194,6 +200,7 @@ def _desenhar_linha(
     valor: str,
     y: float,
     quebrar: bool = False,
+    passo_mm: float = 5.5,
 ) -> float:
     fonte_rotulo = 'Helvetica-Bold'
     fonte_valor = 'Helvetica'
@@ -212,7 +219,7 @@ def _desenhar_linha(
     c.setFillColor(colors.black)
     for indice, linha in enumerate(linhas):
         c.drawString(x_valor, y - indice * 4.2 * mm, linha)
-    espacamento = len(linhas) * 4.2 * mm if len(linhas) > 1 else 5.5 * mm
+    espacamento = len(linhas) * 4.2 * mm if len(linhas) > 1 else passo_mm * mm
     return y - espacamento
 
 
@@ -266,6 +273,8 @@ def _renderizar_etiquetas(expedicao: Expedicao, quantidade: int) -> bytes:
     transportadora = getattr(transportadora_obj, 'razao_social', '') or getattr(transportadora_obj, 'nome', '')
     nfe_numero = (getattr(nfe, 'numero_nfe', '') or getattr(nfe, 'numero', '')) if nfe else ''
     nfe_numeracao_volumes = getattr(nfe, 'numeracao_volumes', '') if nfe else ''
+    pedido_cliente_numero = resolver_pedido_cliente_numero(expedicao)
+    destino_cidade_uf = resolver_endereco_entrega_expedicao(expedicao).get('cidade_uf', '')
 
     header_x = 30 * mm
     header_width = largura - header_x - 5 * mm
@@ -343,6 +352,13 @@ def _renderizar_etiquetas(expedicao: Expedicao, quantidade: int) -> bytes:
 
         pdf.setFont('Helvetica-Bold', 9.5)
         pdf.drawString(5 * mm, altura - volume_y_mm * mm, f'VOLUME {indice}/{quantidade}')
+        if destino_cidade_uf:
+            pdf.setFont('Helvetica-Bold', 6.2)
+            pdf.drawRightString(
+                largura - 5 * mm,
+                altura - volume_y_mm * mm + 0.4 * mm,
+                _texto_na_largura(destino_cidade_uf, 'Helvetica-Bold', 6.2, 24 * mm, fallback=''),
+            )
 
         barcode = code128.Code128(
             expedicao.codigo,
@@ -357,10 +373,13 @@ def _renderizar_etiquetas(expedicao: Expedicao, quantidade: int) -> bytes:
         y = altura - dados_y_mm * mm
         y = _desenhar_linha_largura(pdf, 'Cliente', cliente, y)
         y = _desenhar_linha_largura(pdf, 'Transportadora', transportadora, y)
-        y = _desenhar_linha(pdf, 'NF-e', nfe_numero, y)
-        y = _desenhar_linha(pdf, 'Numeração', nfe_numeracao_volumes, y)
+        passo = 4.6 if pedido_cliente_numero else 5.5
+        y = _desenhar_linha(pdf, 'NF-e', nfe_numero, y, passo_mm=passo)
+        if pedido_cliente_numero:
+            y = _desenhar_linha(pdf, 'OC', pedido_cliente_numero, y, passo_mm=passo)
+        y = _desenhar_linha(pdf, 'Numeração', nfe_numeracao_volumes, y, passo_mm=passo)
         peso = expedicao.peso_bruto or expedicao.peso_liquido or '—'
-        y = _desenhar_linha(pdf, 'Peso', f'{peso} kg', y)
+        y = _desenhar_linha(pdf, 'Peso', f'{peso} kg', y, passo_mm=passo)
 
         pdf.showPage()
 
@@ -375,7 +394,17 @@ def gerar_etiquetas_pdf(expedicao_id: int) -> HttpResponse:
     # PostgreSQL isso tenta bloquear o lado nullable de LEFT OUTER JOIN.
     expedicao = (
         Expedicao.objects.select_related(
-            'cliente', 'fornecedor', 'transportadora', 'nfe_saida__empresa_emitente'
+            'cliente',
+            'fornecedor',
+            'transportadora',
+            'pedido_venda',
+            'nfe_saida__empresa_emitente',
+        )
+        .prefetch_related(
+            Prefetch(
+                'cliente__enderecos_entrega',
+                queryset=EnderecoEntregaCliente.objects.order_by('-principal', 'id'),
+            ),
         )
         .get(pk=expedicao_id)
     )

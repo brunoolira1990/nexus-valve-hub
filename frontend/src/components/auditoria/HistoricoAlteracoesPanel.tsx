@@ -46,7 +46,8 @@ export type HistoricoEscopo =
   // 'nfeentradahistoricaimportada' com "c" (Historica + Importada).
   | { appLabel: 'fiscal'; modelName: 'nfeentradahistoricaimportada' }
   | { appLabel: 'fiscal'; modelName: 'nfeentradaconferencia' }
-  | { appLabel: 'fiscal'; modelName: 'ctehistoricoimportado' };
+  | { appLabel: 'fiscal'; modelName: 'ctehistoricoimportado' }
+  | { appLabel: 'expedicao'; modelName: 'expedicao' };
 
 type Props = {
   objectId?: number | null;

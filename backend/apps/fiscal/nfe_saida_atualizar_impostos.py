@@ -58,6 +58,7 @@ from apps.fiscal.nfe_difal_calculo import (
     calcular_difal_item,
     determinar_metodo_base_difal,
     deve_aplicar_difal,
+    operacao_permite_icms_uf_dest,
     resolver_aliquotas_difal,
 )
 from apps.fiscal.nfe_difal_destino import ORIGEM_ENTREGA, resolver_destino_tributario
@@ -491,10 +492,18 @@ def montar_snapshot_fiscal_de_regra_atual(
         if ufd != ufd_cadastral:
             regra_difal = _buscar_regra_para_item(nf, item, uf_destino=ufd)[1]
 
-    # Contribuinte ICMS (alínea "a"): o DIFAL não se aplica — curto-circuito de
-    # deve_aplicar_difal preservado (A1). Nada é gravado no snapshot (R7).
+    # Contribuinte ICMS (alínea "a"), isento de IE (indIEDest=2), não consumidor final
+    # ou operação interna (idDest=1): o DIFAL/ICMSUFDest não se aplica (SEFAZ cStat 695).
+    id_dest_nf = '2' if (ufo and ufd_cadastral and ufo != ufd_cadastral) else '1'
+    permite_difal_operacao, _ = operacao_permite_icms_uf_dest(
+        tp_nf='1',
+        id_dest=id_dest_nf,
+        ind_final='1' if perfil.consumidor_final is True else '0',
+        ind_ie_dest=perfil.ind_ie_dest,
+    )
     difal_no_escopo = (
-        perfil.destinatario_contribuinte
+        permite_difal_operacao
+        and perfil.destinatario_contribuinte
         != RegraFiscalSaida.DestinatarioContribuinte.CONTRIBUINTE
     )
 
@@ -519,6 +528,8 @@ def montar_snapshot_fiscal_de_regra_atual(
         destinatario_contribuinte=perfil.destinatario_contribuinte,
         consumidor_final=perfil.consumidor_final,
         regra=regra_difal,
+        ind_ie_dest=perfil.ind_ie_dest,
+        id_dest=id_dest_nf,
     ):
         data_ref = timezone.localdate()
         metodo_base = determinar_metodo_base_difal(ufd, data_ref)
@@ -1109,7 +1120,16 @@ def aplicar_atualizacao_impostos_nfe(
             if not row['alteracoes'] and not reaplicar_pos_emissao:
                 continue
             snap_novo = row['_snapshot_novo']
-            snap_antes = item.snapshot_fiscal or {}
+            snap_antes = dict(item.snapshot_fiscal or {})
+            for _chave_difal in (
+                'difal',
+                'difal_aplicavel',
+                'difal_pendencias',
+                'difal_avisos',
+                'difal_resolucao',
+            ):
+                if _chave_difal not in snap_novo:
+                    snap_antes.pop(_chave_difal, None)
             merged = normalize_snapshot_fiscal_for_nfe({**snap_antes, **snap_novo})
             merged, _ = mesclar_recomendacoes_snapshot(merged, regra)
             item.snapshot_fiscal = merged

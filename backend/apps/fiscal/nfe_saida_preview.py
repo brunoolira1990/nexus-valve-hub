@@ -637,6 +637,7 @@ def gerar_dados_preview_nfe_saida(
             'dh_emi': _dh_emi_preview_nfe_saida(nf),
             'tp_nf': '1',
             'fin_nfe': getattr(nf, 'fin_nfe', '1') or '1',
+            'ind_final': '1' if perfil_dest.consumidor_final is True else '0',
             'chave_nfe_referenciada': getattr(nf, 'chave_nfe_referenciada', '') or '',
             'id_dest': id_dest,
             'c_mun_fg': _codigo_municipio_preview(uf_origem, emp.cidade if emp else ''),
@@ -707,7 +708,13 @@ def _ender(parent: ET.Element, prefix: str, *, logr, nro, compl, bairro, mun, uf
     return ender
 
 
-def _build_imposto_det(imposto: ET.Element, snap: dict, linha: dict) -> None:
+def _build_imposto_det(
+    imposto: ET.Element,
+    snap: dict,
+    linha: dict,
+    *,
+    permitir_icms_uf_dest: bool = True,
+) -> None:
     from apps.fiscal.snapshot_fiscal_helpers import get_difal_snapshot
 
     icms = ET.SubElement(imposto, 'ICMS')
@@ -718,8 +725,8 @@ def _build_imposto_det(imposto: ET.Element, snap: dict, linha: dict) -> None:
 
     from apps.fiscal.nfe_difal_calculo import valores_difal_item_xml
 
-    difal = get_difal_snapshot(snap)
-    valores = valores_difal_item_xml(difal)
+    difal = get_difal_snapshot(snap) if permitir_icms_uf_dest else {}
+    valores = valores_difal_item_xml(difal) if permitir_icms_uf_dest else None
     if valores is not None:
         v_icms_dest = _dec_str(valores['v_icms_uf_dest'])
         uf_dest = ET.SubElement(imposto, 'ICMSUFDest')
@@ -922,6 +929,10 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
             for tag, valor in grupo_vals.items():
                 _sub(grupo_el, tag, valor)
 
+    from apps.fiscal.nfe_difal_calculo import operacao_permite_icms_uf_dest_dados
+
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest_dados(dados)
+
     for idx, linha in enumerate(dados['itens'], start=1):
         det = ET.SubElement(inf, 'det', nItem=str(idx))
         prod = ET.SubElement(det, 'prod')
@@ -954,7 +965,12 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
         if n_item_ped:
             _sub(prod, 'nItemPed', n_item_ped[:6])
         imposto = ET.SubElement(det, 'imposto')
-        _build_imposto_det(imposto, linha.get('snapshot_fiscal') or {}, linha)
+        _build_imposto_det(
+            imposto,
+            linha.get('snapshot_fiscal') or {},
+            linha,
+            permitir_icms_uf_dest=permite_icms_uf_dest,
+        )
         inf_ad_prod = _text(linha.get('inf_ad_prod')) or _text(linha.get('complemento_descricao'))
         if inf_ad_prod:
             _sub(det, 'infAdProd', inf_ad_prod[:500])
@@ -971,7 +987,10 @@ def _xml_preview_string(dados: dict[str, Any]) -> str:
         _sub(icms_tot, 'vIPI', _dec_str(dados['totais']['v_ipi']))
     totais = dict(dados.get('totais') or {})
     payload_totais = {'itens': dados['itens'], 'totais': totais}
-    aplicar_totais_difal_em_dados(payload_totais)
+    aplicar_totais_difal_em_dados(
+        payload_totais,
+        permitir_icms_uf_dest=permite_icms_uf_dest,
+    )
     totais = payload_totais['totais']
     if totais.get('v_icms_uf_dest'):
         _sub(icms_tot, 'vICMSUFDest', totais['v_icms_uf_dest'])
@@ -1073,7 +1092,7 @@ def gerar_preview_xml_nfe_saida(nfe_saida: NFeSaida) -> dict[str, Any]:
     from apps.fiscal.nfe_saida_xml_nfelib import _enriquecer_totais_impostos
 
     enriquecer_linhas_xml_nfe(nfe_saida, dados)
-    _enriquecer_totais_impostos(dados)
+    _enriquecer_totais_impostos(dados, nfe_saida=nfe_saida)
     xml = _xml_preview_string(dados)
     return {
         'nfe_saida_id': nfe_saida.pk,

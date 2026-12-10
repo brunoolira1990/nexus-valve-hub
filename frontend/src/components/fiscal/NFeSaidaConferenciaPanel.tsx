@@ -83,6 +83,8 @@ import {
   type SaidaEtapaId,
 } from '@/components/fiscal/SaidaStepper';
 import { PopupBlockedError, visualizarPdfEmNovaAba } from '@/lib/downloadBlobFile';
+import { expedicaoService } from '@/services/api/expedicao';
+import type { ExpedicaoItem } from '@/types/expedicao';
 import { formatMoneyBRL } from '@/lib/numberFields';
 import { TransportadoraNFeField } from '@/components/fiscal/TransportadoraNFeField';
 import { VirtualConferenciaItemList } from '@/components/fiscal/VirtualConferenciaItemList';
@@ -338,6 +340,30 @@ export function NFeSaidaConferenciaPanel({
   const [mod9ConfirmOpen, setMod9ConfirmOpen] = useState(false);
   const [descarteOpen, setDescarteOpen] = useState(false);
   const [descarteLoading, setDescarteLoading] = useState(false);
+  const [expedicoesVinculadas, setExpedicoesVinculadas] = useState<ExpedicaoItem[]>([]);
+  const [expedicoesLoading, setExpedicoesLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof expedicaoService?.listPaginated !== 'function') return;
+    let active = true;
+    setExpedicoesLoading(true);
+    expedicaoService
+      .listPaginated({ nfe_saida_id: nfeId, page_size: 5 })
+      .then((res) => {
+        if (!active) return;
+        setExpedicoesVinculadas(res?.results || []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setExpedicoesVinculadas([]);
+      })
+      .finally(() => {
+        if (active) setExpedicoesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [nfeId]);
   const [atualizarImpostosOpen, setAtualizarImpostosOpen] = useState(false);
   const [envioEmailOpen, setEnvioEmailOpen] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
@@ -1110,7 +1136,7 @@ export function NFeSaidaConferenciaPanel({
       mostrarRail={false}
     >
       <div
-        className="h-[calc(100vh-12.5rem)] min-h-[520px] flex flex-col rounded-lg border border-border bg-background overflow-hidden"
+        className="h-[calc(100vh-10.5rem)] min-h-[580px] flex flex-col rounded-lg border border-border bg-background overflow-hidden"
         data-testid="nfe-saida-cockpit-layout"
       >
         {/* ZONA 1 — HEADER EXECUTIVO EM DUAS FAIXAS VERTICAIS (shrink-0, fixo no topo) */}
@@ -1118,10 +1144,10 @@ export function NFeSaidaConferenciaPanel({
           data-testid="nfe-saida-cockpit-header"
           className="shrink-0 z-30 bg-card border-b border-border shadow-sm flex flex-col"
         >
-          {/* Faixa 1 (~44px): Stepper sozinho, full-width, sem KPIs ao lado */}
+          {/* Faixa 1: Stepper sozinho, full-width, sem KPIs ao lado */}
           <div
             data-testid="nfe-saida-header-faixa-stepper"
-            className="min-h-[44px] w-full px-4 py-1.5 border-b border-border/60 flex items-center gap-3"
+            className="min-h-[48px] w-full px-5 py-2.5 border-b border-border/60 flex items-center gap-3"
           >
             <button
               type="button"
@@ -1141,10 +1167,10 @@ export function NFeSaidaConferenciaPanel({
             </div>
           </div>
 
-          {/* Faixa 2 (~58px): KPIs em grid 4 colunas equal-width */}
+          {/* Faixa 2: KPIs em grid responsivo */}
           <div
             data-testid="nfe-saida-header-faixa-kpis"
-            className="min-h-[58px] w-full px-4 py-1.5 flex items-center"
+            className="min-h-[64px] w-full px-5 py-2.5 flex items-center"
           >
             <SaidaExecutiveKpis
               estadoEtapas={estadoEtapas}
@@ -1162,7 +1188,7 @@ export function NFeSaidaConferenciaPanel({
           {/* ZONA 2 — SIDEBAR CONTEXTUAL (scroll próprio) */}
           <aside
             data-testid="nfe-saida-cockpit-sidebar"
-            className="hidden md:block md:w-[248px] lg:w-[280px] shrink-0 overflow-y-auto min-h-0 border-r border-border bg-muted/20 p-2.5"
+            className="hidden md:block md:w-[272px] lg:w-[304px] xl:w-[324px] shrink-0 overflow-y-auto min-h-0 border-r border-border bg-muted/20 p-3.5"
           >
             {sidebarContent}
           </aside>
@@ -1194,7 +1220,7 @@ export function NFeSaidaConferenciaPanel({
             {/* BARRA DE ABAS DE DOCUMENTO — linha fixa, SEM overflow-y (zero setinhas ▲▼) */}
             <div
               data-testid="saida-doc-tabs"
-              className="shrink-0 bg-card border-b border-border px-4 overflow-hidden"
+              className="shrink-0 bg-card border-b border-border px-5 overflow-hidden"
             >
               {/* Mobile (<md): dropdown seletor de aba */}
               <div className="md:hidden py-2.5 flex items-center gap-2">
@@ -1223,7 +1249,7 @@ export function NFeSaidaConferenciaPanel({
                 role="tablist"
                 aria-label="Seções da NF-e de saída"
                 data-testid="saida-doc-tablist"
-                className="hidden md:flex flex-wrap items-center gap-x-5 gap-y-0"
+                className="hidden md:flex flex-wrap items-center gap-x-6 gap-y-1"
               >
                 {docTabs.map((tab) => {
                   const ativa = activeTab === tab.id;
@@ -1506,7 +1532,7 @@ export function NFeSaidaConferenciaPanel({
                 <div
                   data-testid="saida-tab-scroll-area"
                   data-cockpit-scroll="true"
-                  className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+                  className="flex-1 min-h-0 overflow-y-auto p-5 lg:p-6 pb-8 space-y-5"
                 >
 
               {/* ABA 2: FISCAL & REFORMA */}
@@ -1964,11 +1990,11 @@ export function NFeSaidaConferenciaPanel({
                   role="tabpanel"
                   aria-labelledby="saida-doc-tab-atendimento"
                   data-testid="saida-tabpanel-atendimento"
-                  className="space-y-4"
+                  className="space-y-5 max-w-6xl"
                 >
                   {/* Indicadores fiscais & confirmação entrega física */}
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
                       <div className="flex items-center gap-2">
                         <Package className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1978,7 +2004,7 @@ export function NFeSaidaConferenciaPanel({
                       <span
                         data-testid="atendimento-indicadores-status"
                         className={cn(
-                          'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                          'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
                           conf.indicadores_fiscais?.indicadores_fiscais_confirmados
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
                             : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
@@ -1990,11 +2016,11 @@ export function NFeSaidaConferenciaPanel({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                      <label className="space-y-1">
-                        <span className="text-muted-foreground">Consumidor final (indFinal)</span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Consumidor final (indFinal)</span>
                         <select
-                          className="erp-input w-full h-8 text-xs"
+                          className="erp-input w-full h-9 text-xs"
                           disabled={autorizada || !complementosEditaveis}
                           value={String(conf.indicadores_fiscais?.ind_final ?? '1')}
                           onChange={(e) => patchIndicadores('ind_final', e.target.value)}
@@ -2003,10 +2029,10 @@ export function NFeSaidaConferenciaPanel({
                           <option value="0">Não — revenda/industrialização</option>
                         </select>
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-muted-foreground">Indicador de presença (indPres)</span>
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Indicador de presença (indPres)</span>
                         <select
-                          className="erp-input w-full h-8 text-xs"
+                          className="erp-input w-full h-9 text-xs"
                           disabled={autorizada || !complementosEditaveis}
                           value={String(conf.indicadores_fiscais?.ind_pres ?? '1')}
                           onChange={(e) => patchIndicadores('ind_pres', e.target.value)}
@@ -2026,7 +2052,7 @@ export function NFeSaidaConferenciaPanel({
                       </label>
                     </div>
 
-                    <div className="border-t border-border/60 pt-3 flex items-start gap-2">
+                    <div className="border-t border-border/60 pt-3.5 flex items-start gap-2.5">
                       <Checkbox
                         id="atendimento-indicadores-confirmacao"
                         data-testid="atendimento-indicadores-confirmacao"
@@ -2037,15 +2063,15 @@ export function NFeSaidaConferenciaPanel({
                       />
                       <label
                         htmlFor="atendimento-indicadores-confirmacao"
-                        className="text-xs leading-snug text-foreground cursor-pointer select-none"
+                        className="text-xs leading-relaxed text-foreground cursor-pointer select-none"
                       >
                         Confirmo consumidor final (indFinal) e indicador de presença (indPres) para esta NF-e.
                       </label>
                     </div>
 
                     {difal && difalEntregaDivergente ? (
-                      <div className="border-t border-border/60 pt-3 space-y-1.5">
-                        <div className="flex items-start gap-2">
+                      <div className="border-t border-border/60 pt-3.5 space-y-1.5">
+                        <div className="flex items-start gap-2.5">
                           <Checkbox
                             id="atendimento-difal-confirmacao"
                             data-testid="atendimento-difal-confirmacao"
@@ -2056,7 +2082,7 @@ export function NFeSaidaConferenciaPanel({
                           />
                           <label
                             htmlFor="atendimento-difal-confirmacao"
-                            className="text-xs leading-snug text-foreground cursor-pointer select-none"
+                            className="text-xs leading-relaxed text-foreground cursor-pointer select-none"
                           >
                             Confirmo entrada física no endereço de Entrega (UF {difal.uf_entrega}).
                           </label>
@@ -2073,33 +2099,33 @@ export function NFeSaidaConferenciaPanel({
                   {/* Pedido de Compra do Cliente (xPed / OC) */}
                   <div
                     data-testid="saida-card-pedido-cliente"
-                    className="rounded-lg border border-border bg-card p-4 space-y-3 text-xs"
+                    className="rounded-lg border border-border bg-card p-5 space-y-4 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
                       <div className="flex items-center gap-2">
                         <FileText className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           Pedido de Compra do Cliente (OC / xPed)
                         </h3>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         Enviado no XML (&lt;xPed&gt;, &lt;infAdProd&gt;, &lt;infCpl&gt;) e DANFE
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <label className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-medium text-muted-foreground">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <label className="block space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-muted-foreground">
                             Pedido de Compra do Cliente (xPed)
                           </span>
-                          <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                          <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
                             {pedidoClienteNumero.trim().length}/15 (XML xPed)
                           </span>
                         </div>
                         <input
                           data-testid="saida-input-pedido-cliente-numero"
-                          className="erp-input h-8 text-xs w-full font-mono"
+                          className="erp-input h-9 text-xs w-full font-mono"
                           readOnly={!complementosEditaveis}
                           value={pedidoClienteNumero}
                           placeholder="Ex.: OC-12345 (aplicado aos itens sem override)"
@@ -2109,7 +2135,7 @@ export function NFeSaidaConferenciaPanel({
                           <p
                             role="alert"
                             data-testid="saida-aviso-xped-limite-atendimento"
-                            className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300 pt-0.5"
+                            className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 pt-0.5"
                           >
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>
@@ -2118,13 +2144,13 @@ export function NFeSaidaConferenciaPanel({
                           </p>
                         ) : null}
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">
                           Observação do Pedido do Cliente
                         </span>
                         <input
                           data-testid="saida-input-pedido-cliente-observacao"
-                          className="erp-input h-8 text-xs w-full"
+                          className="erp-input h-9 text-xs w-full"
                           readOnly={!complementosEditaveis}
                           value={pedidoClienteObservacao}
                           placeholder="Observação ou referência complementar da OC do cliente"
@@ -2135,15 +2161,15 @@ export function NFeSaidaConferenciaPanel({
                   </div>
 
                   {/* Transporte, Volumes & Observações */}
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-3 text-xs">
-                    <div className="flex items-center gap-2">
+                  <div className="rounded-lg border border-border bg-card p-5 space-y-4 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 pb-2.5 border-b border-border/60">
                       <Truck className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         Transporte, Volumes & Observações
                       </h3>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <TransportadoraNFeField
                         valueId={(transporte.transportadora_id as number | null) ?? null}
                         selected={selectedTransportadora}
@@ -2157,8 +2183,8 @@ export function NFeSaidaConferenciaPanel({
                           patchField('transporte', 'transportadora_id', null);
                         }}
                       />
-                      <label className="space-y-1">
-                        <span className="erp-label">Modalidade do frete</span>
+                      <label className="block space-y-1.5">
+                        <span className="erp-label block">Modalidade do frete</span>
                         <select
                           className="erp-input w-full h-9 text-xs"
                           disabled={!complementosEditaveis}
@@ -2174,69 +2200,167 @@ export function NFeSaidaConferenciaPanel({
                       </label>
                     </div>
                     {alertasTransp.length ? (
-                      <ul className="text-xs text-amber-700 dark:text-amber-300 list-disc pl-4">
+                      <ul className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 list-disc pl-7 space-y-1">
                         {alertasTransp.map((a) => (
                           <li key={a}>{a}</li>
                         ))}
                       </ul>
                     ) : null}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Qtd. volumes</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Qtd. volumes</span>
                         <input
                           type="number"
-                          className="erp-input h-8 text-xs w-full"
+                          className="erp-input h-9 text-xs w-full"
                           readOnly={!complementosEditaveis}
                           value={Number(transporte.quantidade_volumes) || 0}
                           onChange={(e) => patchField('transporte', 'quantidade_volumes', +e.target.value)}
                         />
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Peso bruto</span>
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Peso bruto (kg)</span>
                         <input
                           type="number"
                           step="0.001"
-                          className="erp-input h-8 text-xs w-full"
+                          className="erp-input h-9 text-xs w-full"
                           readOnly={!complementosEditaveis}
                           value={Number(transporte.peso_bruto) || 0}
                           onChange={(e) => patchField('transporte', 'peso_bruto', +e.target.value)}
                         />
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Peso líquido</span>
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Peso líquido (kg)</span>
                         <input
                           type="number"
                           step="0.001"
-                          className="erp-input h-8 text-xs w-full"
+                          className="erp-input h-9 text-xs w-full"
                           readOnly={!complementosEditaveis}
                           value={Number(transporte.peso_liquido) || 0}
                           onChange={(e) => patchField('transporte', 'peso_liquido', +e.target.value)}
                         />
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Placa</span>
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Placa</span>
                         <input
-                          className="erp-input h-8 text-xs w-full"
+                          className="erp-input h-9 text-xs w-full"
                           readOnly={!complementosEditaveis}
                           value={String(transporte.placa_veiculo ?? '')}
                           onChange={(e) => patchField('transporte', 'placa_veiculo', e.target.value)}
                         />
                       </label>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Informações adicionais (DANFE/XML)</span>
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+                      <label className="block space-y-1.5 xl:col-span-4">
+                        <span className="block text-xs font-medium text-muted-foreground">Numeração de volumes (nVol)</span>
+                        <input
+                          aria-label="Numeração de volumes (nVol)"
+                          className="erp-input h-9 text-xs w-full font-mono"
+                          readOnly={!complementosEditaveis || modalidadeFrete === '9'}
+                          placeholder={modalidadeFrete === '9' ? 'Indisponível na modalidade 9' : 'Ex.: EXP-20261207-0001'}
+                          value={String(transporte.numeracao_volumes ?? '')}
+                          onChange={(e) => patchField('transporte', 'numeracao_volumes', e.target.value)}
+                        />
+                      </label>
+                      <div
+                        className="xl:col-span-8 rounded-md border border-border bg-muted/15 px-4 py-3 flex flex-col justify-between gap-2.5"
+                        data-testid="nfe-saida-expedicao-box"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <span className="text-xs font-semibold text-foreground">
+                            Expedição vinculada (código EXP-... / logística)
+                          </span>
+                          {!cancelada && !autorizadaHomolog && !(ambienteEmissaoNfe === 'homologacao') ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {expedicoesVinculadas.length > 0 ? (
+                                expedicoesVinculadas.map((exp) => (
+                                  <button
+                                    key={exp.id}
+                                    type="button"
+                                    className="erp-btn-outline erp-btn-sm text-xs"
+                                    onClick={() =>
+                                      navigate(
+                                        `/expedicao/${exp.id}?return_to=${encodeURIComponent(`/nfe-saida/${nfeId}/conferencia`)}`,
+                                      )
+                                    }
+                                  >
+                                    Abrir {exp.codigo} ({exp.status_label})
+                                  </button>
+                                ))
+                              ) : null}
+                              <button
+                                type="button"
+                                className="erp-btn-primary erp-btn-sm text-xs"
+                                onClick={() =>
+                                  navigate(
+                                    `/expedicao/nova?nfe_saida_id=${nfeId}&return_to=${encodeURIComponent(`/nfe-saida/${nfeId}/conferencia`)}`,
+                                  )
+                                }
+                              >
+                                {autorizadaProducao
+                                  ? 'Nova expedição pós-autorização'
+                                  : expedicoesVinculadas.length > 0
+                                    ? 'Nova expedição'
+                                    : 'Gerar expedição (obter EXP-...)'}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              {cancelada
+                                ? 'NF-e cancelada não gera expedição.'
+                                : 'NF-e em homologação não gera expedição operacional.'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-muted-foreground">
+                          {expedicoesLoading ? (
+                            <span>Verificando expedições vinculadas...</span>
+                          ) : modalidadeFrete === '9' ? (
+                            <span>Modalidade 9 (sem ocorrência de transporte) não utiliza numeração de volumes.</span>
+                          ) : complementosEditaveis &&
+                            !autorizada &&
+                            !cancelada &&
+                            expedicoesVinculadas.length > 0 &&
+                            String(transporte.numeracao_volumes ?? '').trim() !== expedicoesVinculadas[0].codigo ? (
+                            <>
+                              <span>
+                                Aplique o código da expedição na numeração de volumes antes de transmitir à SEFAZ.
+                              </span>
+                              <button
+                                type="button"
+                                className="font-semibold text-primary hover:underline shrink-0"
+                                onClick={() =>
+                                  patchField('transporte', 'numeracao_volumes', expedicoesVinculadas[0].codigo)
+                                }
+                              >
+                                Aplicar {expedicoesVinculadas[0].codigo} em nVol
+                              </button>
+                            </>
+                          ) : autorizadaProducao ? (
+                            <span>
+                              NF-e autorizada é imutável; o vínculo na expedição exibe número, chave, nVol e xPed somente leitura.
+                            </span>
+                          ) : (
+                            <span>
+                              Gere a expedição no rascunho para preencher nVol com o código EXP-... respeitando a modalidade de frete.
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Informações adicionais (DANFE/XML)</span>
                         <textarea
-                          className={cn('erp-input w-full min-h-[64px] text-xs')}
+                          className={cn('erp-input w-full min-h-[84px] text-xs leading-relaxed')}
                           readOnly={!complementosEditaveis}
                           value={conf.observacoes.informacoes_adicionais || ''}
                           onChange={(e) => patchField('observacoes', 'informacoes_adicionais', e.target.value)}
                         />
                       </label>
-                      <label className="space-y-1">
-                        <span className="text-[11px] text-muted-foreground">Observações internas (somente ERP)</span>
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-muted-foreground">Observações internas (somente ERP)</span>
                         <textarea
-                          className={cn('erp-input w-full min-h-[64px] text-xs')}
+                          className={cn('erp-input w-full min-h-[84px] text-xs leading-relaxed')}
                           readOnly={!complementosEditaveis}
                           value={conf.observacoes.observacoes_internas || ''}
                           onChange={(e) => patchField('observacoes', 'observacoes_internas', e.target.value)}
@@ -2246,7 +2370,7 @@ export function NFeSaidaConferenciaPanel({
                   </div>
 
                   {/* Atendimento Operacional (retirada/entrega/entrada conciliada) */}
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+                  <div className="rounded-lg border border-border bg-card p-5 space-y-4">
                     <AtendimentoOperacionalResumo resumo={resumoOperacional} />
                     <AlocacaoAtendimentoGerenciarSection
                       nfeSaidaId={nfeId}
@@ -2300,7 +2424,7 @@ export function NFeSaidaConferenciaPanel({
             {/* RODAPÉ FIXO SIMPLIFICADO (shrink-0, sticky bottom-0 dentro do main) */}
             <footer
               data-testid="nfe-saida-cockpit-footer"
-              className="shrink-0 sticky bottom-0 z-20 min-h-14 sm:h-14 bg-background border-t border-border shadow-inner px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+              className="shrink-0 sticky bottom-0 z-20 min-h-[3.75rem] bg-background border-t border-border shadow-inner px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
             >
               {/* Esquerda: ações secundárias da fase + ação destrutiva isolada */}
               <div className="flex flex-wrap items-center gap-2 min-w-0">

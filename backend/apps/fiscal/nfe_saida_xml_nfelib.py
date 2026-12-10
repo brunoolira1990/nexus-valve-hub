@@ -178,8 +178,16 @@ def _icms_uf_dest_binding_target(nfe_module: Any) -> tuple[type | None, str]:
     return None, ''
 
 
-def _build_icms_uf_dest(nfe_module: Any, snap: dict, linha: dict) -> tuple[Any | None, str]:
-    """Monta ICMSUFDest (DIFAL/FCP destino) quando aplicável ao item."""
+def _build_icms_uf_dest(
+    nfe_module: Any,
+    snap: dict,
+    linha: dict,
+    *,
+    permitir_icms_uf_dest: bool = True,
+) -> tuple[Any | None, str]:
+    """Monta ICMSUFDest (DIFAL/FCP destino) quando aplicável ao item e permitido pela operação."""
+    if not permitir_icms_uf_dest:
+        return None, ''
     from apps.fiscal.nfe_difal_calculo import valores_difal_item_xml
     from apps.fiscal.nfe_emissao.xml_serializacao import _dec_str
     from apps.fiscal.snapshot_fiscal_helpers import resolver_difal_snapshot_linha
@@ -337,7 +345,12 @@ def _build_ipi(snap: dict):
     return wrap
 
 
-def _build_det(linha: dict, *, contexto_reforma: dict[str, Any] | None = None) -> Any:
+def _build_det(
+    linha: dict,
+    *,
+    contexto_reforma: dict[str, Any] | None = None,
+    permitir_icms_uf_dest: bool = True,
+) -> Any:
     from nfelib.nfe.bindings.v4_0 import nfe_v4_00 as nfe
 
     snap = linha.get('snapshot_fiscal') or {}
@@ -392,7 +405,12 @@ def _build_det(linha: dict, *, contexto_reforma: dict[str, Any] | None = None) -
     from nfelib.nfe.bindings.v4_0 import nfe_v4_00 as nfe
 
     icms_wrap = _build_icms(snap, linha)
-    icms_uf_dest, uf_dest_target = _build_icms_uf_dest(nfe, snap, linha)
+    icms_uf_dest, uf_dest_target = _build_icms_uf_dest(
+        nfe,
+        snap,
+        linha,
+        permitir_icms_uf_dest=permitir_icms_uf_dest,
+    )
     if uf_dest_target == 'icms' and icms_uf_dest is not None:
         icms_wrap.ICMSUFDest = icms_uf_dest
 
@@ -487,7 +505,9 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
     ind_final = (
         normalizar_ind_final(getattr(nfe_saida, 'ind_final', None))
         if nfe_saida is not None
-        else '1'
+        else normalizar_ind_final(
+            ide_map.get('ind_final') if ide_map.get('ind_final') is not None else '1'
+        )
     )
     ind_pres = (
         normalizar_ind_pres(getattr(nfe_saida, 'ind_pres', None))
@@ -574,16 +594,34 @@ def montar_tnfe_oficial(dados: dict[str, Any], *, nfe_saida: NFeSaida | None = N
         ),
     }
 
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        operacao_permite_icms_uf_dest,
+    )
+
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest(
+        tp_nf=inf.ide.tpNF,
+        id_dest=inf.ide.idDest,
+        ind_final=inf.ide.indFinal,
+        ind_ie_dest=inf.dest.indIEDest,
+    )
+
     inf.det = [
-        _build_det(linha, contexto_reforma=contexto_reforma)
+        _build_det(
+            linha,
+            contexto_reforma=contexto_reforma,
+            permitir_icms_uf_dest=permite_icms_uf_dest,
+        )
         for linha in dados.get('itens') or []
     ]
     if not inf.det:
         raise NFeXmlNfelibError('NF-e sem itens: não é possível gerar XML oficial.')
 
-    from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
-
-    aplicar_totais_difal_em_dados(dados, det_list=inf.det)
+    aplicar_totais_difal_em_dados(
+        dados,
+        det_list=inf.det,
+        permitir_icms_uf_dest=permite_icms_uf_dest,
+    )
     inf.total = build_total_nfe_bindings(nfe, dados, contexto_reforma=contexto_reforma)
 
     if nfe_saida is not None:
@@ -639,9 +677,12 @@ def serializar_tnfe(tnfe: Any, *, pretty: bool = True) -> str:
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<!--{XML_COMMENT_OFICIAL}-->\n{body}'
 
 
-def _enriquecer_totais_impostos(dados: dict[str, Any]) -> None:
+def _enriquecer_totais_impostos(dados: dict[str, Any], *, nfe_saida: Any = None) -> None:
     """Agrega totais de impostos/descontos/frete/desoneração e mantém vNF coerente com SEFAZ W16."""
-    from apps.fiscal.nfe_difal_calculo import aplicar_totais_difal_em_dados
+    from apps.fiscal.nfe_difal_calculo import (
+        aplicar_totais_difal_em_dados,
+        operacao_permite_icms_uf_dest_dados,
+    )
 
     v_bc = v_icms = v_icms_deson = v_pis = v_cofins = v_ipi = Decimal('0')
     v_prod_itens = v_desc_itens = v_frete_itens = Decimal('0')
@@ -702,7 +743,8 @@ def _enriquecer_totais_impostos(dados: dict[str, Any]) -> None:
             tot['v_nf'] = f'{v_nf_sefaz:.2f}'
 
     dados['totais'] = tot
-    aplicar_totais_difal_em_dados(dados)
+    permite_icms_uf_dest, _ = operacao_permite_icms_uf_dest_dados(dados, nfe_saida=nfe_saida)
+    aplicar_totais_difal_em_dados(dados, permitir_icms_uf_dest=permite_icms_uf_dest)
 
 
 def gerar_xml_oficial_nfe_saida(nfe_saida: NFeSaida) -> dict[str, Any]:
@@ -734,7 +776,7 @@ def gerar_xml_oficial_nfe_saida(nfe_saida: NFeSaida) -> dict[str, Any]:
     from apps.fiscal.nfe_integracao.danfe_xml_adicionais import enriquecer_linhas_xml_nfe
 
     enriquecer_linhas_xml_nfe(nfe_saida, dados)
-    _enriquecer_totais_impostos(dados)
+    _enriquecer_totais_impostos(dados, nfe_saida=nfe_saida)
     preparar_dados_serializacao_xml(dados)
 
     from apps.fiscal.nfe_difal_calculo import NFeDifalXmlInconsistenteError

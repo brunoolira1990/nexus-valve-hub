@@ -185,13 +185,20 @@ export const SIDEBAR_MENU_ITEMS: SidebarMenuItem[] = [
       { type: 'link', label: 'Créditos', path: '/financeiro/creditos' },
       { type: 'link', label: 'Análises Financeiras', path: '/financeiro/analises' },
       { type: 'link', label: 'Relatórios', path: '/financeiro/relatorios' },
+      { type: 'link', label: 'Fluxo de Caixa', path: '/financeiro/fluxo-caixa' },
+      { type: 'link', label: 'Aging CR / CP', path: '/financeiro/aging' },
+      { type: 'link', label: 'Centros de Custo', path: '/financeiro/centros-custo' },
       { type: 'link', label: 'Cadastros financeiros', path: '/financeiro/cadastros' },
     ],
   },
   {
     label: 'Gestão de Resultado',
     icon: TrendingUp,
-    children: [{ type: 'link', label: 'Visão geral', path: '/modulos/gestao-resultado' }],
+    children: [
+      { type: 'link', label: 'Visão geral', path: '/modulos/gestao-resultado' },
+      { type: 'link', label: 'DRE Gerencial', path: '/gestao-resultado' },
+      { type: 'link', label: 'Margem & Rentabilidade', path: '/gestao-resultado/margem' },
+    ],
   },
   {
     label: 'Folha / RH',

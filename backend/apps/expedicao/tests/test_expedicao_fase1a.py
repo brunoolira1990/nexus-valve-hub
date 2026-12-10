@@ -203,6 +203,7 @@ class ExpedicaoFase1aTests(TestCase):
             data=date(2026, 8, 18),
             cliente=self.cliente,
             status='RASCUNHO',
+            modalidade_frete='0',
             empresa_emitente=empresa,
             quantidade_volumes=1,
         )

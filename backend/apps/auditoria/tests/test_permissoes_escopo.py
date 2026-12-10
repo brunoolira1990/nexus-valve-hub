@@ -67,6 +67,8 @@ class AuditoriaEscopoTests(TestCase):
                 ('regras_fiscais', 'regrareformatributaria'),
                 ('regras_fiscais', 'regrafiscalsaida'),
                 ('regras_fiscais', 'regrafiscalentrada'),
+                # Expedição / Logística (Fase 1B.1).
+                ('expedicao', 'expedicao'),
             },
         )
         self.assertEqual(entidade_auditada_permitida('Cadastros', 'Cliente'), ('cadastros', 'cliente'))

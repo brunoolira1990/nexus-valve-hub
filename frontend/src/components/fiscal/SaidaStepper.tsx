@@ -104,7 +104,7 @@ export function SaidaStepper({
 
       {/* Tablet/Desktop (>=sm): linha completa com tooltips via Portal (z-[60], sem clipping) */}
       <TooltipProvider delayDuration={180}>
-        <ol className="hidden sm:flex items-center gap-2 overflow-x-auto sm:overflow-visible py-0.5">
+        <ol className="hidden sm:flex flex-wrap items-center gap-2 py-0.5">
           {etapas.map((etapa, idx) => {
             const Icone = getIcon(etapa.id);
             const isSelecionada = etapaSelecionada === etapa.id;

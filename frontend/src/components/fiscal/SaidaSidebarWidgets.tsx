@@ -122,13 +122,13 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
     : '';
 
   return (
-    <div className="space-y-2 text-xs" data-testid="saida-sidebar-widgets">
+    <div className="space-y-3 text-xs" data-testid="saida-sidebar-widgets">
       {/* Widget A: DOCUMENTO — somente identidade (sem ambiente e sem Situação SEFAZ) */}
       <section
         data-testid="saida-widget-documento"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3 py-2"
+        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
       >
-        <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-border/60">
+        <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
             <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
             <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">
@@ -140,40 +140,40 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 mb-1">
+        <div className="flex items-center gap-2.5 mb-2">
           {empresaLogoUrl ? (
             <img
               src={empresaLogoUrl}
               alt="Logo do emitente"
-              className="h-6 w-6 rounded border border-border object-contain bg-background p-0.5 shrink-0"
+              className="h-7 w-7 rounded border border-border object-contain bg-background p-0.5 shrink-0"
             />
           ) : (
-            <div className="h-6 w-6 rounded border border-border bg-muted/60 flex items-center justify-center shrink-0">
+            <div className="h-7 w-7 rounded border border-border bg-muted/60 flex items-center justify-center shrink-0">
               <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             </div>
           )}
-          <div className="min-w-0 flex-1 flex items-baseline justify-between gap-1.5">
+          <div className="min-w-0 flex-1 flex items-baseline justify-between gap-2">
             <p className="text-xs font-mono font-bold tabular-nums leading-tight text-foreground truncate" title={numeroExibicao}>
               {numeroExibicao}
             </p>
-            <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
               Série {serieExibicao}
             </span>
           </div>
         </div>
 
-        <dl className="space-y-0.5 text-[11px]">
-          <div className="flex items-baseline justify-between gap-2">
+        <dl className="space-y-1.5 text-xs">
+          <div className="flex items-start justify-between gap-2.5">
             <dt className="text-muted-foreground shrink-0">Emitente</dt>
             <dd
               data-testid="sidebar-emitente-valor"
               title={emitenteNome}
-              className="font-semibold text-foreground text-right leading-snug truncate min-w-0"
+              className="font-semibold text-foreground text-right leading-snug break-words line-clamp-2 min-w-0"
             >
               {emitenteNome}
             </dd>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline justify-between gap-2.5">
             <dt className="text-muted-foreground shrink-0">Emissão</dt>
             <dd className="text-right tabular-nums text-foreground">
               <span className="font-mono font-semibold">{String(nfe.data || '—')}</span>
@@ -183,9 +183,9 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
               </span>
             </dd>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-start justify-between gap-2.5">
             <dt className="text-muted-foreground shrink-0">Natureza</dt>
-            <dd className="font-medium text-foreground truncate text-right min-w-0" title={String(nfe.natureza_operacao || '')}>
+            <dd className="font-medium text-foreground text-right leading-snug break-words line-clamp-2 min-w-0" title={String(nfe.natureza_operacao || '')}>
               {String(nfe.natureza_operacao || 'Venda de mercadoria')}
             </dd>
           </div>
@@ -247,9 +247,9 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget B: CLIENTE / DESTINATÁRIO (read-only) */}
       <section
         data-testid="saida-widget-destinatario"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3 py-2"
+        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1 mb-1 border-b border-border/60">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
             <User className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
             <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground leading-tight break-words">
@@ -266,14 +266,14 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           ) : null}
         </div>
 
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground leading-snug truncate" title={String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}>
+              <p className="text-xs font-bold text-foreground leading-snug break-words line-clamp-2" title={String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}>
                 {String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}
               </p>
               {clienteCnpj ? (
-                <p className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                <p className="mt-0.5 text-[11px] font-mono text-muted-foreground tabular-nums">
                   {clienteCnpj}
                 </p>
               ) : null}
@@ -286,9 +286,9 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           </div>
 
           {localEntregaResumo ? (
-            <div className="flex items-baseline gap-1 text-[11px] leading-tight min-w-0">
-              <span className="text-[10px] text-muted-foreground shrink-0">Entrega:</span>
-              <span className="text-foreground truncate min-w-0" title={localEntregaResumo}>
+            <div className="text-[11px] leading-relaxed min-w-0">
+              <span className="text-muted-foreground">Entrega: </span>
+              <span className="text-foreground break-words" title={localEntregaResumo}>
                 {localEntregaResumo}
               </span>
             </div>
@@ -308,9 +308,9 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget C: PEDIDO DE VENDA (read-only) */}
       <section
         data-testid="saida-widget-pedido"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3 py-2"
+        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
       >
-        <div className="flex items-center justify-between gap-1.5 pb-1 mb-1 border-b border-border/60">
+        <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
             <ShoppingBag className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
             <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">
@@ -375,9 +375,9 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget D: SITUAÇÃO FISCAL AGREGADA (resumo read-only, sem botões) */}
       <section
         data-testid="saida-widget-fiscal"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3 py-2"
+        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
       >
-        <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-border/60">
+        <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
             <Calculator className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
             <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">

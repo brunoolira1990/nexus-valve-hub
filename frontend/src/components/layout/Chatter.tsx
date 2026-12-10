@@ -57,6 +57,7 @@ const ESCOPOS_HISTORICO = {
   },
   nfeentradaconferencia: { appLabel: 'fiscal', modelName: 'nfeentradaconferencia' },
   ctehistoricoimportado: { appLabel: 'fiscal', modelName: 'ctehistoricoimportado' },
+  expedicao: { appLabel: 'expedicao', modelName: 'expedicao' },
 } satisfies Record<string, HistoricoEscopo>;
 
 /**

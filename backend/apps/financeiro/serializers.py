@@ -108,13 +108,55 @@ def titulo_operational_flags(obj: TituloFinanceiro) -> dict[str, bool]:
 
 class ContaFinanceiraSerializer(serializers.ModelSerializer):
     tipo_label = serializers.SerializerMethodField()
+    possui_saldo_inicial = serializers.SerializerMethodField()
+    entradas_realizadas = serializers.SerializerMethodField()
+    saidas_realizadas = serializers.SerializerMethodField()
+    saldo_calculado = serializers.SerializerMethodField()
+    saldo_inicial = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+    )
+    data_saldo_inicial = serializers.DateField(required=False, allow_null=True)
 
     class Meta:
         model = ContaFinanceira
         fields = '__all__'
 
+    def _saldo_resumo(self, obj) -> dict:
+        cache = getattr(obj, '_saldo_resumo_cache', None)
+        if cache is None:
+            from apps.financeiro.fluxo_caixa import calcular_resumo_saldo_conta
+
+            cache = calcular_resumo_saldo_conta(obj)
+            setattr(obj, '_saldo_resumo_cache', cache)
+        return cache
+
     def get_tipo_label(self, obj) -> str:
         return obj.get_tipo_display()
+
+    def get_possui_saldo_inicial(self, obj) -> bool:
+        return obj.saldo_inicial is not None
+
+    def get_entradas_realizadas(self, obj) -> str:
+        return self._saldo_resumo(obj)['entradas_realizadas']
+
+    def get_saidas_realizadas(self, obj) -> str:
+        return self._saldo_resumo(obj)['saidas_realizadas']
+
+    def get_saldo_calculado(self, obj) -> str:
+        return self._saldo_resumo(obj)['saldo_calculado']
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            mutable = dict(data)
+            if mutable.get('saldo_inicial') == '':
+                mutable['saldo_inicial'] = None
+            if mutable.get('data_saldo_inicial') == '':
+                mutable['data_saldo_inicial'] = None
+            data = mutable
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         tipo = attrs.get('tipo', getattr(self.instance, 'tipo', None))
@@ -128,6 +170,13 @@ class ContaFinanceiraSerializer(serializers.ModelSerializer):
 
 class CategoriaFinanceiraSerializer(serializers.ModelSerializer):
     tipo_label = serializers.SerializerMethodField()
+    grupo_dre_label = serializers.SerializerMethodField()
+    grupo_dre = serializers.ChoiceField(
+        choices=CategoriaFinanceira.GrupoDRE.choices,
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+    )
 
     class Meta:
         model = CategoriaFinanceira
@@ -135,6 +184,14 @@ class CategoriaFinanceiraSerializer(serializers.ModelSerializer):
 
     def get_tipo_label(self, obj) -> str:
         return obj.get_tipo_display()
+
+    def get_grupo_dre_label(self, obj) -> str | None:
+        return obj.get_grupo_dre_display() if obj.grupo_dre else None
+
+    def validate_grupo_dre(self, value):
+        if value in ('', None):
+            return None
+        return value
 
 
 class CentroCustoSerializer(serializers.ModelSerializer):

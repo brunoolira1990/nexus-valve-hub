@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class TipoOperacaoExpedicao(models.TextChoices):
@@ -85,6 +88,23 @@ class Expedicao(models.Model):
     observacoes = models.TextField(blank=True)
     ocorrencia_descricao = models.TextField(blank=True)
 
+    recebedor_nome = models.CharField(max_length=120, blank=True)
+    recebedor_documento = models.CharField(max_length=32, blank=True)
+    canhoto_observacao = models.CharField(max_length=255, blank=True)
+    canhoto_registrado_em = models.DateTimeField(null=True, blank=True)
+    canhoto_registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='expedicoes_canhoto_registrado',
+    )
+    canhoto_arquivo = models.FileField(
+        upload_to='expedicao/canhotos/%Y/%m/',
+        null=True,
+        blank=True,
+    )
+
     pedido_venda = models.ForeignKey(
         'comercial.PedidoVenda',
         on_delete=models.SET_NULL,
@@ -165,3 +185,141 @@ class Expedicao(models.Model):
 
     def __str__(self) -> str:
         return self.codigo or f'Expedição #{self.pk}'
+
+
+class TipoEventoExpedicao(models.TextChoices):
+    CRIADA = 'CRIADA', 'Expedição criada'
+    ATUALIZADA = 'ATUALIZADA', 'Dados atualizados'
+    STATUS_ALTERADO = 'STATUS_ALTERADO', 'Status alterado'
+    OCORRENCIA = 'OCORRENCIA', 'Ocorrência registrada'
+    CANCELADA = 'CANCELADA', 'Expedição cancelada'
+    ITENS_CARREGADOS = 'ITENS_CARREGADOS', 'Itens carregados da origem'
+    ITEM_CONFERIDO = 'ITEM_CONFERIDO', 'Conferência de item atualizada'
+    CANHOTO_REGISTRADO = 'CANHOTO_REGISTRADO', 'Canhoto / comprovante registrado'
+
+
+class ExpedicaoEvento(models.Model):
+    """Trilha operacional append-only de eventos da Expedição (Fase 1B.1)."""
+
+    expedicao = models.ForeignKey(
+        Expedicao,
+        on_delete=models.CASCADE,
+        related_name='eventos',
+    )
+    tipo = models.CharField(
+        max_length=24,
+        choices=TipoEventoExpedicao.choices,
+        db_index=True,
+    )
+    status_anterior = models.CharField(max_length=40, blank=True)
+    status_novo = models.CharField(max_length=40, blank=True)
+    descricao = models.TextField(blank=True)
+    dados = models.JSONField(default=dict, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='eventos_expedicao',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Evento de Expedição'
+        verbose_name_plural = 'Eventos de Expedição'
+        indexes = [
+            models.Index(
+                fields=['expedicao', '-criado_em', '-id'],
+                name='exp_evento_timeline_idx',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.get_tipo_display()} (Expedição #{self.expedicao_id})'
+
+
+class ItemExpedicao(models.Model):
+    """Checklist operacional de itens e conferência de separação da Expedição (Fase 1B.3).
+
+    Apenas referencial/operacional: não altera saldos, reservas, kardex de estoque,
+    títulos financeiros nem documentos fiscais.
+    """
+
+    expedicao = models.ForeignKey(
+        Expedicao,
+        on_delete=models.CASCADE,
+        related_name='itens',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao',
+    )
+    item_nf_saida = models.ForeignKey(
+        'fiscal.ItemNFeSaida',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao',
+    )
+    item_pedido_venda = models.ForeignKey(
+        'comercial.ItemPedidoVenda',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao',
+    )
+    alocacao_atendimento = models.ForeignKey(
+        'fiscal.AlocacaoAtendimento',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao',
+    )
+
+    codigo_produto = models.CharField(max_length=128, blank=True)
+    descricao = models.CharField(max_length=512)
+    unidade = models.CharField(max_length=16, blank=True, default='UN')
+    lote_corrida = models.CharField(max_length=120, blank=True)
+    pedido_cliente_numero = models.CharField(max_length=64, blank=True)
+    pedido_cliente_item = models.CharField(max_length=64, blank=True)
+
+    quantidade_prevista = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('0'))
+    quantidade_separada = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('0'))
+    conferido = models.BooleanField(default=False, db_index=True)
+    conferido_em = models.DateTimeField(null=True, blank=True)
+    conferido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao_conferidos',
+    )
+    observacao = models.CharField(max_length=255, blank=True)
+
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'Item de Expedição'
+        verbose_name_plural = 'Itens de Expedição'
+        indexes = [
+            models.Index(fields=['expedicao', 'conferido'], name='exp_item_conf_idx'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantidade_prevista__gte=Decimal('0')),
+                name='item_exp_qtd_prevista_nao_neg',
+            ),
+            models.CheckConstraint(
+                condition=Q(quantidade_separada__gte=Decimal('0')),
+                name='item_exp_qtd_separada_nao_neg',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.descricao[:60]} (Expedição #{self.expedicao_id})'

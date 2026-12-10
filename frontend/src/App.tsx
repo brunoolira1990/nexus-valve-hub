@@ -82,6 +82,7 @@ import Estoque from './pages/Estoque';
 import KardexEstoque from './pages/KardexEstoque';
 import AtendimentosEstoque from "./pages/AtendimentosEstoque";
 import Expedicao from "./pages/Expedicao";
+import ExpedicaoDetalhe from "./pages/ExpedicaoDetalhe";
 import ApuracaoFiscal from "./pages/ApuracaoFiscal";
 import Contabil from "./pages/Contabil";
 import FinanceiroVisaoGeral from "./pages/financeiro/FinanceiroVisaoGeral";
@@ -97,6 +98,11 @@ import RelatorioFluxoPrevistoPage from "./pages/financeiro/relatorios/RelatorioF
 import RelatorioCategoriasPage from "./pages/financeiro/relatorios/RelatorioCategoriasPage";
 import RelatorioClientesPage from "./pages/financeiro/relatorios/RelatorioClientesPage";
 import RelatorioFornecedoresPage from "./pages/financeiro/relatorios/RelatorioFornecedoresPage";
+import RelatorioAgingPage from "./pages/financeiro/relatorios/RelatorioAgingPage";
+import RelatorioCentrosCustoPage from "./pages/financeiro/relatorios/RelatorioCentrosCustoPage";
+import RelatorioFluxoCaixaPage from "./pages/financeiro/relatorios/RelatorioFluxoCaixaPage";
+import GestaoResultadoPage from "./pages/financeiro/GestaoResultadoPage";
+import MargemRentabilidadePage from "./pages/financeiro/MargemRentabilidadePage";
 import RepresentadasListPage from "./pages/representacao/RepresentadasListPage";
 import RepresentadaFormPage from "./pages/representacao/RepresentadaFormPage";
 import ContratosListPage from "./pages/representacao/ContratosListPage";
@@ -159,6 +165,9 @@ const App = () => (
         <Route path="dashboard/compras" element={<DashboardCompras />} />
         <Route path="dashboard/qualidade" element={<DashboardQualidade />} />
         <Route path="dashboard/financeiro" element={<DashboardFinanceiro />} />
+        <Route path="gestao-resultado" element={<GestaoResultadoPage />} />
+        <Route path="gestao-resultado/margem" element={<MargemRentabilidadePage />} />
+        <Route path="modulos/gestao-resultado" element={<Navigate to="/gestao-resultado" replace />} />
         <Route path="modulos/:modulo" element={<ModuloEmBreve />} />
         <Route path="crm" element={<CRM />} />
         <Route path="crm/leads" element={<CRMLeads />} />
@@ -269,6 +278,8 @@ const App = () => (
         <Route path="estoque/kardex" element={<KardexEstoque />} />
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
+        <Route path="expedicao/nova" element={<ExpedicaoDetalhe />} />
+        <Route path="expedicao/:id" element={<ExpedicaoDetalhe />} />
         <Route path="apuracao-fiscal" element={<ApuracaoFiscal />} />
         <Route path="contabil" element={<Contabil />} />
         <Route path="financeiro" element={<FinanceiroVisaoGeral />} />
@@ -284,6 +295,9 @@ const App = () => (
         <Route path="financeiro/relatorios/categorias" element={<RelatorioCategoriasPage />} />
         <Route path="financeiro/relatorios/clientes" element={<RelatorioClientesPage />} />
         <Route path="financeiro/relatorios/fornecedores" element={<RelatorioFornecedoresPage />} />
+        <Route path="financeiro/aging" element={<RelatorioAgingPage />} />
+        <Route path="financeiro/centros-custo" element={<RelatorioCentrosCustoPage />} />
+        <Route path="financeiro/fluxo-caixa" element={<RelatorioFluxoCaixaPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
