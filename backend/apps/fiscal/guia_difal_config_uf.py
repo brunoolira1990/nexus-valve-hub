@@ -18,20 +18,23 @@ O que está confirmado e o que não está:
   separadas. Por apuração: 13190-3 / 50069-0 (informado na mesma
   operação). A SEFAZ-AL também aceita GNRE como alternativa.
 - SP: DARE-SP (a GARE foi descontinuada; SP saiu do Portal GNRE).
-  Canal confirmado na página oficial DIFAL da Fazenda-SP; os códigos de
-  receita do DARE NÃO foram verificados — ficam em branco, marcados
-  ``receitas_confirmadas=False`` (a confirmar no portal antes de usar).
-- ES: DUA eletrônico da SEFAZ-ES. DIFAL EC 87/2015 código 386-7 consta
-  em roteiro oficial da SEFAZ-ES (2017) e em tabelas de mercado;
-  FECOEP por operação 1030 / por apuração 1041 consta apenas em tabela
-  de mercado. Tudo marcado a confirmar a vigência no portal do DUA.
+  Códigos de receita confirmados na legislação oficial da SEFAZ-SP
+  (Portarias SRE 24/2022, CAT 21/2019 e SRE 21/2022): DIFAL 101-6
+  (por operação, sem cadastro) / 102-8 (por apuração, com cadastro);
+  FECOEP 103-0 / 104-1. Ressalvas de emissão (código de serviço do
+  FECOEP no emissor do DARE) nas observações da UF.
+- ES: DUA eletrônico da SEFAZ-ES. DIFAL EC 87/2015 código 386-7 e
+  FCP código 162-7 (recolhido em DUA distinto), confirmados no
+  Receita Orienta e na Tabela de Códigos de Receita da SEFAZ-ES.
+  FCP-ES restrito a bebidas alcoólicas e fumo (art. 71-A RICMS-ES).
 
 FCP em guia separada: o Convênio ICMS 236/2021 (cláusula quinta, § 2º)
 deixa a critério da UF de destino exigir o FCP em guia própria ou na
 mesma guia do DIFAL. Sem confirmação UF a UF, o padrão do ERP é propor
 guias separadas (uma receita por guia — sempre aceito), e o campo
-``fcp_guia_separada`` fica ``None`` (a confirmar) fora de AL, onde as
-duas guias separadas foram geradas na prática.
+``fcp_guia_separada`` fica ``None`` (a confirmar) nas UFs GNRE; em AL,
+SP e ES a guia separada está confirmada (AL na prática; SP porque o
+DARE é por receita; ES por orientação expressa da SEFAZ-ES).
 """
 
 from __future__ import annotations
@@ -101,20 +104,29 @@ CONFIG_PADRAO_POR_UF['SP'] = {
     'canal': 'DARE_SP',
     'portal_nome': 'Fazenda-SP — DIFAL EC 87/2015 (DARE-SP)',
     'portal_url': 'https://portal.fazenda.sp.gov.br/servicos/DIFAL',
-    'receita_difal_operacao': '',
-    'receita_difal_apuracao': '',
-    'receita_fcp_operacao': '',
-    'receita_fcp_apuracao': '',
-    'fcp_guia_separada': None,
-    'receitas_confirmadas': False,
+    'receita_difal_operacao': '101-6',
+    'receita_difal_apuracao': '102-8',
+    'receita_fcp_operacao': '103-0',
+    'receita_fcp_apuracao': '104-1',
+    'fcp_guia_separada': True,
+    'receitas_confirmadas': True,
     'observacoes': (
-        'SP não usa o Portal GNRE: recolhimento por operação via '
-        'DARE-SP informando o número da NF-e, ou por apuração pela '
-        'ferramenta de consolidação (Portaria SRE 21/2022). Códigos de '
-        'receita do DARE A CONFIRMAR no portal antes do primeiro uso — '
-        'não preencher de memória.'
+        'SP não usa o Portal GNRE: recolhimento via DARE-SP — por '
+        'operação (remetente sem cadastro em SP: DIFAL 101-6, FECOEP '
+        '103-0) ou por apuração (com cadastro: DIFAL 102-8, FECOEP '
+        '104-1). Cada DARE tem uma só receita: DIFAL e FECOEP saem '
+        'em guias separadas. Na emissão, conferir o código de '
+        'serviço do FECOEP no emissor do DARE (a tabela oficial '
+        'exibe o serviço do 103-0 truncado, "1030", e não lista '
+        'serviço de FECOEP-DIFAL para o 104-1 — confirmar no PFE no '
+        'primeiro uso). FECOEP-SP só incide sobre as mercadorias do '
+        'art. 56-C do RICMS/SP (ex.: bebidas alcoólicas e fumo).'
     ),
-    'fonte': 'Página oficial DIFAL Fazenda-SP (canal); receitas a confirmar.',
+    'fonte': (
+        'Portaria SRE 24/2022 (Anexo Único da Portaria CAT 125/11), '
+        'Portaria CAT 21/2019 e Portaria SRE 21/2022 — códigos de '
+        'receita confirmados em fonte oficial SEFAZ-SP (18/12/2026).'
+    ),
 }
 
 CONFIG_PADRAO_POR_UF['ES'] = {
@@ -124,19 +136,24 @@ CONFIG_PADRAO_POR_UF['ES'] = {
     'portal_url': 'https://www.sefaz.es.gov.br/',
     'receita_difal_operacao': '386-7',
     'receita_difal_apuracao': '386-7',
-    'receita_fcp_operacao': '1030',
-    'receita_fcp_apuracao': '1041',
-    'fcp_guia_separada': None,
-    'receitas_confirmadas': False,
+    'receita_fcp_operacao': '162-7',
+    'receita_fcp_apuracao': '162-7',
+    'fcp_guia_separada': True,
+    'receitas_confirmadas': True,
     'observacoes': (
-        'ES não usa o Portal GNRE: recolhimento via DUA Eletrônico '
-        '(menu DUA no site da SEFAZ-ES), informando o número da NF-e '
-        'nas informações complementares. DIFAL 386-7 consta em roteiro '
-        'oficial SEFAZ-ES (2017); FECOEP 1030/1041 só em tabela de '
-        'mercado. Confirmar vigência dos códigos no portal do DUA '
-        'antes do primeiro uso.'
+        'ES não usa o Portal GNRE: recolhimento via DUA Eletrônico, '
+        'informando o número da NF-e nas informações complementares. '
+        'DIFAL EC 87/2015: código 386-7 (o mesmo por operação ou no '
+        'recolhimento mensal). FCP: código 162-7, recolhido em DUA '
+        'distinto do DIFAL. FCP-ES só incide sobre bebidas '
+        'alcoólicas (NCM 2203 a 2206, 2207.20 e 2208) e fumo e '
+        'sucedâneos (capítulo 24) — art. 71-A do RICMS-ES.'
     ),
-    'fonte': 'Roteiro SEFAZ-ES (DIFAL 386-7); FECOEP a confirmar.',
+    'fonte': (
+        'Receita Orienta SEFAZ-ES "DIFAL EC 87/2015" e Tabela de '
+        'Códigos de Receita SEFAZ-ES — códigos confirmados em fonte '
+        'oficial (18/12/2026).'
+    ),
 }
 
 

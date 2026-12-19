@@ -101,10 +101,19 @@ class GuiaDifalFcpTest(TestCase):
         self.assertEqual(por_uf['AL']['receita_fcp_apuracao'], '50069-0')
         self.assertTrue(por_uf['AL']['fcp_guia_separada'])
         self.assertEqual(por_uf['SP']['canal'], 'DARE_SP')
-        self.assertFalse(por_uf['SP']['receitas_confirmadas'])
-        self.assertEqual(por_uf['SP']['receita_difal_operacao'], '')
+        self.assertTrue(por_uf['SP']['receitas_confirmadas'])
+        self.assertEqual(por_uf['SP']['receita_difal_operacao'], '101-6')
+        self.assertEqual(por_uf['SP']['receita_difal_apuracao'], '102-8')
+        self.assertEqual(por_uf['SP']['receita_fcp_operacao'], '103-0')
+        self.assertEqual(por_uf['SP']['receita_fcp_apuracao'], '104-1')
+        self.assertTrue(por_uf['SP']['fcp_guia_separada'])
         self.assertEqual(por_uf['ES']['canal'], 'DUA_ES')
-        self.assertFalse(por_uf['ES']['receitas_confirmadas'])
+        self.assertTrue(por_uf['ES']['receitas_confirmadas'])
+        self.assertEqual(por_uf['ES']['receita_difal_operacao'], '386-7')
+        self.assertEqual(por_uf['ES']['receita_difal_apuracao'], '386-7')
+        self.assertEqual(por_uf['ES']['receita_fcp_operacao'], '162-7')
+        self.assertEqual(por_uf['ES']['receita_fcp_apuracao'], '162-7')
+        self.assertTrue(por_uf['ES']['fcp_guia_separada'])
         gnre = [c for c in por_uf.values() if c['canal'] == 'GNRE']
         self.assertEqual(len(gnre), 24)  # 27 - AL(DAR) - SP - ES
         for cfg in gnre:
@@ -152,8 +161,15 @@ class GuiaDifalFcpTest(TestCase):
         self.assertEqual(guias_ap['DIFAL']['receita_codigo'], '10011-0')
         self.assertEqual(guias_ap['FCP']['receita_codigo'], '10013-7')
 
-    def test_proposta_sp_es_alertam_receita_a_confirmar(self) -> None:
-        for uf, canal in (('SP', 'DARE_SP'), ('ES', 'DUA_ES')):
+    def test_proposta_sp_es_receitas_confirmadas(self) -> None:
+        # SP/ES confirmados em fonte oficial em 18/12/2026 (ver
+        # guia_difal_config_uf): proposta sem o alerta de receita a
+        # confirmar e com os códigos oficiais do regime por operação.
+        esperado = {
+            'SP': ('DARE_SP', '101-6', '103-0'),
+            'ES': ('DUA_ES', '386-7', '162-7'),
+        }
+        for uf, (canal, cod_difal, cod_fcp) in esperado.items():
             cliente = Cliente.objects.create(
                 razao_social=f'Cliente {uf}',
                 cnpj=f'77.777.777/000{1 if uf == "SP" else 2}-7{1 if uf == "SP" else 2}',
@@ -162,10 +178,14 @@ class GuiaDifalFcpTest(TestCase):
             nfe = _nfe(cliente, self.empresa, numero=f'48{uf}', uf_destino=uf)
             proposta = montar_proposta_guias(nfe)
             self.assertEqual(proposta['config']['canal'], canal)
-            self.assertTrue(
+            self.assertTrue(proposta['config']['receitas_confirmadas'])
+            self.assertFalse(
                 any('a confirmar' in a for a in proposta['alertas']),
                 proposta['alertas'],
             )
+            guias = {g['tipo']: g for g in proposta['guias_propostas']}
+            self.assertEqual(guias['DIFAL']['receita_codigo'], cod_difal)
+            self.assertEqual(guias['FCP']['receita_codigo'], cod_fcp)
 
     def test_snapshot_itens_sem_xml(self) -> None:
         fam = FamiliaProduto.objects.create(
