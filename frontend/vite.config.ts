@@ -44,31 +44,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
-  // Minify ligado (18/12/2026): o desligamento era temporario por um
-  // suposto bug de useState em closures async, sem caso reproduzivel;
-  // validado pelos gates (build + vitest completo). manualChunks
-  // separa o vendor estavel do codigo da aplicacao (cache do navegador
-  // sobrevive a deploys que so mudam telas).
+  // TEMPORARIO: bug do minify quebrando useState em closures async
   build: {
-    minify: "esbuild",
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (
-              id.includes("/react/") ||
-              id.includes("/react-dom/") ||
-              id.includes("/react-router") ||
-              id.includes("/scheduler/")
-            ) {
-              return "vendor-react";
-            }
-            return "vendor";
-          }
-          return undefined;
-        },
-      },
-    },
+    minify: false,
   },
   resolve: {
     alias: {
