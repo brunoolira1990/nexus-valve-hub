@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AtualizarImpostosPreviewResponse } from '@/services/api/fiscal';
-import { modalNaoExibeAbasConferencia } from '@/components/fiscal/NFeSaidaAtualizarImpostosModal';
+import { secaoNaoExibeAbasConferencia } from '@/components/fiscal/NFeSaidaAtualizarImpostosSecao';
 import {
   agruparAlteracoesPorItem,
   grupoAlteracaoImposto,
@@ -227,7 +227,7 @@ describe('nfeSaidaAtualizarImpostos botão e confirmar', () => {
 
 describe('modal UX 3.5.2.2', () => {
   it('abas da conferência não devem aparecer no modal focado', () => {
-    expect(modalNaoExibeAbasConferencia('Resumo Itens Fiscal')).toBe(false);
-    expect(modalNaoExibeAbasConferencia('Atualizar impostos Somente dados fiscais')).toBe(true);
+    expect(secaoNaoExibeAbasConferencia('Resumo Itens Fiscal')).toBe(false);
+    expect(secaoNaoExibeAbasConferencia('Atualizar impostos Somente dados fiscais')).toBe(true);
   });
 });

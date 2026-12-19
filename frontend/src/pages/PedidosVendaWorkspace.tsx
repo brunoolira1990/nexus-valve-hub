@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, ChevronRight, Download, ExternalLink, FileDown, FileText, Plus, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { MSG_PDF_PEDIDO_SEM_ID, resolvePedidoVendaId } from '@/lib/pedidoVendaId';
-import { MotivoAcaoDestrutivaModal } from '@/components/comercial/MotivoAcaoDestrutivaModal';
+import { SecaoMotivoAcaoDestrutiva } from '@/components/comercial/SecaoMotivoAcaoDestrutiva';
 import { pedidosVendaService } from '@/services/api/comercial';
 import { empresasService } from '@/services/api/empresas';
 import { clientesService } from '@/services/api/clientes';
@@ -201,11 +201,11 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
   const isNovo = pedido == null;
   const pedidoId = pedido?.id;
 
-  const [modalTab, setModalTab] = useState('resumo');
+  const [abaPedido, setAbaPedido] = useState('resumo');
   const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
   const [faturamentoResumo, setFaturamentoResumo] = useState<ResumoFaturamentoPedido | null>(null);
   const [faturamentoLoading, setFaturamentoLoading] = useState(false);
-  const [estornoModal, setEstornoModal] = useState<{ faturamentoId: number; label: string } | null>(null);
+  const [estornoSecao, setEstornoSecao] = useState<{ faturamentoId: number; label: string } | null>(null);
   const [estornoLoading, setEstornoLoading] = useState(false);
 
   const [editing, setEditing] = useState<PedidoVenda | null>(pedido);
@@ -631,7 +631,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
     statusExib,
     editing?.resumo_atendimento_operacional ?? faturamentoResumo?.resumo_atendimento_operacional,
   );
-  const footerConfig = getPedidoModalFooterActions(modalTab, {
+  const footerConfig = getPedidoModalFooterActions(abaPedido, {
     pedidoId,
     pedidoStatus: statusExib,
     isNovoPedido: !pedidoId,
@@ -650,12 +650,12 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
     const id = resolvePedidoVendaId(editing);
     if (id == null) {
       console.error('[PedidoVendaWorkspace] Visualizar PDF: id ausente', editing);
-      alert(MSG_PDF_PEDIDO_SEM_ID);
+      toast.error(MSG_PDF_PEDIDO_SEM_ID);
       return;
     }
     const previewTab = window.open('about:blank', '_blank');
     if (!previewTab) {
-      alert('Não foi possível abrir uma nova aba (pop-up bloqueado).');
+      toast.error('Não foi possível abrir uma nova aba (pop-up bloqueado).');
       return;
     }
     try {
@@ -667,7 +667,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
       );
     } catch (e) {
       previewTab.close();
-      alert(e instanceof Error ? e.message : 'Não foi possível visualizar o PDF do pedido de venda.');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível visualizar o PDF do pedido de venda.');
     }
   };
 
@@ -675,7 +675,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
     const id = resolvePedidoVendaId(editing);
     if (id == null) {
       console.error('[PedidoVendaWorkspace] Baixar PDF: id ausente', editing);
-      alert(MSG_PDF_PEDIDO_SEM_ID);
+      toast.error(MSG_PDF_PEDIDO_SEM_ID);
       return;
     }
     try {
@@ -685,7 +685,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
         MSG_PDF_PEDIDO_SEM_ID,
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Não foi possível baixar o PDF do pedido de venda.');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o PDF do pedido de venda.');
     }
   };
 
@@ -755,7 +755,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
           </p>
         ) : null}
 
-        <Tabs value={modalTab} onValueChange={setModalTab} className="flex flex-col min-h-0">
+        <Tabs value={abaPedido} onValueChange={setAbaPedido} className="flex flex-col min-h-0">
           <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 border border-border border-b-0 rounded-t-lg px-3 pt-2.5 pb-1 sm:px-4">
             <TabsTrigger value="resumo">Dados do pedido</TabsTrigger>
             <TabsTrigger value="itens">Itens</TabsTrigger>
@@ -966,7 +966,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                       <p
                         role="alert"
                         data-testid="pv-aviso-xped-limite"
-                        className="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
+                        className="mt-1 flex items-start gap-1.5 text-xs text-warning-soft-foreground "
                       >
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>
@@ -995,7 +995,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
 
             <TabsContent value="itens" className="mt-0 space-y-3">
               {itensSomenteLeitura ? (
-                <p className="text-sm text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                <p className="text-sm text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
                   {MSG_PEDIDO_FATURADO_ITENS}
                 </p>
               ) : null}
@@ -1184,7 +1184,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                   <td colSpan={11} className="bg-muted/10 p-4">
                                     <div className="space-y-3 max-w-full">
                                       {parcialFaturado ? (
-                                        <p className="text-xs text-amber-800 dark:text-amber-200 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1">
+                                        <p className="text-xs text-warning-soft-foreground rounded border border-warning/30 bg-warning-soft px-2 py-1">
                                           Item parcialmente faturado: quantidade mínima{' '}
                                           {formatQuantidadeBR(qFat, item.unidade_negociada)}; produto e preço
                                           bloqueados.
@@ -1304,7 +1304,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                             <span
                                               role="alert"
                                               data-testid={`pv-aviso-xped-item-${idx}`}
-                                              className="mt-1 flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300"
+                                              className="mt-1 flex items-center gap-1 text-[10px] text-warning-soft-foreground "
                                             >
                                               <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                                               XML &lt;xPed&gt; usa até 15 caracteres (valor integral mantido).
@@ -1417,7 +1417,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                   <div
                     role="alert"
                     data-testid="pv-alerta-pedido-cliente-nao-salvo"
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground "
                   >
                     <div className="flex items-start gap-2">
                       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -1429,7 +1429,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                     <button
                       type="button"
                       className="erp-btn-outline erp-btn-sm shrink-0"
-                      onClick={() => setModalTab('resumo')}
+                      onClick={() => setAbaPedido('resumo')}
                     >
                       Revisar e salvar
                     </button>
@@ -1447,7 +1447,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
             {pedidoId ? (
               <TabsContent value="atendimento" className="mt-0 space-y-3">
                 {alertaAtendimentoFaturado ? (
-                  <p className="text-xs text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2">
+                  <p className="text-xs text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
                     {MSG_PEDIDO_FATURADO_SEM_ATENDIMENTO}
                   </p>
                 ) : null}
@@ -1504,7 +1504,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                             <StatusBadge status={tokenStatusComercialPedido(faturamentoResumo?.status)} />
                           </div>
                           {inconsistencia ? (
-                            <p className="text-xs text-amber-800 dark:text-amber-200 rounded-md bg-amber-500/10 px-2 py-1.5 border border-amber-500/20">
+                            <p className="text-xs text-warning-soft-foreground rounded-md bg-warning-soft px-2 py-1.5 border border-warning/20">
                               {inconsistencia}
                             </p>
                           ) : null}
@@ -1568,7 +1568,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                             <button
                               type="button"
                               className="erp-btn-outline erp-btn-sm"
-                              onClick={() => setModalTab('faturamento')}
+                              onClick={() => setAbaPedido('faturamento')}
                             >
                               Ir para Faturamento
                             </button>
@@ -1760,28 +1760,28 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
         </div>
       </div>
 
-      <MotivoAcaoDestrutivaModal
-        open={estornoModal != null}
+      <SecaoMotivoAcaoDestrutiva
+        open={estornoSecao != null}
         onOpenChange={(open) => {
-          if (!open) setEstornoModal(null);
+          if (!open) setEstornoSecao(null);
         }}
         title="Estornar faturamento"
         description="Este faturamento ainda não possui NF-e autorizada. O estorno é interno e reverte as quantidades faturadas do pedido."
         avisoSefaz="Nenhum evento será enviado à SEFAZ."
         detalhes={
-          estornoModal ? (
+          estornoSecao ? (
             <p className="text-sm text-muted-foreground">
-              Faturamento: <strong>{estornoModal.label}</strong>
+              Faturamento: <strong>{estornoSecao.label}</strong>
             </p>
           ) : null
         }
         confirmLabel="Estornar faturamento e reabrir pedido"
         loading={estornoLoading}
         onConfirm={async (motivo) => {
-          if (!pedidoId || !estornoModal) return;
+          if (!pedidoId || !estornoSecao) return;
           setEstornoLoading(true);
           try {
-            const r = await pedidosVendaService.estornarFaturamento(pedidoId, estornoModal.faturamentoId, {
+            const r = await pedidosVendaService.estornarFaturamento(pedidoId, estornoSecao.faturamentoId, {
               motivo,
             });
             const msg = r.mensagens?.[0] || 'Faturamento estornado. Pedido reaberto para edição.';
@@ -1790,7 +1790,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
             } else {
               toast.success(msg);
             }
-            setEstornoModal(null);
+            setEstornoSecao(null);
             const novo = await pedidosVendaService.resumoFaturamento(pedidoId);
             setFaturamentoResumo(novo);
             await onFaturamentoAtualizado();

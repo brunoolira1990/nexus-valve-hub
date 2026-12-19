@@ -325,7 +325,13 @@ class PedidoVendaPdfResponseTests(ComercialPdfBaseFixture):
         self.assertIn(self.pedido.numero, text)
         self.assertIn('Cliente PDF', text)
         self.assertIn('Vendedor', text)
-        self.assertIn('Ped:', text)
+        # Layout atual (decisão do Bruno em 18/12/2026): pedido de 1 item usa
+        # a nota de faturamento completa; a forma abreviada 'Ped:' só aparece
+        # na tabela compacta de 2+ itens (coberta em
+        # test_pedido_venda_pdf_layout.PedidoVendaPdfLayoutTests).
+        self.assertIn('Qtd. pedida: 3', text)
+        self.assertIn('Faturada: 0', text)
+        self.assertIn('Pendente: 3', text)
 
     def test_pdf_nao_altera_status_pedido(self):
         c = APIClient()

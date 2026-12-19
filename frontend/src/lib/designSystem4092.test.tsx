@@ -68,15 +68,16 @@ vi.mock('@/services/api/nfeEntradaHistoricaImportada', () => ({
 }));
 
 describe('ERP 4.0.9.2 — migração visual Nexus (Qualidade/Cadastros)', () => {
-  it('Colaboradores renderiza PageHeader e DataTable', () => {
+  it('Colaboradores renderiza ListPageShell com estado vazio oficial', () => {
     render(
       <MemoryRouter>
         <ColaboradorList />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Colaboradores' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Nome' })).toBeInTheDocument();
+    // Lista vazia mostra o EmptyState oficial (a tabela só aparece com dados).
     expect(screen.getByText('Nenhum colaborador encontrado.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Função')).toBeInTheDocument();
   });
 
   it('Corridas renderiza PageHeader', () => {
@@ -102,25 +103,25 @@ describe('ERP 4.0.9.2 — migração visual Nexus (Qualidade/Cadastros)', () => 
     expect(screen.getByText('Divergente')).toBeInTheDocument();
   });
 
-  it('Certificados de Qualidade renderiza DataTable e EmptyState', () => {
+  it('Certificados de Qualidade renderiza ListPageShell com estado vazio oficial', () => {
     render(
       <MemoryRouter>
         <Certificados />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Certificados de Qualidade' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Número' })).toBeInTheDocument();
+    // Lista vazia mostra o EmptyState oficial (a tabela só aparece com dados).
     expect(screen.getByText('Nenhum certificado de qualidade encontrado.')).toBeInTheDocument();
   });
 
-  it('Certificados de Fornecedor renderiza DataTable e StatusBadge na listagem', () => {
+  it('Certificados de Fornecedor renderiza ListPageShell com estado vazio oficial', () => {
     render(
       <MemoryRouter>
         <CertificadosFornecedor />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Certificados de Fornecedor' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    // Lista vazia mostra o EmptyState oficial (a tabela só aparece com dados).
     expect(screen.getByText('Nenhum certificado de fornecedor encontrado.')).toBeInTheDocument();
   });
 });

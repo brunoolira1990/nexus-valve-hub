@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { apiErrorMessage } from '@/services/api/config';
@@ -72,8 +72,7 @@ export default function RelatorioCentrosCustoPage() {
   }, [carregar]);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Análise por Centro de Custo"
         description="Receitas, despesas, resultado líquido e títulos/baixas vinculados por centro de custo (somente leitura)."
         actions={
@@ -90,7 +89,8 @@ export default function RelatorioCentrosCustoPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <div className="erp-card p-4 mb-5 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
@@ -215,13 +215,13 @@ export default function RelatorioCentrosCustoPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="erp-card p-4">
               <div className="text-xs text-muted-foreground">Total de receitas</div>
-              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-success mt-1">
                 {formatMoneyBRL(data.cards.total_receitas)}
               </div>
             </div>
             <div className="erp-card p-4">
               <div className="text-xs text-muted-foreground">Total de despesas</div>
-              <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-400 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-destructive mt-1">
                 {formatMoneyBRL(data.cards.total_despesas)}
               </div>
             </div>
@@ -230,7 +230,7 @@ export default function RelatorioCentrosCustoPage() {
               <div
                 className={`text-lg font-semibold tabular-nums mt-1 ${
                   Number(data.cards.resultado_liquido) >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-destructive'
                 }`}
               >
@@ -295,13 +295,13 @@ export default function RelatorioCentrosCustoPage() {
                           <span className="ml-2 text-xs text-muted-foreground">(não classificado)</span>
                         ) : null}
                       </td>
-                      <td className="p-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <td className="p-3 text-right tabular-nums text-success">
                         {formatMoneyBRL(ln.receitas)}
                       </td>
                       <td className="p-3 text-right tabular-nums text-muted-foreground">
                         {ln.participacao_receitas_pct}%
                       </td>
-                      <td className="p-3 text-right tabular-nums text-rose-700 dark:text-rose-400">
+                      <td className="p-3 text-right tabular-nums text-destructive">
                         {formatMoneyBRL(ln.despesas)}
                       </td>
                       <td className="p-3 text-right tabular-nums text-muted-foreground">
@@ -310,7 +310,7 @@ export default function RelatorioCentrosCustoPage() {
                       <td
                         className={`p-3 text-right tabular-nums font-semibold ${
                           Number(ln.resultado) >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-success'
                             : 'text-destructive'
                         }`}
                       >
@@ -425,6 +425,6 @@ export default function RelatorioCentrosCustoPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

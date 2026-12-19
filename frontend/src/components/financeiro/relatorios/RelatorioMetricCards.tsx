@@ -10,9 +10,9 @@ export type RelatorioCardItem = {
 };
 
 function toneClass(tone?: string) {
-  if (tone === 'receber') return 'border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/20';
-  if (tone === 'pagar') return 'border-rose-200 bg-rose-50/60 dark:bg-rose-950/20';
-  if (tone === 'alerta') return 'border-amber-200 bg-amber-50/60 dark:bg-amber-950/20';
+  if (tone === 'receber') return 'border-success/40 bg-success-soft';
+  if (tone === 'pagar') return 'text-warning text-warning dark:text-warning';
+  if (tone === 'alerta') return 'border-warning/40 bg-warning-soft';
   return 'border-border bg-card';
 }
 

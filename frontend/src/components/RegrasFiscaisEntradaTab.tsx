@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, CopyPlus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { CatalogCodigoFiscalSelect } from '@/components/fiscal/CatalogCodigoFiscalSelect';
 import { CatalogCfopSearchSelect } from '@/components/fiscal/CatalogCfopSearchSelect';
 import {
@@ -350,6 +351,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
   const [modalEscopoOpen, setModalEscopoOpen] = useState(false);
   const [modalDuplicarOpen, setModalDuplicarOpen] = useState(false);
   const [modalCopiarOpen, setModalCopiarOpen] = useState(false);
+  const [excluirPendente, setExcluirPendente] = useState<{ id: number; label: string } | null>(null);
   const [cfgDuplicar, setCfgDuplicar] = useState<ConfiguracaoMatrizFiscalEntrada | null>(null);
   const [dupForm, setDupForm] = useState({ uf_origem: '', uf_destino: '', cfop_origem: '', cfop_entrada: '' });
   const [copiarOrigemId, setCopiarOrigemId] = useState<number | ''>('');
@@ -493,9 +495,10 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
     setModalCopiarOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Excluir configuração fiscal?')) return;
-    await regrasFiscaisEntradaService.delete(id);
+  const executarExclusao = async () => {
+    if (!excluirPendente) return;
+    await regrasFiscaisEntradaService.delete(excluirPendente.id);
+    setExcluirPendente(null);
     if (cenarioAtual && escopoAtual) void loadMatriz(cenarioAtual.id, escopoAtual.id);
   };
 
@@ -818,7 +821,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
                         <button type="button" className="erp-btn-ghost erp-btn-sm" title="Copiar para estados" onClick={() => openCopiar(cfg)}>
                           <CopyPlus className="h-4 w-4" />
                         </button>
-                        <button type="button" className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir" onClick={() => void handleDelete(cfg.id)}>
+                        <button type="button" className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir" onClick={() => setExcluirPendente({ id: cfg.id, label: `Configuração de entrada CFOP ${cfg.cfop_origem || '—'} → ${cfg.cfop_entrada || '—'} · ${cfg.uf_origem || '*'} → ${cfg.uf_destino || '*'}` })}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -832,7 +835,19 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
       ) : null}
 
 
-      <Modal isOpen={modalDuplicarOpen} onClose={() => setModalDuplicarOpen(false)} title="Duplicar configuração" size="md">
+
+      <InlineConfirmationSection
+        confirmation={excluirPendente ? {
+          title: 'Excluir configuração fiscal de entrada',
+          message: <>{excluirPendente.label} — a configuração sai da matriz deste escopo.</>,
+          confirmLabel: 'Excluir configuração',
+          destructive: true,
+          onConfirm: () => void executarExclusao(),
+        } : null}
+        onCancel={() => setExcluirPendente(null)}
+      />
+      {modalDuplicarOpen ? (
+        <DedicatedSection title="Duplicar configuração" onClose={() => setModalDuplicarOpen(false)} className="mt-4">
         {erro ? <p className="text-destructive text-sm mb-2">{erro}</p> : null}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           <div>
@@ -862,9 +877,11 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
           <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={() => setModalDuplicarOpen(false)}>Cancelar</button>
           <button type="button" className="erp-btn-primary w-full sm:w-auto" onClick={() => void handleDuplicar()}>Duplicar</button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal isOpen={modalCopiarOpen} onClose={() => setModalCopiarOpen(false)} title="Copiar para outros estados" size="lg">
+      {modalCopiarOpen ? (
+        <DedicatedSection title="Copiar para outros estados" onClose={() => setModalCopiarOpen(false)} className="mt-4">
         {erro ? <p className="text-destructive text-sm mb-2">{erro}</p> : null}
         <div className="space-y-3 text-sm max-h-[50vh] overflow-y-auto pr-1">
           <div>
@@ -912,14 +929,11 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
           <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={() => setModalCopiarOpen(false)}>Fechar</button>
           <button type="button" className="erp-btn-primary w-full sm:w-auto" onClick={() => void handleCopiar()}>Copiar</button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={modalEscopoOpen}
-        onClose={() => setModalEscopoOpen(false)}
-        title="Novo escopo"
-        size="md"
-      >
+      {modalEscopoOpen ? (
+        <DedicatedSection title="Novo escopo" onClose={() => setModalEscopoOpen(false)} className="mt-4">
         {erro ? <p className="text-destructive text-sm mb-2">{erro}</p> : null}
         <div className="space-y-3 text-sm">
           <div>
@@ -960,14 +974,11 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
             Criar
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Editar classificação de entrada' : 'Nova classificação de entrada'}
-        size="lg"
-      >
+      {modalOpen ? (
+        <DedicatedSection title={editing ? 'Editar classificação de entrada' : 'Nova classificação de entrada'} onClose={() => setModalOpen(false)} className="mt-4">
         {escopoAtual ? (
           <p className="text-xs text-muted-foreground mb-2">
             Escopo: <strong>{labelEscopoUi(escopoAtual)}</strong> — o rótulo da configuração é gerado automaticamente.
@@ -1502,7 +1513,8 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
             Salvar
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 };

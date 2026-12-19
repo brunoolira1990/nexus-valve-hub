@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { Link, useNavigate } from 'react-router-dom';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { RelatorioFiltrosPanel } from '@/components/financeiro/relatorios/RelatorioFiltrosPanel';
 import { RelatorioMetricCards, type RelatorioCardItem } from '@/components/financeiro/relatorios/RelatorioMetricCards';
 import { RelatorioTitulosTable } from '@/components/financeiro/relatorios/RelatorioTitulosTable';
-import { TituloFinanceiroBaixaModal } from '@/components/financeiro/TituloFinanceiroBaixaModal';
-import { TituloFinanceiroDetalheDrawer } from '@/components/financeiro/TituloFinanceiroDetalheDrawer';
 import { formatMoneyBRL } from '@/lib/money';
 import { RelatorioAvisoHistorico } from '@/components/financeiro/relatorios/RelatorioAvisoHistorico';
 import { RelatorioPdfActions } from '@/components/financeiro/relatorios/RelatorioPdfActions';
@@ -17,7 +15,6 @@ import {
   financeiroService,
   type RelatorioContasReceberPagar,
   type RelatorioLinhaTitulo,
-  type TituloFinanceiro,
 } from '@/services/api/financeiro';
 
 export default function RelatorioContasPagarPage() {
@@ -31,8 +28,8 @@ export default function RelatorioContasPagarPage() {
   const [categorias, setCategorias] = useState<{ id: number; nome: string }[]>([]);
   const [centros, setCentros] = useState<{ id: number; nome: string }[]>([]);
   const [contas, setContas] = useState<{ id: number; nome: string }[]>([]);
-  const [detalheId, setDetalheId] = useState<number | null>(null);
-  const [baixaTitulo, setBaixaTitulo] = useState<TituloFinanceiro | null>(null);
+  const navigate = useNavigate();
+  const origem = encodeURIComponent(window.location.pathname);
 
   useEffect(() => {
     void Promise.all([
@@ -64,14 +61,11 @@ export default function RelatorioContasPagarPage() {
       ]
     : [];
 
-  const abrirBaixa = async (ln: RelatorioLinhaTitulo) => {
-    const titulo = await financeiroService.getContaPagar(ln.id);
-    setBaixaTitulo(titulo);
-  };
+  const abrirBaixa = (ln: RelatorioLinhaTitulo) =>
+    navigate(`/financeiro/titulos/${ln.id}/baixar?tipo=PAGAR&origem=${origem}`);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Relatório — Contas a Pagar"
         description="Despesas, tributos e pagamentos previstos com totais por vencimento."
         actions={
@@ -82,7 +76,8 @@ export default function RelatorioContasPagarPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <RelatorioFiltrosPanel
         modo="PAGAR"
@@ -120,8 +115,8 @@ export default function RelatorioContasPagarPage() {
             <RelatorioTitulosTable
               linhas={data.linhas}
               modo="PAGAR"
-              onAbrir={setDetalheId}
-              onBaixar={(ln) => void abrirBaixa(ln)}
+              onAbrir={(id) => navigate(`/financeiro/titulos/${id}?tipo=PAGAR&origem=${origem}`)}
+              onBaixar={abrirBaixa}
             />
           ) : (
             <EmptyState message={EMPTY_STATE_RELATORIO['contas-pagar']} />
@@ -129,24 +124,6 @@ export default function RelatorioContasPagarPage() {
         </>
       ) : null}
 
-      <TituloFinanceiroDetalheDrawer
-        open={detalheId != null}
-        tituloId={detalheId}
-        modo="PAGAR"
-        onClose={() => setDetalheId(null)}
-        onBaixar={(titulo) => setBaixaTitulo(titulo)}
-        onUpdated={() => void reload()}
-      />
-      <TituloFinanceiroBaixaModal
-        open={baixaTitulo != null}
-        modo="PAGAR"
-        titulo={baixaTitulo}
-        onClose={() => setBaixaTitulo(null)}
-        onSuccess={() => {
-          setBaixaTitulo(null);
-          void reload();
-        }}
-      />
-    </div>
+    </ReportShell>
   );
 }

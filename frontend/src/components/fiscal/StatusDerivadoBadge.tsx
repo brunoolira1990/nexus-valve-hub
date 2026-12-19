@@ -184,15 +184,15 @@ export function resumirStatusDerivados(lista: StatusDerivadoResultado[]): Resumo
 function getBadgeClasses(cor: StatusDerivadoResultado['cor']): string {
   switch (cor) {
     case 'red':
-      return 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/45 dark:text-red-200';
+      return 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground   ';
     case 'amber':
-      return 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/45 dark:text-amber-200';
+      return 'border-warning/40 bg-warning-soft text-warning-soft-foreground   ';
     case 'blue':
-      return 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/45 dark:text-blue-200';
+      return 'border-info/40 bg-info-soft text-info-soft-foreground   ';
     case 'emerald':
-      return 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/45 dark:text-emerald-200';
+      return 'border-success/40 bg-success-soft text-success-soft-foreground   ';
     case 'slate':
-      return 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300';
+      return 'border-border bg-muted text-foreground   ';
   }
 }
 

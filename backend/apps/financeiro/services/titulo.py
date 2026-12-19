@@ -8,9 +8,15 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.utils import timezone
 
+from apps.auditoria.servico import (
+    registrar_parcela_financeira,
+    registrar_titulo_financeiro,
+    snapshot_titulo_financeiro,
+)
 from apps.financeiro.models import FinanceiroEvento, ParcelaFinanceira, TituloFinanceiro
 from apps.financeiro.operacional import titulo_motivo_bloqueio_exclusao
 from apps.financeiro.services.eventos import registrar_evento_financeiro
+from apps.financeiro.services.rateio import normalizar_rateios, substituir_rateios
 
 CENTAVO = Decimal('0.01')
 TOLERANCIA_PARCELAS = Decimal('0.05')
@@ -73,6 +79,8 @@ def montar_origem_descricao(origem_tipo: str, origem_numero: str = '', origem_de
 def gerar_parcelas_custom(
     titulo: TituloFinanceiro,
     parcelas_spec: list[dict],
+    *,
+    usuario=None,
 ) -> list[ParcelaFinanceira]:
     """Parcelas com vencimento e valor definidos (ex.: tributo parcelado)."""
     if not parcelas_spec:
@@ -93,6 +101,13 @@ def gerar_parcelas_custom(
             observacoes=(spec.get('observacoes') or '')[:500],
         )
         parcelas.append(p)
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=p,
+            operacao='CREATE',
+            estado_anterior={},
+            acao='parcela_criada',
+        )
     err = validar_soma_parcelas(titulo)
     if err:
         raise ValueError(err)
@@ -105,6 +120,7 @@ def gerar_parcelas_condicao(
     quantidade: int,
     intervalo_dias: int,
     primeiro_vencimento_dias: int,
+    usuario=None,
 ) -> list[ParcelaFinanceira]:
     if quantidade < 1:
         quantidade = 1
@@ -128,6 +144,13 @@ def gerar_parcelas_condicao(
             status=TituloFinanceiro.Status.EM_ABERTO,
         )
         parcelas.append(p)
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=p,
+            operacao='CREATE',
+            estado_anterior={},
+            acao='parcela_criada',
+        )
         venc = venc + timedelta(days=intervalo_dias)
     return parcelas
 
@@ -205,6 +228,7 @@ def criar_titulo_financeiro(
     intervalo_dias: int = 30,
     primeiro_vencimento_dias: int = 0,
     parcelas_custom: list[dict] | None = None,
+    rateios: list[dict] | None = None,
     usuario=None,
 ) -> TituloFinanceiro:
     if valor_original <= 0:
@@ -229,6 +253,8 @@ def criar_titulo_financeiro(
         )
     if not data_vencimento:
         raise ValueError('Informe a data de vencimento.')
+    # Valida antes de criar para não deixar título órfão se o rateio fechar errado.
+    normalizar_rateios(valor_original, rateios)
 
     numero = (numero or '').strip() or gerar_numero_titulo_financeiro(tipo, data_emissao)
     desc = montar_origem_descricao(origem_tipo, origem_numero, origem_descricao)
@@ -270,9 +296,11 @@ def criar_titulo_financeiro(
         criado_por=usuario,
     )
     titulo.recalcular_saldos_e_status()
+    if rateios:
+        substituir_rateios(titulo, rateios, usuario=usuario, registrar_evento_titulo=False)
 
     if parcelas_custom:
-        parcelas = gerar_parcelas_custom(titulo, parcelas_custom)
+        parcelas = gerar_parcelas_custom(titulo, parcelas_custom, usuario=usuario)
         msg_parcelas = f' com {len(parcelas)} parcelas'
     elif gerar_parcelas and quantidade_parcelas > 1:
         gerar_parcelas_condicao(
@@ -280,10 +308,11 @@ def criar_titulo_financeiro(
             quantidade=quantidade_parcelas,
             intervalo_dias=intervalo_dias,
             primeiro_vencimento_dias=primeiro_vencimento_dias,
+            usuario=usuario,
         )
         msg_parcelas = f' com {quantidade_parcelas} parcelas'
     else:
-        ParcelaFinanceira.objects.create(
+        parcela_unica = ParcelaFinanceira.objects.create(
             titulo=titulo,
             numero_parcela=1,
             data_vencimento=data_vencimento,
@@ -292,8 +321,22 @@ def criar_titulo_financeiro(
             valor_baixado=Decimal('0'),
             status=titulo.status,
         )
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela_unica,
+            operacao='CREATE',
+            estado_anterior={},
+            acao='parcela_criada',
+        )
         msg_parcelas = ''
 
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='titulo_criado',
+    )
     registrar_evento_financeiro(
         titulo,
         acao=FinanceiroEvento.Acao.CRIACAO,
@@ -310,11 +353,19 @@ def cancelar_titulo_financeiro(titulo: TituloFinanceiro, *, motivo: str, usuario
         raise ValueError('Este título já está cancelado.')
     if titulo.valor_baixado > CENTAVO:
         raise ValueError('Estorne as baixas antes de cancelar o título.')
+    estado_anterior = snapshot_titulo_financeiro(titulo)
     titulo.cancelado = True
     titulo.motivo_cancelamento = (motivo or '').strip()
     titulo.cancelado_em = timezone.now()
     titulo.save(update_fields=['cancelado', 'motivo_cancelamento', 'cancelado_em', 'atualizado_em'])
     titulo.recalcular_saldos_e_status()
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=estado_anterior,
+        acao='titulo_cancelado',
+    )
     registrar_evento_financeiro(
         titulo,
         acao=FinanceiroEvento.Acao.CANCELAMENTO,
@@ -338,6 +389,17 @@ def excluir_titulo_financeiro(titulo: TituloFinanceiro, *, motivo: str, usuario=
     bloqueio = titulo_motivo_bloqueio_exclusao(titulo)
     if bloqueio:
         raise ValueError(bloqueio)
+    # Auditoria antes da exclusão física: o registro sobrevive ao título.
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='DELETE',
+        estado_anterior=snapshot_titulo_financeiro(titulo),
+        estado_posterior={},
+        acao='titulo_excluido',
+        anexos={'_detalhes': {'motivo_informado': True}},
+    )
+    titulo.rateios.all().delete()
     titulo.baixas.all().delete()
     titulo.eventos.all().delete()
     titulo.parcelas.all().delete()

@@ -46,14 +46,14 @@ export function StatusPipeline({
         const canClick = interactive && !isCancelled && !isCurrent && step.clickable !== false;
 
         const stateClasses = isCancelled
-          ? 'bg-red-50 text-red-700 ring-1 ring-red-200 line-through'
+          ? 'bg-destructive-soft text-destructive-soft-foreground ring-1 ring-destructive line-through'
           : isCurrent
             ? 'bg-nexus-orange text-white'
             : isDone
               ? 'bg-nexus-blue text-white'
               : step.tone
                 ? statusToneClasses[step.tone].soft
-                : 'bg-slate-100 text-slate-600';
+                : 'bg-muted text-muted-foreground';
 
         const shapeClasses =
           variant === 'pill' ? 'rounded-full px-4' : 'rounded-sm px-3 sm:px-4';
@@ -81,7 +81,7 @@ export function StatusPipeline({
               <span
                 data-testid="status-pipeline-connector"
                 aria-hidden="true"
-                className="rotate-90 px-0.5 text-sm text-slate-400 sm:rotate-0"
+                className="rotate-90 px-0.5 text-sm text-muted-foreground sm:rotate-0"
               >
                 {connectorGlyph[variant]}
               </span>

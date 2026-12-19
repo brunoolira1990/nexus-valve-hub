@@ -4,7 +4,8 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { ChecklistAtivacaoCenarioSaidaPanel } from '@/components/ChecklistAtivacaoCenarioSaidaPanel';
 import { EditorRegraFiscalSaidaForm } from '@/components/fiscal/EditorRegraFiscalSaidaForm';
 import { HomologacaoCenarioSaidaPanel } from '@/components/HomologacaoCenarioSaidaPanel';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import {
   AVISO_CENARIO_SAIDA_CADASTRAL,
   badgeClassStatusConfiguracaoSaida,
@@ -146,6 +147,7 @@ export const RegrasFiscaisSaidaTab = () => {
   const [matriz, setMatriz] = useState<MatrizEscopoFiscalSaida | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalEscopoOpen, setModalEscopoOpen] = useState(false);
+  const [excluirPendente, setExcluirPendente] = useState<{ id: number; label: string } | null>(null);
   const [editing, setEditing] = useState<RegraFiscalSaida | null>(null);
   const [form, setForm] = useState(emptyFormRegraFiscalSaida);
   const [showAvancado, setShowAvancado] = useState(false);
@@ -232,9 +234,10 @@ export const RegrasFiscaisSaidaTab = () => {
     setModalOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Excluir configuração fiscal de saída?')) return;
-    await regrasFiscaisSaidaService.delete(id);
+  const executarExclusao = async () => {
+    if (!excluirPendente) return;
+    await regrasFiscaisSaidaService.delete(excluirPendente.id);
+    setExcluirPendente(null);
     if (cenarioAtual && escopoAtual) void loadMatriz(cenarioAtual.id, escopoAtual.id);
   };
 
@@ -315,7 +318,7 @@ export const RegrasFiscaisSaidaTab = () => {
           Configura impostos e efeitos para <strong>emissão de NF-e saída</strong> e, no futuro, propostas. Diferente da
           aba de entrada, que apenas <strong>classifica o XML recebido</strong> do fornecedor.
         </p>
-        <p className="text-xs text-amber-700 dark:text-amber-400 mt-2 max-w-3xl border border-amber-500/30 bg-amber-500/10 rounded px-3 py-2">
+        <p className="text-xs text-warning-soft-foreground mt-2 max-w-3xl border border-warning/30 bg-warning-soft rounded px-3 py-2">
           {AVISO_CENARIO_SAIDA_CADASTRAL}
         </p>
         {view === 'cenarios' ? (
@@ -543,7 +546,7 @@ export const RegrasFiscaisSaidaTab = () => {
                           type="button"
                           className="erp-btn-ghost erp-btn-sm w-full sm:w-auto text-destructive"
                           title="Excluir"
-                          onClick={() => void handleDelete(cfg.id)}
+                          onClick={() => setExcluirPendente({ id: cfg.id, label: `Configuração de saída CFOP ${cfg.cfop_venda || '—'} · ${cfg.uf_origem || '*'} → ${cfg.uf_destino || '*'}` })}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -557,7 +560,19 @@ export const RegrasFiscaisSaidaTab = () => {
         </div>
       ) : null}
 
-      <Modal isOpen={modalEscopoOpen} onClose={() => setModalEscopoOpen(false)} title="Novo escopo" size="md">
+
+      <InlineConfirmationSection
+        confirmation={excluirPendente ? {
+          title: 'Excluir configuração fiscal de saída',
+          message: <>{excluirPendente.label} — a configuração sai da matriz deste escopo.</>,
+          confirmLabel: 'Excluir configuração',
+          destructive: true,
+          onConfirm: () => void executarExclusao(),
+        } : null}
+        onCancel={() => setExcluirPendente(null)}
+      />
+      {modalEscopoOpen ? (
+        <DedicatedSection title="Novo escopo" onClose={() => setModalEscopoOpen(false)} className="mt-4">
         {erro ? <p className="text-destructive text-sm mb-2">{erro}</p> : null}
         <div className="space-y-3 text-sm">
           <div>
@@ -598,14 +613,11 @@ export const RegrasFiscaisSaidaTab = () => {
             Criar
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Editar configuração de saída' : 'Nova configuração de saída'}
-        size="lg"
-      >
+      {modalOpen ? (
+        <DedicatedSection title={editing ? 'Editar configuração de saída' : 'Nova configuração de saída'} onClose={() => setModalOpen(false)} className="mt-4">
         {escopoAtual ? (
           <p className="text-xs text-muted-foreground mb-2">
             Escopo: <strong>{labelEscopoUi(escopoAtual)}</strong>
@@ -652,7 +664,8 @@ export const RegrasFiscaisSaidaTab = () => {
             Salvar
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 };

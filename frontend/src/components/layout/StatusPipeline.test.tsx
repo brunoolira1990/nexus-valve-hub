@@ -21,7 +21,7 @@ describe('StatusPipeline', () => {
     expect(atual.className).toContain('bg-nexus-orange');
     expect(screen.getByTestId('status-pipeline-atual')).toHaveTextContent('ATUAL');
     expect(screen.getByTestId('status-pipeline-step-cotacao').className).toContain('bg-nexus-blue');
-    expect(screen.getByTestId('status-pipeline-step-pedido').className).toContain('bg-slate-100');
+    expect(screen.getByTestId('status-pipeline-step-pedido').className).toContain('bg-muted');
   });
 
   it('clique em step anterior dispara onChange com a key do step', () => {
@@ -57,7 +57,7 @@ describe('StatusPipeline', () => {
 
     const step = screen.getByTestId('status-pipeline-step-enviada');
     expect(step.className).toContain('line-through');
-    expect(step.className).toContain('bg-red-50');
+    expect(step.className).toContain('bg-destructive-soft');
     expect(step.className).not.toContain('bg-nexus-orange');
     expect(screen.queryByTestId('status-pipeline-atual')).not.toBeInTheDocument();
   });

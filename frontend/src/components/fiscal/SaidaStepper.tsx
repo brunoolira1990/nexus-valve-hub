@@ -58,13 +58,13 @@ function getIcon(id: SaidaEtapaId) {
 function getButtonClasses(status: SaidaEtapaStatus): string {
   switch (status) {
     case 'concluido':
-      return 'border-emerald-300/90 bg-emerald-50/90 text-emerald-900 hover:bg-emerald-100/80 opacity-95 hover:opacity-100 dark:border-emerald-800 dark:bg-emerald-950/45 dark:text-emerald-200';
+      return 'border-success/90 bg-success-soft text-success-soft-foreground hover:bg-success-soft opacity-95 hover:opacity-100   ';
     case 'atual':
-      return 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100/85 ring-2 ring-amber-300/50 scale-[1.02] opacity-100 shadow-xs dark:border-amber-600 dark:bg-amber-950/55 dark:text-amber-100';
+      return 'border-warning/60 bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft ring-2 ring-warning scale-[1.02] opacity-100 shadow-xs   ';
     case 'pendente':
       return 'border-border/80 bg-muted/40 text-muted-foreground hover:bg-muted/70 opacity-85 hover:opacity-100';
     case 'erro':
-      return 'border-red-300/90 bg-red-50/85 text-red-900 hover:bg-red-100/80 opacity-95 hover:opacity-100 dark:border-red-900 dark:bg-red-950/45 dark:text-red-200';
+      return 'border-destructive/90 bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive-soft opacity-95 hover:opacity-100   ';
   }
 }
 
@@ -92,7 +92,7 @@ export function SaidaStepper({
           data-testid="saida-stepper-mobile-select"
           value={etapaSelecionada ?? etapaAtual.id}
           onChange={(e) => onSelectEtapa(e.target.value as SaidaEtapaId)}
-          className="erp-select h-9 text-xs font-semibold min-w-[180px]"
+          className="erp-select text-[15px] font-semibold min-w-[180px]"
         >
           {etapas.map((etapa) => (
             <option key={etapa.id} value={etapa.id}>
@@ -104,7 +104,7 @@ export function SaidaStepper({
 
       {/* Tablet/Desktop (>=sm): linha completa com tooltips via Portal (z-[60], sem clipping) */}
       <TooltipProvider delayDuration={180}>
-        <ol className="hidden sm:flex flex-wrap items-center gap-2 py-0.5">
+        <ol className="hidden sm:flex flex-wrap items-center gap-2.5">
           {etapas.map((etapa, idx) => {
             const Icone = getIcon(etapa.id);
             const isSelecionada = etapaSelecionada === etapa.id;
@@ -121,7 +121,7 @@ export function SaidaStepper({
                       data-status={etapa.status}
                       data-active={isSelecionada ? 'true' : 'false'}
                       data-tooltip={etapa.tooltip}
-                      className={`inline-flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${getButtonClasses(etapa.status)} ${
+                      className={`inline-flex min-h-[46px] items-center gap-2.5 rounded-[10px] border px-4 py-2.5 text-[15px] font-semibold transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${getButtonClasses(etapa.status)} ${
                         isSelecionada
                           ? 'ring-2 ring-primary ring-offset-1 opacity-100 shadow-sm'
                           : ''
@@ -131,7 +131,7 @@ export function SaidaStepper({
                         <Icone className="h-5 w-5 xl:h-6 xl:w-6" aria-hidden="true" />
                         {etapa.status === 'atual' ? (
                           <span
-                            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-amber-500 animate-pulse"
+                            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-warning animate-pulse"
                             aria-hidden="true"
                           />
                         ) : null}
@@ -142,7 +142,7 @@ export function SaidaStepper({
                       {etapa.contador > 0 ? (
                         <span
                           aria-label={`${etapa.contador} pendências em ${etapa.label}`}
-                          className="inline-flex items-center justify-center min-w-[20px] h-5 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white tabular-nums"
+                          className="inline-flex items-center justify-center min-w-[22px] h-[22px] rounded-full bg-destructive px-1.5 text-[12.5px] font-bold text-white tabular-nums"
                         >
                           {etapa.contador}
                         </span>
@@ -150,12 +150,12 @@ export function SaidaStepper({
 
                       {etapa.status === 'concluido' ? (
                         <CheckCircle2
-                          className="hidden xl:inline h-4 w-4 text-emerald-600 dark:text-emerald-300 shrink-0"
+                          className="hidden xl:inline h-4 w-4 text-success-soft-foreground shrink-0"
                           aria-hidden="true"
                         />
                       ) : etapa.status === 'erro' ? (
                         <AlertCircle
-                          className="hidden xl:inline h-4 w-4 text-red-600 dark:text-red-300 shrink-0"
+                          className="hidden xl:inline h-4 w-4 text-destructive-soft-foreground shrink-0"
                           aria-hidden="true"
                         />
                       ) : null}
@@ -167,7 +167,7 @@ export function SaidaStepper({
                       align="center"
                       sideOffset={6}
                       collisionPadding={12}
-                      className="z-[60] max-w-xs text-xs font-medium pointer-events-none"
+                      className="z-[60] max-w-xs text-[13.5px] font-medium pointer-events-none"
                     >
                       {etapa.tooltip}
                     </TooltipContent>
@@ -176,7 +176,7 @@ export function SaidaStepper({
 
                 {idx < etapas.length - 1 ? (
                   <span
-                    className="hidden xl:inline text-muted-foreground/40 text-xs select-none"
+                    className="hidden xl:inline text-muted-foreground/50 text-[15px] select-none"
                     aria-hidden="true"
                   >
                     →

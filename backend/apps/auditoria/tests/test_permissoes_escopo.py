@@ -69,6 +69,19 @@ class AuditoriaEscopoTests(TestCase):
                 ('regras_fiscais', 'regrafiscalentrada'),
                 # Expedição / Logística (Fase 1B.1).
                 ('expedicao', 'expedicao'),
+                # Financeiro (Etapa 5, item 4): títulos, baixas, créditos,
+                # rateio, conciliação bancária e cadastros financeiros.
+                ('financeiro', 'contafinanceira'),
+                ('financeiro', 'categoriafinanceira'),
+                ('financeiro', 'centrocusto'),
+                ('financeiro', 'titulofinanceiro'),
+                ('financeiro', 'parcelafinanceira'),
+                ('financeiro', 'creditofinanceiro'),
+                ('financeiro', 'baixafinanceira'),
+                ('financeiro', 'rateiofinanceiro'),
+                ('financeiro', 'extratobancario'),
+                ('financeiro', 'lancamentoextrato'),
+                ('financeiro', 'conciliacaovinculo'),
             },
         )
         self.assertEqual(entidade_auditada_permitida('Cadastros', 'Cliente'), ('cadastros', 'cliente'))

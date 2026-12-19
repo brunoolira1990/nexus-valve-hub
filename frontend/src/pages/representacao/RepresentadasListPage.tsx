@@ -1,14 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { apiErrorMessage } from '@/services/api/config';
 import { representadasService } from '@/services/api/representacao';
 import type { EmpresaRepresentada } from '@/types/representacao';
 
@@ -31,33 +26,23 @@ const RepresentadasListPage = () => {
     fetchPage: representadasService.listPaginated,
   });
 
-  const handleDelete = async (rep: EmpresaRepresentada) => {
-    if (!confirm(`Excluir a empresa representada "${rep.razao_social}"?`)) return;
-    try {
-      await representadasService.delete(rep.id);
-      toast.success('Empresa representada excluída.');
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e));
-    }
-  };
-
   return (
-    <div>
-      <PageHeader
-        title="Empresas Representadas"
-        description="Cadastro de empresas representadas, filiais autorizadas e contatos para representação comercial."
-        onAdd={() => navigate('/representacao/representadas/nova')}
-        addLabel="Nova representada"
-        searchValue={search}
-        onSearch={setSearch}
-      />
-
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={7} /> : null}
-
-      {!loading && !error ? (
-        <DataTableShell>
+    <ListPageShell
+      title="Empresas Representadas"
+      description="Cadastro de empresas representadas, filiais autorizadas e contatos para representação comercial."
+      onAdd={() => navigate('/representacao/representadas/nova')}
+      addLabel="Nova representada"
+      searchValue={search}
+      onSearch={setSearch}
+      loading={loading}
+      error={error ? 'Não foi possível carregar as empresas representadas.' : null}
+      onRetry={() => void reload()}
+      empty={!loading && items.length === 0}
+      emptyTitle="Nenhuma empresa representada cadastrada."
+      emptyActionLabel="Nova representada"
+      onEmptyAction={() => navigate('/representacao/representadas/nova')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+    >
           <DataTable>
             <thead>
               <tr>
@@ -71,18 +56,7 @@ const RepresentadasListPage = () => {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <EmptyState
-                      message="Nenhuma empresa representada cadastrada."
-                      actionLabel="Nova representada"
-                      onAction={() => navigate('/representacao/representadas/nova')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((rep) => (
+              {items.map((rep) => (
                   <tr key={rep.id}>
                     <td>
                       <div className="font-medium">{rep.razao_social}</div>
@@ -104,37 +78,26 @@ const RepresentadasListPage = () => {
                           onClick={() => navigate(`/representacao/representadas/${rep.id}`)}
                           className="erp-btn-ghost erp-btn-sm"
                           title="Editar"
+                          aria-label={`Editar ${rep.razao_social}`}
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(rep)}
+                          onClick={() => navigate(`/representacao/representadas/${rep.id}/excluir`, { state: { voltar: '/representacao/representadas' } })}
                           className="erp-btn-ghost erp-btn-sm text-destructive"
                           title="Excluir"
+                          aria-label={`Excluir ${rep.razao_social}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
+              ))}
             </tbody>
-          </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
-    </div>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

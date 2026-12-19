@@ -87,9 +87,9 @@ function RespostaEconomica({
           <p className="text-xs text-muted-foreground">{labelStatusCotacao(resposta.status_item)}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {resposta.menor_preco ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-900">MENOR PREÇO</span> : null}
-          {resposta.melhor_custo_total ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-900">MELHOR CUSTO TOTAL</span> : null}
-          <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${resposta.custo_incompleto ? 'bg-red-100 text-red-900' : 'bg-emerald-50 text-emerald-800'}`}>
+          {resposta.menor_preco ? <span className="rounded-full bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning-soft-foreground">MENOR PREÇO</span> : null}
+          {resposta.melhor_custo_total ? <span className="rounded-full bg-success-soft px-2 py-1 text-[11px] font-semibold text-success-soft-foreground">MELHOR CUSTO TOTAL</span> : null}
+          <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${resposta.custo_incompleto ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-success-soft text-success-soft-foreground'}`}>
             {resposta.custo_incompleto ? 'CUSTO INCOMPLETO' : 'COMPLETA PARA CÁLCULO'}
           </span>
         </div>
@@ -118,7 +118,7 @@ function RespostaEconomica({
       </details>
 
       {resposta.custo_incompleto && resposta.motivos_incompletude?.length ? (
-        <p className="mt-3 text-xs text-red-700 dark:text-red-300">Motivos: {resposta.motivos_incompletude.join('; ')}</p>
+        <p className="mt-3 text-xs text-destructive-soft-foreground ">Motivos: {resposta.motivos_incompletude.join('; ')}</p>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -85,6 +85,12 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
 
   return (
     <>
+      {data.periodo_anterior ? (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Variação dos indicadores de período comparada com {data.periodo_anterior.label} (janela
+          anterior de mesma duração).
+        </p>
+      ) : null}
       {links.length > 0 ? (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
           {links.map((lnk) => (
@@ -131,7 +137,17 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Rankings</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {rankings.map((ranking) => (
-              <BIRankingList key={ranking.id} ranking={ranking} />
+              <BIRankingList
+                key={ranking.id}
+                ranking={ranking}
+                valorFormato={
+                  ['top_clientes', 'maiores_pedidos_abertos', 'maior_valor_estoque'].includes(
+                    ranking.id,
+                  )
+                    ? 'moeda'
+                    : undefined
+                }
+              />
             ))}
           </div>
         </section>

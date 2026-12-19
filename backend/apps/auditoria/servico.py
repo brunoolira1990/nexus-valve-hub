@@ -36,6 +36,28 @@ from apps.auditoria.politicas import (
     STRING_MAX_LEN,
     TRANSPORTADORA_ALLOWLIST,
     TRANSPORTADORA_CAMPOS_MASCARADOS,
+    BAIXA_FINANCEIRA_ALLOWLIST,
+    BAIXA_FINANCEIRA_CAMPOS_MASCARADOS,
+    CATEGORIA_FINANCEIRA_ALLOWLIST,
+    CATEGORIA_FINANCEIRA_CAMPOS_MASCARADOS,
+    CENTRO_CUSTO_ALLOWLIST,
+    CENTRO_CUSTO_CAMPOS_MASCARADOS,
+    CONCILIACAO_VINCULO_ALLOWLIST,
+    CONCILIACAO_VINCULO_CAMPOS_MASCARADOS,
+    CONTA_FINANCEIRA_ALLOWLIST,
+    CONTA_FINANCEIRA_CAMPOS_MASCARADOS,
+    CREDITO_FINANCEIRO_ALLOWLIST,
+    CREDITO_FINANCEIRO_CAMPOS_MASCARADOS,
+    EXTRATO_BANCARIO_ALLOWLIST,
+    EXTRATO_BANCARIO_CAMPOS_MASCARADOS,
+    LANCAMENTO_EXTRATO_ALLOWLIST,
+    LANCAMENTO_EXTRATO_CAMPOS_MASCARADOS,
+    PARCELA_FINANCEIRA_ALLOWLIST,
+    PARCELA_FINANCEIRA_CAMPOS_MASCARADOS,
+    RATEIO_FINANCEIRO_ALLOWLIST,
+    RATEIO_FINANCEIRO_CAMPOS_MASCARADOS,
+    TITULO_FINANCEIRO_ALLOWLIST,
+    TITULO_FINANCEIRO_CAMPOS_MASCARADOS,
 )
 
 
@@ -546,6 +568,409 @@ def registrar_expedicao(
         allowlist=EXPEDICAO_ALLOWLIST,
         mascarados=EXPEDICAO_CAMPOS_MASCARADOS,
         acao=acao,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Financeiro (Etapa 5, item 4). Mesmo padrão da expedição: snapshot antes,
+# registrar depois, dentro da transação da escrita; `acao` nomeia o evento
+# de domínio (baixa_registrada, titulo_cancelado, conciliacao_vinculada...).
+# ---------------------------------------------------------------------------
+
+
+def snapshot_conta_financeira(conta) -> dict[str, Any]:
+    return capturar_snapshot(conta, CONTA_FINANCEIRA_ALLOWLIST)
+
+
+def registrar_conta_financeira(
+    *,
+    usuario: AbstractBaseUser | None,
+    conta,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(conta, CONTA_FINANCEIRA_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='contafinanceira',
+        object_id=conta.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=CONTA_FINANCEIRA_ALLOWLIST,
+        mascarados=CONTA_FINANCEIRA_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_categoria_financeira(categoria) -> dict[str, Any]:
+    return capturar_snapshot(categoria, CATEGORIA_FINANCEIRA_ALLOWLIST)
+
+
+def registrar_categoria_financeira(
+    *,
+    usuario: AbstractBaseUser | None,
+    categoria,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(categoria, CATEGORIA_FINANCEIRA_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='categoriafinanceira',
+        object_id=categoria.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=CATEGORIA_FINANCEIRA_ALLOWLIST,
+        mascarados=CATEGORIA_FINANCEIRA_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_centro_custo(centro_custo) -> dict[str, Any]:
+    return capturar_snapshot(centro_custo, CENTRO_CUSTO_ALLOWLIST)
+
+
+def registrar_centro_custo(
+    *,
+    usuario: AbstractBaseUser | None,
+    centro_custo,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(centro_custo, CENTRO_CUSTO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='centrocusto',
+        object_id=centro_custo.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=CENTRO_CUSTO_ALLOWLIST,
+        mascarados=CENTRO_CUSTO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_titulo_financeiro(titulo) -> dict[str, Any]:
+    return capturar_snapshot(titulo, TITULO_FINANCEIRO_ALLOWLIST)
+
+
+def registrar_titulo_financeiro(
+    *,
+    usuario: AbstractBaseUser | None,
+    titulo,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(titulo, TITULO_FINANCEIRO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='titulofinanceiro',
+        object_id=titulo.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=TITULO_FINANCEIRO_ALLOWLIST,
+        mascarados=TITULO_FINANCEIRO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_parcela_financeira(parcela) -> dict[str, Any]:
+    return capturar_snapshot(parcela, PARCELA_FINANCEIRA_ALLOWLIST)
+
+
+def registrar_parcela_financeira(
+    *,
+    usuario: AbstractBaseUser | None,
+    parcela,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(parcela, PARCELA_FINANCEIRA_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='parcelafinanceira',
+        object_id=parcela.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=PARCELA_FINANCEIRA_ALLOWLIST,
+        mascarados=PARCELA_FINANCEIRA_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_credito_financeiro(credito) -> dict[str, Any]:
+    return capturar_snapshot(credito, CREDITO_FINANCEIRO_ALLOWLIST)
+
+
+def registrar_credito_financeiro(
+    *,
+    usuario: AbstractBaseUser | None,
+    credito,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(credito, CREDITO_FINANCEIRO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='creditofinanceiro',
+        object_id=credito.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=CREDITO_FINANCEIRO_ALLOWLIST,
+        mascarados=CREDITO_FINANCEIRO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_baixa_financeira(baixa) -> dict[str, Any]:
+    return capturar_snapshot(baixa, BAIXA_FINANCEIRA_ALLOWLIST)
+
+
+def registrar_baixa_financeira(
+    *,
+    usuario: AbstractBaseUser | None,
+    baixa,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(baixa, BAIXA_FINANCEIRA_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='baixafinanceira',
+        object_id=baixa.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=BAIXA_FINANCEIRA_ALLOWLIST,
+        mascarados=BAIXA_FINANCEIRA_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_rateio_financeiro(rateio) -> dict[str, Any]:
+    return capturar_snapshot(rateio, RATEIO_FINANCEIRO_ALLOWLIST)
+
+
+def registrar_rateio_financeiro(
+    *,
+    usuario: AbstractBaseUser | None,
+    rateio,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(rateio, RATEIO_FINANCEIRO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='rateiofinanceiro',
+        object_id=rateio.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=RATEIO_FINANCEIRO_ALLOWLIST,
+        mascarados=RATEIO_FINANCEIRO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_extrato_bancario(extrato) -> dict[str, Any]:
+    return capturar_snapshot(extrato, EXTRATO_BANCARIO_ALLOWLIST)
+
+
+def registrar_extrato_bancario(
+    *,
+    usuario: AbstractBaseUser | None,
+    extrato,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(extrato, EXTRATO_BANCARIO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='extratobancario',
+        object_id=extrato.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=EXTRATO_BANCARIO_ALLOWLIST,
+        mascarados=EXTRATO_BANCARIO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_lancamento_extrato(lancamento) -> dict[str, Any]:
+    return capturar_snapshot(lancamento, LANCAMENTO_EXTRATO_ALLOWLIST)
+
+
+def registrar_lancamento_extrato(
+    *,
+    usuario: AbstractBaseUser | None,
+    lancamento,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(lancamento, LANCAMENTO_EXTRATO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='lancamentoextrato',
+        object_id=lancamento.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=LANCAMENTO_EXTRATO_ALLOWLIST,
+        mascarados=LANCAMENTO_EXTRATO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
+    )
+
+
+def snapshot_conciliacao_vinculo(vinculo) -> dict[str, Any]:
+    return capturar_snapshot(vinculo, CONCILIACAO_VINCULO_ALLOWLIST)
+
+
+def registrar_conciliacao_vinculo(
+    *,
+    usuario: AbstractBaseUser | None,
+    vinculo,
+    operacao: str,
+    estado_anterior: dict[str, Any],
+    estado_posterior: dict[str, Any] | None = None,
+    acao: str = '',
+    anexos: dict[str, Any] | None = None,
+    permitir_evento_sem_diff: bool = False,
+) -> RegistroAuditoria | None:
+    depois = (
+        estado_posterior
+        if estado_posterior is not None
+        else capturar_snapshot(vinculo, CONCILIACAO_VINCULO_ALLOWLIST)
+    )
+    return registrar_auditoria(
+        usuario=usuario,
+        app_label='financeiro',
+        model_name='conciliacaovinculo',
+        object_id=vinculo.pk,
+        operacao=operacao,
+        estado_anterior=estado_anterior,
+        estado_posterior=depois,
+        allowlist=CONCILIACAO_VINCULO_ALLOWLIST,
+        mascarados=CONCILIACAO_VINCULO_CAMPOS_MASCARADOS,
+        acao=acao,
+        anexos=anexos,
+        permitir_evento_sem_diff=permitir_evento_sem_diff,
     )
 
 

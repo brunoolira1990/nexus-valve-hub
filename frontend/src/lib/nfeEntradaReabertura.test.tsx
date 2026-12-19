@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NFeEntradaReabrirModal } from '@/components/fiscal/NFeEntradaReabrirModal';
+import { NFeEntradaReabrirSecao } from '@/components/fiscal/NFeEntradaReabrirModal';
 import type {
   NFeEntradaConferencia,
   PreviewReaberturaEntradaFornecedor,
@@ -66,7 +66,7 @@ function resultado(overrides?: Partial<ResultadoReaberturaEntradaFornecedor>) {
   } satisfies ResultadoReaberturaEntradaFornecedor;
 }
 
-describe('NFeEntradaReabrirModal', () => {
+describe('NFeEntradaReabrirSecao', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.previewReabertura.mockResolvedValue(previewElegivel);
@@ -78,7 +78,7 @@ describe('NFeEntradaReabrirModal', () => {
   it('mostra escopo não fiscal, exige motivo e confirma reabertura elegível', async () => {
     const onSuccess = vi.fn();
     render(
-      <NFeEntradaReabrirModal
+      <NFeEntradaReabrirSecao
         open
         nfeHistoricaId={10}
         onOpenChange={vi.fn()}
@@ -120,7 +120,7 @@ describe('NFeEntradaReabrirModal', () => {
     });
 
     render(
-      <NFeEntradaReabrirModal open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
+      <NFeEntradaReabrirSecao open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
     );
 
     expect(await screen.findByText(/já possui estoque aplicado/i)).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('NFeEntradaReabrirModal', () => {
   it('mostra loading enquanto calcula o preview', () => {
     api.previewReabertura.mockReturnValue(new Promise(() => undefined));
     render(
-      <NFeEntradaReabrirModal open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
+      <NFeEntradaReabrirSecao open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(screen.getByText(/Verificando efeitos operacionais/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Reabrir entrada para correção/i })).toBeDisabled();
@@ -142,7 +142,7 @@ describe('NFeEntradaReabrirModal', () => {
   it('mantém erro da API visível', async () => {
     api.previewReabertura.mockRejectedValue(new Error('Falha ao verificar reabertura'));
     render(
-      <NFeEntradaReabrirModal open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
+      <NFeEntradaReabrirSecao open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao verificar reabertura');
   });
@@ -164,7 +164,7 @@ describe('NFeEntradaReabrirModal', () => {
     );
     const onSuccess = vi.fn();
     render(
-      <NFeEntradaReabrirModal open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={onSuccess} />,
+      <NFeEntradaReabrirSecao open nfeHistoricaId={10} onOpenChange={vi.fn()} onSuccess={onSuccess} />,
     );
     fireEvent.change(await screen.findByLabelText(/Motivo da reabertura/i), {
       target: { value: 'Conferir resposta idempotente' },

@@ -8,6 +8,14 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.utils import timezone
 
+from apps.auditoria.servico import (
+    registrar_baixa_financeira as registrar_auditoria_baixa,
+    registrar_parcela_financeira,
+    registrar_titulo_financeiro,
+    snapshot_baixa_financeira,
+    snapshot_parcela_financeira,
+    snapshot_titulo_financeiro,
+)
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro, forma_requer_conta_real
 from apps.financeiro.models import BaixaFinanceira, FinanceiroEvento, ParcelaFinanceira, TituloFinanceiro
 from apps.financeiro.services.eventos import registrar_evento_financeiro
@@ -89,9 +97,33 @@ def registrar_baixa_financeira(
         registrada_por=usuario,
     )
 
+    titulo_antes = snapshot_titulo_financeiro(titulo)
+    parcela_antes = snapshot_parcela_financeira(parcela) if parcela else None
     if parcela:
         parcela.recalcular_saldos_e_status()
     titulo.recalcular_saldos_e_status()
+    registrar_auditoria_baixa(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='baixa_registrada',
+    )
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=titulo_antes,
+        acao='baixa_registrada',
+    )
+    if parcela:
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela,
+            operacao='UPDATE',
+            estado_anterior=parcela_antes,
+            acao='baixa_registrada',
+        )
     parcial = titulo.valor_aberto > CENTAVO
     if titulo.tipo == TituloFinanceiro.Tipo.RECEBER:
         msg = (
@@ -144,6 +176,11 @@ def estornar_baixa_financeira(
     if not motivo:
         raise BaixaFinanceiraError('Informe o motivo do estorno.')
 
+    baixa_antes = snapshot_baixa_financeira(baixa)
+    titulo = baixa.titulo
+    parcela = baixa.parcela
+    titulo_antes = snapshot_titulo_financeiro(titulo)
+    parcela_antes = snapshot_parcela_financeira(parcela) if parcela else None
     baixa.estornada = True
     baixa.motivo_estorno = motivo
     baixa.estornada_em = timezone.now()
@@ -157,11 +194,31 @@ def estornar_baixa_financeira(
         ],
     )
 
-    titulo = baixa.titulo
-    parcela = baixa.parcela
     if parcela:
         parcela.recalcular_saldos_e_status()
     titulo.recalcular_saldos_e_status()
+    registrar_auditoria_baixa(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='UPDATE',
+        estado_anterior=baixa_antes,
+        acao='baixa_estornada',
+    )
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=titulo_antes,
+        acao='baixa_estornada',
+    )
+    if parcela:
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela,
+            operacao='UPDATE',
+            estado_anterior=parcela_antes,
+            acao='baixa_estornada',
+        )
     _ = somar_baixas_titulo(titulo)
 
     parcela_ref = ''

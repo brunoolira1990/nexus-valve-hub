@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import Propostas from '@/pages/Propostas';
+import { PropostaConverterPedidoPage } from '@/pages/ComercialConfirmacoes';
 import { propostasService } from '@/services/api/comercial';
 import { toast } from 'sonner';
 import type { Proposta } from '@/types';
@@ -33,6 +34,7 @@ vi.mock('@/hooks/usePaginatedList', () => ({
 vi.mock('@/services/api/comercial', () => ({
   propostasService: {
     convertToPedido: vi.fn(),
+    getById: vi.fn(),
     delete: vi.fn(),
     visualizarPdf: vi.fn(),
     baixarPdf: vi.fn(),
@@ -65,18 +67,22 @@ function propostaBase(overrides: Partial<Proposta> = {}): Proposta {
 function renderPage(items: Proposta[]) {
   listState.current = { ...listState.current, items, count: items.length, reload: vi.fn() };
   return render(
-    <MemoryRouter>
-      <Propostas />
+    <MemoryRouter initialEntries={['/propostas']}>
+      <Routes>
+        <Route path="/propostas" element={<Propostas />} />
+        <Route path="/propostas/:id/converter-pedido" element={<PropostaConverterPedidoPage />} />
+        <Route path="/propostas/:id" element={<div>Detalhe da proposta</div>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
 
-describe('Propostas — converter para pedido pelo carrinho', () => {
+describe('Propostas — converter para pedido em página dedicada', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('chama POST converter-pedido, mostra toast e recarrega a lista', async () => {
+  it('confirma na página dedicada, chama POST converter-pedido e mostra toast', async () => {
     convertToPedido.mockResolvedValue({
       pedido_id: 99,
       numero: 'PV-99',
@@ -88,26 +94,39 @@ describe('Propostas — converter para pedido pelo carrinho', () => {
       ja_existia: false,
     });
 
+    vi.mocked(propostasService.getById).mockResolvedValue(propostaBase());
     renderPage([propostaBase()]);
     fireEvent.click(screen.getByTitle('Gerar pedido de venda'));
 
+    // Conversão em página dedicada de confirmação (Lote 4).
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Converter em pedido de venda' }),
+    );
     await waitFor(() => expect(convertToPedido).toHaveBeenCalledWith(7));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('PV-99')));
-    expect(listState.current.reload).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        expect.stringContaining('PV-99'),
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Abrir pedido de venda' }) }),
+      ),
+    );
   });
 
-  it('exibe o detail do 400 em banner sem quebrar a tela', async () => {
+  it('exibe o detail do 400 na página de confirmação sem quebrar a tela', async () => {
     const detail = 'A condição atual da proposta não corresponde à condição aprovada pelo Financeiro.';
     convertToPedido.mockRejectedValue({
       response: { status: 400, data: { code: 'CONDICAO_DIVERGENTE', detail } },
     });
 
+    vi.mocked(propostasService.getById).mockResolvedValue(propostaBase());
     renderPage([propostaBase()]);
     fireEvent.click(screen.getByTitle('Gerar pedido de venda'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Converter em pedido de venda' }),
+    );
 
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent(detail);
-    expect(listState.current.reload).not.toHaveBeenCalled();
+    
   });
 
   it('não dispara POST quando a proposta exige recuperação', async () => {

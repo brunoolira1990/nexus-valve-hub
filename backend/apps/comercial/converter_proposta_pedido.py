@@ -389,8 +389,35 @@ def _sincronizar_status_legado_com_pedido(proposta: Proposta) -> None:
         proposta.save(update_fields=['status'])
 
 
-@transaction.atomic
 def gerar_pedido_venda_de_proposta(
+    proposta: Proposta,
+    *,
+    itens_payload: list[dict] | None = None,
+    acao_itens_nao_selecionados: Literal['MANTER_PENDENTE', 'CANCELAR'] = ACAO_MANTER_PENDENTE,
+    observacao: str = '',
+    usuario=None,
+) -> ConverterPropostaPedidoDict:
+    # Legado 2.6.4: ja existe pedido vinculado (conversao total): sincroniza
+    # o status da proposta para CONVERTIDA em transacao propria (commit)
+    # antes de bloquear. Dentro da transacao da conversao, o rollback do
+    # ValueError desfazia o save e o status nunca alinhava.
+    if not itens_payload:
+        pre = Proposta.objects.prefetch_related('pedidos_gerados').get(pk=proposta.pk)
+        if pre.pedidos_gerados.exists():
+            with transaction.atomic():
+                _sincronizar_status_legado_com_pedido(pre)
+            raise ValueError(MSG_PROPOSTA_JA_CONVERTIDA)
+    return _gerar_pedido_venda_de_proposta_transacional(
+        proposta,
+        itens_payload=itens_payload,
+        acao_itens_nao_selecionados=acao_itens_nao_selecionados,
+        observacao=observacao,
+        usuario=usuario,
+    )
+
+
+@transaction.atomic
+def _gerar_pedido_venda_de_proposta_transacional(
     proposta: Proposta,
     *,
     itens_payload: list[dict] | None = None,

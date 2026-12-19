@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ArrowLeft, PanelRight } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { NexusButton } from '@/components/nexus';
@@ -40,7 +40,7 @@ export interface FormShellProps {
   somenteLeitura?: boolean;
   /** Formulário (coluna esquerda, ~70%). */
   children: ReactNode;
-  /** Chatter/painel (coluna direita, ~30%, só em lg+ ou como drawer no mobile). */
+  /** Chatter/painel (coluna direita em lg+; no mobile, seção no fluxo abaixo do formulário). */
   rail?: ReactNode;
   /** Default: true quando `rail` é fornecido. */
   mostrarRail?: boolean;
@@ -68,7 +68,7 @@ export function FormShell({
   mostrarRail = rail != null,
   meta,
 }: FormShellProps) {
-  const [railAbertoMobile, setRailAbertoMobile] = useState(false);
+  const railRef = useRef<HTMLElement>(null);
 
   const acaoPrincipal = acoesPrincipais[0];
   /** No mobile o cabeçalho rola para fora da tela: a ação principal vira um rodapé fixo. */
@@ -141,58 +141,49 @@ export function FormShell({
         )}
       </div>
 
-      <div className={cn('flex items-start gap-6', temRodapeMobile ? 'pb-24 lg:pb-6' : 'pb-6')}>
+      {mostrarRail && rail && (
+        <button
+          type="button"
+          data-testid="form-shell-rail-toggle"
+          onClick={() => {
+            if (typeof railRef.current?.scrollIntoView === 'function') {
+              railRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }}
+          className="lg:hidden mb-4 inline-flex items-center gap-2 rounded-full bg-nexus-blue px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+        >
+          <PanelRight className="h-4 w-4" />
+          Painel
+        </button>
+      )}
+
+      <div
+        className={cn(
+          'flex flex-col items-stretch gap-6 lg:flex-row lg:items-start',
+          temRodapeMobile ? 'pb-24 lg:pb-6' : 'pb-6',
+        )}
+      >
         <div data-testid="form-shell-content" className="min-w-0 flex-1">
           {children}
         </div>
 
         {mostrarRail && rail && (
-          <>
-            {/* Rail dentro da linha do conteúdo: o topo casa com o primeiro card, não com o header. */}
-            <aside
-              data-testid="form-shell-rail"
-              className="hidden lg:block w-80 shrink-0 sticky top-4 self-start max-h-[calc(100vh-6rem)] overflow-y-auto border-l border-border pl-4"
-            >
-              {rail}
-            </aside>
-
-            {/* Mobile: o rail não ocupa a tela — vira um drawer aberto por botão flutuante. */}
-            <button
-              type="button"
-              data-testid="form-shell-rail-toggle"
-              onClick={() => setRailAbertoMobile(true)}
-              className="lg:hidden fixed bottom-24 right-6 z-40 inline-flex items-center gap-2 rounded-full bg-nexus-blue px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
-            >
-              <PanelRight className="h-4 w-4" />
-              Painel
-            </button>
-            {railAbertoMobile && (
-              <div
-                data-testid="form-shell-rail-drawer"
-                className="lg:hidden fixed inset-0 z-50"
-                role="dialog"
-                aria-label="Painel"
-              >
-                <button
-                  type="button"
-                  aria-label="Fechar painel"
-                  className="absolute inset-0 bg-black/40"
-                  onClick={() => setRailAbertoMobile(false)}
-                />
-                <aside className={cn('absolute inset-y-0 right-0 w-[min(20rem,85vw)] bg-card border-l border-border p-4 overflow-y-auto shadow-xl')}>
-                  {rail}
-                </aside>
-              </div>
-            )}
-          </>
+          <aside
+            ref={railRef}
+            data-testid="form-shell-rail"
+            aria-label="Painel"
+            className="w-full shrink-0 scroll-mt-24 border-t border-border pt-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-80 lg:self-start lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
+          >
+            {rail}
+          </aside>
         )}
       </div>
 
       {/*
         Rodapé mobile: em <lg o cabeçalho (e com ele a ação principal) rola para fora da
-        tela. Com o drawer do rail aberto o rodapé cede o lugar — os dois são z-50 fixos.
+        tela, então a ação principal fica numa barra inferior do fluxo da página.
       */}
-      {temRodapeMobile && !railAbertoMobile && (
+      {temRodapeMobile && (
         <div
           data-testid="form-shell-rodape-mobile"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t bg-background px-4 py-3 shadow-lg"

@@ -1,13 +1,11 @@
-import { LoadingSpinner } from '@/components/nexus/LoadingSpinner';
-import { EmptyState as NexusEmptyState } from '@/components/nexus/EmptyState';
-import { ErrorState as NexusErrorState } from '@/components/nexus/ErrorState';
+import {
+  EmptyState as PatternEmptyState,
+  ErrorState as PatternErrorState,
+  LoadingState as PatternLoadingState,
+} from '@/components/pattern/PageStates';
 
 export function LoadingState({ message = 'Carregando…' }: { message?: string }) {
-  return (
-    <div className="flex items-center justify-center py-12">
-      <LoadingSpinner label={message} />
-    </div>
-  );
+  return <PatternLoadingState message={message} />;
 }
 
 export function EmptyState({
@@ -24,10 +22,14 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   const texto = description ?? message;
-  if (actionLabel && onAction) {
-    return <NexusEmptyState title={title ?? texto} actionLabel={actionLabel} onAction={onAction} />;
-  }
-  return <NexusEmptyState title={title ?? texto} message={title ? texto : undefined} />;
+  return (
+    <PatternEmptyState
+      title={title ?? texto}
+      message={title ? texto : undefined}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
+  );
 }
 
 export function ErrorState({
@@ -37,5 +39,5 @@ export function ErrorState({
   message?: string;
   onRetry?: () => void;
 }) {
-  return <NexusErrorState message={message} onRetry={onRetry} />;
+  return <PatternErrorState message={message} onRetry={onRetry} />;
 }

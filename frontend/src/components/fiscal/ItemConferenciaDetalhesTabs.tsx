@@ -175,7 +175,7 @@ export function ItemConferenciaDetalhesTabs({
                 {aba.id === 'fiscal' && temAlertaFiscal ? (
                   <span
                     className={`inline-block h-1.5 w-1.5 rounded-full ${
-                      pendenciaCriticaFiscal ? 'bg-red-500' : 'bg-amber-500'
+                      pendenciaCriticaFiscal ? 'bg-destructive' : 'bg-warning'
                     }`}
                     title={
                       pendenciaCriticaFiscal
@@ -187,7 +187,7 @@ export function ItemConferenciaDetalhesTabs({
                 {aba.id === 'erp' && pendenciaCriticaEstoque ? (
                   <span
                     data-testid={`tab-erp-alerta-${itemId}`}
-                    className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500"
+                    className="inline-block h-1.5 w-1.5 rounded-full bg-warning"
                     title="Pendência de detalhamento de estoque (corrida/equivalência)"
                   />
                 ) : null}

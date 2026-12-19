@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AxiosError } from 'axios';
-import { Modal } from '@/components/Modal';
+import { InlineConfirmationSection, type InlineConfirmation } from '@/components/pattern/InlineConfirmationSection';
 import { formatApiErrors } from '@/lib/apiErrors';
 import { certificadoFornecedorStatusBadge } from '@/lib/certificadoStatusUi';
 import {
@@ -43,10 +43,6 @@ const TRACAO_FIELDS = [
 ] as const;
 const COMPONENTES_PADRAO_VALVULA = ['CORPO', 'ESFERA', 'HASTE', 'PORCA', 'PRISIONEIRO', 'TAMPA', 'SEDE', 'VEDAÇÃO', 'OUTROS'] as const;
 
-const CONFIRMAR_CANCELAMENTO_CERTIFICADO_FORNECEDOR =
-  'Cancelar este certificado de fornecedor?\n\n'
-  + 'O registro permanece no sistema para rastreabilidade e consulta.\n\n'
-  + 'Deseja continuar?';
 
 type JsonFieldProps = {
   values: Record<string, string>;
@@ -313,7 +309,8 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
   const [buscaNfHistorica, setBuscaNfHistorica] = useState('');
   const [nfeSelecionadaResumo, setNfeSelecionadaResumo] = useState<NFeResumo | null>(null);
   const [fornecedorMatches, setFornecedorMatches] = useState<DadosTecnicosFornecedorResultado[]>([]);
-  const [fornecedorMatchModalOpen, setFornecedorMatchModalOpen] = useState(false);
+  const [fornecedorMatchSecaoOpen, setFornecedorMatchSecaoOpen] = useState(false);
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState<InlineConfirmation | null>(null);
   const [fornecedorTargetIdx, setFornecedorTargetIdx] = useState<number | null>(null);
   const [fornecedorTargetCompIdx, setFornecedorTargetCompIdx] = useState<number | null>(null);
   const [fornecedorComparacaoVisible, setFornecedorComparacaoVisible] = useState<Record<string, boolean>>({});
@@ -572,18 +569,24 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
     }
   };
 
-  const salvar = async (registrar = false) => {
+  const salvar = async (registrar = false, cancelamentoConfirmado = false) => {
     setSaveErrors([]);
     setMensagemInfo(null);
     if (registrar && form.status === 'cancelado') {
       setSaveErrors(['Não é possível registrar no status cancelado. Altere o status no campo Status antes de registrar.']);
       return;
     }
-    if (!registrar && form.status === 'cancelado') {
+    if (!registrar && form.status === 'cancelado' && !cancelamentoConfirmado) {
       const anterior = editing?.status;
       if (anterior !== 'cancelado') {
-        const ok = window.confirm(CONFIRMAR_CANCELAMENTO_CERTIFICADO_FORNECEDOR);
-        if (!ok) return;
+        setConfirmacaoPendente({
+          title: 'Cancelar certificado de fornecedor',
+          message: 'O registro permanece no sistema para rastreabilidade e consulta, com status Cancelado.',
+          confirmLabel: 'Cancelar certificado',
+          destructive: true,
+          onConfirm: () => { setConfirmacaoPendente(null); void salvar(false, true); },
+        });
+        return;
       }
     }
     const errosCorridasAdicionais: string[] = [];
@@ -799,7 +802,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
       setFornecedorTargetIdx(idx);
       setFornecedorTargetCompIdx(null);
       setFornecedorMatches(found);
-      setFornecedorMatchModalOpen(true);
+      setFornecedorMatchSecaoOpen(true);
     } catch (e) {
       setSaveErrors(formatApiErrors(e));
     }
@@ -841,7 +844,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
       setFornecedorTargetIdx(itemIdx);
       setFornecedorTargetCompIdx(compIdx);
       setFornecedorMatches(found);
-      setFornecedorMatchModalOpen(true);
+      setFornecedorMatchSecaoOpen(true);
     } catch (e) {
       setSaveErrors(formatApiErrors(e));
     }
@@ -849,6 +852,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
 
   return (
     <div className="space-y-4">
+      <InlineConfirmationSection confirmation={confirmacaoPendente} onCancel={() => setConfirmacaoPendente(null)} />
       <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 border border-border border-b-0 rounded-t-lg px-3 pt-2.5 pb-1 sm:px-4">
           <TabsTrigger value="dados">Dados</TabsTrigger>
@@ -863,14 +867,14 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
               {saveErrors.map((msg) => <p key={msg}>- {msg}</p>)}
             </div>
           ) : null}
-          {mensagemInfo ? <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">{mensagemInfo}</p> : null}
+          {mensagemInfo ? <p className="text-sm text-success-soft-foreground mb-2">{mensagemInfo}</p> : null}
           {editing?.status === 'cancelado' ? (
             <div className="mb-3 rounded border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               Este certificado de fornecedor está cancelado. O cadastro permanece para rastreabilidade e consulta.
             </div>
           ) : null}
           {editing?.status === 'registrado' ? (
-            <div className="mb-3 rounded border border-amber-300/70 bg-amber-50/90 dark:bg-amber-950/25 px-3 py-2 text-sm text-amber-950 dark:text-amber-100">
+            <div className="mb-3 rounded border border-warning/70 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground ">
               Certificado já registrado. Alterações podem afetar vínculos usados no certificado de qualidade — revise com cuidado.
             </div>
           ) : null}
@@ -1025,15 +1029,15 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                 <div
                   className={`mb-2 rounded border px-3 py-2 text-xs ${
                     origem.origemCompleta
-                      ? 'border-emerald-500/30 bg-emerald-500/5 text-muted-foreground'
-                      : 'border-amber-500/35 bg-amber-500/5 text-muted-foreground'
+                      ? 'border-success/30 bg-success-soft text-muted-foreground'
+                      : 'border-warning/35 bg-warning-soft text-muted-foreground'
                   }`}
                 >
                   <p
                     className={
                       origem.origemCompleta
-                        ? 'font-medium text-emerald-800 dark:text-emerald-300'
-                        : 'font-medium text-amber-800 dark:text-amber-300'
+                        ? 'font-medium text-success-soft-foreground '
+                        : 'font-medium text-warning-soft-foreground '
                     }
                   >
                     {origem.mensagem}
@@ -1297,7 +1301,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                                     <p key={msg} className="text-xs text-destructive">{msg}</p>
                                   ))}
                                   {avisos.map((msg) => (
-                                    <p key={msg} className="text-xs text-amber-700 dark:text-amber-300">{msg}</p>
+                                    <p key={msg} className="text-xs text-warning-soft-foreground ">{msg}</p>
                                   ))}
                                 </div>
                               );
@@ -1350,7 +1354,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                         </div>
                       </div>
                       {(it.componentes || []).length === 0 ? (
-                        <p className="text-xs text-amber-700 dark:text-amber-300">Informe ao menos um componente para válvula por componentes.</p>
+                        <p className="text-xs text-warning-soft-foreground ">Informe ao menos um componente para válvula por componentes.</p>
                       ) : (
                         <div className="space-y-2">
                           {(it.componentes || []).map((cp, cidx) => (
@@ -1466,7 +1470,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
       </Tabs>
 
       <div className="mt-4 flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end items-stretch sm:items-center gap-2">
-        <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={onCancel}>Voltar</button>
         <button
           type="button"
           className="erp-btn-outline w-full sm:w-auto"
@@ -1486,15 +1490,17 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
         </button>
       </div>
 
-      <Modal
-        isOpen={fornecedorMatchModalOpen}
-        onClose={() => setFornecedorMatchModalOpen(false)}
-        title="Resultados de dados técnicos por corrida"
-        size="xl"
-      >
-        <div className="space-y-2 max-h-[55vh] overflow-auto pr-1">
+      {fornecedorMatchSecaoOpen ? (
+      <section aria-label="Resultados de dados técnicos por corrida" className="nexus-card space-y-3 p-[var(--card-padding)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">Resultados de dados técnicos por corrida</h2>
+          <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setFornecedorMatchSecaoOpen(false)}>
+            Voltar
+          </button>
+        </div>
+        <div className="space-y-2">
           {fornecedorMatches.length > 1 ? (
-            <p className="text-xs text-amber-700 dark:text-amber-300">
+            <p className="text-xs text-warning-soft-foreground ">
               {MSG_MULTIPLOS_CERTIFICADOS_COMPATIVEIS_CF}
             </p>
           ) : null}
@@ -1520,8 +1526,8 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                 <p><span className="font-medium">Classificação:</span> {r.tipo_correspondencia || '—'}</p>
               </div>
               {r.dados_tecnicos_herdados ? (
-                <div className="mt-2 rounded border border-sky-500/35 bg-sky-500/5 px-2 py-1 text-xs">
-                  <p className="font-medium text-sky-800 dark:text-sky-300">
+                <div className="mt-2 rounded border border-info/35 bg-info-soft px-2 py-1 text-xs">
+                  <p className="font-medium text-info-soft-foreground ">
                     {r.mensagem_corrida_adicional || 'Esta corrida compartilha os dados técnicos do item principal.'}
                   </p>
                   <p className="text-muted-foreground">
@@ -1536,7 +1542,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
               {[r.aviso_divergencia_item, r.aviso_divergencia_dados_tecnicos, r.aviso_certificado_rascunho]
                 .filter(Boolean)
                 .map((a) => (
-                  <p key={a} className="text-xs text-amber-700 dark:text-amber-300 mt-1">{a}</p>
+                  <p key={a} className="text-xs text-warning-soft-foreground mt-1">{a}</p>
                 ))}
               <div className="mt-2">
                 <button
@@ -1560,7 +1566,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                 <button
                   type="button"
                   className="erp-btn-outline erp-btn-sm w-full sm:w-auto mr-2"
-                  onClick={() => setFornecedorMatchModalOpen(false)}
+                  onClick={() => setFornecedorMatchSecaoOpen(false)}
                 >
                   Ignorar
                 </button>
@@ -1574,7 +1580,7 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                       r,
                       fornecedorTargetCompIdx == null ? undefined : fornecedorTargetCompIdx,
                     );
-                    setFornecedorMatchModalOpen(false);
+                    setFornecedorMatchSecaoOpen(false);
                   }}
                 >
                   Usar estes dados técnicos
@@ -1584,7 +1590,8 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
           ))}
           {!fornecedorMatches.length ? <p className="text-sm text-muted-foreground">Nenhum resultado.</p> : null}
         </div>
-      </Modal>
+      </section>
+      ) : null}
     </div>
   );
 }

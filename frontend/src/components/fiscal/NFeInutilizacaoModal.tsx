@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
-import { Modal } from '@/components/Modal';
+import { NexusButton } from '@/components/nexus';
 import { Textarea } from '@/components/ui/textarea';
 import {
   nfeNumeracoesService,
@@ -36,7 +36,12 @@ type Props =
       configuracaoId?: never;
     };
 
-export function NFeInutilizacaoModal(props: Props) {
+/**
+ * Conteúdo da inutilização sem janela sobreposta. Em Cadastros ele é seção
+ * dedicada da página da empresa (preserva o formulário); o wrapper Modal
+ * abaixo só atende os fluxos fiscais ainda não convertidos (Lote 6).
+ */
+function NFeInutilizacaoConteudo(props: Props) {
   const { open, onClose, onInutilizada, mode } = props;
   const endpointBase = mode === 'nfe' ? props.endpointBase ?? 'nf-saidas' : 'nf-saidas';
   const entityId = mode === 'config' ? props.configuracaoId : props.nfeId;
@@ -145,51 +150,41 @@ export function NFeInutilizacaoModal(props: Props) {
   const footer =
     etapa === 'formulario' ? (
       <div className="flex justify-end gap-2">
-        <button type="button" className="erp-btn-outline" onClick={onClose}>
-          Fechar
-        </button>
-        <button
+        <NexusButton type="button" variant="outline" onClick={onClose}>Fechar</NexusButton>
+        <NexusButton
           type="button"
-          className="erp-btn-destructive"
+          variant="destructive"
           disabled={!podeAvancarConfirmacao}
           onClick={() => setEtapa('confirmacao')}
         >
           Continuar
-        </button>
+        </NexusButton>
       </div>
     ) : etapa === 'confirmacao' ? (
       <div className="flex justify-end gap-2">
-        <button type="button" className="erp-btn-outline" onClick={() => setEtapa('formulario')}>
-          Voltar
-        </button>
-        <button
+        <NexusButton type="button" variant="outline" onClick={() => setEtapa('formulario')}>Voltar</NexusButton>
+        <NexusButton
           type="button"
-          className="erp-btn-destructive"
+          variant="destructive"
           disabled={!confirmacaoProducaoOk}
           onClick={() => void transmitir()}
         >
           Transmitir inutilização
-        </button>
+        </NexusButton>
       </div>
     ) : etapa === 'resultado' ? (
       <div className="flex justify-end">
-        <button type="button" className="erp-btn-primary" onClick={onClose}>
-          Fechar
-        </button>
+        <NexusButton type="button" variant="primary" onClick={onClose}>Fechar</NexusButton>
       </div>
     ) : etapa === 'erro' ? (
       <div className="flex justify-end gap-2">
-        <button type="button" className="erp-btn-outline" onClick={onClose}>
-          Fechar
-        </button>
-        <button type="button" className="erp-btn-outline" onClick={() => setEtapa('confirmacao')}>
-          Tentar novamente
-        </button>
+        <NexusButton type="button" variant="outline" onClick={onClose}>Fechar</NexusButton>
+        <NexusButton type="button" variant="outline" onClick={() => setEtapa('confirmacao')}>Tentar novamente</NexusButton>
       </div>
     ) : null;
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Inutilizar numeração NF-e" size="lg" footer={footer}>
+    <div className="space-y-4">
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -340,7 +335,7 @@ export function NFeInutilizacaoModal(props: Props) {
 
       {etapa === 'resultado' && resultado ? (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+          <div className="flex items-center gap-2 text-success-soft-foreground">
             <CheckCircle2 className="h-5 w-5" />
             <p className="font-medium">Inutilização homologada na SEFAZ</p>
           </div>
@@ -360,6 +355,37 @@ export function NFeInutilizacaoModal(props: Props) {
           <p className="text-sm text-destructive">{erro}</p>
         </div>
       ) : null}
-    </Modal>
+      {footer ? <div className="border-t border-border pt-4">{footer}</div> : null}
+    </div>
   );
 }
+
+export type NFeInutilizacaoPanelProps =
+  | {
+      mode: 'config';
+      configuracaoId: number;
+      onClose: () => void;
+      onInutilizada?: (res: NFeInutilizacaoResponse) => void;
+    }
+  | {
+      mode: 'nfe';
+      nfeId: number;
+      endpointBase?: 'nf-saidas' | 'nf-entradas';
+      onClose: () => void;
+      onInutilizada?: (res: NFeInutilizacaoResponse) => void;
+    };
+
+/** Seção dedicada de inutilização (sem overlay), para páginas convertidas. */
+export function NFeInutilizacaoPanel(props: NFeInutilizacaoPanelProps) {
+  return (
+    <section
+      aria-label="Inutilizar numeração NF-e"
+      className="rounded-lg border border-destructive/40 bg-card p-4 sm:p-5"
+    >
+      <h3 className="nexus-heading-md mb-4">Inutilizar numeração NF-e</h3>
+      <NFeInutilizacaoConteudo {...props} open />
+    </section>
+  );
+}
+
+

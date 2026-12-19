@@ -101,20 +101,20 @@ export function PropostaAnaliseFinanceiraPanel({ propostaId, enabled = true }: P
       ) : null}
 
       {situacao?.avaliacao?.a_vista ? (
-        <p className="text-sm flex items-center gap-2 text-emerald-700">
+        <p className="text-sm flex items-center gap-2 text-success-soft-foreground">
           <CheckCircle2 className="h-4 w-4" /> À vista — conversão sem análise neste MVP.
         </p>
       ) : null}
 
       {situacao?.reanalise_necessaria ? (
-        <p className="text-sm flex items-center gap-2 text-amber-800" data-testid="analise-fin-reanalise">
+        <p className="text-sm flex items-center gap-2 text-warning-soft-foreground" data-testid="analise-fin-reanalise">
           <AlertTriangle className="h-4 w-4" />
           {situacao.avaliacao.motivo}
         </p>
       ) : null}
 
       {situacao?.avaliacao?.valida && !situacao.avaliacao.a_vista ? (
-        <p className="text-sm flex items-center gap-2 text-emerald-700">
+        <p className="text-sm flex items-center gap-2 text-success-soft-foreground">
           <CheckCircle2 className="h-4 w-4" /> Liberação válida para a condição e valor atuais.
         </p>
       ) : null}

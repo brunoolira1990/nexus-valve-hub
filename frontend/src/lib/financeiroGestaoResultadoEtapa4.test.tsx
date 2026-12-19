@@ -3,18 +3,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MargemRentabilidadePage from '@/pages/financeiro/MargemRentabilidadePage';
 import { financeiroService } from '@/services/api/financeiro';
-import { SIDEBAR_MENU_ITEMS } from '@/config/sidebarMenuConfig';
-import { resolveActiveSidebarSection } from '@/lib/sidebarNav';
+import { resolveNavigation } from '@/config/navigation';
 
 describe('Financeiro Gestão de Resultado — Etapa 4 (Margem Realizada × Prevista)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('resolve /gestao-resultado/margem na seção Gestão de Resultado do menu lateral', () => {
-    expect(resolveActiveSidebarSection('/gestao-resultado/margem', SIDEBAR_MENU_ITEMS)).toBe(
-      'Gestão de Resultado',
-    );
+  it('resolve /gestao-resultado/margem na seção Gestão de Resultado no contrato de navegação', () => {
+    expect(resolveNavigation('/gestao-resultado/margem').module?.label).toBe('Gestão de Resultado');
   });
 
   it('MargemRentabilidadePage exibe rastreio Proposta→PV→NF-e, custo com CT-e e indisponível', async () => {

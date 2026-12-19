@@ -26,7 +26,7 @@ export function useManifestacaoDestinatario(
   const [fechamento, setFechamento] = useState<FechamentoManifestacaoPreview | null>(null);
   const [detalhe, setDetalhe] = useState<NFeDestinadaDetalhe | null>(null);
   const [manifestRow, setManifestRow] = useState<NFeDestinadaDocumento | null>(null);
-  const [manifestModalKey, setManifestModalKey] = useState(0);
+  const [manifestSecaoKey, setManifestSecaoKey] = useState(0);
   const [confirmBaixar, setConfirmBaixar] = useState<NFeDestinadaDocumento | null>(null);
   const [confirmArmazenar, setConfirmArmazenar] = useState<{
     row: CentralDfeDocumento;
@@ -41,8 +41,8 @@ export function useManifestacaoDestinatario(
     Map<string, CentralDfeDocumento>
   >(new Map());
 
-  const abrirModalManifestacao = useCallback((doc: NFeDestinadaDocumento) => {
-    setManifestModalKey((k) => k + 1);
+  const abrirSecaoManifestacao = useCallback((doc: NFeDestinadaDocumento) => {
+    setManifestSecaoKey((k) => k + 1);
     setManifestRow(doc);
     setDfeDetalheRow(null);
   }, []);
@@ -186,7 +186,7 @@ export function useManifestacaoDestinatario(
         setLoadingAcaoManual(false);
       }
     },
-    [empresaId, manifestacaoMap, registrarDocumentoLocal, carregarFechamento, abrirModalManifestacao],
+    [empresaId, manifestacaoMap, registrarDocumentoLocal, carregarFechamento, abrirSecaoManifestacao],
   );
 
   const iniciarManifestacaoManual = async (
@@ -195,7 +195,7 @@ export function useManifestacaoDestinatario(
   ) => {
     const doc = manifestacao ?? (await prepararManifestacaoPorDfe(row));
     if (!doc) return;
-    abrirModalManifestacao(doc);
+    abrirSecaoManifestacao(doc);
   };
 
   const iniciarArmazenarXmlManual = async (
@@ -373,8 +373,8 @@ export function useManifestacaoDestinatario(
     setDetalhe,
     manifestRow,
     setManifestRow,
-    manifestModalKey,
-    abrirModalManifestacao,
+    manifestSecaoKey,
+    abrirSecaoManifestacao,
     confirmBaixar,
     setConfirmBaixar,
     confirmArmazenar,

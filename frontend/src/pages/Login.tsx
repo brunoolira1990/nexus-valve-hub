@@ -4,6 +4,10 @@ import { apiErrorMessage } from '@/services/api/config';
 import { login, persistTokens } from '@/services/api/auth';
 import { clearAppContextoCache } from '@/hooks/useAppContexto';
 
+/**
+ * Entrada no padrão do protótipo: marca petrol/laranja igual à barra
+ * superior, título Archivo e cartão branco sobre o fundo #F6F8FA.
+ */
 const Login = () => {
   const [username, setUsername] = useState('');
   const [senha, setSenha] = useState('');
@@ -28,22 +32,33 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary text-primary-foreground font-bold text-2xl mb-4">NV</div>
-          <h1 className="text-2xl font-bold text-foreground">NEXUS APP</h1>
-          <p className="text-sm text-muted-foreground mt-1">Sistema de Gestão Empresarial</p>
+        <div className="mb-8 text-center">
+          <div
+            aria-hidden
+            className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-nexus-petrol font-display text-[32px] font-extrabold text-white"
+          >
+            <span className="grid h-11 w-11 place-items-center rounded-[11px] bg-nexus-orange">N</span>
+          </div>
+          <h1 className="nexus-heading-lg">Nexus Válvulas</h1>
+          <p className="mt-1 text-sm text-muted-foreground">ERP — Sistema de Gestão Empresarial</p>
         </div>
-        <form onSubmit={handleLogin} className="erp-card p-6 space-y-4">
+        <form onSubmit={handleLogin} className="nexus-card space-y-4 p-6">
           {erro && (
-            <div className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2">
+            <div
+              role="alert"
+              className="rounded-[10px] border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground"
+            >
               {erro}
             </div>
           )}
           <div>
-            <label className="erp-label">Usuário</label>
+            <label className="erp-label" htmlFor="login-usuario">
+              Usuário
+            </label>
             <input
+              id="login-usuario"
               type="text"
               autoComplete="username"
               value={username}
@@ -54,8 +69,11 @@ const Login = () => {
             />
           </div>
           <div>
-            <label className="erp-label">Senha</label>
+            <label className="erp-label" htmlFor="login-senha">
+              Senha
+            </label>
             <input
+              id="login-senha"
               type="password"
               autoComplete="current-password"
               value={senha}

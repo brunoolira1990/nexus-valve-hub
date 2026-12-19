@@ -1,4 +1,5 @@
 import { isAxiosError, type AxiosError } from 'axios';
+import { toast } from 'sonner';
 import api from '@/services/api/config';
 
 export type CommercialPdfDocConfig = {
@@ -194,8 +195,8 @@ export async function visualizarCommercialPdf(
       if (novaAba) {
         openPreview(novaAba);
       } else {
-        alert(
-          'O navegador bloqueou a nova aba com o PDF. Permita pop-ups ou use «Baixar PDF».',
+        toast.error(
+          'O navegador bloqueou a nova aba com o PDF; o arquivo foi baixado. Permita pop-ups para pré-visualizar.',
         );
         downloadPdfBlob(raw, filename);
       }

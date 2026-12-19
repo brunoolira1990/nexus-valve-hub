@@ -12,10 +12,27 @@ export function formatBiNumero(value: string | number | undefined) {
   return n.toLocaleString('pt-BR');
 }
 
+export function formatBiPercentual(value: string | number | undefined) {
+  const n = Number(value ?? 0);
+  if (Number.isNaN(n)) return String(value ?? '—');
+  return `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
+
 export function formatKpiValor(kpi: BIKpi) {
   if (kpi.formato === 'moeda') return formatBiMoeda(kpi.valor);
   if (kpi.formato === 'numero') return formatBiNumero(kpi.valor);
+  if (kpi.formato === 'percentual') return formatBiPercentual(kpi.valor);
   return String(kpi.valor ?? '—');
+}
+
+/** Rótulo da variação vs período anterior; null quando o KPI não compara. */
+export function formatVariacao(kpi: BIKpi): string | null {
+  if (kpi.variacao_pct === undefined) return null;
+  if (kpi.variacao_pct === null) return 'sem base no período anterior';
+  const n = Number(kpi.variacao_pct);
+  if (Number.isNaN(n)) return null;
+  const sinal = n > 0 ? '+' : '';
+  return `${sinal}${formatBiPercentual(n)} vs período anterior`;
 }
 
 export function formatRankingValor(valor: string, formato?: string) {

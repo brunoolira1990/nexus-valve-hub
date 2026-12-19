@@ -214,7 +214,65 @@ def emitir_nfe_producao(
     except NFeEmissaoValidacaoError as exc:
         raise NFeEmissaoProducaoError(exc.mensagens[0], detalhes={'erros': exc.mensagens}) from exc
 
+    # Contingência ativa: a emissão vai pelo caminho de contingência
+    # (SVC-AN/SVC-RS transmite para a SVC; EPEC assina sem transmitir).
+    # Nunca transmitir direto para a SEFAZ de origem com contingência ativa.
+    # Nota ja emitida em contingencia (EPEC/SVC) com XML assinado pendente de
+    # transmissao definitiva: NUNCA regenerar o XML pelo fluxo normal (isso
+    # sobrescreve o XML do EPEC e quebra o vinculo com o evento registrado).
+    # O caminho correto e transmitir o XML original (pendentes de contingencia).
+    if (nfe_saida.tipo_emissao or '1') in ('4', '6', '7') and (nfe_saida.xml_assinado or '').strip() \
+            and nfe_saida.status_emissao_sefaz != NFeSaida.StatusEmissaoSefaz.AUTORIZADA_PRODUCAO:
+        raise NFeEmissaoProducaoError(
+            'NF-e ja emitida em contingencia (tpEmis=%s) aguardando transmissao '
+            'definitiva do XML original. Nao emita pelo fluxo normal: use '
+            '"Transmitir pendentes" em Fiscal > Status SEFAZ / Contingencia.' % nfe_saida.tipo_emissao,
+            detalhes={'erros': ['contingencia_pendente'], 'etapa': 'CONTINGENCIA_SEFAZ'},
+            etapa='CONTINGENCIA_SEFAZ',
+        )
     empresa_prev = resolver_empresa_emitente_nfe(nfe_saida)
+    from apps.fiscal.contingencia_sefaz import (
+        TP_EMIS_SVC,
+        ContingenciaSefazError,
+        emitir_em_contingencia,
+        obter_contingencia_ativa,
+    )
+
+    registro_contingencia = obter_contingencia_ativa(empresa_prev)
+    if registro_contingencia and (
+        (nfe_saida.tipo_emissao or '1') == '1'
+        or (
+            registro_contingencia.tp_emis in TP_EMIS_SVC
+            and nfe_saida.tipo_emissao == registro_contingencia.tp_emis
+        )
+    ):
+        logger.warning(
+            'EMISSAO_PRODUCAO_CONTINGENCIA nfe_id=%s tp_emis=%s',
+            nfe_saida.pk,
+            registro_contingencia.tp_emis,
+        )
+        try:
+            resultado_contingencia = emitir_em_contingencia(nfe_saida, usuario=usuario)
+        except ContingenciaSefazError as exc:
+            raise NFeEmissaoProducaoError(
+                str(exc),
+                detalhes={'erros': [str(exc)], 'etapa': 'CONTINGENCIA_SEFAZ'},
+                etapa='CONTINGENCIA_SEFAZ',
+            ) from exc
+        nf_cont = NFeSaida.objects.get(pk=nfe_saida.pk)
+        autorizado_cont = bool(resultado_contingencia.get('autorizado'))
+        return montar_resposta_emissao_producao(
+            nf_cont,
+            ok=autorizado_cont or bool(resultado_contingencia.get('pendente_transmissao')),
+            autorizado=autorizado_cont,
+            mensagem=resultado_contingencia.get('mensagem') or '',
+            cstat=resultado_contingencia.get('cstat') or '',
+            xmotivo=resultado_contingencia.get('xmotivo') or '',
+            protocolo=resultado_contingencia.get('protocolo') or '',
+            etapa='CONTINGENCIA_SEFAZ',
+            extras={'contingencia': resultado_contingencia},
+        )
+
     with transaction.atomic():
         nf_evt = _lock_nfe_saida(nfe_saida.pk)
         _registrar_evento(

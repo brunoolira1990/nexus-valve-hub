@@ -2,9 +2,9 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CreditosPage } from '@/pages/financeiro/Creditos';
-import { CreditoDetalheDrawer } from '@/components/financeiro/CreditoDetalheDrawer';
-import { CreditoTipoEscolhaModal } from '@/components/financeiro/CreditoTipoEscolhaModal';
-import { TituloFinanceiroDetalheDrawer } from '@/components/financeiro/TituloFinanceiroDetalheDrawer';
+import { CreditoDetalhePanel } from '@/components/financeiro/CreditoDetalhePanel';
+import { CreditoTipoEscolhaPanel } from '@/components/financeiro/CreditoTipoEscolhaPanel';
+import { TituloFinanceiroDetalhePanel } from '@/components/financeiro/TituloFinanceiroDetalhePanel';
 import { FinanceiroEventoHistorico } from '@/components/financeiro/FinanceiroEventoHistorico';
 import {
   FINANCEIRO_ACTION_LABELS,
@@ -123,7 +123,7 @@ describe('financeiroUi 4.0.14.2.1 — acabamento operacional', () => {
   it('botão Novo crédito permite escolher Cliente ou Fornecedor', () => {
     const onEscolher = vi.fn();
     render(
-      <CreditoTipoEscolhaModal open onClose={vi.fn()} onEscolher={onEscolher} />,
+      <CreditoTipoEscolhaPanel open onClose={vi.fn()} onEscolher={onEscolher} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cliente' }));
     expect(onEscolher).toHaveBeenCalledWith('CLIENTE');
@@ -155,7 +155,7 @@ describe('financeiroUi 4.0.14.2.1 — acabamento operacional', () => {
   it('cancelar e excluir crédito abrem fluxo com motivo via drawer', async () => {
     getCredito.mockResolvedValue(creditoDisponivel);
     render(
-      <CreditoDetalheDrawer
+      <CreditoDetalhePanel
         creditoId={1}
         open
         onClose={vi.fn()}
@@ -223,7 +223,7 @@ describe('financeiroUi 4.0.14.2.1 — acabamento operacional', () => {
   it('drawer título manual exibe ação Excluir título quando permitido', async () => {
     getContaReceber.mockResolvedValue(tituloManual);
     render(
-      <TituloFinanceiroDetalheDrawer
+      <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open

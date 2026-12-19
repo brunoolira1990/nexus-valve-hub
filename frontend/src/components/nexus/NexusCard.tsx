@@ -5,11 +5,11 @@ type CardVariant = 'default' | 'kpi' | 'alert' | 'info' | 'action' | 'preparatio
 
 const variantClasses: Record<CardVariant, string> = {
   default: 'nexus-card',
-  kpi: 'nexus-card border-primary/15 bg-gradient-to-br from-card to-primary/5',
-  alert: 'nexus-card border-warning/30 bg-warning/5',
-  info: 'nexus-card border-info/30 bg-info/5',
+  kpi: 'nexus-kpi',
+  alert: 'nexus-card border-warning/40 bg-warning-soft/40',
+  info: 'nexus-card bg-nexus-blue-bg/50',
   action: 'nexus-card border-dashed',
-  preparation: 'nexus-card border-violet-200 bg-violet-50/40',
+  preparation: 'nexus-card border-preparation/30 bg-preparation-soft/50',
 };
 
 interface NexusCardProps {

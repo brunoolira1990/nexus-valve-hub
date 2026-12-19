@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader, type BreadcrumbItem } from '@/components/PageHeader';
+import { NexusButton } from '@/components/nexus';
+import { ErrorState } from '@/components/pattern/PageStates';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
-type WorkspaceLayoutProps = {
+export type WorkspaceLayoutProps = {
   title: string;
   subtitle?: string;
   breadcrumbs?: BreadcrumbItem[];
@@ -14,7 +18,10 @@ type WorkspaceLayoutProps = {
   saveLabel?: string;
   closeLabel?: string;
   error?: string | null;
+  status?: ReactNode;
   meta?: { label: string; value: ReactNode; className?: string }[];
+  /** Histórico/meta lateral no desktop; no mobile vira seção abaixo, sem drawer. */
+  rail?: ReactNode;
   tabs: {
     value: string;
     label: string;
@@ -27,7 +34,11 @@ type WorkspaceLayoutProps = {
   className?: string;
 };
 
-export function WorkspaceLayout({
+/**
+ * Workspace oficial: cabeçalho do registro, status/meta, abas no topo e
+ * histórico sem overlay. WorkspaceLayout é o nome histórico do mesmo contrato.
+ */
+export function WorkspaceShell({
   title,
   subtitle,
   breadcrumbs,
@@ -38,76 +49,90 @@ export function WorkspaceLayout({
   saveLabel = 'Salvar',
   closeLabel = 'Voltar',
   error,
+  status,
   meta,
+  rail,
   tabs,
   defaultTab,
   activeTab,
   onTabChange,
   className,
 }: WorkspaceLayoutProps) {
+  const content = (
+    <Tabs
+      value={activeTab}
+      defaultValue={activeTab ? undefined : (defaultTab ?? tabs[0]?.value)}
+      onValueChange={onTabChange}
+      className="flex min-h-0 flex-col"
+    >
+      <TabsList className="w-full justify-start overflow-x-auto whitespace-nowrap">
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} className="inline-flex items-center gap-2">
+            {tab.icon ? <tab.icon className="h-4 w-4" aria-hidden /> : null}
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <div className="nexus-card mt-3.5 min-h-0 flex-1 p-5 sm:p-6">
+        {tabs.map((tab) => (
+          <TabsContent key={tab.value} value={tab.value} className="mt-0">
+            {tab.content}
+          </TabsContent>
+        ))}
+      </div>
+    </Tabs>
+  );
+
   return (
-    <div className={`px-4 pb-5 sm:px-5 sm:pb-6 space-y-3 ${className ?? ''}`}>
+    <div className={cn('space-y-4', className)}>
       <PageHeader
         title={title}
         description={subtitle}
         breadcrumbs={breadcrumbs}
+        badges={status}
         actions={
-          <div className="flex items-center gap-2">
-            {actions}
-            {onClose && (
-              <button type="button" className="erp-btn-outline" onClick={onClose}>
+          <div className="flex flex-wrap items-center gap-2">
+            {onClose ? (
+              <NexusButton type="button" variant="outline" onClick={onClose}>
+                <ArrowLeft className="h-4 w-4" aria-hidden />
                 {closeLabel}
-              </button>
-            )}
-            {onSave && (
-              <button type="button" className="erp-btn-primary" onClick={onSave} disabled={saving}>
+              </NexusButton>
+            ) : null}
+            {actions}
+            {onSave ? (
+              <NexusButton type="button" variant="primary" onClick={onSave} loading={saving}>
                 {saving ? 'Salvando…' : saveLabel}
-              </button>
-            )}
+              </NexusButton>
+            ) : null}
           </div>
         }
       />
 
-      {error && (
-        <p className="text-sm text-destructive rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
-          {error}
-        </p>
-      )}
+      {error ? <ErrorState title="Não foi possível concluir" message={error} /> : null}
 
-      {meta && meta.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-3.5 gap-y-1.5 rounded-lg border border-border bg-muted/15 px-2.5 py-1.5 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-3 lg:gap-y-1.5">
-          {meta.map((item, idx) => (
-            <div key={idx} className={item.className}>
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">{item.label}</span>
-              <span className="font-semibold text-foreground truncate block">{item.value}</span>
+      {meta && meta.length > 0 ? (
+        <dl className="nexus-card grid grid-cols-2 gap-x-4 gap-y-3.5 px-5 py-4 lg:grid-cols-4">
+          {meta.map((item, index) => (
+            <div key={index} className={cn('min-w-0', item.className)}>
+              <dt className="text-[13.5px] font-semibold text-muted-foreground">{item.label}</dt>
+              <dd className="mt-0.5 truncate text-[14.5px] font-medium text-foreground">{item.value}</dd>
             </div>
           ))}
+        </dl>
+      ) : null}
+
+      {rail ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0">{content}</div>
+          <aside className="min-w-0 lg:sticky lg:top-4" aria-label="Histórico e informações do registro">
+            {rail}
+          </aside>
         </div>
+      ) : (
+        content
       )}
-
-      <Tabs
-        value={activeTab}
-        defaultValue={activeTab ? undefined : (defaultTab ?? tabs[0]?.value)}
-        onValueChange={onTabChange}
-        className="flex flex-col min-h-0"
-      >
-        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 border border-border border-b-0 rounded-t-lg px-3 pt-2.5 pb-1 sm:px-4">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="inline-flex items-center gap-2">
-              {t.icon && <t.icon className="h-4 w-4" />}
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        <div className="border border-border border-t-0 rounded-b-lg bg-card px-4 py-3.5 sm:px-5 sm:py-4 min-h-0 flex-1">
-          {tabs.map((t) => (
-            <TabsContent key={t.value} value={t.value} className="mt-0">
-              {t.content}
-            </TabsContent>
-          ))}
-        </div>
-      </Tabs>
     </div>
   );
 }
+
+export const WorkspaceLayout = WorkspaceShell;

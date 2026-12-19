@@ -1,15 +1,14 @@
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
 import { clientesService } from '@/services/api/clientes';
-import { apiErrorMessage } from '@/services/api/config';
 import type { Cliente } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { formatCnpj, formatTelefone } from '@/components/masks';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState, LoadingState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
+import { NexusButton } from '@/components/nexus';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 
+/** Lista de referência do padrão: ListPageShell + ações com nome acessível. */
 const ClienteList = () => {
   const navigate = useNavigate();
   const {
@@ -27,94 +26,80 @@ const ClienteList = () => {
     reload,
   } = usePaginatedList<Cliente>({ fetchPage: clientesService.listPaginated });
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Excluir este cliente?')) return;
-    try {
-      await clientesService.delete(id);
-      void reload();
-    } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível excluir o cliente.' }));
-    }
-  };
-
   return (
-    <div>
-      <PageHeader
-        title="Clientes"
-        description="Cadastro de clientes e dados comerciais."
-        onAdd={() => navigate('/clientes/novo')}
-        addLabel="Novo cliente"
-        searchValue={search}
-        onSearch={setSearch}
-      />
-      <DataTableShell>
-        {error ? <ErrorState onRetry={() => void reload()} /> : null}
-        {loading ? <LoadingState /> : null}
-        {!loading && !error ? (
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Razão Social</th>
-                <th>CNPJ</th>
-                <th>Telefone</th>
-                <th>Contato</th>
-                <th className="w-24">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={5}>
-                    <EmptyState
-                      message="Nenhum cliente encontrado."
-                      actionLabel="Novo cliente"
-                      onAction={() => navigate('/clientes/novo')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((e) => (
-                  <tr key={e.id}>
-                    <td className="font-medium">{e.razao_social}</td>
-                    <td className="tabular-nums">{formatCnpj(e.cnpj) || '—'}</td>
-                    <td className="tabular-nums">{formatTelefone(e.telefone) || '—'}</td>
-                    <td>{e.contato_responsavel || '—'}</td>
-                    <td>
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/clientes/${e.id}/edit`)}
-                          className="erp-btn-ghost erp-btn-sm"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(e.id)}
-                          className="erp-btn-ghost erp-btn-sm text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </DataTable>
-        ) : null}
-        {!loading && !error && count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-      </DataTableShell>
-    </div>
+    <ListPageShell
+      title="Clientes"
+      description="Cadastro de clientes e dados comerciais."
+      onAdd={() => navigate('/clientes/novo')}
+      addLabel="Novo cliente"
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Buscar cliente…"
+      loading={loading}
+      error={error}
+      empty={items.length === 0}
+      emptyTitle="Nenhum cliente encontrado"
+      emptyMessage="Ajuste a busca ou cadastre o primeiro cliente."
+      emptyActionLabel="Novo cliente"
+      onEmptyAction={() => navigate('/clientes/novo')}
+      onRetry={() => void reload()}
+      pagination={{
+        page,
+        pageSize,
+        count,
+        totalPages,
+        onPageChange: setPage,
+        onPageSizeChange: setPageSize,
+      }}
+    >
+      <DataTable>
+        <thead>
+          <tr>
+            <th>Razão Social</th>
+            <th>CNPJ</th>
+            <th>Telefone</th>
+            <th>Contato</th>
+            <th className="w-24">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((cliente) => (
+            <tr key={cliente.id}>
+              <td className="text-[14.5px] font-semibold text-nexus-petrol">{cliente.razao_social}</td>
+              <td className="tabular-nums">{formatCnpj(cliente.cnpj) || '—'}</td>
+              <td className="tabular-nums">{formatTelefone(cliente.telefone) || '—'}</td>
+              <td>{cliente.contato_responsavel || '—'}</td>
+              <td>
+                <div className="flex gap-1">
+                  <NexusButton
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    aria-label={`Editar ${cliente.razao_social}`}
+                    title="Editar cliente"
+                    onClick={() => navigate(`/clientes/${cliente.id}/edit`)}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </NexusButton>
+                  <NexusButton
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={`Excluir ${cliente.razao_social}`}
+                    title="Excluir cliente"
+                    onClick={() => navigate(`/clientes/${cliente.id}/excluir`)}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </NexusButton>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

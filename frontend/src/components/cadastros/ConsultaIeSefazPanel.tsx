@@ -12,7 +12,7 @@ export function ConsultaIeSefazPanel({ sugestao, opcoes = [], onAplicarIe }: Pro
   if (opcoes.length >= 1) {
     return (
       <div
-        className="md:col-span-2 rounded-md border border-sky-500/30 bg-sky-500/5 px-3 py-3 text-sm space-y-3"
+        className="md:col-span-2 rounded-md border border-info/30 bg-info-soft px-3 py-3 text-sm space-y-3"
         data-testid="consulta-ie-sefaz-opcoes"
       >
         <div className="space-y-1">
@@ -45,7 +45,7 @@ export function ConsultaIeSefazPanel({ sugestao, opcoes = [], onAplicarIe }: Pro
 
   return (
     <div
-      className="md:col-span-2 rounded-md border border-sky-500/30 bg-sky-500/5 px-3 py-3 text-sm space-y-3"
+      className="md:col-span-2 rounded-md border border-info/30 bg-info-soft px-3 py-3 text-sm space-y-3"
       data-testid="consulta-ie-sefaz-sugestao"
     >
       <div className="space-y-1">

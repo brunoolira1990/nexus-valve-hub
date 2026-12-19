@@ -201,7 +201,7 @@ export function SidebarWidgets({
             Pedido de Compra
           </span>
           {itensComEquiv.size > 0 || agrupamentos.length > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+            <span className="inline-flex items-center gap-1 rounded bg-info-soft px-1.5 py-0.5 text-[9px] font-semibold text-info-soft-foreground ">
               <Layers className="h-2.5 w-2.5" />
               Equiv.
             </span>
@@ -258,10 +258,10 @@ export function SidebarWidgets({
                           row.diffPct === null
                             ? 'text-muted-foreground'
                             : Math.abs(row.diffPct) < 0.01
-                              ? 'text-emerald-700 dark:text-emerald-300'
+                              ? 'text-success-soft-foreground '
                               : row.diffPct > 0
                                 ? 'text-destructive font-semibold'
-                                : 'text-amber-700 dark:text-amber-300'
+                                : 'text-warning-soft-foreground '
                         }`}
                       >
                         {row.diffPct !== null ? `${row.diffPct > 0 ? '+' : ''}${row.diffPct.toFixed(0)}%` : '—'}
@@ -280,7 +280,7 @@ export function SidebarWidgets({
                                 }.`,
                               })
                             }
-                            className="rounded border border-amber-400 bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200"
+                            className="rounded border border-warning/60 bg-warning-soft px-1.5 py-0.5 text-[9px] font-medium text-warning-soft-foreground hover:bg-warning-soft "
                           >
                             Resolver
                           </button>
@@ -313,19 +313,19 @@ export function SidebarWidgets({
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-          <div className="rounded bg-emerald-50/80 border border-emerald-200 px-2 py-1 flex justify-between dark:bg-emerald-950/30 dark:border-emerald-900">
+          <div className="rounded bg-success-soft border border-success/40 px-2 py-1 flex justify-between ">
             <span>OK</span>
             <strong className="font-mono">{rf?.ok ?? itensRevisados}</strong>
           </div>
-          <div className="rounded bg-amber-50/80 border border-amber-200 px-2 py-1 flex justify-between dark:bg-amber-950/30 dark:border-amber-900">
+          <div className="rounded bg-warning-soft border border-warning/40 px-2 py-1 flex justify-between ">
             <span>Alerta</span>
             <strong className="font-mono">{rf?.alerta ?? 0}</strong>
           </div>
-          <div className="rounded bg-slate-100/80 border border-slate-200 px-2 py-1 flex justify-between dark:bg-slate-900/50 dark:border-slate-700">
+          <div className="rounded bg-muted border border-border px-2 py-1 flex justify-between ">
             <span>Sem regra</span>
             <strong className="font-mono">{rf?.sem_regra ?? 0}</strong>
           </div>
-          <div className="rounded bg-red-50/80 border border-red-200 px-2 py-1 flex justify-between dark:bg-red-950/30 dark:border-red-900">
+          <div className="rounded bg-destructive-soft border border-destructive/40 px-2 py-1 flex justify-between ">
             <span>Bloqueado</span>
             <strong className="font-mono">{rf?.bloqueado ?? 0}</strong>
           </div>
@@ -342,7 +342,7 @@ export function SidebarWidgets({
             <ArrowRight className="h-3 w-3" />
           </button>
         ) : (
-          <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+          <div className="flex items-center gap-1.5 text-[11px] text-success-soft-foreground ">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
             <span>Todos os itens confirmados</span>
           </div>
@@ -378,12 +378,12 @@ export function SidebarWidgets({
             data-testid="sidebar-status-derivado-resumo"
             className={`rounded border px-2 py-1.5 text-[10px] font-medium ${
               resumoStatusDerivado.faltandoProduto > 0
-                ? 'border-red-300/80 bg-red-50/80 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
+                ? 'border-destructive/80 bg-destructive-soft text-destructive-soft-foreground   '
                 : resumoStatusDerivado.faltandoFiscal > 0
-                  ? 'border-amber-300/80 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                  ? 'border-warning/80 bg-warning-soft text-warning-soft-foreground   '
                   : resumoStatusDerivado.parciais > 0
-                    ? 'border-blue-300/80 bg-blue-50/80 text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
-                    : 'border-emerald-300/80 bg-emerald-50/80 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    ? 'border-info/80 bg-info-soft text-info-soft-foreground   '
+                    : 'border-success/80 bg-success-soft text-success-soft-foreground   '
             }`}
           >
             {resumoStatusDerivado.resumoTexto}
@@ -393,7 +393,7 @@ export function SidebarWidgets({
         {estoquePendenciasDetalhamento > 0 && !estoqueJaAplicado ? (
           <div
             data-testid="sidebar-estoque-pendencias-detalhamento"
-            className="rounded border border-amber-300/80 bg-amber-50/80 px-2 py-1.5 text-[10px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-1.5"
+            className="rounded border border-warning/80 bg-warning-soft px-2 py-1.5 text-[10px] text-warning-soft-foreground flex items-start gap-1.5"
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>
@@ -412,7 +412,7 @@ export function SidebarWidgets({
           {temPendenciaFiscal ? (
             <div
               data-testid="sidebar-financeiro-bloqueado-fiscal"
-              className="rounded border border-amber-300/80 bg-amber-50/70 px-2 py-1.5 text-[10px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200 flex items-start gap-1.5"
+              className="rounded border border-warning/80 bg-warning-soft px-2 py-1.5 text-[10px] text-warning-soft-foreground flex items-start gap-1.5"
             >
               <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
               <span>Confirme as decisões fiscais pendentes antes de gerar Contas a Pagar.</span>

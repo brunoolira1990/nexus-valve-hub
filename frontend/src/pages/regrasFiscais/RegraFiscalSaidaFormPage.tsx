@@ -4,9 +4,9 @@ import { Calculator, Calendar, History, Save, Scale } from 'lucide-react';
 import { FormShell } from '@/components/layout/FormShell';
 import { EditorRegraFiscalSaidaForm } from '@/components/fiscal/EditorRegraFiscalSaidaForm';
 import {
-  AuditoriaReformaDrawer,
+  AuditoriaReformaSecao,
   type AuditoriaReformaAlvo,
-} from '@/components/fiscal/reforma2027/AuditoriaReformaDrawer';
+} from '@/components/fiscal/reforma2027/AuditoriaReformaSecao';
 import {
   ABAS_FORM_REGRA_FISCAL_SAIDA,
   type AbaFormRegraFiscalSaida,
@@ -426,7 +426,7 @@ const RegraFiscalSaidaFormPage = () => {
         )}
       </FormShell>
 
-      <AuditoriaReformaDrawer alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
+      <AuditoriaReformaSecao alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
     </>
   );
 };

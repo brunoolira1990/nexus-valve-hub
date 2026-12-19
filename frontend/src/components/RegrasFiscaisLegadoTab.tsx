@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { regrasFiscaisService } from '@/services/api/regras-fiscais';
 import type { RegraFiscal } from '@/types';
 import { UFS } from '@/types';
@@ -49,6 +50,7 @@ export const RegrasFiscaisLegadoTab = () => {
   const [editing, setEditing] = useState<RegraFiscal | null>(null);
   const [form, setForm] = useState(empty);
   const [formError, setFormError] = useState<string | null>(null);
+  const [excluirPendente, setExcluirPendente] = useState<{ id: number; label: string } | null>(null);
 
   const validarForm = () => {
     if (!form.ncm.trim()) return 'Informe o NCM.';
@@ -68,11 +70,11 @@ export const RegrasFiscaisLegadoTab = () => {
     setForm(e);
     setModalOpen(true);
   };
-  const handleDelete = async (id: number) => {
-    if (confirm('Excluir regra fiscal legada?')) {
-      await regrasFiscaisService.delete(id);
-      void reload();
-    }
+  const executarExclusao = async () => {
+    if (!excluirPendente) return;
+    await regrasFiscaisService.delete(excluirPendente.id);
+    setExcluirPendente(null);
+    void reload();
   };
   const handleSave = async () => {
     const erro = validarForm();
@@ -95,6 +97,17 @@ export const RegrasFiscaisLegadoTab = () => {
         Estas regras alimentam <strong>propostas</strong> hoje (busca por NCM + UF + operação Saída). Mantenha-as até a
         migração para o cenário fiscal de saída.
       </p>
+
+      <InlineConfirmationSection
+        confirmation={excluirPendente ? {
+          title: 'Excluir regra fiscal legada',
+          message: <>{excluirPendente.label} — a regra sai da busca de propostas/pricing.</>,
+          confirmLabel: 'Excluir regra legada',
+          destructive: true,
+          onConfirm: () => void executarExclusao(),
+        } : null}
+        onCancel={() => setExcluirPendente(null)}
+      />
       <PageHeader title="" onAdd={openNew} addLabel="Nova regra legada" searchValue={search} onSearch={setSearch} />
       {error ? <ErrorState onRetry={() => void reload()} /> : null}
       {loading ? <TableSkeleton rows={5} cols={8} /> : null}
@@ -143,7 +156,7 @@ export const RegrasFiscaisLegadoTab = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(e.id)}
+                      onClick={() => setExcluirPendente({ id: e.id, label: `Regra legada NCM ${e.ncm} · CFOP ${e.cfop} · ${e.uf_origem} → ${e.uf_destino}` })}
                       className="erp-btn-ghost erp-btn-sm w-full sm:w-auto text-destructive"
                       title="Excluir"
                     >
@@ -168,12 +181,8 @@ export const RegrasFiscaisLegadoTab = () => {
           ) : null}
         </DataTableShell>
       ) : null}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Editar regra fiscal (legado)' : 'Nova regra fiscal (legado)'}
-        size="lg"
-      >
+      {modalOpen ? (
+        <DedicatedSection title={editing ? 'Editar regra fiscal (legado)' : 'Nova regra fiscal (legado)'} onClose={() => setModalOpen(false)} className="mt-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="erp-label">NCM</label>
@@ -285,7 +294,8 @@ export const RegrasFiscaisLegadoTab = () => {
             Salvar
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </section>
   );
 };

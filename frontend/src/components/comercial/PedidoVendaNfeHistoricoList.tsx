@@ -46,7 +46,7 @@ export function PedidoVendaNfeHistoricoList({ historico, intro, compacto = false
               key={h.nfe_saida_id}
               className={`rounded-md border p-3 space-y-2 ${
                 h.papel_fiscal === 'ativa'
-                  ? 'border-emerald-500/40 bg-emerald-500/5'
+                  ? 'border-success/40 bg-success-soft'
                   : h.papel_fiscal === 'historico'
                     ? 'border-destructive/30 bg-destructive/5'
                     : 'border-border/80'
@@ -147,7 +147,7 @@ export function PedidoVendaNfeHistoricoList({ historico, intro, compacto = false
               </dl>
 
               {saldoLiberado && cancelada ? (
-                <p className="text-xs text-emerald-800 dark:text-emerald-200 rounded-md bg-emerald-600/10 px-2 py-1.5">
+                <p className="text-xs text-success-soft-foreground rounded-md bg-success-soft px-2 py-1.5">
                   Saldo comercial liberado — pedido apto para nova emissão fiscal pelo fluxo normal.
                 </p>
               ) : null}

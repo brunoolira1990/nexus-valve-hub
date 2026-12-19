@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, FileCheck, FileUp, Info, RefreshCw, Printer } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
-import { CTeHistoricoDetalheModal } from '@/components/fiscal/CTeHistoricoDetalheModal';
+import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
 import { PageHeader } from '@/components/PageHeader';
 import { apiErrorMessage } from '@/services/api/config';
 import { empresasService } from '@/services/api/empresas';
@@ -187,7 +188,7 @@ const CTeHistoricoImportado = () => {
 
   const [detalheId, setDetalheId] = useState<number | null>(null);
   const [detalheRow, setDetalheRow] = useState<CTeHistoricoList | null>(null);
-  const [modalDetalhe, setModalDetalhe] = useState(false);
+  const [secaoDetalhe, setSecaoDetalhe] = useState(false);
   const [abaInicialConferencia, setAbaInicialConferencia] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -199,7 +200,7 @@ const CTeHistoricoImportado = () => {
     setDetalheId(id);
     setDetalheRow(null);
     setAbaInicialConferencia(false);
-    setModalDetalhe(true);
+    setSecaoDetalhe(true);
     const next = new URLSearchParams(searchParams);
     next.delete('id');
     setSearchParams(next, { replace: true });
@@ -281,7 +282,7 @@ const CTeHistoricoImportado = () => {
     setDetalheId(row.id);
     setDetalheRow(row);
     setAbaInicialConferencia(irConferencia);
-    setModalDetalhe(true);
+    setSecaoDetalhe(true);
   };
 
   const imprimirDacte = async (row: CTeHistoricoList) => {
@@ -289,7 +290,7 @@ const CTeHistoricoImportado = () => {
       const blob = await cteHistoricoImportadoService.dacteBlob(row.id);
       openBlobInNewTab(blob, `DACTE_CTe_${row.id}.pdf`);
     } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível gerar o DACTE.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível gerar o DACTE.' }));
     }
   };
 
@@ -662,13 +663,13 @@ const CTeHistoricoImportado = () => {
         </DataTableShell>
         ) : null}
 
-      <CTeHistoricoDetalheModal
-        open={modalDetalhe}
+      <CTeHistoricoDetalheSecao
+        open={secaoDetalhe}
         cteId={detalheId}
         listRow={detalheRow}
         abaInicial={abaInicialConferencia ? 'conferencia' : 'resumo'}
         onClose={() => {
-          setModalDetalhe(false);
+          setSecaoDetalhe(false);
           setDetalheId(null);
           setDetalheRow(null);
           setAbaInicialConferencia(false);

@@ -5,6 +5,9 @@ import { PrivateRoute } from "./components/PrivateRoute";
 import { MainLayout } from "./components/MainLayout";
 import Login from "./pages/Login";
 import AppsHome from "./pages/Apps/AppsHome";
+import BuscaPage from "./pages/BuscaPage";
+import ModuleHubPage from "./pages/ModuleHubPage";
+import NovoPage from "./pages/NovoPage";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import DashboardComercial from "./pages/dashboard/DashboardComercial";
 import DashboardFiscal from "./pages/dashboard/DashboardFiscal";
@@ -22,11 +25,24 @@ import CRMOportunidadeDetalhe from "./pages/crm/CRMOportunidadeDetalhe";
 import CRMAtividades from "./pages/crm/CRMAtividades";
 import CRMAtividadeDetalhe from "./pages/crm/CRMAtividadeDetalhe";
 import CRMContaDetalhe from "./pages/crm/CRMContaDetalhe";
+import {
+  CRMAtividadeExcluirPage,
+  CRMLeadExcluirPage,
+  CRMOportunidadeExcluirPage,
+} from "./pages/crm/CRMConfirmacoes";
 import Notificacoes from "./pages/Notificacoes";
 import ContadorExportarXmls from "./pages/contador/ContadorExportarXmls";
 import Empresas from "./pages/Empresas";
+import EmpresaFormPage from "./pages/EmpresaFormPage";
+import {
+  ColaboradorExcluirPage,
+  EmpresaExcluirPage,
+  FornecedorExcluirPage,
+  TransportadoraExcluirPage,
+} from "./pages/CadastrosConfirmacoes";
 import ClienteList from "./pages/Clientes/ClienteList";
 import ClienteFormPage from "./pages/Clientes/ClienteFormPage";
+import ClienteExcluirPage from "./pages/Clientes/ClienteExcluirPage";
 import FornecedorList from "./pages/Fornecedores/FornecedorList";
 import FornecedorFormPage from "./pages/Fornecedores/FornecedorFormPage";
 import TransportadoraList from "./pages/Transportadoras/TransportadoraList";
@@ -36,6 +52,16 @@ import ColaboradorDetalhe from "./pages/Colaboradores/ColaboradorDetalhe";
 
 import MinhaConta from "./pages/MinhaConta";
 import MinhaContaAlterarSenha from "./pages/MinhaContaAlterarSenha";
+import MinhaContaEditar from "./pages/MinhaContaEditar";
+import MinhaContaSair from "./pages/MinhaContaSair";
+import {
+  FamiliaExcluirPage,
+  FamiliaStatusPage,
+  MaterialExcluirPage,
+  ProdutoExcluirPage,
+} from "./pages/CatalogoConfirmacoes";
+import CorridaFormPage, { CorridaExcluirPage } from "./pages/CorridaFormPage";
+import PedidoCompraExcluirPage from "./pages/PedidoCompraExcluirPage";
 import Produtos from "./pages/Produtos/ProdutoList";
 import ProdutoDetalhe from "./pages/Produtos/ProdutoDetalhe";
 import ProdutoFormPage from "./pages/Produtos/ProdutoFormPage";
@@ -54,6 +80,11 @@ import RegrasFiscaisLegadoPage from "./pages/regrasFiscais/RegrasFiscaisLegadoPa
 import SimuladorDualTaxPage from "./pages/regrasFiscais/SimuladorDualTaxPage";
 import CockpitReforma2027Page from "./pages/regrasFiscais/CockpitReforma2027Page";
 import Propostas from "./pages/Propostas";
+import {
+  PedidoVendaExcluirPage,
+  PropostaConverterPedidoPage,
+  PropostaExcluirPage,
+} from "./pages/ComercialConfirmacoes";
 import PropostaDetalhe from "./pages/Propostas/PropostaDetalhe";
 import CotacoesFornecedores from "./pages/CotacoesFornecedores";
 import CotacaoFornecedorNova from "./pages/CotacaoFornecedorNova";
@@ -64,8 +95,22 @@ import PedidosCompra from "./pages/PedidosCompra";
 import PedidoCompraDetalhe from "@/pages/PedidoCompraDetalhe.tsx";
 import NFeEntrada from "./pages/NFeEntrada";
 import NFeSaida from "./pages/NFeSaida";
+import NFeSaidaDetalhePage from "./pages/NFeSaidaDetalhePage";
 import NFeSaidaConferenciaPage from "./pages/NFeSaidaConferencia";
+import NFeSaidaEmitirContingenciaPage from "./pages/NFeSaidaEmitirContingencia";
 import NFeSefazIntegracao from "./pages/NFeSefazIntegracao";
+import { NFeEntradaItemPage, NFeSaidaItemPage } from "./pages/fiscal/NFeItemPages";
+import {
+  NFeEntradaReabrirPage,
+  NFeSaidaAutorizacaoInternaPage,
+  NFeSaidaDescartarRascunhoPage,
+  NFeSaidaEmitirHomologacaoPage,
+  NFeSaidaExcluirRascunhoPage,
+  NFeSaidaGerarEntradaDevolucaoPage,
+} from "./pages/confirmacao/NFeConfirmacoes";
+import ChatterAnexoExcluirPage from "./pages/confirmacao/ChatterAnexoExcluirPage";
+import AuditoriaEventosPage from "./pages/auditoria/AuditoriaEventosPage";
+import AuditoriaEventoDetalhePage from "./pages/auditoria/AuditoriaEventoDetalhePage";
 import CentralDfe from "./pages/CentralDfe";
 import ManifestacaoDestinatario from "./pages/ManifestacaoDestinatario";
 import NFeHistoricaImportada from "./pages/NFeHistoricaImportada";
@@ -78,13 +123,22 @@ import Certificados from "./pages/Certificados";
 import CertificadosFornecedor from "./pages/CertificadosFornecedor";
 import CertificadoFornecedorDetalhe from "./pages/CertificadosFornecedor/CertificadoFornecedorDetalhe";
 import CertificadoQualidadeDetalhe from "./pages/CertificadosQualidade/CertificadoQualidadeDetalhe";
+import CertificadoQualidadeReemitirPage from "./pages/CertificadosQualidade/CertificadoQualidadeReemitirPage";
 import Estoque from './pages/Estoque';
 import KardexEstoque from './pages/KardexEstoque';
 import AtendimentosEstoque from "./pages/AtendimentosEstoque";
 import Expedicao from "./pages/Expedicao";
 import ExpedicaoDetalhe from "./pages/ExpedicaoDetalhe";
+import { ExpedicaoCancelarPage, ExpedicaoExcluirPage, ExpedicaoStatusPage } from "./pages/ExpedicaoAcoesPage";
 import ApuracaoFiscal from "./pages/ApuracaoFiscal";
-import Contabil from "./pages/Contabil";
+import GuiasDifalFcpListaPage from "./pages/fiscal/GuiasDifalFcpListaPage";
+import GuiaDifalFcpDetalhePage from "./pages/fiscal/GuiaDifalFcpDetalhePage";
+import NFeSaidaGuiasDifalGerarPage from "./pages/fiscal/NFeSaidaGuiasDifalGerarPage";
+import Contabil, {
+  ContabilBalancetePage,
+  ContabilContaExcluirPage,
+  ContabilContaFormPage,
+} from "./pages/Contabil";
 import FinanceiroVisaoGeral from "./pages/financeiro/FinanceiroVisaoGeral";
 import ContasReceber from "./pages/financeiro/ContasReceber";
 import ContasPagar from "./pages/financeiro/ContasPagar";
@@ -101,8 +155,19 @@ import RelatorioFornecedoresPage from "./pages/financeiro/relatorios/RelatorioFo
 import RelatorioAgingPage from "./pages/financeiro/relatorios/RelatorioAgingPage";
 import RelatorioCentrosCustoPage from "./pages/financeiro/relatorios/RelatorioCentrosCustoPage";
 import RelatorioFluxoCaixaPage from "./pages/financeiro/relatorios/RelatorioFluxoCaixaPage";
+import ConciliacaoBancariaPage from "./pages/financeiro/ConciliacaoBancariaPage";
+import TituloRateioPage from "./pages/financeiro/TituloRateioPage";
 import GestaoResultadoPage from "./pages/financeiro/GestaoResultadoPage";
 import MargemRentabilidadePage from "./pages/financeiro/MargemRentabilidadePage";
+import {
+  CreditoAplicarPage,
+  CreditoDetalhePage,
+  CreditoEditarPage,
+  CreditoNovoPage,
+  NovoTituloPage,
+  TituloAcaoPage,
+  TituloDetalhePage,
+} from "./pages/financeiro/FinanceiroTituloCreditoPages";
 import RepresentadasListPage from "./pages/representacao/RepresentadasListPage";
 import RepresentadaFormPage from "./pages/representacao/RepresentadaFormPage";
 import ContratosListPage from "./pages/representacao/ContratosListPage";
@@ -118,6 +183,11 @@ import NfseComissoesPage from "./pages/representacao/NfseComissoesPage";
 import FinanceiroComissoesPage from "./pages/representacao/FinanceiroComissoesPage";
 import RepresentacaoDashboardPage from "./pages/representacao/RepresentacaoDashboardPage";
 import RelatoriosRepresentacaoPage from "./pages/representacao/RelatoriosRepresentacaoPage";
+import {
+  ContratoRepresentacaoExcluirPage,
+  PedidoRepresentacaoExcluirPage,
+  RepresentadaExcluirPage,
+} from "./pages/representacao/RepresentacaoConfirmacoes";
 
 // Ternario com import.meta.env.DEV (substituido por false no build) faz o Rollup
 // descartar o import() — o chunk do demo nem chega a existir no build de producao.
@@ -157,6 +227,8 @@ const App = () => (
       <Route path="/" element={<PrivateRoute><MainLayout /></PrivateRoute>}>
         <Route index element={<Navigate to="/apps" replace />} />
         <Route path="apps" element={<AppsHome />} />
+        <Route path="busca" element={<BuscaPage />} />
+        <Route path="novo" element={<NovoPage />} />
         <Route path="dashboard" element={<DashboardHome />} />
         <Route path="dashboard/comercial" element={<DashboardComercial />} />
         <Route path="dashboard/fiscal" element={<DashboardFiscal />} />
@@ -168,7 +240,8 @@ const App = () => (
         <Route path="gestao-resultado" element={<GestaoResultadoPage />} />
         <Route path="gestao-resultado/margem" element={<MargemRentabilidadePage />} />
         <Route path="modulos/gestao-resultado" element={<Navigate to="/gestao-resultado" replace />} />
-        <Route path="modulos/:modulo" element={<ModuloEmBreve />} />
+        <Route path="modulos/folha-rh" element={<ModuloEmBreve moduloKey="folha-rh" />} />
+        <Route path="modulos/:modulo" element={<ModuleHubPage />} />
         <Route path="crm" element={<CRM />} />
         <Route path="crm/leads" element={<CRMLeads />} />
         <Route path="crm/leads/novo" element={<CRMLeadDetalhe />} />
@@ -179,25 +252,40 @@ const App = () => (
         <Route path="crm/atividades" element={<CRMAtividades />} />
         <Route path="crm/atividades/nova" element={<CRMAtividadeDetalhe />} />
         <Route path="crm/atividades/:id" element={<CRMAtividadeDetalhe />} />
+        <Route path="crm/leads/:id/excluir" element={<CRMLeadExcluirPage />} />
+        <Route path="crm/oportunidades/:id/excluir" element={<CRMOportunidadeExcluirPage />} />
+        <Route path="crm/atividades/:id/excluir" element={<CRMAtividadeExcluirPage />} />
         <Route path="crm/contas/:clienteId" element={<CRMContaDetalhe />} />
         <Route path="notificacoes" element={<Notificacoes />} />
+        <Route path="auditoria" element={<AuditoriaEventosPage />} />
+        <Route path="auditoria/eventos/:id" element={<AuditoriaEventoDetalhePage />} />
+        <Route path="chatter/anexos/:id/excluir" element={<ChatterAnexoExcluirPage />} />
         <Route path="contador/exportar-xmls" element={<ContadorExportarXmls />} />
         <Route path="contador/sped" element={<ModuloEmBreve moduloKey="sped" />} />
         <Route path="empresas" element={<Empresas />} />
+        <Route path="empresas/nova" element={<EmpresaFormPage />} />
+        <Route path="empresas/:id/editar" element={<EmpresaFormPage />} />
+        <Route path="empresas/:id/excluir" element={<EmpresaExcluirPage />} />
         <Route path="clientes" element={<ClienteList />} />
         <Route path="clientes/novo" element={<ClienteFormPage />} />
         <Route path="clientes/:id/edit" element={<ClienteFormPage />} />
+        <Route path="clientes/:id/excluir" element={<ClienteExcluirPage />} />
         <Route path="fornecedores" element={<FornecedorList />} />
         <Route path="fornecedores/novo" element={<FornecedorFormPage />} />
         <Route path="fornecedores/:id/edit" element={<FornecedorFormPage />} />
+        <Route path="fornecedores/:id/excluir" element={<FornecedorExcluirPage />} />
         <Route path="transportadoras" element={<TransportadoraList />} />
         <Route path="transportadoras/novo" element={<TransportadoraFormPage />} />
         <Route path="transportadoras/:id/edit" element={<TransportadoraFormPage />} />
+        <Route path="transportadoras/:id/excluir" element={<TransportadoraExcluirPage />} />
         <Route path="colaboradores" element={<ColaboradorList />} />
         <Route path="colaboradores/novo" element={<ColaboradorDetalhe />} />
+        <Route path="colaboradores/:id/excluir" element={<ColaboradorExcluirPage />} />
         <Route path="colaboradores/:id" element={<ColaboradorDetalhe />} />
         <Route path="minha-conta" element={<MinhaConta />} />
         <Route path="minha-conta/alterar-senha" element={<MinhaContaAlterarSenha />} />
+        <Route path="minha-conta/editar" element={<MinhaContaEditar />} />
+        <Route path="minha-conta/sair" element={<MinhaContaSair />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/:id" element={<ProdutoDetalhe />} />
         <Route path="produtos/novo" element={<ProdutoFormPage />} />
@@ -208,7 +296,15 @@ const App = () => (
         <Route path="familias" element={<FamiliaList />} />
         <Route path="familias/nova" element={<FamiliaFormPage />} />
         <Route path="familias/:id/editar" element={<FamiliaFormPage />} />
+        <Route path="produtos/:id/excluir" element={<ProdutoExcluirPage />} />
+        <Route path="materiais/:id/excluir" element={<MaterialExcluirPage />} />
+        <Route path="familias/:id/excluir" element={<FamiliaExcluirPage />} />
+        <Route path="familias/:id/inativar" element={<FamiliaStatusPage acao="inativar" />} />
+        <Route path="familias/:id/reativar" element={<FamiliaStatusPage acao="reativar" />} />
         <Route path="corridas" element={<Corridas />} />
+        <Route path="corridas/nova" element={<CorridaFormPage />} />
+        <Route path="corridas/:id/editar" element={<CorridaFormPage />} />
+        <Route path="corridas/:id/excluir" element={<CorridaExcluirPage />} />
         <Route path="regras-fiscais" element={<RegrasFiscais />} />
         <Route path="regras-fiscais/saida" element={<RegrasFiscaisSaidaPage />} />
         <Route path="regras-fiscais/saida/cenarios/:cenarioId" element={<CenarioSaidaDetalhePage />} />
@@ -228,24 +324,30 @@ const App = () => (
         <Route path="propostas" element={<Propostas />} />
         <Route path="propostas/nova" element={<PropostaDetalhe />} />
         <Route path="propostas/:id" element={<PropostaDetalhe />} />
+        <Route path="propostas/:id/excluir" element={<PropostaExcluirPage />} />
+        <Route path="propostas/:id/converter-pedido" element={<PropostaConverterPedidoPage />} />
         <Route path="cotacoes-fornecedores" element={<CotacoesFornecedores />} />
         <Route path="cotacoes-fornecedores/nova" element={<CotacaoFornecedorNova />} />
         <Route path="cotacoes-fornecedores/:id" element={<CotacaoFornecedorDetalhe />} />
         <Route path="pedidos-venda" element={<PedidosVenda />} />
         <Route path="pedidos-venda/novo" element={<PedidoVendaDetalhe />} />
         <Route path="pedidos-venda/:id" element={<PedidoVendaDetalhe />} />
+        <Route path="pedidos-venda/:id/excluir" element={<PedidoVendaExcluirPage />} />
         <Route path="representacao" element={<Navigate to="/representacao/dashboard" replace />} />
         <Route path="representacao/dashboard" element={<RepresentacaoDashboardPage />} />
         <Route path="representacao/relatorios" element={<RelatoriosRepresentacaoPage />} />
         <Route path="representacao/representadas" element={<RepresentadasListPage />} />
         <Route path="representacao/representadas/nova" element={<RepresentadaFormPage />} />
         <Route path="representacao/representadas/:id" element={<RepresentadaFormPage />} />
+        <Route path="representacao/representadas/:id/excluir" element={<RepresentadaExcluirPage />} />
         <Route path="representacao/contratos" element={<ContratosListPage />} />
         <Route path="representacao/contratos/novo" element={<ContratoDetalhePage />} />
         <Route path="representacao/contratos/:id" element={<ContratoDetalhePage />} />
+        <Route path="representacao/contratos/:id/excluir" element={<ContratoRepresentacaoExcluirPage />} />
         <Route path="representacao/pedidos" element={<PedidosRepresentacaoListPage />} />
         <Route path="representacao/pedidos/novo" element={<PedidoRepresentacaoDetalhePage />} />
         <Route path="representacao/pedidos/:id" element={<PedidoRepresentacaoDetalhePage />} />
+        <Route path="representacao/pedidos/:id/excluir" element={<PedidoRepresentacaoExcluirPage />} />
         <Route path="representacao/documentos-terceiros" element={<DocumentosTerceirosPage />} />
         <Route path="representacao/eventos" element={<EventosRepresentacaoPage />} />
         <Route path="representacao/fechamentos" element={<FechamentosComissaoListPage />} />
@@ -256,15 +358,27 @@ const App = () => (
         <Route path="pedidos-compra" element={<PedidosCompra />} />
         <Route path="pedidos-compra/novo" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id" element={<PedidoCompraDetalhe />} />
+        <Route path="pedidos-compra/:id/excluir" element={<PedidoCompraExcluirPage />} />
         <Route path="nfe-entrada" element={<NFeEntrada />} />
         <Route path="nfe-saida" element={<NFeSaida />} />
+        <Route path="nfe-saida/:id" element={<NFeSaidaDetalhePage />} />
         <Route path="nfe-saida/:id/conferencia" element={<NFeSaidaConferenciaPage />} />
+        <Route path="nfe-saida/:id/emitir-contingencia" element={<NFeSaidaEmitirContingenciaPage />} />
+        <Route path="nfe-saida/:id/guias-difal-fcp/gerar" element={<NFeSaidaGuiasDifalGerarPage />} />
+        <Route path="nfe-saida/:id/itens/:itemId" element={<NFeSaidaItemPage />} />
+        <Route path="nfe-saida/:id/gerar-entrada-devolucao" element={<NFeSaidaGerarEntradaDevolucaoPage />} />
+        <Route path="nfe-saida/:id/autorizacao-interna" element={<NFeSaidaAutorizacaoInternaPage />} />
+        <Route path="nfe-saida/:id/emitir-homologacao" element={<NFeSaidaEmitirHomologacaoPage />} />
+        <Route path="nfe-saida/:id/descartar-rascunho" element={<NFeSaidaDescartarRascunhoPage />} />
+        <Route path="nfe-saida/:id/excluir" element={<NFeSaidaExcluirRascunhoPage />} />
         <Route path="nfe-sefaz" element={<NFeSefazIntegracao />} />
         <Route path="nfe-historica-importada" element={<NFeHistoricaImportada />} />
         <Route path="central-dfe" element={<CentralDfe />} />
         <Route path="manifestacao-destinatario" element={<ManifestacaoDestinatario />} />
         <Route path="nfe-entrada-historica-importada" element={<NFeHistoricaEntradaImportada />} />
         <Route path="nfe-entrada/:id/conferencia" element={<NFeEntradaConferenciaPage />} />
+        <Route path="nfe-entrada/:id/itens/:itemId" element={<NFeEntradaItemPage />} />
+        <Route path="nfe-entrada/:id/reabrir" element={<NFeEntradaReabrirPage />} />
         <Route path="visao-gerencial-nfe-historica" element={<PainelFiscalGerencialHistorico />} />
         <Route path="cte-entrada" element={<CTeEntrada />} />
         <Route path="cte-historico-importado" element={<CTeHistoricoImportado />} />
@@ -274,14 +388,24 @@ const App = () => (
         <Route path="certificados-fornecedor/:id" element={<CertificadoFornecedorDetalhe />} />
         <Route path="certificados-qualidade/novo" element={<CertificadoQualidadeDetalhe />} />
         <Route path="certificados-qualidade/:id" element={<CertificadoQualidadeDetalhe />} />
+        <Route path="certificados-qualidade/:id/reemitir" element={<CertificadoQualidadeReemitirPage />} />
         <Route path="estoque" element={<Estoque />} />
         <Route path="estoque/kardex" element={<KardexEstoque />} />
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
         <Route path="expedicao/nova" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id" element={<ExpedicaoDetalhe />} />
+        <Route path="expedicao/:id/status" element={<ExpedicaoStatusPage />} />
+        <Route path="expedicao/:id/cancelar" element={<ExpedicaoCancelarPage />} />
+        <Route path="expedicao/:id/excluir" element={<ExpedicaoExcluirPage />} />
         <Route path="apuracao-fiscal" element={<ApuracaoFiscal />} />
+        <Route path="fiscal/guias-difal-fcp" element={<GuiasDifalFcpListaPage />} />
+        <Route path="fiscal/guias-difal-fcp/:id" element={<GuiaDifalFcpDetalhePage />} />
         <Route path="contabil" element={<Contabil />} />
+        <Route path="contabil/balancete" element={<ContabilBalancetePage />} />
+        <Route path="contabil/contas/nova" element={<ContabilContaFormPage />} />
+        <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
+        <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
         <Route path="financeiro" element={<FinanceiroVisaoGeral />} />
         <Route path="financeiro/contas-receber" element={<ContasReceber />} />
         <Route path="financeiro/contas-pagar" element={<ContasPagar />} />
@@ -298,6 +422,29 @@ const App = () => (
         <Route path="financeiro/aging" element={<RelatorioAgingPage />} />
         <Route path="financeiro/centros-custo" element={<RelatorioCentrosCustoPage />} />
         <Route path="financeiro/fluxo-caixa" element={<RelatorioFluxoCaixaPage />} />
+        <Route path="financeiro/conciliacao" element={<ConciliacaoBancariaPage />} />
+        <Route path="financeiro/contas-receber/nova" element={<NovoTituloPage variante="receber" />} />
+        <Route path="financeiro/contas-pagar/nova" element={<NovoTituloPage variante="fornecedor" />} />
+        <Route path="financeiro/contas-pagar/nova-despesa" element={<NovoTituloPage variante="despesa" />} />
+        <Route path="financeiro/contas-pagar/novo-tributo" element={<NovoTituloPage variante="tributo" />} />
+        <Route path="financeiro/titulos/:id" element={<TituloDetalhePage />} />
+        <Route path="financeiro/titulos/:id/baixar" element={<TituloAcaoPage acao="baixar" />} />
+        <Route path="financeiro/titulos/:id/aplicar-credito" element={<TituloAcaoPage acao="aplicar-credito" />} />
+        <Route path="financeiro/titulos/:id/abater-devolucao" element={<TituloAcaoPage acao="abater-devolucao" />} />
+        <Route path="financeiro/titulos/:id/rateio" element={<TituloRateioPage />} />
+        <Route path="financeiro/creditos/novo" element={<CreditoNovoPage />} />
+        <Route path="financeiro/creditos/:id" element={<CreditoDetalhePage />} />
+        <Route path="financeiro/creditos/:id/editar" element={<CreditoEditarPage />} />
+        <Route path="financeiro/creditos/:id/aplicar" element={<CreditoAplicarPage />} />
+        <Route path="financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+        <Route path="financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+        <Route path="financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+        <Route path="financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+        <Route path="financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+        <Route path="financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+        <Route path="financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+        <Route path="financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+        <Route path="financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

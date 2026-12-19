@@ -114,9 +114,9 @@ export function NFeSaidaAcoesContextoBanner({ contexto }: { contexto: NFeSaidaCo
   const ambienteClass = contexto.cancelada
     ? 'border-destructive/40 bg-destructive/5 text-destructive'
     : contexto.autorizadaProducao
-      ? 'border-red-600/40 bg-red-950/5 text-red-800 dark:text-red-300'
+      ? 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground '
       : contexto.autorizadaHomolog
-        ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100'
+        ? 'border-warning/40 bg-warning-soft text-warning-soft-foreground '
         : 'border-border bg-muted/20 text-muted-foreground';
 
   return (

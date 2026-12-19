@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { alocacaoAtendimentoService } from '@/services/api/alocacaoAtendimento';
 import { apiErrorMessage } from '@/services/api/config';
@@ -57,6 +58,7 @@ export function AlocarEntradaParaVendaBlock({ itemConferenciaId, produtoId, onAt
   const [editId, setEditId] = useState<number | null>(null);
   const [editQty, setEditQty] = useState('');
   const [resumoCarregado, setResumoCarregado] = useState(false);
+  const [desvincularId, setDesvincularId] = useState<number | null>(null);
   const [sugestoesPv, setSugestoesPv] = useState<OpcaoPedidoVendaItemAlocacao[]>([]);
   const [sugestoesBusy, setSugestoesBusy] = useState(false);
   const [eventos, setEventos] = useState<AlocacaoAtendimentoEvento[]>([]);
@@ -194,9 +196,6 @@ export function AlocarEntradaParaVendaBlock({ itemConferenciaId, produtoId, onAt
   };
 
   const desvincular = async (id: number) => {
-    if (!window.confirm('Desvincular esta alocação operacional? Estoque, PC e NF-e não serão alterados.')) {
-      return;
-    }
     setBusy(true);
     setErro('');
     try {
@@ -236,13 +235,24 @@ export function AlocarEntradaParaVendaBlock({ itemConferenciaId, produtoId, onAt
         </p>
       ) : null}
 
-      <p className="text-[10px] text-amber-700 dark:text-amber-400">
+      <p className="text-[10px] text-warning-soft-foreground ">
         Alocação operacional: não movimenta estoque, não baixa Pedido de Compra e não gera financeiro.
       </p>
       {resumo?.aviso_estoque ? (
-        <p className="text-[10px] text-amber-700 dark:text-amber-400">{resumo.aviso_estoque}</p>
+        <p className="text-[10px] text-warning-soft-foreground ">{resumo.aviso_estoque}</p>
       ) : null}
 
+      <InlineConfirmationSection
+        confirmation={desvincularId !== null ? {
+          title: 'Desvincular alocação operacional?',
+          message: 'Desvincular esta alocação operacional? Estoque, PC e NF-e não serão alterados.',
+          confirmLabel: 'Desvincular alocação',
+          destructive: true,
+          loading: busy,
+          onConfirm: () => { const id = desvincularId; setDesvincularId(null); if (id !== null) void desvincular(id); },
+        } : null}
+        onCancel={() => setDesvincularId(null)}
+      />
       {(resumo?.alocacoes ?? []).map((a) => (
         <div key={a.id} className="rounded border border-border/50 p-1.5 space-y-1 text-[9px]">
           <div className="text-muted-foreground">
@@ -299,7 +309,7 @@ export function AlocarEntradaParaVendaBlock({ itemConferenciaId, produtoId, onAt
                 type="button"
                 className="erp-btn-outline erp-btn-sm text-[9px] py-0 text-destructive"
                 disabled={busy}
-                onClick={() => void desvincular(a.id)}
+                onClick={() => setDesvincularId(a.id)}
               >
                 Desvincular
               </button>

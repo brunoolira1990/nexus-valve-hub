@@ -31,9 +31,9 @@ function fmtDate(value?: string | null): string {
 }
 
 function eventoClasses(natureza: KardexEstoqueEvento['natureza']): string {
-  if (natureza === 'ENTRADA') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  if (natureza === 'ESTORNO') return 'bg-amber-50 text-amber-700 border-amber-200';
-  return 'bg-rose-50 text-rose-700 border-rose-200';
+  if (natureza === 'ENTRADA') return 'bg-success-soft text-success-soft-foreground border-success/40';
+  if (natureza === 'ESTORNO') return 'bg-warning-soft text-warning-soft-foreground border-warning/40';
+  return 'bg-destructive-soft text-destructive-soft-foreground border-destructive/40';
 }
 
 function ResumoCard({ label, value, tone }: { label: string; value: string; tone: string }) {
@@ -149,10 +149,10 @@ const KardexEstoque = () => {
       </NexusCard>
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <ResumoCard label="Entradas físicas" value={resumo.entradas} tone="text-emerald-700" />
-        <ResumoCard label="Saídas físicas" value={resumo.saidas} tone="text-rose-700" />
-        <ResumoCard label="Estornos" value={resumo.estornos} tone="text-amber-700" />
-        <ResumoCard label="Saldo do filtro" value={resumo.saldo_final} tone="text-sky-700" />
+        <ResumoCard label="Entradas físicas" value={resumo.entradas} tone="text-success-soft-foreground" />
+        <ResumoCard label="Saídas físicas" value={resumo.saidas} tone="text-destructive-soft-foreground" />
+        <ResumoCard label="Estornos" value={resumo.estornos} tone="text-warning-soft-foreground" />
+        <ResumoCard label="Saldo do filtro" value={resumo.saldo_final} tone="text-info-soft-foreground" />
         <ResumoCard label="Eventos" value={String(resumo.quantidade_eventos)} tone="text-foreground" />
       </div>
 

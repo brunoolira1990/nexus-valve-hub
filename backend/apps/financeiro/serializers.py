@@ -4,7 +4,20 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db import transaction
 from rest_framework import serializers
+
+from apps.auditoria.servico import (
+    registrar_categoria_financeira,
+    registrar_centro_custo,
+    registrar_conta_financeira,
+    registrar_titulo_financeiro,
+    snapshot_categoria_financeira,
+    snapshot_centro_custo,
+    snapshot_conta_financeira,
+    snapshot_titulo_financeiro,
+    usuario_do_contexto,
+)
 
 from apps.financeiro.constants import (
     FormaPagamentoCodigo,
@@ -21,11 +34,15 @@ from apps.financeiro.models import (
     BaixaFinanceira,
     CategoriaFinanceira,
     CentroCusto,
+    ConciliacaoVinculo,
     ContaFinanceira,
     CreditoFinanceiro,
     CreditoFinanceiroEvento,
+    ExtratoBancario,
     FinanceiroEvento,
+    LancamentoExtrato,
     ParcelaFinanceira,
+    RateioFinanceiro,
     TituloFinanceiro,
 )
 
@@ -106,7 +123,51 @@ def titulo_operational_flags(obj: TituloFinanceiro) -> dict[str, bool]:
     }
 
 
-class ContaFinanceiraSerializer(serializers.ModelSerializer):
+class _AuditoriaCadastroFinanceiroMixin:
+    """CREATE/UPDATE na auditoria central (mesmo padrão dos serializers de cadastros)."""
+
+    _auditoria_registrar = None
+    _auditoria_snapshot = None
+    _auditoria_param = ''
+    _auditoria_acao_criacao = ''
+    _auditoria_acao_edicao = ''
+
+    def create(self, validated_data):
+        usuario = usuario_do_contexto(self)
+        with transaction.atomic():
+            instance = super().create(validated_data)
+            self._auditoria_registrar(
+                usuario=usuario,
+                operacao='CREATE',
+                estado_anterior={},
+                estado_posterior=self._auditoria_snapshot(instance),
+                acao=self._auditoria_acao_criacao,
+                **{self._auditoria_param: instance},
+            )
+            return instance
+
+    def update(self, instance, validated_data):
+        usuario = usuario_do_contexto(self)
+        antes = self._auditoria_snapshot(instance)
+        with transaction.atomic():
+            instance = super().update(instance, validated_data)
+            self._auditoria_registrar(
+                usuario=usuario,
+                operacao='UPDATE',
+                estado_anterior=antes,
+                estado_posterior=self._auditoria_snapshot(instance),
+                acao=self._auditoria_acao_edicao,
+                **{self._auditoria_param: instance},
+            )
+            return instance
+
+
+class ContaFinanceiraSerializer(_AuditoriaCadastroFinanceiroMixin, serializers.ModelSerializer):
+    _auditoria_registrar = staticmethod(registrar_conta_financeira)
+    _auditoria_snapshot = staticmethod(snapshot_conta_financeira)
+    _auditoria_param = 'conta'
+    _auditoria_acao_criacao = 'conta_financeira_criada'
+    _auditoria_acao_edicao = 'conta_financeira_editada'
     tipo_label = serializers.SerializerMethodField()
     possui_saldo_inicial = serializers.SerializerMethodField()
     entradas_realizadas = serializers.SerializerMethodField()
@@ -168,7 +229,12 @@ class ContaFinanceiraSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class CategoriaFinanceiraSerializer(serializers.ModelSerializer):
+class CategoriaFinanceiraSerializer(_AuditoriaCadastroFinanceiroMixin, serializers.ModelSerializer):
+    _auditoria_registrar = staticmethod(registrar_categoria_financeira)
+    _auditoria_snapshot = staticmethod(snapshot_categoria_financeira)
+    _auditoria_param = 'categoria'
+    _auditoria_acao_criacao = 'categoria_financeira_criada'
+    _auditoria_acao_edicao = 'categoria_financeira_editada'
     tipo_label = serializers.SerializerMethodField()
     grupo_dre_label = serializers.SerializerMethodField()
     grupo_dre = serializers.ChoiceField(
@@ -194,7 +260,12 @@ class CategoriaFinanceiraSerializer(serializers.ModelSerializer):
         return value
 
 
-class CentroCustoSerializer(serializers.ModelSerializer):
+class CentroCustoSerializer(_AuditoriaCadastroFinanceiroMixin, serializers.ModelSerializer):
+    _auditoria_registrar = staticmethod(registrar_centro_custo)
+    _auditoria_snapshot = staticmethod(snapshot_centro_custo)
+    _auditoria_param = 'centro_custo'
+    _auditoria_acao_criacao = 'centro_custo_criado'
+    _auditoria_acao_edicao = 'centro_custo_editado'
     class Meta:
         model = CentroCusto
         fields = '__all__'
@@ -276,6 +347,50 @@ class ParcelaFinanceiraSerializer(serializers.ModelSerializer):
         return status_label(obj.status)
 
 
+class RateioFinanceiroSerializer(serializers.ModelSerializer):
+    categoria_nome = serializers.SerializerMethodField()
+    centro_custo_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RateioFinanceiro
+        fields = [
+            'id',
+            'titulo',
+            'categoria',
+            'categoria_nome',
+            'centro_custo',
+            'centro_custo_nome',
+            'percentual',
+            'valor',
+            'ordem',
+            'criado_em',
+            'atualizado_em',
+        ]
+        read_only_fields = fields
+
+    def get_categoria_nome(self, obj) -> str:
+        return (obj.categoria.nome or '').strip() if obj.categoria_id else ''
+
+    def get_centro_custo_nome(self, obj) -> str:
+        return (obj.centro_custo.nome or '').strip() if obj.centro_custo_id else ''
+
+
+class RateioFinanceiroInputSerializer(serializers.Serializer):
+    categoria = serializers.IntegerField(required=False, allow_null=True)
+    centro_custo = serializers.IntegerField(required=False, allow_null=True)
+    percentual = serializers.DecimalField(
+        max_digits=7, decimal_places=4, required=False, allow_null=True
+    )
+    valor = serializers.DecimalField(
+        max_digits=14, decimal_places=2, required=False, allow_null=True
+    )
+    ordem = serializers.IntegerField(required=False, min_value=1)
+
+
+class RateiosTituloSerializer(serializers.Serializer):
+    rateios = RateioFinanceiroInputSerializer(many=True, required=False, default=list)
+
+
 class TituloFinanceiroSerializer(serializers.ModelSerializer):
     forma_pagamento_prevista_label = serializers.SerializerMethodField()
     cliente_nome = serializers.SerializerMethodField()
@@ -308,6 +423,7 @@ class TituloFinanceiroSerializer(serializers.ModelSerializer):
     saldo_integral_reaberto = serializers.SerializerMethodField()
     valor_movimentado_ativo_zero = serializers.SerializerMethodField()
     parcelas = ParcelaFinanceiraSerializer(many=True, read_only=True)
+    rateios = RateioFinanceiroSerializer(many=True, read_only=True)
     baixas = BaixaFinanceiraSerializer(many=True, read_only=True)
     eventos = FinanceiroEventoSerializer(many=True, read_only=True)
 
@@ -326,6 +442,7 @@ class TituloFinanceiroSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         if not self.context.get('detail'):
             data.pop('parcelas', None)
+            data.pop('rateios', None)
             data.pop('baixas', None)
             data.pop('eventos', None)
         return data
@@ -449,6 +566,23 @@ class TituloFinanceiroSerializer(serializers.ModelSerializer):
         if not obj.tipo_lancamento:
             return ''
         return obj.get_tipo_lancamento_display()
+
+    def update(self, instance, validated_data):
+        # Edição do título (PATCH) na auditoria central, mesmo padrão dos
+        # serializers de cadastros: snapshot antes, registrar depois.
+        usuario = usuario_do_contexto(self)
+        antes = snapshot_titulo_financeiro(instance)
+        with transaction.atomic():
+            titulo = super().update(instance, validated_data)
+            registrar_titulo_financeiro(
+                usuario=usuario,
+                titulo=titulo,
+                operacao='UPDATE',
+                estado_anterior=antes,
+                estado_posterior=snapshot_titulo_financeiro(titulo),
+                acao='titulo_editado',
+            )
+            return titulo
 
 
 CREDITO_STATUS_LABELS = {
@@ -610,6 +744,7 @@ class TituloFinanceiroCreateSerializer(serializers.Serializer):
     conta_financeira_prevista = serializers.IntegerField(required=False, allow_null=True)
     categoria = serializers.IntegerField(required=False, allow_null=True)
     centro_custo = serializers.IntegerField(required=False, allow_null=True)
+    rateios = RateioFinanceiroInputSerializer(many=True, required=False, default=list)
     observacoes = serializers.CharField(required=False, allow_blank=True)
     gerar_parcelas = serializers.BooleanField(default=False)
     quantidade_parcelas = serializers.IntegerField(default=1, min_value=1, max_value=120)
@@ -695,3 +830,178 @@ class EstornoBaixaSerializer(serializers.Serializer):
 
 class CancelarTituloSerializer(serializers.Serializer):
     motivo = serializers.CharField(max_length=500)
+
+
+# ---------------------------------------------------------------------------
+# Conciliação bancária (Etapa 5, item 1)
+# ---------------------------------------------------------------------------
+
+class ConciliacaoVinculoSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.SerializerMethodField()
+    baixa_tipo_movimento_label = serializers.SerializerMethodField()
+    baixa_data = serializers.SerializerMethodField()
+    baixa_valor = serializers.SerializerMethodField()
+    baixa_titulo_id = serializers.SerializerMethodField()
+    baixa_titulo_descricao = serializers.SerializerMethodField()
+    categoria_nome = serializers.SerializerMethodField()
+    centro_custo_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ConciliacaoVinculo
+        fields = '__all__'
+
+    def get_tipo_label(self, obj) -> str:
+        return obj.get_tipo_display()
+
+    def get_baixa_tipo_movimento_label(self, obj) -> str:
+        if not obj.baixa_id:
+            return ''
+        return label_tipo_movimento(obj.baixa.tipo_movimento)
+
+    def get_baixa_data(self, obj):
+        if not obj.baixa_id:
+            return None
+        return obj.baixa.data_baixa
+
+    def get_baixa_valor(self, obj):
+        if not obj.baixa_id:
+            return None
+        return str(obj.baixa.valor)
+
+    def get_baixa_titulo_id(self, obj):
+        if not obj.baixa_id or not obj.baixa.titulo_id:
+            return None
+        return obj.baixa.titulo_id
+
+    def get_baixa_titulo_descricao(self, obj) -> str:
+        if not obj.baixa_id or not obj.baixa.titulo_id:
+            return ''
+        return str(obj.baixa.titulo)
+
+    def get_categoria_nome(self, obj) -> str:
+        if not obj.categoria_id:
+            return ''
+        return (obj.categoria.nome or '').strip()
+
+    def get_centro_custo_nome(self, obj) -> str:
+        if not obj.centro_custo_id:
+            return ''
+        return (obj.centro_custo.nome or '').strip()
+
+
+class LancamentoExtratoSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+    vinculo = ConciliacaoVinculoSerializer(read_only=True)
+
+    class Meta:
+        model = LancamentoExtrato
+        fields = '__all__'
+
+    def get_tipo_label(self, obj) -> str:
+        return obj.get_tipo_display()
+
+    def get_status_label(self, obj) -> str:
+        return obj.get_status_display()
+
+
+class ExtratoBancarioSerializer(serializers.ModelSerializer):
+    status_label = serializers.SerializerMethodField()
+    conta_financeira_nome = serializers.SerializerMethodField()
+    total_lancamentos = serializers.SerializerMethodField()
+    pendentes = serializers.SerializerMethodField()
+    conciliados = serializers.SerializerMethodField()
+    ignorados = serializers.SerializerMethodField()
+    pontes = serializers.SerializerMethodField()
+    total_entradas = serializers.SerializerMethodField()
+    total_saidas = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExtratoBancario
+        fields = '__all__'
+
+    def get_status_label(self, obj) -> str:
+        return obj.get_status_display()
+
+    def get_conta_financeira_nome(self, obj) -> str:
+        return (obj.conta_financeira.nome or '').strip()
+
+    def _contagem(self, obj, status: str | None) -> int:
+        anotado = getattr(obj, f'_contagem_{status or "total"}', None)
+        if anotado is not None:
+            return int(anotado)
+        qs = obj.lancamentos.all()
+        if status:
+            qs = qs.filter(status=status)
+        return qs.count()
+
+    def _soma(self, obj, sinal: str) -> str:
+        from django.db.models import Sum
+
+        anotado = getattr(obj, f'_soma_{sinal}', None)
+        if anotado is not None:
+            return str(anotado or Decimal('0'))
+        filtro = {'valor__gt': 0} if sinal == 'entradas' else {'valor__lt': 0}
+        total = obj.lancamentos.filter(**filtro).aggregate(total=Sum('valor'))['total']
+        return str(total or Decimal('0'))
+
+    def get_total_lancamentos(self, obj) -> int:
+        return self._contagem(obj, None)
+
+    def get_pendentes(self, obj) -> int:
+        return self._contagem(obj, LancamentoExtrato.Status.PENDENTE)
+
+    def get_conciliados(self, obj) -> int:
+        return self._contagem(obj, LancamentoExtrato.Status.CONCILIADO)
+
+    def get_ignorados(self, obj) -> int:
+        return self._contagem(obj, LancamentoExtrato.Status.IGNORADO)
+
+    def get_pontes(self, obj) -> int:
+        return self._contagem(obj, LancamentoExtrato.Status.PONTE)
+
+    def get_total_entradas(self, obj) -> str:
+        return self._soma(obj, 'entradas')
+
+    def get_total_saidas(self, obj) -> str:
+        return self._soma(obj, 'saidas')
+
+
+class SugestaoVinculoSerializer(serializers.Serializer):
+    baixa_id = serializers.IntegerField()
+    baixa_tipo_movimento = serializers.CharField()
+    baixa_tipo_movimento_label = serializers.CharField()
+    baixa_data = serializers.DateField()
+    baixa_valor = serializers.CharField()
+    baixa_valor_efetivo = serializers.CharField()
+    baixa_titulo_id = serializers.IntegerField(allow_null=True)
+    baixa_titulo_descricao = serializers.CharField()
+    pontuacao = serializers.CharField()
+    pontuacao_label = serializers.CharField()
+    diferenca_dias = serializers.IntegerField()
+    base_valor = serializers.CharField()
+    descricao_relacionada = serializers.BooleanField()
+
+
+class ImportarExtratoSerializer(serializers.Serializer):
+    conta_financeira = serializers.IntegerField()
+    arquivo = serializers.FileField()
+
+
+class VincularLancamentoSerializer(serializers.Serializer):
+    baixa_id = serializers.IntegerField()
+
+
+class IgnorarLancamentoSerializer(serializers.Serializer):
+    motivo = serializers.CharField(max_length=500)
+
+
+class PonteLancamentoSerializer(serializers.Serializer):
+    tipo = serializers.ChoiceField(choices=[
+        ConciliacaoVinculo.Tipo.PONTE_TRANSITO,
+        ConciliacaoVinculo.Tipo.PONTE_AJUSTE,
+    ])
+    motivo = serializers.CharField(max_length=500)
+    categoria = serializers.IntegerField(required=False, allow_null=True)
+    centro_custo = serializers.IntegerField(required=False, allow_null=True)
+    observacoes = serializers.CharField(required=False, allow_blank=True, max_length=500)

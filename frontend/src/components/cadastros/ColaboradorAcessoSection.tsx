@@ -6,12 +6,13 @@ import {
   tipoUsuarioLabel,
 } from '@/lib/colaboradorAcesso';
 import type { Colaborador } from '@/types';
-import { CriarUsuarioColaboradorModal } from './CriarUsuarioColaboradorModal';
-import { DefinirPerfilAcessoModal } from './DefinirPerfilAcessoModal';
-import { DesativarAcessoModal } from './DesativarAcessoModal';
+import { NexusButton } from '@/components/nexus';
+import { CriarUsuarioColaboradorPanel } from './CriarUsuarioColaboradorPanel';
+import { DefinirPerfilAcessoPanel } from './DefinirPerfilAcessoPanel';
+import { DesativarAcessoPanel } from './DesativarAcessoPanel';
 import { EditarAcessoPanel } from './EditarAcessoPanel';
 import { RedefinirSenhaColaboradorPanel } from './RedefinirSenhaColaboradorPanel';
-import { VincularUsuarioExistenteModal } from './VincularUsuarioExistenteModal';
+import { VincularUsuarioExistentePanel } from './VincularUsuarioExistentePanel';
 
 type Props = {
   colaborador: Colaborador | null;
@@ -23,7 +24,7 @@ function badgeClass(variant: ReturnType<typeof badgeAcessoVariant>): string {
     case 'destructive':
       return 'bg-destructive/15 text-destructive';
     case 'warning':
-      return 'bg-amber-500/15 text-amber-900 dark:text-amber-100';
+      return 'bg-warning-soft text-warning-soft-foreground';
     case 'muted':
       return 'bg-muted text-muted-foreground';
     default:
@@ -32,7 +33,7 @@ function badgeClass(variant: ReturnType<typeof badgeAcessoVariant>): string {
 }
 
 export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
-  const [modal, setModal] = useState<'criar' | 'vincular' | 'perfil' | 'editar' | 'desativar' | 'senha' | null>(
+  const [painel, setPainel] = useState<'criar' | 'vincular' | 'perfil' | 'editar' | 'desativar' | 'senha' | null>(
     null,
   );
 
@@ -48,19 +49,27 @@ export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
   const temUsuario = Boolean(c.usuario_id || c.acesso_sistema?.tem_usuario);
   const badge = badgeAcessoListagem(c);
   const variant = badgeAcessoVariant(c);
-  const closeModal = () => setModal(null);
+  const fecharPainel = () => setPainel(null);
 
   const handleSuccess = () => {
     onRefresh();
-    closeModal();
+    fecharPainel();
   };
 
   return (
     <>
-      {modal === 'editar' ? (
-        <EditarAcessoPanel colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
-      ) : modal === 'senha' ? (
-        <RedefinirSenhaColaboradorPanel colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
+      {painel === 'criar' ? (
+        <CriarUsuarioColaboradorPanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
+      ) : painel === 'vincular' ? (
+        <VincularUsuarioExistentePanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
+      ) : painel === 'perfil' ? (
+        <DefinirPerfilAcessoPanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
+      ) : painel === 'desativar' ? (
+        <DesativarAcessoPanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
+      ) : painel === 'editar' ? (
+        <EditarAcessoPanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
+      ) : painel === 'senha' ? (
+        <RedefinirSenhaColaboradorPanel colaborador={c} onClose={fecharPainel} onSuccess={handleSuccess} />
       ) : (
         <div className="rounded-lg border border-border p-4 space-y-3">
           <div>
@@ -76,14 +85,14 @@ export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
               <p className="text-sm text-muted-foreground">Este colaborador ainda não possui acesso ao sistema.</p>
               <div className="flex flex-wrap gap-2">
                 {c.pode_criar_usuario ? (
-                  <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setModal('criar')}>
+                  <NexusButton type="button" variant="outline" size="sm" onClick={() => setPainel('criar')}>
                     Criar usuário de acesso
-                  </button>
+                  </NexusButton>
                 ) : null}
                 {c.pode_vincular_usuario ? (
-                  <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setModal('vincular')}>
+                  <NexusButton type="button" variant="outline" size="sm" onClick={() => setPainel('vincular')}>
                     Vincular usuário existente
-                  </button>
+                  </NexusButton>
                 ) : null}
               </div>
             </>
@@ -130,35 +139,35 @@ export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
               </dl>
 
               {c.email_tecnico ? (
-                <p className="text-xs text-amber-800 dark:text-amber-200 rounded border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-2 py-1.5">
+                <p className="text-xs text-warning-soft-foreground rounded border border-warning/40 bg-warning-soft px-2 py-1.5">
                   Este e-mail é técnico/local. Para produção, informe um e-mail real.
                 </p>
               ) : null}
 
               {c.motivo_bloqueio_acesso ? (
-                <p className="text-xs text-amber-800 dark:text-amber-200">{c.motivo_bloqueio_acesso}</p>
+                <p className="text-xs text-warning-soft-foreground">{c.motivo_bloqueio_acesso}</p>
               ) : null}
 
               <div className="flex flex-wrap gap-2">
                 {c.pode_editar_acesso ? (
-                  <button type="button" className="erp-btn-primary erp-btn-sm" onClick={() => setModal('editar')}>
+                  <NexusButton type="button" variant="primary" size="sm" onClick={() => setPainel('editar')}>
                     Editar acesso
-                  </button>
+                  </NexusButton>
                 ) : null}
                 {c.pode_definir_perfil ? (
-                  <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setModal('perfil')}>
+                  <NexusButton type="button" variant="outline" size="sm" onClick={() => setPainel('perfil')}>
                     Definir perfil
-                  </button>
+                  </NexusButton>
                 ) : null}
                 {c.pode_redefinir_senha ? (
-                  <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setModal('senha')}>
+                  <NexusButton type="button" variant="outline" size="sm" onClick={() => setPainel('senha')}>
                     Redefinir senha
-                  </button>
+                  </NexusButton>
                 ) : null}
                 {c.pode_desativar_acesso ? (
-                  <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setModal('desativar')}>
+                  <NexusButton type="button" variant="outline" size="sm" onClick={() => setPainel('desativar')}>
                     Desativar acesso
-                  </button>
+                  </NexusButton>
                 ) : null}
               </div>
             </>
@@ -166,18 +175,6 @@ export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
         </div>
       )}
 
-      {modal === 'criar' ? (
-        <CriarUsuarioColaboradorModal colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
-      ) : null}
-      {modal === 'vincular' ? (
-        <VincularUsuarioExistenteModal colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
-      ) : null}
-      {modal === 'perfil' ? (
-        <DefinirPerfilAcessoModal colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
-      ) : null}
-      {modal === 'desativar' ? (
-        <DesativarAcessoModal colaborador={c} onClose={closeModal} onSuccess={handleSuccess} />
-      ) : null}
     </>
   );
 }

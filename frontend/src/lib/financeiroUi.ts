@@ -721,7 +721,7 @@ export function getCreditoFinanceiroAcoes(credito: CreditoFinanceiroOperacional)
   return acoes;
 }
 
-export function tituloOperacionalDrawerTitulo(
+export function tituloOperacionalTitulo(
   titulo: { numero?: string; cliente_nome?: string; fornecedor_nome?: string },
   modo: TituloModo,
 ): string {
@@ -732,7 +732,7 @@ export function tituloOperacionalDrawerTitulo(
   return base;
 }
 
-export function creditoOperacionalDrawerTitulo(credito: {
+export function creditoOperacionalTitulo(credito: {
   tipo?: string;
   contraparte_nome?: string;
 }): string {
@@ -744,7 +744,7 @@ export function creditoOperacionalDrawerTitulo(credito: {
 const ACAO_IDS_PRINCIPAIS = new Set(['baixar', 'aplicar', 'aplicar_credito']);
 const ACAO_IDS_PERIGOSAS = new Set(['excluir', 'cancelar']);
 
-export function agruparFinanceiroDrawerAcoes<T extends { id: string; label: string; variant?: string }>(
+export function agruparFinanceiroAcoes<T extends { id: string; label: string; variant?: string }>(
   acoes: T[],
   executar: (id: string) => void,
 ) {

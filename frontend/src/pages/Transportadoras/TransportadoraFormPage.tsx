@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { Save, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/nexus';
+import { FormShell } from '@/components/layout/FormShell';
+import { LoadingState } from '@/components/pattern/PageStates';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { apiErrorMessage } from '@/services/api/config';
 import type { Transportadora } from '@/types';
-import { TransportadoraForm, transportadoraToFormValues, type TransportadoraFormInput } from './TransportadoraForm';
+import {
+  TransportadoraForm,
+  transportadoraToFormValues,
+  type TransportadoraFormHandle,
+  type TransportadoraFormInput,
+} from './TransportadoraForm';
 
+/** Criar/editar transportadora em página dedicada no FormShell oficial. */
 const TransportadoraFormPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -16,6 +25,7 @@ const TransportadoraFormPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [defaults, setDefaults] = useState<TransportadoraFormInput>(() => transportadoraToFormValues({}));
+  const formRef = useRef<TransportadoraFormHandle>(null);
 
   useEffect(() => {
     if (!isEdit) {
@@ -58,33 +68,57 @@ const TransportadoraFormPage = () => {
     }
   };
 
+  const titulo = defaults.razao_social.trim()
+    ? [defaults.razao_social.trim(), defaults.cnpj.trim()].filter(Boolean).join(' — ')
+    : isEdit
+      ? 'Editar transportadora'
+      : 'Nova transportadora';
+
   return (
-    <div>
-      <PageHeader
-        title={isEdit ? 'Editar transportadora' : 'Nova transportadora'}
-        breadcrumbs={[
-          { label: 'Cadastros', path: '/transportadoras' },
-          { label: 'Transportadoras', path: '/transportadoras' },
-          { label: isEdit ? 'Editar' : 'Nova' },
-        ]}
-      />
+    <FormShell
+      titulo={titulo}
+      meta={
+        <Badge variant={defaults.ativo ? 'success' : 'neutral'}>
+          {defaults.ativo ? 'Ativa' : 'Inativa'}
+        </Badge>
+      }
+      acoesPrincipais={[
+        {
+          label: 'Salvar',
+          icon: <Save className="h-4 w-4 mr-2" aria-hidden />,
+          variant: 'primary',
+          loading: saving,
+          onClick: () => formRef.current?.salvar(),
+        },
+      ]}
+      acoesSecundarias={[
+        {
+          label: 'Descartar',
+          icon: <Trash2 className="h-4 w-4 mr-2" aria-hidden />,
+          onClick: () => navigate('/transportadoras'),
+        },
+      ]}
+      onVoltar={() => navigate('/transportadoras')}
+    >
       {error && !loading && (
-        <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div
+          className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
           {error}
         </div>
       )}
       {loading ? (
-        <p className="text-muted-foreground">Carregando…</p>
+        <LoadingState message="Carregando transportadora…" />
       ) : (
         <TransportadoraForm
+          ref={formRef}
           key={formKey}
           defaultValues={defaults}
           onSubmit={handleSubmit}
-          onCancel={() => navigate('/transportadoras')}
-          saving={saving}
         />
       )}
-    </div>
+    </FormShell>
   );
 };
 

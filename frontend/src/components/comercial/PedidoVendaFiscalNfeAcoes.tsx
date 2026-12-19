@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Download, ExternalLink, Eye, FileCode, Scale } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { downloadBlobFile, PopupBlockedError, visualizarPdfEmNovaAba } from '@/lib/downloadBlobFile';
@@ -38,7 +39,7 @@ export function PedidoVendaFiscalNfeAcoes({
       const { blob, filename } = await fn();
       downloadBlobFile(blob, filename);
     } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível baixar o arquivo.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível baixar o arquivo.' }));
     } finally {
       setLoading(null);
     }
@@ -55,10 +56,10 @@ export function PedidoVendaFiscalNfeAcoes({
       await nfeSaidasService.visualizarDanfePreview(nfeSaidaId);
     } catch (e) {
       if (e instanceof PopupBlockedError) {
-        alert(e.message);
+        toast.error(e.message);
         return;
       }
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível visualizar o DANFE.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível visualizar o DANFE.' }));
     } finally {
       setLoading(null);
     }

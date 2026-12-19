@@ -5653,6 +5653,7 @@ class NFeNumeracaoConfiguracaoViewSet(viewsets.ModelViewSet):
 # Contingência SEFAZ (NF-e) — ações anexadas à NFeSaidaViewSet.
 from apps.fiscal.contingencia_views import (
     ativar_contingencia,
+    dados_contingencia_nf,
     emitir_contingencia,
     encerrar_contingencia,
     status_contingencia,
@@ -5683,6 +5684,11 @@ setattr(
     NFeSaidaViewSet,
     'emitir_contingencia',
     action(detail=True, methods=['post'], url_path='emitir-contingencia')(emitir_contingencia),
+)
+setattr(
+    NFeSaidaViewSet,
+    'dados_contingencia_nf',
+    action(detail=True, methods=['get'], url_path='contingencia/dados')(dados_contingencia_nf),
 )
 
 

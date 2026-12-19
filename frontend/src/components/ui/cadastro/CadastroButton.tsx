@@ -1,17 +1,13 @@
-import { cn } from '@/lib/utils';
+import { NexusButton } from '@/components/nexus';
 
 type Variant = 'primary' | 'outline' | 'secondary';
 
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
+  loading?: boolean;
 };
 
-export function CadastroButton({ variant = 'primary', className, type = 'button', ...props }: Props) {
-  const base =
-    variant === 'primary'
-      ? 'erp-btn-primary'
-      : variant === 'outline'
-        ? 'erp-btn-outline'
-        : 'erp-btn-ghost border border-border';
-  return <button type={type} className={cn(base, className)} {...props} />;
+/** Compatibilidade: a implementação visual é o botão oficial único. */
+export function CadastroButton({ variant = 'primary', type = 'button', ...props }: Props) {
+  return <NexusButton type={type} variant={variant} {...props} />;
 }

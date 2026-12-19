@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { nfeEntradaConferenciaService } from '@/services/api/nfeEntradaConferencia';
 import type {
@@ -367,23 +367,23 @@ export function tooltipSituacaoDecisaoFiscal(
 export function badgeClassSituacaoDecisaoFiscal(situacao: SituacaoDecisaoFiscal | string): string {
   switch (situacao) {
     case 'CONFIRMADO':
-      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800';
+      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-success-soft text-success-soft-foreground border-success/40   ';
     case 'AJUSTADO':
-      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-800';
+      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-info-soft text-info-soft-foreground border-info/40   ';
     case 'REVISAO_NECESSARIA':
-      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-red-100 text-red-900 border-red-300 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800';
+      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-destructive-soft text-destructive-soft-foreground border-destructive/40   ';
     case 'BLOQUEADO_ESTOQUE':
-      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-slate-200 text-slate-900 border-slate-400 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600';
+      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-secondary text-foreground border-muted-foreground/40   ';
     default:
-      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800';
+      return 'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-warning-soft text-warning-soft-foreground border-warning/40   ';
   }
 }
 
 function badgeClassOrigemSugestao(origem: OrigemSugestaoFiscal): string {
   if (origem === 'REGRA_ESPECIFICA') {
-    return 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800';
+    return 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-success-soft text-success-soft-foreground border border-success/40   ';
   }
-  return 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600';
+  return 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-muted text-foreground border border-border   ';
 }
 
 function renderBadgeCompactoSituacao(
@@ -398,7 +398,7 @@ function renderBadgeCompactoSituacao(
     return (
       <span className={cls} title={tip}>
         <CheckCircle2
-          className={`h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300 transition-transform duration-300 ${
+          className={`h-3.5 w-3.5 text-success-soft-foreground  transition-transform duration-300 ${
             recemConfirmado ? 'scale-125 animate-pulse' : 'scale-100'
           }`}
         />
@@ -476,7 +476,7 @@ export function FiscalDecisaoGrid({
   const [motivo, setMotivo] = useState<string>('');
   const [salvando, setSalvando] = useState(false);
   const [erroLocal, setErroLocal] = useState('');
-  const [modalConflitoAberto, setModalConflitoAberto] = useState(false);
+  const [secaoConflitoAberta, setSecaoConflitoAberta] = useState(false);
   const [regraSelecionadaId, setRegraSelecionadaId] = useState<number | null>(
     dados?.decisao_humana?.regra_id ?? dados?.sugestao?.regras_equivalentes?.[0] ?? null,
   );
@@ -603,7 +603,7 @@ export function FiscalDecisaoGrid({
           ? `Classificação confirmada para Item ${numeroItem}`
           : 'Classificação confirmada.',
       );
-      setModalConflitoAberto(false);
+      setSecaoConflitoAberta(false);
     } catch (e) {
       const msg = apiErrorMessage(e);
       setErroLocal(msg);
@@ -687,7 +687,7 @@ export function FiscalDecisaoGrid({
             {bloqueadoEstoque ? <Lock className="h-3 w-3" /> : null}
             {situacao === 'CONFIRMADO' ? (
               <CheckCircle2
-                className={`h-3 w-3 text-emerald-600 dark:text-emerald-300 transition-transform duration-300 ${
+                className={`h-3 w-3 text-success-soft-foreground  transition-transform duration-300 ${
                   recemConfirmado ? 'scale-125' : 'scale-100'
                 }`}
               />
@@ -698,7 +698,7 @@ export function FiscalDecisaoGrid({
           </span>
           {primeiraAlteracaoManual && !bloqueadoEstoque ? (
             <span
-              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800"
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-info-soft text-info-soft-foreground border-info/40 "
               title="Justificativa opcional neste momento"
               data-testid={`badge-novo-ajuste-${itemId}`}
             >
@@ -708,7 +708,7 @@ export function FiscalDecisaoGrid({
           ) : null}
           {exigeJustificativa && !bloqueadoEstoque ? (
             <span
-              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-orange-100 text-orange-900 border-orange-300 dark:bg-orange-950/50 dark:text-orange-200 dark:border-orange-800"
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold border bg-warning-soft text-warning-soft-foreground border-warning/40 "
               title="Alteração de decisão anterior exige justificativa obrigatória"
               data-testid={`badge-revisao-auditada-${itemId}`}
             >
@@ -722,7 +722,7 @@ export function FiscalDecisaoGrid({
             </span>
           ) : (
             <span
-              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800"
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] bg-warning-soft text-warning-soft-foreground border border-warning/40 "
               title={motivoBloqueioRegra || undefined}
             >
               <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -743,8 +743,8 @@ export function FiscalDecisaoGrid({
           {temAmbiguidade && !bloqueadoEstoque ? (
             <button
               type="button"
-              className="erp-btn-outline erp-btn-sm border-amber-500 text-amber-800 hover:bg-amber-50 dark:text-amber-200"
-              onClick={() => setModalConflitoAberto(true)}
+              className="erp-btn-outline erp-btn-sm border-warning/60 text-warning-soft-foreground hover:bg-warning-soft "
+              onClick={() => setSecaoConflitoAberta(true)}
               data-testid={`btn-resolver-conflito-${itemId}`}
             >
               <Scale className="h-3 w-3 mr-1 inline" />
@@ -766,7 +766,7 @@ export function FiscalDecisaoGrid({
       {/* Avisos de estado */}
       {bloqueadoEstoque ? (
         <div
-          className="flex items-center gap-2 rounded border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="flex items-center gap-2 rounded border border-border bg-muted px-3 py-2 text-xs font-medium text-foreground "
           data-testid={`aviso-bloqueado-estoque-${itemId}`}
         >
           <Lock className="h-3.5 w-3.5 shrink-0" />
@@ -776,7 +776,7 @@ export function FiscalDecisaoGrid({
 
       {situacao === 'REVISAO_NECESSARIA' && motivoRevisao ? (
         <div
-          className="flex items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+          className="flex items-center gap-2 rounded border border-destructive/40 bg-destructive-soft px-3 py-2 text-xs text-destructive-soft-foreground "
           title={motivoRevisao}
           data-testid={`aviso-revisao-necessaria-${itemId}`}
         >
@@ -840,7 +840,7 @@ export function FiscalDecisaoGrid({
                           </span>
                         </span>
                         {alteradosNaFamilia > 0 ? (
-                          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium normal-case text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
+                          <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium normal-case text-info-soft-foreground ">
                             {alteradosNaFamilia} alterado{alteradosNaFamilia > 1 ? 's' : ''}
                           </span>
                         ) : null}
@@ -864,7 +864,7 @@ export function FiscalDecisaoGrid({
                           <tr
                             key={linha.key}
                             className={`border-b border-border/50 last:border-b-0 transition-colors ${
-                              linhaAlterada ? 'bg-blue-50/40 dark:bg-blue-950/15' : 'hover:bg-muted/20'
+                              linhaAlterada ? 'bg-info-soft ' : 'hover:bg-muted/20'
                             }`}
                           >
                             <td className="py-1.5 px-3 font-medium text-foreground truncate" title={linha.label}>
@@ -888,7 +888,7 @@ export function FiscalDecisaoGrid({
                                 </span>
                               ) : (
                                 <span
-                                  className="inline-flex items-center gap-1 max-w-full text-[11px] text-amber-700 dark:text-amber-300"
+                                  className="inline-flex items-center gap-1 max-w-full text-[11px] text-warning-soft-foreground "
                                   title={`${motivoRegraLegivel}${motivoBloqueioRegra ? ` (${motivoBloqueioRegra})` : ''}`}
                                 >
                                   <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -909,7 +909,7 @@ export function FiscalDecisaoGrid({
                                 }}
                                 className={`w-full rounded border px-2 py-1 text-xs bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-60 ${monoCls} ${
                                   linhaAlterada
-                                    ? 'border-blue-500 ring-1 ring-blue-300/60'
+                                    ? 'border-info/60 ring-1 ring-info'
                                     : 'border-input'
                                 }`}
                               />
@@ -935,7 +935,7 @@ export function FiscalDecisaoGrid({
       {/* Justificativa V2: aparece e é obrigatória SOMENTE na revisão (quando já existe decisao_humana prévia) */}
       {!bloqueadoEstoque && exigeJustificativa ? (
         <div
-          className="space-y-1.5 rounded-md border border-orange-300 bg-orange-50/50 p-2.5 dark:border-orange-900 dark:bg-orange-950/25"
+          className="space-y-1.5 rounded-md border border-warning/40 bg-warning-soft p-2.5 "
           data-testid={`justificativa-correcao-box-${itemId}`}
         >
           <label
@@ -988,12 +988,8 @@ export function FiscalDecisaoGrid({
         ) : null}
       </div>
 
-      {/* Modal de resolução de ambiguidade */}
-      <Modal
-        isOpen={modalConflitoAberto}
-        onClose={() => setModalConflitoAberto(false)}
-        title="Resolver Conflito de Regras Fiscais"
-      >
+      {secaoConflitoAberta ? (
+      <DedicatedSection title="Resolver Conflito de Regras Fiscais" onClose={() => setSecaoConflitoAberta(false)}>
         <div className="space-y-3 text-xs">
           <p className="text-muted-foreground">
             Foram encontradas <strong>{ambiguidade.length}</strong> regras empatadas com valores divergentes.
@@ -1036,7 +1032,8 @@ export function FiscalDecisaoGrid({
             })}
           </div>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 }

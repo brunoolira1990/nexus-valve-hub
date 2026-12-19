@@ -8,7 +8,7 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
  * Trava da decisão 3.18-4 estendida à base de CT-e Importada (Fase 1 PR 2).
  *
  * `/cte-historico-importado` é a GRADE de CT-e importados; o chatter desta entidade vive no
- * CTeHistoricoDetalheModal (aba 'Histórico', plugado no PR 2 com entityId = cteId), nunca na
+ * CTeHistoricoDetalheSecao (aba 'Histórico', plugado no PR 2 com entityId = cteId), nunca na
  * grade. Mesmos motivos técnicos da 3.18-4: o FormShell não encaminha searchValue/onSearch
  * (a busca desta tela é exatamente o `searchValue`/`onSearch` do PageHeader), o
  * StatusPipeline exige currentKey único, e o Chatter exige entityId.
@@ -72,8 +72,8 @@ vi.mock('@/services/api/transportadoras', () => ({
 
 // O modal é onde o chatter do CT-e foi plugado (PR 2); mockar aqui prova que a GRADE não o
 // monta por cima nem renderiza chatter/linha de histórico fora de uma linha específica.
-vi.mock('@/components/fiscal/CTeHistoricoDetalheModal', () => ({
-  CTeHistoricoDetalheModal: () => null,
+vi.mock('@/components/fiscal/CTeHistoricoDetalheSecao', () => ({
+  CTeHistoricoDetalheSecao: () => null,
 }));
 
 function renderLista() {

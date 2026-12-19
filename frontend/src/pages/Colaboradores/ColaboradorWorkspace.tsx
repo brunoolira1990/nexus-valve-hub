@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { ColaboradorAcessoSection } from '@/components/cadastros/ColaboradorAcessoSection';
 import { User, Briefcase, Key, MapPin, Phone, FileText, Users, Pencil, Trash2 } from 'lucide-react';
 import { InlinePanel } from '@/components/workspace/InlinePanel';
+import { NexusButton } from '@/components/nexus';
 import type { EventoVinculo, Vinculo } from '@/types';
 
 import { WorkspaceLayout } from '@/components/workspace/WorkspaceLayout';
@@ -298,7 +299,7 @@ function VinculoCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-1">
-            <span className={`inline-flex h-2 w-2 rounded-full ${ativo ? 'bg-emerald-500' : 'bg-muted-foreground'}`} />
+            <span className={`inline-flex h-2 w-2 rounded-full ${ativo ? 'bg-success' : 'bg-muted-foreground'}`} />
             <span className="font-semibold text-foreground">{vinculo.cargo || '(cargo não informado)'}</span>
             <span className="text-xs bg-muted px-1.5 py-0.5 rounded">{ativo ? 'Ativo' : 'Encerrado'}</span>
             {vinculo.tipo_contrato && (
@@ -614,10 +615,21 @@ function DependentesTab({ colaboradorId }: { colaboradorId: number | null }) {
     void carregar();
   }, [carregar]);
 
+  const [excluindoId, setExcluindoId] = useState<number | null>(null);
+  const [excluirError, setExcluirError] = useState<string | null>(null);
+
   const handleExcluir = async (id: number) => {
-    setConfirmandoId(null);
-    await colaboradoresService.deleteDependente(id);
-    void carregar();
+    setExcluindoId(id);
+    setExcluirError(null);
+    try {
+      await colaboradoresService.deleteDependente(id);
+      setConfirmandoId(null);
+      void carregar();
+    } catch (err) {
+      setExcluirError(apiErrorMessage(err, { fallback: 'Não foi possível excluir o dependente.' }));
+    } finally {
+      setExcluindoId(null);
+    }
   };
 
   if (!colaboradorId) {
@@ -670,48 +682,70 @@ function DependentesTab({ colaboradorId }: { colaboradorId: number | null }) {
                   <span>Saúde: {dependente.dependente_saude ? 'Sim' : 'Não'}</span>
                 </div>
               </div>
-              {confirmandoId === dependente.id ? (
-                <div className="flex items-center gap-1 text-xs">
-                  <span className="text-destructive font-medium whitespace-nowrap">Excluir?</span>
-                  <button
-                    type="button"
-                    className="erp-btn-destructive erp-btn-sm"
-                    onClick={() => void handleExcluir(dependente.id)}
-                  >
-                    Sim
-                  </button>
-                  <button
-                    type="button"
-                    className="erp-btn-outline erp-btn-sm"
-                    onClick={() => setConfirmandoId(null)}
-                  >
-                    Não
-                  </button>
-                </div>
-              ) : (
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    className="erp-btn-ghost erp-btn-sm text-foreground/70 hover:text-primary"
-                    onClick={() => setPainel({ tipo: 'editar', dependente })}
-                    title="Editar"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="erp-btn-ghost erp-btn-sm text-foreground/70 hover:text-destructive"
-                    onClick={() => setConfirmandoId(dependente.id)}
-                    title="Excluir"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
+              <div className="flex gap-1">
+                <NexusButton
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  onClick={() => setPainel({ tipo: 'editar', dependente })}
+                  title="Editar dependente"
+                  aria-label={`Editar ${dependente.nome}`}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </NexusButton>
+                <NexusButton
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setConfirmandoId(dependente.id)}
+                  title="Excluir dependente"
+                  aria-label={`Excluir ${dependente.nome}`}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </NexusButton>
+              </div>
             </div>
           ))}
         </div>
       )}
+      {confirmandoId != null
+        ? (() => {
+            const dependente = dependentes.find((d) => d.id === confirmandoId);
+            if (!dependente) return null;
+            return (
+              <div
+                className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 space-y-3"
+                role="alert"
+              >
+                <p className="text-sm">
+                  Excluir o dependente <strong>{dependente.nome}</strong>? Ele sai do cadastro do
+                  colaborador e deixa de contar para IR e plano de saúde.
+                </p>
+                {excluirError ? <p className="text-sm text-destructive">{excluirError}</p> : null}
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <NexusButton
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirmandoId(null)}
+                    disabled={excluindoId === dependente.id}
+                  >
+                    Voltar
+                  </NexusButton>
+                  <NexusButton
+                    type="button"
+                    variant="destructive"
+                    loading={excluindoId === dependente.id}
+                    onClick={() => void handleExcluir(dependente.id)}
+                  >
+                    Excluir dependente
+                  </NexusButton>
+                </div>
+              </div>
+            );
+          })()
+        : null}
     </WorkspaceSection>
   );
 }
@@ -810,7 +844,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
   const [form, setForm] = useState<ColaboradorForm>(formularioInicial);
   const [saving, setSaving] = useState(false);
   const [salvarError, setSalvarError] = useState<string | null>(null);
-  const [modalTab, setModalTab] = useState<'dados' | 'endereco' | 'contato' | 'documentos' | 'vinculos' | 'dependentes' | 'funcoes' | 'acesso'>('dados');
+  const [aba, setAba] = useState<'dados' | 'endereco' | 'contato' | 'documentos' | 'vinculos' | 'dependentes' | 'funcoes' | 'acesso'>('dados');
   const [colaboradorAtual, setColaboradorAtual] = useState<Colaborador | null>(colaborador);
   const [colaboradorLoading, setColaboradorLoading] = useState(false);
   const [cepLookupLoading, setCepLookupLoading] = useState(false);
@@ -890,7 +924,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
 
   useEffect(() => {
     if (colaborador?.id) {
-      setModalTab('dados');
+      setAba('dados');
     }
   }, [colaborador?.id]);
 
@@ -1371,8 +1405,8 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
           ),
         },
       ]}
-      activeTab={modalTab}
-      onTabChange={(v: string) => setModalTab(v as typeof modalTab)}
+      activeTab={aba}
+      onTabChange={(v: string) => setAba(v as typeof aba)}
     />
   );
 }

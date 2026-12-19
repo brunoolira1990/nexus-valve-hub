@@ -38,9 +38,9 @@ function ChecklistBloco({
         {itens.map((item) => (
           <li key={item.item} className="flex items-start gap-2 text-sm">
             {item.ok ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-4 w-4 text-success-soft-foreground shrink-0 mt-0.5" />
             ) : (
-              <Circle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <Circle className="h-4 w-4 text-warning-soft-foreground shrink-0 mt-0.5" />
             )}
             <span>
               <span className={item.ok ? 'text-foreground' : 'text-foreground/90'}>{item.item}</span>
@@ -107,7 +107,7 @@ export function ChecklistFiscalMinimo() {
       ) : null}
 
       {!loading && avisosEntrada.length > 0 ? (
-        <div className="rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 text-xs text-amber-900 dark:text-amber-100 space-y-1">
+        <div className="rounded-md border border-warning/60 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground  space-y-1">
           <div className="flex items-center gap-1.5 font-medium">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             Entrada fiscal

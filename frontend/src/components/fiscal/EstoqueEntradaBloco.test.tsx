@@ -139,8 +139,8 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe('EstoqueEntradaBloco (wrapper dono do modal de aplicar estoque)', () => {
-  it('não monta o overlay até abrir(); ao abrir busca o preview e ponteia o busy', async () => {
+describe('EstoqueEntradaBloco (wrapper dono da seção de aplicar estoque)', () => {
+  it('não monta a seção até abrir(); ao abrir busca o preview e ponteia o busy', async () => {
     const p = wrapperProps();
     const ref = renderWrapper(p);
 
@@ -154,9 +154,13 @@ describe('EstoqueEntradaBloco (wrapper dono do modal de aplicar estoque)', () =>
     expect(p.onSalvarSilencioso).toHaveBeenCalledTimes(1);
     expect(p.onBusyChange).toHaveBeenNthCalledWith(1, true);
     expect(p.onBusyChange).toHaveBeenNthCalledWith(2, false);
+    // Seção dedicada no fluxo: sem overlay fixo nem diálogo.
+    const secao = screen.getByTestId('estoque-entrada-secao');
+    expect(secao.className).not.toContain('fixed');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('guard de data de entrada: onValidarAbrir false não abre o overlay nem chama o preview', async () => {
+  it('guard de data de entrada: onValidarAbrir false não abre a seção nem chama o preview', async () => {
     const p = wrapperProps({ onValidarAbrir: vi.fn(() => false) });
     const ref = renderWrapper(p);
 

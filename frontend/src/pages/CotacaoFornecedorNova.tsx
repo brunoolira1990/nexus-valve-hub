@@ -484,7 +484,7 @@ export default function CotacaoFornecedorNova() {
             <div className="flex items-start justify-between gap-3"><dt className="text-muted-foreground">Fornecedores</dt><dd className="font-medium">{fornecedoresSelecionados.length}</dd></div>
           </dl>
 
-          <div className={`rounded-lg border p-3 text-sm ${prontaParaCriar ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100' : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'}`}>
+          <div className={`rounded-lg border p-3 text-sm ${prontaParaCriar ? 'border-success/40 bg-success-soft text-success-soft-foreground   ' : 'border-warning/40 bg-warning-soft text-warning-soft-foreground   '}`}>
             <div className="flex items-start gap-2">
               {prontaParaCriar ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}
               <div>

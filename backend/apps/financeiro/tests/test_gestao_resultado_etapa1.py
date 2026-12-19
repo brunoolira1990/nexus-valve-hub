@@ -273,8 +273,8 @@ class AgingCrCpTests(TestCase):
                 '75.00',
             )
 
-        # Apenas 2 queries constantes: 1 para títulos abertos + 1 para baixas (PMR/PMP)
-        with self.assertNumQueries(2):
+        # 3 queries constantes: títulos abertos + prefetch de rateios + baixas (PMR/PMP)
+        with self.assertNumQueries(3):
             res = self.client.get(f'/api/financeiro/relatorios/aging/?data_base={self.data_base.isoformat()}')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()['total_titulos_abertos'], 24)
@@ -423,14 +423,14 @@ class CentrosCustoAnaliseTests(TestCase):
                 usuario=self.user,
             )
 
-        # Competência: 2 queries constantes (títulos + agregado de baixas)
-        with self.assertNumQueries(2):
+        # Competência: 4 queries constantes (títulos + baixas + prefetch de rateios dos dois)
+        with self.assertNumQueries(4):
             r_comp = self.client.get('/api/financeiro/relatorios/centros-custo/?regime=competencia&periodo=todos')
         self.assertEqual(r_comp.status_code, 200)
         self.assertEqual(r_comp.json()['total_itens_vinculados'], 10)
 
-        # Caixa: 1 query constante (baixas com select_related)
-        with self.assertNumQueries(1):
+        # Caixa: 2 queries constantes (baixas com select_related + prefetch de rateios)
+        with self.assertNumQueries(2):
             r_caixa = self.client.get('/api/financeiro/relatorios/centros-custo/?regime=caixa&periodo=todos')
         self.assertEqual(r_caixa.status_code, 200)
         self.assertEqual(r_caixa.json()['total_itens_vinculados'], 10)

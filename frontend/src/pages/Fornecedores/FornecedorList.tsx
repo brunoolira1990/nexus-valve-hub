@@ -1,125 +1,95 @@
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import type { Fornecedor } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
+import { NexusButton } from '@/components/nexus';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { formatCnpj, formatTelefone } from '@/components/masks';
 
+/** Lista no padrão oficial; excluir é página dedicada de confirmação. */
 const FornecedorList = () => {
   const navigate = useNavigate();
   const {
-    items,
-    count,
-    page,
-    pageSize,
-    totalPages,
-    search,
-    setSearch,
-    setPage,
-    setPageSize,
-    loading,
-    error,
-    reload,
+    items, count, page, pageSize, totalPages, search, setSearch,
+    setPage, setPageSize, loading, error, reload,
   } = usePaginatedList<Fornecedor>({ fetchPage: fornecedoresService.listPaginated });
 
-  const handleDelete = async (id: number) => {
-    if (confirm('Excluir?')) {
-      await fornecedoresService.delete(id);
-      void reload();
-    }
-  };
-
   return (
-    <div>
-      <PageHeader
-        title="Fornecedores"
-        description="Cadastro de fornecedores e dados comerciais/fiscais para compras e entradas."
-        onAdd={() => navigate('/fornecedores/novo')}
-        addLabel="Novo fornecedor"
-        searchValue={search}
-        onSearch={setSearch}
-      />
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={7} /> : null}
-      {!loading && !error ? (
-        <DataTableShell>
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Razão Social</th>
-                <th>CNPJ</th>
-                <th>Cidade/UF</th>
-                <th>Telefone</th>
-                <th>E-mail</th>
-                <th>Status</th>
-                <th className="w-24">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <EmptyState
-                      message="Nenhum fornecedor encontrado."
-                      actionLabel="Novo fornecedor"
-                      onAction={() => navigate('/fornecedores/novo')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((e) => (
-                  <tr key={e.id}>
-                    <td className="font-medium">{e.razao_social}</td>
-                    <td>{e.cnpj}</td>
-                    <td>{e.cidade && e.uf ? `${e.cidade}/${e.uf}` : e.cidade || e.uf || '—'}</td>
-                    <td>{e.telefone || '—'}</td>
-                    <td>{e.email || '—'}</td>
-                    <td>
-                      <StatusBadge status={e.ativo ? 'Ativo' : 'Inativo'} />
-                    </td>
-                    <td>
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/fornecedores/${e.id}/edit`)}
-                          className="erp-btn-ghost erp-btn-sm"
-                          title="Editar"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(e.id)}
-                          className="erp-btn-ghost erp-btn-sm text-destructive"
-                          title="Excluir"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
-    </div>
+    <ListPageShell
+      title="Fornecedores"
+      description="Cadastro de fornecedores e dados comerciais/fiscais para compras e entradas."
+      onAdd={() => navigate('/fornecedores/novo')}
+      addLabel="Novo fornecedor"
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Buscar fornecedor…"
+      loading={loading}
+      error={error}
+      empty={items.length === 0}
+      emptyTitle="Nenhum fornecedor encontrado."
+      emptyMessage="Ajuste a busca ou cadastre o primeiro fornecedor."
+      emptyActionLabel="Novo fornecedor"
+      onEmptyAction={() => navigate('/fornecedores/novo')}
+      onRetry={() => void reload()}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+    >
+      <DataTable>
+        <thead>
+          <tr>
+            <th>Razão Social</th>
+            <th>CNPJ</th>
+            <th>Cidade/UF</th>
+            <th>Telefone</th>
+            <th>E-mail</th>
+            <th>Status</th>
+            <th className="w-24">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((fornecedor) => (
+            <tr key={fornecedor.id}>
+              <td className="font-medium">{fornecedor.razao_social}</td>
+              <td className="tabular-nums">{formatCnpj(fornecedor.cnpj) || '—'}</td>
+              <td>{[fornecedor.cidade, fornecedor.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="tabular-nums">{formatTelefone(fornecedor.telefone) || '—'}</td>
+              <td>{fornecedor.email || '—'}</td>
+              <td>
+                <StatusBadge status={fornecedor.ativo ? 'Ativo' : 'Inativo'} />
+              </td>
+              <td>
+                <div className="flex gap-1">
+                  <NexusButton
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    aria-label={`Editar ${fornecedor.razao_social}`}
+                    title="Editar fornecedor"
+                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </NexusButton>
+                  <NexusButton
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={`Excluir ${fornecedor.razao_social}`}
+                    title="Excluir fornecedor"
+                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/excluir`)}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </NexusButton>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

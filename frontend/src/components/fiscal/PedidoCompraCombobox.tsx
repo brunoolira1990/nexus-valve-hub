@@ -283,7 +283,7 @@ export function PedidoCompraCombobox({
         <p className="mt-2 text-xs text-muted-foreground">Carregando candidatos…</p>
       ) : null}
       {!erroCandidatos && listaVazia && candidatos ? (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+        <p className="mt-2 text-xs text-warning-soft-foreground ">
           {orientacaoListaVazia(candidatos)}
         </p>
       ) : null}

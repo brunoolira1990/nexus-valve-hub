@@ -594,11 +594,11 @@ class NFeSaida(models.Model):
         blank=True,
         choices=(
             ('1', 'Emissão normal'),
-            ('2', 'EPEC — Contingência'),
-            ('6', 'SVC-RS — Contingência'),
-            ('7', 'SVC-AN — Contingência'),
+            ('4', 'EPEC — Contingência'),
+            ('6', 'SVC-AN — Contingência'),
+            ('7', 'SVC-RS — Contingência'),
         ),
-        help_text='tpEmis do XML oficial: 1 normal, 2 EPEC, 6 SVC-RS, 7 SVC-AN.',
+        help_text='tpEmis do XML oficial: 1 normal, 4 EPEC, 6 SVC-AN, 7 SVC-RS.',
     )
 
     class Meta:
@@ -663,6 +663,7 @@ class NFeSaidaEvento(models.Model):
         INUTILIZACAO_SEFAZ_EMITIDA = 'INUTILIZACAO_SEFAZ_EMITIDA', 'Inutilização SEFAZ emitida'
         CONTINGENCIA_ATIVADA = 'CONTINGENCIA_ATIVADA', 'Contingência SEFAZ ativada'
         CONTINGENCIA_EPEC_ATIVADA = 'CONTINGENCIA_EPEC_ATIVADA', 'NF-e emitida em contingência (EPEC)'
+        CONTINGENCIA_EMITIDA = 'CONTINGENCIA_EMITIDA', 'NF-e emitida em contingência'
         CONTINGENCIA_TRANSMITIDA = 'CONTINGENCIA_TRANSMITIDA', 'NF-e de contingência transmitida'
 
     nfe_saida = models.ForeignKey(
@@ -2549,14 +2550,14 @@ class ContingenciaSefaz(models.Model):
 
     Ativa o modo de emissão alternativo quando a SEFAZ estadual e as virtuais
     (SVC-AN/SVC-RS) ficam indisponíveis. O modo é definido por tp_emis conforme
-    o Manual de Operações (MOC) Anexo III: 2 (EPEC), 6 (SVC-RS) ou 7 (SVC-AN).
+    o Manual de Operações (MOC): 4 (EPEC), 6 (SVC-AN) ou 7 (SVC-RS).
     """
 
     class TpEmisContingencia(models.TextChoices):
         NORMAL = '1', 'Normal'
-        EPEC = '2', 'EPEC'
-        SVC_RS = '6', 'SVC-RS'
-        SVC_AN = '7', 'SVC-AN'
+        EPEC = '4', 'EPEC'
+        SVC_AN = '6', 'SVC-AN'
+        SVC_RS = '7', 'SVC-RS'
 
     empresa = models.ForeignKey(
         'cadastros.Empresa',
@@ -2586,3 +2587,164 @@ class ContingenciaSefaz(models.Model):
     def __str__(self) -> str:
         estado = 'ativa' if self.ativa else 'encerrada'
         return f'Contingência {self.get_tp_emis_display()} {self.empresa} ({estado})'
+
+
+class ConfiguracaoGuiaDifalUf(models.Model):
+    """Configuração de recolhimento DIFAL/FCP por UF de destino.
+
+    Espelha ``guia_difal_config_uf.CONFIG_PADRAO_POR_UF`` (populada na
+    migration 0088) para permitir ajuste manual sem deploy. Campos de
+    receita em branco = código ainda não confirmado para o canal da UF
+    (ex.: DARE-SP) — a geração assistida avisa em vez de inventar.
+    """
+
+    class Canal(models.TextChoices):
+        GNRE = 'GNRE', 'GNRE On-Line (Portal GNRE)'
+        DAR_UF = 'DAR_UF', 'DAR próprio da UF'
+        DARE_SP = 'DARE_SP', 'DARE-SP'
+        DUA_ES = 'DUA_ES', 'DUA Eletrônico (ES)'
+
+    uf = models.CharField(max_length=2, unique=True)
+    canal = models.CharField(max_length=12, choices=Canal.choices)
+    portal_nome = models.CharField(max_length=160, blank=True)
+    portal_url = models.URLField(max_length=300, blank=True)
+    receita_difal_operacao = models.CharField(max_length=20, blank=True)
+    receita_difal_apuracao = models.CharField(max_length=20, blank=True)
+    receita_fcp_operacao = models.CharField(max_length=20, blank=True)
+    receita_fcp_apuracao = models.CharField(max_length=20, blank=True)
+    # None = a confirmar se a UF exige FCP em guia separada
+    # (Convênio ICMS 236/2021, cláusula quinta, § 2º — critério da UF).
+    fcp_guia_separada = models.BooleanField(null=True, blank=True)
+    receitas_confirmadas = models.BooleanField(default=False)
+    observacoes = models.TextField(blank=True)
+    fonte = models.CharField(max_length=255, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['uf']
+        verbose_name = 'Configuração de guia DIFAL/FCP por UF'
+        verbose_name_plural = 'Configurações de guias DIFAL/FCP por UF'
+
+    def __str__(self) -> str:
+        return f'{self.uf} — {self.get_canal_display()}'
+
+
+class GuiaDifalFcp(models.Model):
+    """Guia de recolhimento DIFAL ou FCP vinculada a uma NF-e de saída.
+
+    Geração assistida: o ERP prepara todos os dados, o operador emite a
+    guia no portal da UF (GNRE/DAR/DARE/DUA) e registra aqui número,
+    linha digitável e o PDF; o pagamento é baixado com o comprovante.
+    Status GERADA = registro/título criados no ERP (não significa guia
+    emitida no portal — isso é ``emitida_no_portal_em``).
+    """
+
+    class Tipo(models.TextChoices):
+        DIFAL = 'DIFAL', 'DIFAL (ICMS UF destino)'
+        FCP = 'FCP', 'FCP/FECOEP (fundo de combate à pobreza)'
+
+    class Regime(models.TextChoices):
+        OPERACAO = 'OPERACAO', 'Por operação (nota a nota)'
+        APURACAO = 'APURACAO', 'Por apuração (inscrição na UF destino)'
+
+    class Status(models.TextChoices):
+        GERADA = 'GERADA', 'Gerada (aguardando emissão/pagamento)'
+        PAGA = 'PAGA', 'Paga'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    nfe_saida = models.ForeignKey(
+        NFeSaida,
+        on_delete=models.PROTECT,
+        related_name='guias_difal_fcp',
+    )
+    tipo = models.CharField(max_length=8, choices=Tipo.choices, db_index=True)
+    uf_destino = models.CharField(max_length=2, db_index=True)
+    canal = models.CharField(
+        max_length=12,
+        choices=ConfiguracaoGuiaDifalUf.Canal.choices,
+    )
+    portal_nome = models.CharField(max_length=160, blank=True)
+    portal_url = models.URLField(max_length=300, blank=True)
+    regime = models.CharField(
+        max_length=10,
+        choices=Regime.choices,
+        default=Regime.OPERACAO,
+    )
+    receita_codigo = models.CharField(max_length=20, blank=True)
+    receita_confirmada = models.BooleanField(default=False)
+    valor = models.DecimalField(max_digits=14, decimal_places=2)
+    vencimento = models.DateField(db_index=True)
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.GERADA,
+        db_index=True,
+    )
+    # Dados devolvidos pelo portal da UF (preenchidos pelo operador).
+    numero_guia = models.CharField(max_length=80, blank=True)
+    linha_digitavel = models.CharField(max_length=120, blank=True)
+    codigo_barras = models.CharField(max_length=120, blank=True)
+    emitida_no_portal_em = models.DateTimeField(null=True, blank=True)
+    pdf_guia = models.FileField(
+        upload_to='guias-difal-fcp/guias/%Y/%m/', null=True, blank=True,
+    )
+    comprovante_pagamento = models.FileField(
+        upload_to='guias-difal-fcp/comprovantes/%Y/%m/', null=True, blank=True,
+    )
+    paga_em = models.DateField(null=True, blank=True)
+    valor_pago = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+    )
+    titulo_pagar = models.ForeignKey(
+        'financeiro.TituloFinanceiro',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='guias_difal_fcp',
+    )
+    # Snapshot dos dados assistidos (emitente, destinatário, chave,
+    # origem dos valores) no momento da geração — trilha de auditoria.
+    snapshot_dados = models.JSONField(default=dict, blank=True)
+    observacoes = models.TextField(blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+    cancelada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='guias_difal_fcp_canceladas',
+    )
+    motivo_cancelamento = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='guias_difal_fcp_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-vencimento', '-id']
+        verbose_name = 'Guia DIFAL/FCP'
+        verbose_name_plural = 'Guias DIFAL/FCP'
+        constraints = [
+            # Idempotência: uma guia ativa por nota + tipo. Cancelada
+            # libera nova geração (ex.: guia emitida errada no portal).
+            models.UniqueConstraint(
+                fields=['nfe_saida', 'tipo'],
+                condition=~models.Q(status='CANCELADA'),
+                name='guia_difal_fcp_nota_tipo_ativa_uniq',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['status', 'vencimento']),
+            models.Index(fields=['uf_destino', 'status']),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f'Guia {self.tipo} NF-e saída #{self.nfe_saida_id} '
+            f'{self.uf_destino} R$ {self.valor} [{self.status}]'
+        )

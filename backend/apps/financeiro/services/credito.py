@@ -8,6 +8,16 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.utils import timezone
 
+from apps.auditoria.servico import (
+    registrar_baixa_financeira,
+    registrar_credito_financeiro,
+    registrar_parcela_financeira,
+    registrar_titulo_financeiro,
+    snapshot_baixa_financeira,
+    snapshot_credito_financeiro,
+    snapshot_parcela_financeira,
+    snapshot_titulo_financeiro,
+)
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro, forma_requer_conta_real, label_forma_pagamento
 from apps.financeiro.models import (
     BaixaFinanceira,
@@ -115,6 +125,13 @@ def criar_credito_financeiro(
         observacoes=(observacoes or '').strip(),
         criado_por=usuario,
     )
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='credito_criado',
+    )
     tipo_label = 'cliente' if tipo == CreditoFinanceiro.Tipo.CLIENTE else 'fornecedor'
     _registrar_evento_credito(
         credito,
@@ -186,10 +203,42 @@ def aplicar_credito_em_titulo(
         observacoes=motivo,
         registrada_por=usuario,
     )
+    titulo_antes = snapshot_titulo_financeiro(titulo)
+    parcela_antes = snapshot_parcela_financeira(parcela) if parcela else None
+    credito_antes = snapshot_credito_financeiro(credito)
     if parcela:
         parcela.recalcular_saldos_e_status()
     titulo.recalcular_saldos_e_status()
     credito.recalcular_saldo_e_status()
+    registrar_baixa_financeira(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='credito_aplicado',
+    )
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='UPDATE',
+        estado_anterior=credito_antes,
+        acao='credito_aplicado',
+    )
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=titulo_antes,
+        acao='credito_aplicado',
+    )
+    if parcela:
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela,
+            operacao='UPDATE',
+            estado_anterior=parcela_antes,
+            acao='credito_aplicado',
+        )
 
     parcela_ref = f', parcela {parcela.numero_parcela:03d}' if parcela else ''
     desc_credito = f'Crédito aplicado no título {titulo.numero}{parcela_ref} no valor de R$ {valor:.2f}.'
@@ -228,6 +277,7 @@ def cancelar_credito_financeiro(
     motivo = (motivo or '').strip()
     if not motivo:
         raise CreditoFinanceiroError('Informe o motivo do cancelamento.')
+    credito_antes = snapshot_credito_financeiro(credito)
     credito.cancelado = True
     credito.motivo_cancelamento = motivo
     credito.cancelado_em = timezone.now()
@@ -242,6 +292,13 @@ def cancelar_credito_financeiro(
             'saldo',
             'atualizado_em',
         ],
+    )
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='UPDATE',
+        estado_anterior=credito_antes,
+        acao='credito_cancelado',
     )
     _registrar_evento_credito(
         credito,
@@ -282,6 +339,7 @@ def atualizar_credito_financeiro(
     if credito.cancelado:
         raise CreditoFinanceiroError('Crédito cancelado não pode ser editado.')
 
+    credito_antes = snapshot_credito_financeiro(credito)
     flags = credito_operational_flags(credito)
     pode_completo = flags['pode_editar_completo']
     alteracoes: list[str] = []
@@ -376,6 +434,13 @@ def atualizar_credito_financeiro(
     update_fields.append('atualizado_em')
     credito.save(update_fields=list(dict.fromkeys(update_fields)))
 
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='UPDATE',
+        estado_anterior=credito_antes,
+        acao='credito_editado',
+    )
     campos_txt = ', '.join(sorted(set(alteracoes)))
     _registrar_evento_credito(
         credito,
@@ -399,6 +464,16 @@ def excluir_credito_financeiro(
     bloqueio = credito_motivo_bloqueio_exclusao(credito)
     if bloqueio:
         raise CreditoFinanceiroError(bloqueio)
+    # Auditoria antes da exclusão física: o registro sobrevive ao crédito.
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='DELETE',
+        estado_anterior=snapshot_credito_financeiro(credito),
+        estado_posterior={},
+        acao='credito_excluido',
+        anexos={'_detalhes': {'motivo_informado': True}},
+    )
     credito.movimentos.all().delete()
     credito.eventos.all().delete()
     credito.delete()
@@ -444,7 +519,22 @@ def reembolsar_credito(
         observacoes=obs,
         registrada_por=usuario,
     )
+    credito_antes = snapshot_credito_financeiro(credito)
     credito.recalcular_saldo_e_status()
+    registrar_baixa_financeira(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='credito_reembolsado',
+    )
+    registrar_credito_financeiro(
+        usuario=usuario,
+        credito=credito,
+        operacao='UPDATE',
+        estado_anterior=credito_antes,
+        acao='credito_reembolsado',
+    )
     label = label_forma_pagamento(forma_pagamento_codigo)
     _registrar_evento_credito(
         credito,
@@ -474,6 +564,13 @@ def estornar_uso_credito(
     if not motivo:
         raise CreditoFinanceiroError('Informe o motivo do estorno.')
 
+    baixa_antes = snapshot_baixa_financeira(baixa)
+    titulo = baixa.titulo
+    parcela = baixa.parcela
+    credito = baixa.credito
+    titulo_antes = snapshot_titulo_financeiro(titulo)
+    parcela_antes = snapshot_parcela_financeira(parcela) if parcela else None
+    credito_antes = snapshot_credito_financeiro(credito) if credito else None
     baixa.estornada = True
     baixa.motivo_estorno = motivo
     baixa.estornada_em = timezone.now()
@@ -482,15 +579,42 @@ def estornar_uso_credito(
         update_fields=['estornada', 'motivo_estorno', 'estornada_em', 'estornada_por'],
     )
 
-    titulo = baixa.titulo
-    parcela = baixa.parcela
     if parcela:
         parcela.recalcular_saldos_e_status()
     titulo.recalcular_saldos_e_status()
 
-    credito = baixa.credito
     if credito:
         credito.recalcular_saldo_e_status()
+    registrar_baixa_financeira(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='UPDATE',
+        estado_anterior=baixa_antes,
+        acao='uso_credito_estornado',
+    )
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=titulo_antes,
+        acao='uso_credito_estornado',
+    )
+    if parcela:
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela,
+            operacao='UPDATE',
+            estado_anterior=parcela_antes,
+            acao='uso_credito_estornado',
+        )
+    if credito:
+        registrar_credito_financeiro(
+            usuario=usuario,
+            credito=credito,
+            operacao='UPDATE',
+            estado_anterior=credito_antes,
+            acao='uso_credito_estornado',
+        )
         _registrar_evento_credito(
             credito,
             acao=CreditoFinanceiroEvento.Acao.ESTORNO_APLICACAO,

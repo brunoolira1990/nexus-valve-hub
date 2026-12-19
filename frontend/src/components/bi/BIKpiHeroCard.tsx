@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import type { BIKpi } from '@/services/api/dashboard';
 import { formatKpiValor } from './biFormat';
+import { BIKpiVariacao } from './BIKpiVariacao';
 import { kpiLinkIcon } from './BIKpiCard';
 
 type BIKpiHeroCardProps = {
@@ -36,6 +37,7 @@ export function BIKpiHeroCard({ kpi, className = '' }: BIKpiHeroCardProps) {
           {value}
         </p>
         {kpi.subtitulo ? <p className="mt-2 text-sm text-muted-foreground">{kpi.subtitulo}</p> : null}
+        <BIKpiVariacao kpi={kpi} className="mt-3" />
       </div>
     </div>
   );

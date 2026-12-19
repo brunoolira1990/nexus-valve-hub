@@ -146,6 +146,9 @@ class ComercialNumberingDefaultsTests(TestCase):
             empresa_emitente=self.emp,
             cliente=self.cli,
             status='Aprovada',
+            condicao_pagamento_texto='À vista',
+            dias_parcelas=[0],
+            quantidade_parcelas=1,
         )
         prod = _produto()
         ItemProposta.objects.create(
@@ -212,6 +215,9 @@ class ComercialNumberingDefaultsTests(TestCase):
             empresa_emitente=self.emp,
             cliente=self.cli,
             status='Aprovada',
+            condicao_pagamento_texto='À vista',
+            dias_parcelas=[0],
+            quantidade_parcelas=1,
         )
         ItemProposta.objects.create(
             proposta=p,

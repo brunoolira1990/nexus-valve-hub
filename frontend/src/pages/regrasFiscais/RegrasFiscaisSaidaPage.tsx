@@ -124,7 +124,7 @@ const RegrasFiscaisSaidaPage = () => {
         </div>
         <div className="erp-card p-3">
           <p className="text-[11px] text-muted-foreground">Cenários ativos</p>
-          <p className="mt-1 text-xl font-semibold font-mono text-emerald-700 dark:text-emerald-400">
+          <p className="mt-1 text-xl font-semibold font-mono text-success-soft-foreground ">
             {metricas.ativos}
           </p>
         </div>
@@ -138,7 +138,7 @@ const RegrasFiscaisSaidaPage = () => {
         </div>
       </div>
 
-      <p className="text-xs text-amber-700 dark:text-amber-400 border border-amber-500/30 bg-amber-500/10 rounded px-3 py-2">
+      <p className="text-xs text-warning-soft-foreground border border-warning/30 bg-warning-soft rounded px-3 py-2">
         {AVISO_CENARIO_SAIDA_CADASTRAL}
       </p>
 

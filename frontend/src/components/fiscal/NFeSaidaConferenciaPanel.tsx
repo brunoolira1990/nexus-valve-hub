@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,7 +17,6 @@ import {
   Loader2,
   Mail,
   Menu,
-  MoreHorizontal,
   Package,
   RefreshCw,
   Save,
@@ -32,39 +31,21 @@ import { toast } from 'sonner';
 
 import { AlocacaoAtendimentoGerenciarSection } from '@/components/comercial/AlocacaoAtendimentoGerenciarPanel';
 import { AtendimentoOperacionalResumo } from '@/components/comercial/AtendimentoOperacionalResumo';
-import { MotivoAcaoDestrutivaModal } from '@/components/comercial/MotivoAcaoDestrutivaModal';
 import { FormShell } from '@/components/layout/FormShell';
-import { Modal } from '@/components/Modal';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
-import { GerarContasReceberNfeModal } from '@/components/fiscal/GerarContasReceberNfeModal';
-import { NFeCancelamentoModal } from '@/components/fiscal/NFeCancelamentoModal';
-import { NFeCartaCorrecaoModal } from '@/components/fiscal/NFeCartaCorrecaoModal';
-import { NFeChecklistHomologacaoModal } from '@/components/fiscal/NFeChecklistHomologacaoModal';
-import { NFeConsultaSefazModal } from '@/components/fiscal/NFeConsultaSefazModal';
-import { NFeEnvioDanfeXmlModal } from '@/components/fiscal/NFeEnvioDanfeXmlModal';
+import { GerarContasReceberNfeSecao } from '@/components/fiscal/GerarContasReceberNfeSecao';
+import { NFeCancelamentoSecao } from '@/components/fiscal/NFeCancelamentoModal';
+import { NFeCartaCorrecaoSecao } from '@/components/fiscal/NFeCartaCorrecaoSecao';
+import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
+import { NFeConsultaSefazSecao } from '@/components/fiscal/NFeConsultaSefazSecao';
+import { NFeEnvioDanfeXmlSecao } from '@/components/fiscal/NFeEnvioDanfeXmlSecao';
 import { NFeFinanceiroPanel } from '@/components/fiscal/NFeFinanceiroPanel';
-import { NFeInutilizacaoModal } from '@/components/fiscal/NFeInutilizacaoModal';
+import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
 import { NFeSaidaAcoesOperacionais } from '@/components/fiscal/NFeSaidaAcoesOperacionais';
-import { NFeSaidaAtualizarImpostosModal } from '@/components/fiscal/NFeSaidaAtualizarImpostosModal';
+import { NFeSaidaAtualizarImpostosSecao } from '@/components/fiscal/NFeSaidaAtualizarImpostosSecao';
 import { NFeSaidaEfeitosPanel } from '@/components/fiscal/NFeSaidaEfeitosPanel';
 import { NFeSaidaEmissaoProducaoPanel } from '@/components/fiscal/NFeSaidaEmissaoProducaoPanel';
 import { SaidaExecutiveKpis } from '@/components/fiscal/SaidaExecutiveKpis';
@@ -125,7 +106,6 @@ import { podeExibirBotaoEmitirProducao } from '@/lib/nfeSaidaEmissaoProducao';
 import {
   deveExibirMensagemProntaEmissao,
   isAutorizadaHomologacao,
-  mensagemConfirmacaoDescarteRascunho,
   mensagemProntaParaEmissao,
   nfePodeDescartarRascunho,
   nfeSalvarFormularioBloqueado,
@@ -323,23 +303,19 @@ export function NFeSaidaConferenciaPanel({
   const [modoTecnico, setModoTecnico] = useState(false);
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SaidaDocumentoTabId>(initialTab);
-  const [autorizacaoInternaOpen, setAutorizacaoInternaOpen] = useState(false);
-  const [autorizacaoInternaLoading, setAutorizacaoInternaLoading] = useState(false);
 
-  const [xmlModalOpen, setXmlModalOpen] = useState(false);
+  const [xmlSecaoOpen, setXmlSecaoOpen] = useState(false);
   const [xmlPreview, setXmlPreview] = useState<NFeSaidaPreviewXmlResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [danfeMeta, setDanfeMeta] = useState<DanfePreviewMeta | null>(null);
   const [danfeLoading, setDanfeLoading] = useState(false);
   const [historicoRefreshKey, setHistoricoRefreshKey] = useState(0);
-  const [emissaoLoading, setEmissaoLoading] = useState(false);
+  // Emissão em homologação virou página de confirmação; aqui só o estado de leitura.
+  const emissaoLoading = false;
   const [emissaoMsg, setEmissaoMsg] = useState<string | null>(null);
   const [validarXmlLoading, setValidarXmlLoading] = useState(false);
   const [validacaoXsdErros, setValidacaoXsdErros] = useState<Array<Record<string, unknown>>>([]);
-  const [emitirHomologConfirmOpen, setEmitirHomologConfirmOpen] = useState(false);
   const [mod9ConfirmOpen, setMod9ConfirmOpen] = useState(false);
-  const [descarteOpen, setDescarteOpen] = useState(false);
-  const [descarteLoading, setDescarteLoading] = useState(false);
   const [expedicoesVinculadas, setExpedicoesVinculadas] = useState<ExpedicaoItem[]>([]);
   const [expedicoesLoading, setExpedicoesLoading] = useState(false);
 
@@ -863,23 +839,6 @@ export function NFeSaidaConferenciaPanel({
     }
   };
 
-  const executarEmitirHomologacao = async () => {
-    setEmissaoLoading(true);
-    setEmissaoMsg(null);
-    try {
-      const res = await nfeSaidasService.emitirHomologacao(nfeId);
-      setEmissaoMsg(res.mensagem || res.nfe?.xmotivo || 'Retorno SEFAZ recebido.');
-      setEmitirHomologConfirmOpen(false);
-      await load();
-      setHistoricoRefreshKey((k) => k + 1);
-      onSaved();
-    } catch (err) {
-      setPreviewError(apiErrorMessage(err));
-    } finally {
-      setEmissaoLoading(false);
-    }
-  };
-
   const handleBaixarDanfeDireto = async () => {
     setDanfeLoading(true);
     try {
@@ -927,39 +886,9 @@ export function NFeSaidaConferenciaPanel({
     try {
       const payload = await nfeSaidasService.previewXmlOficial(nfeId);
       setXmlPreview(payload);
-      setXmlModalOpen(true);
+      setXmlSecaoOpen(true);
     } catch (err) {
       setPreviewError(apiErrorMessage(err, { fallback: 'Não foi possível gerar o XML oficial.' }));
-    }
-  };
-
-  const descartarRascunho = async (motivo: string) => {
-    setDescarteLoading(true);
-    try {
-      const r = await nfeSaidasService.descartarRascunho(nfeId, { motivo });
-      toast.success(r.mensagem || 'NF-e rascunho descartada internamente.');
-      onSaved();
-      onClose();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, { fallback: 'Não foi possível descartar o rascunho.' }));
-      throw err;
-    } finally {
-      setDescarteLoading(false);
-    }
-  };
-
-  const executarGerarEntradaDevolucao = async () => {
-    try {
-      const res = await nfeSaidasService.gerarEntradaDevolucao(nfeId);
-      if (!res.ok && !res.nf_entrada_id) {
-        toast.error(res.mensagem || res.detail || 'Não foi possível gerar a entrada própria.');
-        return;
-      }
-      toast.success(res.mensagem || 'Rascunho de entrada própria criado.');
-      onClose();
-      navigate(`/nfe-entrada?detalhe=${res.nf_entrada_id}`);
-    } catch (err) {
-      toast.error(apiErrorMessage(err, { fallback: 'Não foi possível gerar a entrada própria.' }));
     }
   };
 
@@ -983,25 +912,6 @@ export function NFeSaidaConferenciaPanel({
     }, 60);
   };
 
-  const handleAutorizacaoInterna = async () => {
-    setAutorizacaoInternaLoading(true);
-    try {
-      await nfeSaidasService.aplicarEfeitosAutorizacaoInterna(
-        nfeId,
-        'Simulação interna dos efeitos da autorização.',
-      );
-      setAutorizacaoInternaOpen(false);
-      toast.success('Efeitos de autorização interna aplicados.');
-      await load();
-      setHistoricoRefreshKey((k) => k + 1);
-      onSaved();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, { fallback: 'Não foi possível aplicar autorização interna.' }));
-    } finally {
-      setAutorizacaoInternaLoading(false);
-    }
-  };
-
   const statusConferenciaNorm = (prontidao.status_conferencia || '').trim().toUpperCase();
   const prontaParaEmissao = statusConferenciaNorm === 'PRONTA_PARA_EMISSAO';
   const busyGlobal =
@@ -1009,8 +919,7 @@ export function NFeSaidaConferenciaPanel({
     validacaoLoading ||
     marcarProntaLoading ||
     emissaoLoading ||
-    reservarLoading ||
-    autorizacaoInternaLoading;
+    reservarLoading;
 
   const isDevolucao = String(nfe.fin_nfe || '1') === '4';
   const financeiroGerado = Boolean(conf.financeiro?.financeiro_gerado);
@@ -1136,25 +1045,25 @@ export function NFeSaidaConferenciaPanel({
       mostrarRail={false}
     >
       <div
-        className="h-[calc(100vh-10.5rem)] min-h-[580px] flex flex-col rounded-lg border border-border bg-background overflow-hidden"
+        className="nexus-workspace h-[calc(100vh-10.5rem)] min-h-[580px] flex flex-col gap-3.5 overflow-hidden"
         data-testid="nfe-saida-cockpit-layout"
       >
         {/* ZONA 1 — HEADER EXECUTIVO EM DUAS FAIXAS VERTICAIS (shrink-0, fixo no topo) */}
         <header
           data-testid="nfe-saida-cockpit-header"
-          className="shrink-0 z-30 bg-card border-b border-border shadow-sm flex flex-col"
+          className="shrink-0 z-30 flex flex-col gap-3.5"
         >
           {/* Faixa 1: Stepper sozinho, full-width, sem KPIs ao lado */}
           <div
             data-testid="nfe-saida-header-faixa-stepper"
-            className="min-h-[48px] w-full px-5 py-2.5 border-b border-border/60 flex items-center gap-3"
+            className="nexus-card w-full px-5 py-4 flex items-center gap-3"
           >
             <button
               type="button"
               data-testid="btn-abrir-sidebar-mobile"
-              aria-label="Abrir painel contextual"
+              aria-label="Mostrar contexto da NF-e"
               className="md:hidden erp-btn-outline erp-btn-sm p-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => setSidebarMobileOpen(true)}
+              onClick={() => setSidebarMobileOpen((v) => !v)}
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -1170,7 +1079,7 @@ export function NFeSaidaConferenciaPanel({
           {/* Faixa 2: KPIs em grid responsivo */}
           <div
             data-testid="nfe-saida-header-faixa-kpis"
-            className="min-h-[64px] w-full px-5 py-2.5 flex items-center"
+            className="w-full"
           >
             <SaidaExecutiveKpis
               estadoEtapas={estadoEtapas}
@@ -1183,44 +1092,38 @@ export function NFeSaidaConferenciaPanel({
         {/* ZONAS 2 e 3 — CORPO COM SCROLL INDEPENDENTE POR ZONA */}
         <div
           data-testid="nfe-saida-cockpit-body"
-          className="flex flex-1 min-h-0 overflow-hidden"
+          className="flex flex-1 min-h-0 gap-3.5 overflow-hidden"
         >
           {/* ZONA 2 — SIDEBAR CONTEXTUAL (scroll próprio) */}
           <aside
             data-testid="nfe-saida-cockpit-sidebar"
-            className="hidden md:block md:w-[272px] lg:w-[304px] xl:w-[324px] shrink-0 overflow-y-auto min-h-0 border-r border-border bg-muted/20 p-3.5"
+            className="hidden md:block md:w-[300px] lg:w-[320px] xl:w-[340px] shrink-0 overflow-y-auto min-h-0 pb-1 pr-0.5"
           >
             {sidebarContent}
           </aside>
 
-          {/* ZONA 2 — DRAWER MOBILE (<md) com handle visual */}
-          <Sheet open={sidebarMobileOpen} onOpenChange={setSidebarMobileOpen}>
-            <SheetContent
-              side="left"
-              className="w-[300px] sm:w-[320px] p-3 overflow-y-auto"
-            >
-              <div
-                aria-hidden="true"
-                className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted-foreground/30"
-              />
-              <SheetHeader className="pb-2.5 border-b border-border mb-4">
-                <SheetTitle className="text-sm font-semibold uppercase tracking-tight">
-                  Contexto da NF-e
-                </SheetTitle>
-              </SheetHeader>
-              {sidebarContent}
-            </SheetContent>
-          </Sheet>
+          {/* ZONA 2 — CONTEXTO MOBILE (<md) em seção dedicada, sem overlay */}
+          {sidebarMobileOpen ? (
+            <div className="md:hidden w-full shrink-0 overflow-y-auto">
+              <DedicatedSection
+                title="Contexto da NF-e"
+                onClose={() => setSidebarMobileOpen(false)}
+              >
+                {sidebarContent}
+              </DedicatedSection>
+            </div>
+          ) : null}
 
           {/* ZONA 3 — COLUNA MAIN (abas fixas + conteúdo rolável próprio + rodapé fixo) */}
           <div
             data-testid="nfe-saida-cockpit-main-col"
-            className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
+            className="nexus-card flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
           >
-            {/* BARRA DE ABAS DE DOCUMENTO — linha fixa, SEM overflow-y (zero setinhas ▲▼) */}
+            {/* BARRA DE ABAS DE DOCUMENTO — uma linha só (Histórico não quebra):
+                rolagem horizontal quando não couber, sem overflow-y (zero setinhas ▲▼) */}
             <div
               data-testid="saida-doc-tabs"
-              className="shrink-0 bg-card border-b border-border px-5 overflow-hidden"
+              className="shrink-0 bg-card border-b-2 border-border px-3 overflow-hidden"
             >
               {/* Mobile (<md): dropdown seletor de aba */}
               <div className="md:hidden py-2.5 flex items-center gap-2">
@@ -1233,7 +1136,7 @@ export function NFeSaidaConferenciaPanel({
                   data-testid="saida-doc-tabs-mobile-select"
                   value={activeTab}
                   onChange={(e) => setActiveTab(e.target.value as SaidaDocumentoTabId)}
-                  className="erp-select h-8 text-xs font-semibold flex-1"
+                  className="erp-select text-[15px] font-semibold flex-1"
                 >
                   {docTabs.map((tab) => (
                     <option key={tab.id} value={tab.id}>
@@ -1244,12 +1147,12 @@ export function NFeSaidaConferenciaPanel({
                 </select>
               </div>
 
-              {/* Tablet/Desktop (>=md): abas horizontais fixas sem overflow-y nem margem negativa */}
+              {/* Tablet/Desktop (>=md): abas horizontais em uma linha, rolagem horizontal sem overflow-y */}
               <div
                 role="tablist"
                 aria-label="Seções da NF-e de saída"
                 data-testid="saida-doc-tablist"
-                className="hidden md:flex flex-wrap items-center gap-x-6 gap-y-1"
+                className="hidden md:flex flex-nowrap items-center gap-x-1 overflow-x-auto overflow-y-hidden"
               >
                 {docTabs.map((tab) => {
                   const ativa = activeTab === tab.id;
@@ -1264,21 +1167,21 @@ export function NFeSaidaConferenciaPanel({
                       data-testid={`saida-doc-tab-${tab.id}`}
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        'relative py-3 text-sm font-medium transition-colors duration-150 border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative -mb-[2px] min-h-[46px] px-4 text-[15px] font-semibold transition-colors duration-150 border-b-[3px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         ativa
-                          ? 'border-primary text-primary font-semibold'
-                          : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+                          ? 'border-nexus-orange text-nexus-petrol'
+                          : 'border-transparent text-muted-foreground hover:text-nexus-petrol',
                       )}
                     >
                       <span>{tab.label}</span>
                       {tab.badge !== undefined && tab.badge > 0 ? (
                         <span
                           className={cn(
-                            'inline-flex items-center justify-center min-w-[18px] h-4 rounded-full px-1.5 text-[10px] font-bold tabular-nums',
+                            'inline-flex items-center justify-center min-w-[20px] h-5 rounded-full px-1.5 text-[12px] font-bold tabular-nums',
                             tab.badgeTone === 'danger'
-                              ? 'bg-red-600 text-white'
+                              ? 'bg-destructive text-white'
                               : tab.badgeTone === 'warning'
-                                ? 'bg-amber-500 text-amber-950'
+                                ? 'bg-warning text-warning-foreground'
                                 : 'bg-muted text-muted-foreground',
                           )}
                         >
@@ -1287,7 +1190,7 @@ export function NFeSaidaConferenciaPanel({
                       ) : null}
                       {tab.doneDot ? (
                         <span
-                          className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"
+                          className="inline-block h-1.5 w-1.5 rounded-full bg-success"
                           aria-hidden="true"
                         />
                       ) : null}
@@ -1307,10 +1210,10 @@ export function NFeSaidaConferenciaPanel({
                   <div
                     role="alert"
                     data-testid="saida-banner-pendencia-condicional"
-                    className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2"
+                    className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-[13.5px] text-warning-soft-foreground flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                      <AlertTriangle className="h-4 w-4 text-warning-soft-foreground shrink-0" aria-hidden="true" />
                       <span className="leading-snug">{pendenciaBanner.mensagem}</span>
                     </div>
                     {activeTab !== pendenciaBanner.tabAlvo ? (
@@ -1318,7 +1221,7 @@ export function NFeSaidaConferenciaPanel({
                         type="button"
                         data-testid="saida-banner-pendencia-cta"
                         onClick={() => setActiveTab(pendenciaBanner.tabAlvo)}
-                        className="text-xs font-semibold text-amber-900 dark:text-amber-200 underline underline-offset-2 hover:opacity-80 shrink-0"
+                        className="text-xs font-semibold text-warning-soft-foreground underline underline-offset-2 hover:opacity-80 shrink-0"
                       >
                         {pendenciaBanner.ctaLabel} →
                       </button>
@@ -1329,7 +1232,7 @@ export function NFeSaidaConferenciaPanel({
                 <div className="shrink-0 px-4 pt-3">
                   <div
                     data-testid="saida-banner-pronta"
-                    className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200"
+                    className="rounded-xl border border-success/40 bg-success-soft px-4 py-3 text-[13.5px] text-success-soft-foreground "
                   >
                     {mensagemProntaParaEmissao(ambienteEmissaoNfe)}
                   </div>
@@ -1347,7 +1250,7 @@ export function NFeSaidaConferenciaPanel({
                 >
                   <div
                     data-testid="saida-items-toolbar"
-                    className="shrink-0 mb-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-3 shadow-xs"
+                    className="shrink-0 mb-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(
@@ -1364,10 +1267,10 @@ export function NFeSaidaConferenciaPanel({
                           data-testid={`saida-filtro-${f.id}`}
                           onClick={() => setFiltroItens(f.id)}
                           className={cn(
-                            'rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'nexus-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             filtroItens === f.id
-                              ? 'bg-primary text-primary-foreground shadow-xs'
-                              : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+                              ? 'border-nexus-petrol bg-nexus-petrol text-white'
+                              : '',
                           )}
                         >
                           {f.label}
@@ -1387,7 +1290,7 @@ export function NFeSaidaConferenciaPanel({
                           onChange={(e) => setBuscaItem(e.target.value)}
                           placeholder="SKU, descrição, NCM, CFOP..."
                           data-testid="saida-busca-itens"
-                          className="erp-input h-8 pl-9 pr-3 text-xs w-full sm:w-56"
+                          className="erp-input pl-9 pr-3 text-[14px] w-full sm:w-64"
                         />
                       </div>
 
@@ -1400,7 +1303,7 @@ export function NFeSaidaConferenciaPanel({
                         />
                         <label
                           htmlFor="saida-toggle-modo-tecnico"
-                          className="text-xs font-medium text-muted-foreground cursor-pointer select-none"
+                          className="text-[13.5px] font-semibold text-muted-foreground cursor-pointer select-none"
                         >
                           Modo técnico
                         </label>
@@ -1408,7 +1311,7 @@ export function NFeSaidaConferenciaPanel({
 
                       <span
                         data-testid="saida-contador-itens"
-                        className="text-xs font-mono tabular-nums text-muted-foreground text-right ml-auto"
+                        className="text-[13px] font-medium tabular-nums text-muted-foreground text-right ml-auto"
                       >
                         {itensFiltrados.length} de {itensNormalizados.length} itens
                       </span>
@@ -1418,31 +1321,31 @@ export function NFeSaidaConferenciaPanel({
                   {/* Acesso rápido: Pedido de Compra do Cliente (xPed) */}
                   <div
                     data-testid="saida-barra-pedido-cliente"
-                    className="shrink-0 mb-3 rounded-lg border border-border bg-card px-3 py-2 shadow-xs"
+                    className="shrink-0 mb-3.5 rounded-2xl border border-border bg-card px-4 py-3"
                   >
                     <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 text-xs">
                       <div className="flex items-center gap-2 min-w-0 md:flex-1">
                         <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
                         <label
                           htmlFor="saida-pedido-cliente-rapido"
-                          className="text-[11px] font-semibold text-foreground whitespace-nowrap shrink-0"
+                          className="text-[13.5px] font-semibold text-nexus-petrol whitespace-nowrap shrink-0"
                         >
                           Pedido de Compra do Cliente (xPed)
                         </label>
                         <input
                           id="saida-pedido-cliente-rapido"
                           data-testid="saida-input-pedido-cliente-rapido"
-                          className="erp-input h-8 text-xs flex-1 min-w-[160px] max-w-xs font-mono"
+                          className="erp-input text-[14px] flex-1 min-w-[160px] max-w-xs font-mono"
                           readOnly={!complementosEditaveis}
                           value={pedidoClienteNumero}
                           placeholder="Ex.: OC-12345 (herdado pelos itens)"
                           onChange={(e) => patchNfe('pedido_cliente_numero', e.target.value)}
                         />
-                        <span className="text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">
+                        <span className="text-[12.5px] font-mono text-muted-foreground tabular-nums shrink-0">
                           {pedidoClienteNumero.trim().length}/15
                         </span>
                       </div>
-                      <div className="flex items-center justify-between md:justify-end gap-3 text-[11px] text-muted-foreground">
+                      <div className="flex items-center justify-between md:justify-end gap-3 text-[13px] text-muted-foreground">
                         <span className="truncate">
                           Propaga para &lt;xPed&gt;, &lt;infAdProd&gt; e &lt;infCpl&gt; (DANFE/XML)
                         </span>
@@ -1460,7 +1363,7 @@ export function NFeSaidaConferenciaPanel({
                       <p
                         role="alert"
                         data-testid="saida-aviso-xped-limite"
-                        className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+                        className="mt-1.5 flex items-center gap-1.5 text-[13px] text-warning-soft-foreground "
                       >
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
@@ -1477,14 +1380,14 @@ export function NFeSaidaConferenciaPanel({
                     className="flex-1 min-h-0 overflow-y-auto pb-4"
                   >
                     {itensFiltrados.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground">
+                      <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-[14.5px] text-muted-foreground">
                         Nenhum item corresponde aos filtros selecionados.
                       </div>
                     ) : (
-                      <div className="rounded-lg border border-border bg-card">
+                      <div className="rounded-2xl border border-border bg-card">
                         <div
                           aria-hidden="true"
-                          className="hidden md:flex items-center gap-3 sticky top-0 z-10 bg-card border-b border-border pl-8 pr-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground rounded-t-lg"
+                          className="hidden md:flex items-center gap-3 sticky top-0 z-10 bg-muted border-b border-border pl-8 pr-[18px] py-3 text-[11.5px] font-bold uppercase tracking-[.06em] text-muted-foreground rounded-t-2xl"
                         >
                           <span className="min-w-0 flex-1 pl-6">Produto</span>
                           <span className="w-[240px] lg:w-[270px] text-right shrink-0">Tributação</span>
@@ -1509,6 +1412,14 @@ export function NFeSaidaConferenciaPanel({
                               zebraIndex={itensFiltrados.indexOf(it)}
                               onToggleExpand={() => toggleItemExpand(it.item_id)}
                             >
+                              <div className="flex justify-end px-4 pt-3">
+                                <Link
+                                  to={`/nfe-saida/${nfeId}/itens/${it.item_id}`}
+                                  className="text-sm font-semibold text-nexus-orange-strong hover:underline"
+                                >
+                                  Abrir página do item
+                                </Link>
+                              </div>
                               <SaidaItemDetalhesTabs
                                 item={it}
                                 cenarioItem={cenarioPorItem.get(it.item_id)}
@@ -1544,7 +1455,7 @@ export function NFeSaidaConferenciaPanel({
                   data-testid="saida-tabpanel-fiscal"
                   className="space-y-4"
                 >
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-4">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <Calculator className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
@@ -1560,24 +1471,24 @@ export function NFeSaidaConferenciaPanel({
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div className="rounded-lg border border-border/70 bg-muted/40 p-3">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground block">
+                      <div className="rounded-2xl border border-border bg-card p-[18px]">
+                        <span className="text-[13px] font-semibold text-muted-foreground block">
                           ICMS
                         </span>
                         <span className="text-lg font-mono font-bold tabular-nums text-foreground">
                           {formatMoneyBRL(totaisFiscais.valor_icms || 0)}
                         </span>
                       </div>
-                      <div className="rounded-lg border border-border/70 bg-muted/40 p-3">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground block">
+                      <div className="rounded-2xl border border-border bg-card p-[18px]">
+                        <span className="text-[13px] font-semibold text-muted-foreground block">
                           IPI
                         </span>
                         <span className="text-lg font-mono font-bold tabular-nums text-foreground">
                           {formatMoneyBRL(totaisFiscais.valor_ipi || 0)}
                         </span>
                       </div>
-                      <div className="rounded-lg border border-border/70 bg-muted/40 p-3">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground block">
+                      <div className="rounded-2xl border border-border bg-card p-[18px]">
+                        <span className="text-[13px] font-semibold text-muted-foreground block">
                           PIS / COFINS
                         </span>
                         <span className="text-lg font-mono font-bold tabular-nums text-foreground">
@@ -1586,8 +1497,8 @@ export function NFeSaidaConferenciaPanel({
                           )}
                         </span>
                       </div>
-                      <div className="rounded-lg border border-border/70 bg-muted/40 p-3">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground block">
+                      <div className="rounded-2xl border border-border bg-card p-[18px]">
+                        <span className="text-[13px] font-semibold text-muted-foreground block">
                           Total IBS / CBS
                         </span>
                         <span className="text-lg font-mono font-bold tabular-nums text-foreground">
@@ -1601,25 +1512,25 @@ export function NFeSaidaConferenciaPanel({
                       <div className="rounded-md border border-border/70 bg-muted/20 p-3 space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-foreground">Reforma Tributária</span>
-                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[13px] font-medium">
                             {reformaBadge.label}
                           </span>
                         </div>
                         <dl className="grid grid-cols-3 gap-2 pt-1 font-mono tabular-nums">
                           <div>
-                            <dt className="text-[10px] text-muted-foreground font-sans">CBS</dt>
+                            <dt className="text-[12.5px] text-muted-foreground font-sans">CBS</dt>
                             <dd className="font-semibold">
                               {formatMoneyBRL(conf.reforma_tributaria?.totais?.valor_cbs || 0)}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[10px] text-muted-foreground font-sans">IBS UF</dt>
+                            <dt className="text-[12.5px] text-muted-foreground font-sans">IBS UF</dt>
                             <dd className="font-semibold">
                               {formatMoneyBRL(conf.reforma_tributaria?.totais?.valor_ibs_estadual || 0)}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[10px] text-muted-foreground font-sans">IBS Mun</dt>
+                            <dt className="text-[12.5px] text-muted-foreground font-sans">IBS Mun</dt>
                             <dd className="font-semibold">
                               {formatMoneyBRL(conf.reforma_tributaria?.totais?.valor_ibs_municipal || 0)}
                             </dd>
@@ -1646,7 +1557,7 @@ export function NFeSaidaConferenciaPanel({
                   </div>
 
                   {/* Divergências vs RegraFiscalSaida */}
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         Aderência à RegraFiscalSaida Vigente
@@ -1657,7 +1568,7 @@ export function NFeSaidaConferenciaPanel({
                     </div>
 
                     {itensProblematicosFiscais.length > 0 ? (
-                      <div className="divide-y divide-border rounded-md border border-amber-300/70 bg-amber-50/40 dark:border-amber-800/70 dark:bg-amber-950/20">
+                      <div className="divide-y divide-border rounded-md border border-warning/70 bg-warning-soft ">
                         {itensProblematicosFiscais.map((it) => (
                           <div
                             key={it.item_id}
@@ -1676,7 +1587,7 @@ export function NFeSaidaConferenciaPanel({
                             </div>
                             <button
                               type="button"
-                              className="erp-btn-outline erp-btn-sm text-xs shrink-0"
+                              className="erp-btn-outline erp-btn-sm shrink-0"
                               onClick={() => handleIrParaItem(it.item_id)}
                             >
                               Abrir na aba Itens
@@ -1685,7 +1596,7 @@ export function NFeSaidaConferenciaPanel({
                         ))}
                       </div>
                     ) : (
-                      <div className="rounded-md border border-emerald-300/70 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/30 p-3 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-200">
+                      <div className="rounded-md border border-success/70 bg-success-soft p-3 flex items-center gap-2 text-xs text-success-soft-foreground ">
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         Todos os itens estão alinhados à RegraFiscalSaida vigente.
                       </div>
@@ -1703,7 +1614,7 @@ export function NFeSaidaConferenciaPanel({
                   data-testid="saida-tabpanel-sefaz"
                   className="space-y-4"
                 >
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-4">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                     <div className="flex items-center gap-2">
                       <Send className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
                       <h3 className="text-sm font-semibold text-foreground">
@@ -1721,16 +1632,16 @@ export function NFeSaidaConferenciaPanel({
                         const done = idx < timelineSefazIdx || (autorizada && idx === 5);
                         const current = !autorizada && idx === timelineSefazIdx;
                         return (
-                          <li key={step.id} className="inline-flex items-center gap-1.5 text-[11px]">
+                          <li key={step.id} className="inline-flex items-center gap-1.5 text-[13px]">
                             {done ? (
-                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shrink-0">
+                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-success text-white shrink-0">
                                 <Check className="h-2.5 w-2.5" aria-hidden="true" />
                               </span>
                             ) : current ? (
                               <span
                                 className={cn(
                                   'inline-flex h-4 w-4 items-center justify-center rounded-full shrink-0',
-                                  rejeitada || cancelada ? 'bg-red-600' : 'bg-primary',
+                                  rejeitada || cancelada ? 'bg-destructive' : 'bg-primary',
                                 )}
                               >
                                 <span className="h-1.5 w-1.5 rounded-full bg-white" />
@@ -1743,7 +1654,7 @@ export function NFeSaidaConferenciaPanel({
                                 current
                                   ? 'font-semibold text-foreground'
                                   : done
-                                    ? 'text-emerald-800 dark:text-emerald-300'
+                                    ? 'text-success-soft-foreground '
                                     : 'text-muted-foreground'
                               }
                             >
@@ -1767,7 +1678,7 @@ export function NFeSaidaConferenciaPanel({
                       <button
                         type="button"
                         data-testid="sefaz-btn-checklist"
-                        className="erp-btn-outline erp-btn-sm text-xs"
+                        className="erp-btn-outline erp-btn-sm"
                         onClick={() => setChecklistOpen(true)}
                       >
                         <ShieldAlert className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
@@ -1778,7 +1689,7 @@ export function NFeSaidaConferenciaPanel({
                         <button
                           type="button"
                           data-testid="sefaz-btn-reservar-numeracao"
-                          className="erp-btn-outline erp-btn-sm text-xs"
+                          className="erp-btn-outline erp-btn-sm"
                           disabled={!prontaParaEmissao || busyGlobal}
                           title={
                             !prontaParaEmissao
@@ -1799,7 +1710,7 @@ export function NFeSaidaConferenciaPanel({
                           <button
                             type="button"
                             data-testid="sefaz-btn-gerar-xml"
-                            className="erp-btn-outline erp-btn-sm text-xs"
+                            className="erp-btn-outline erp-btn-sm"
                             disabled={busyGlobal}
                             onClick={() => void handleGerarXmlOficial()}
                           >
@@ -1810,7 +1721,7 @@ export function NFeSaidaConferenciaPanel({
                           <button
                             type="button"
                             data-testid="sefaz-btn-validar-xsd"
-                            className="erp-btn-outline erp-btn-sm text-xs"
+                            className="erp-btn-outline erp-btn-sm"
                             disabled={validarXmlLoading || busyGlobal}
                             onClick={() => void executarValidarXmlLocal()}
                           >
@@ -1822,10 +1733,21 @@ export function NFeSaidaConferenciaPanel({
 
                           <button
                             type="button"
-                            data-testid="sefaz-btn-autorizacao-interna"
-                            className="erp-btn-ghost erp-btn-sm text-xs"
+                            data-testid="sefaz-btn-emitir-contingencia"
+                            className="erp-btn-outline erp-btn-sm"
                             disabled={busyGlobal}
-                            onClick={() => setAutorizacaoInternaOpen(true)}
+                            title="Emitir em contingência (SVC-AN/EPEC conforme a contingência ativa)"
+                            onClick={() => navigate(`/nfe-saida/${nfeId}/emitir-contingencia`)}
+                          >
+                            Emitir em contingência
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="sefaz-btn-autorizacao-interna"
+                            className="erp-btn-ghost erp-btn-sm"
+                            disabled={busyGlobal}
+                            onClick={() => navigate(`/nfe-saida/${nfeId}/autorizacao-interna`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } })}
                           >
                             Aplicar Autorização Interna
                           </button>
@@ -1836,7 +1758,7 @@ export function NFeSaidaConferenciaPanel({
                         <button
                           type="button"
                           data-testid="sefaz-btn-enviar-email"
-                          className="erp-btn-outline erp-btn-sm text-xs"
+                          className="erp-btn-outline erp-btn-sm"
                           onClick={() => setEnvioEmailOpen(true)}
                         >
                           <Mail className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
@@ -1861,13 +1783,13 @@ export function NFeSaidaConferenciaPanel({
                       danfeMeta={danfeMeta}
                       validacaoXsdErros={validacaoXsdErros}
                       modoCockpitSefaz
-                      onEmitir={() => setEmitirHomologConfirmOpen(true)}
+                      onEmitir={() => navigate(`/nfe-saida/${nfeId}/emitir-homologacao`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } })}
                       onValidarXmlLocal={() => void executarValidarXmlLocal()}
                       onPreviewError={setPreviewError}
                       onDanfeMeta={setDanfeMeta}
                       onDanfeLoading={setDanfeLoading}
                       onXmlPreview={setXmlPreview}
-                      onXmlModalOpen={setXmlModalOpen}
+                      onXmlSecaoOpen={setXmlSecaoOpen}
                     >
                       {emissaoMsg ? (
                         <div className="w-full rounded-md border border-border bg-muted/20 p-2.5 text-xs">
@@ -1899,7 +1821,7 @@ export function NFeSaidaConferenciaPanel({
 
                     {acoesFiscaisPosAutorizacao.length ? (
                       <div className="pt-2 border-t border-border/60 space-y-1.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="text-[13px] font-semibold text-muted-foreground">
                           Eventos Fiscais SEFAZ
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -1909,7 +1831,7 @@ export function NFeSaidaConferenciaPanel({
                               type="button"
                               data-testid={`sefaz-acao-${acao.id}`}
                               className={cn(
-                                'erp-btn-outline erp-btn-sm text-xs',
+                                'erp-btn-outline erp-btn-sm',
                                 acao.id === 'cancelamento' && 'text-destructive border-destructive/40',
                               )}
                               disabled={!acao.habilitada}
@@ -1917,7 +1839,7 @@ export function NFeSaidaConferenciaPanel({
                               onClick={() => {
                                 if (acao.id === 'consulta_sefaz') setConsultaSefazOpen(true);
                                 if (acao.id === 'carta_correcao') setCartaCorrecaoOpen(true);
-                                if (acao.id === 'gerar_entrada_devolucao') void executarGerarEntradaDevolucao();
+                                if (acao.id === 'gerar_entrada_devolucao') navigate(`/nfe-saida/${nfeId}/gerar-entrada-devolucao`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } });
                                 if (acao.id === 'cancelamento') setCancelamentoOpen(true);
                                 if (acao.id === 'inutilizacao') setInutilizacaoOpen(true);
                               }}
@@ -1952,7 +1874,7 @@ export function NFeSaidaConferenciaPanel({
                   role="tabpanel"
                   aria-labelledby="saida-doc-tab-financeiro"
                   data-testid="saida-tabpanel-financeiro"
-                  className="rounded-lg border border-border bg-card p-4 space-y-4"
+                  className="rounded-2xl border border-border bg-card p-5 space-y-4"
                 >
                   {isDevolucao ? (
                     <div className="rounded-md border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
@@ -1990,10 +1912,10 @@ export function NFeSaidaConferenciaPanel({
                   role="tabpanel"
                   aria-labelledby="saida-doc-tab-atendimento"
                   data-testid="saida-tabpanel-atendimento"
-                  className="space-y-5 max-w-6xl"
+                  className="space-y-5"
                 >
                   {/* Indicadores fiscais & confirmação entrega física */}
-                  <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
                       <div className="flex items-center gap-2">
                         <Package className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
@@ -2004,10 +1926,10 @@ export function NFeSaidaConferenciaPanel({
                       <span
                         data-testid="atendimento-indicadores-status"
                         className={cn(
-                          'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                          'rounded-full px-2.5 py-0.5 text-[13px] font-semibold',
                           conf.indicadores_fiscais?.indicadores_fiscais_confirmados
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                            : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
+                            ? 'bg-success-soft text-success-soft-foreground  '
+                            : 'bg-warning-soft text-warning-soft-foreground  ',
                         )}
                       >
                         {conf.indicadores_fiscais?.indicadores_fiscais_confirmados
@@ -2088,7 +2010,7 @@ export function NFeSaidaConferenciaPanel({
                           </label>
                         </div>
                         {!entregaCompleta ? (
-                          <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                          <p className="text-[13px] text-warning-soft-foreground ">
                             Preencha logradouro, município e UF de entrega para habilitar.
                           </p>
                         ) : null}
@@ -2099,7 +2021,7 @@ export function NFeSaidaConferenciaPanel({
                   {/* Pedido de Compra do Cliente (xPed / OC) */}
                   <div
                     data-testid="saida-card-pedido-cliente"
-                    className="rounded-lg border border-border bg-card p-5 space-y-4 text-xs"
+                    className="rounded-2xl border border-border bg-card p-5 space-y-4 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
                       <div className="flex items-center gap-2">
@@ -2108,7 +2030,7 @@ export function NFeSaidaConferenciaPanel({
                           Pedido de Compra do Cliente (OC / xPed)
                         </h3>
                       </div>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[13px] text-muted-foreground">
                         Enviado no XML (&lt;xPed&gt;, &lt;infAdProd&gt;, &lt;infCpl&gt;) e DANFE
                       </span>
                     </div>
@@ -2119,7 +2041,7 @@ export function NFeSaidaConferenciaPanel({
                           <span className="text-xs font-medium text-muted-foreground">
                             Pedido de Compra do Cliente (xPed)
                           </span>
-                          <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                          <span className="text-[13px] font-mono text-muted-foreground tabular-nums">
                             {pedidoClienteNumero.trim().length}/15 (XML xPed)
                           </span>
                         </div>
@@ -2135,7 +2057,7 @@ export function NFeSaidaConferenciaPanel({
                           <p
                             role="alert"
                             data-testid="saida-aviso-xped-limite-atendimento"
-                            className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 pt-0.5"
+                            className="flex items-start gap-1.5 text-[13px] leading-relaxed text-warning-soft-foreground pt-0.5"
                           >
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>
@@ -2161,7 +2083,7 @@ export function NFeSaidaConferenciaPanel({
                   </div>
 
                   {/* Transporte, Volumes & Observações */}
-                  <div className="rounded-lg border border-border bg-card p-5 space-y-4 text-xs">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-4 text-xs">
                     <div className="flex flex-wrap items-center gap-2 pb-2.5 border-b border-border/60">
                       <Truck className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -2200,7 +2122,7 @@ export function NFeSaidaConferenciaPanel({
                       </label>
                     </div>
                     {alertasTransp.length ? (
-                      <ul className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 list-disc pl-7 space-y-1">
+                      <ul className="rounded-md border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-soft-foreground list-disc pl-7 space-y-1">
                         {alertasTransp.map((a) => (
                           <li key={a}>{a}</li>
                         ))}
@@ -2276,7 +2198,7 @@ export function NFeSaidaConferenciaPanel({
                                   <button
                                     key={exp.id}
                                     type="button"
-                                    className="erp-btn-outline erp-btn-sm text-xs"
+                                    className="erp-btn-outline erp-btn-sm"
                                     onClick={() =>
                                       navigate(
                                         `/expedicao/${exp.id}?return_to=${encodeURIComponent(`/nfe-saida/${nfeId}/conferencia`)}`,
@@ -2289,7 +2211,7 @@ export function NFeSaidaConferenciaPanel({
                               ) : null}
                               <button
                                 type="button"
-                                className="erp-btn-primary erp-btn-sm text-xs"
+                                className="erp-btn-primary"
                                 onClick={() =>
                                   navigate(
                                     `/expedicao/nova?nfe_saida_id=${nfeId}&return_to=${encodeURIComponent(`/nfe-saida/${nfeId}/conferencia`)}`,
@@ -2370,7 +2292,7 @@ export function NFeSaidaConferenciaPanel({
                   </div>
 
                   {/* Atendimento Operacional (retirada/entrega/entrada conciliada) */}
-                  <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+                  <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
                     <AtendimentoOperacionalResumo resumo={resumoOperacional} />
                     <AlocacaoAtendimentoGerenciarSection
                       nfeSaidaId={nfeId}
@@ -2394,7 +2316,7 @@ export function NFeSaidaConferenciaPanel({
                   role="tabpanel"
                   aria-labelledby="saida-doc-tab-historico"
                   data-testid="saida-tabpanel-historico"
-                  className="rounded-lg border border-border bg-card p-4 space-y-3"
+                  className="rounded-2xl border border-border bg-card p-5 space-y-3"
                 >
                   <div className="flex items-center gap-2">
                     <History className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
@@ -2424,7 +2346,7 @@ export function NFeSaidaConferenciaPanel({
             {/* RODAPÉ FIXO SIMPLIFICADO (shrink-0, sticky bottom-0 dentro do main) */}
             <footer
               data-testid="nfe-saida-cockpit-footer"
-              className="shrink-0 sticky bottom-0 z-20 min-h-[3.75rem] bg-background border-t border-border shadow-inner px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+              className="shrink-0 sticky bottom-0 z-20 bg-card border-t border-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
             >
               {/* Esquerda: ações secundárias da fase + ação destrutiva isolada */}
               <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -2432,7 +2354,7 @@ export function NFeSaidaConferenciaPanel({
                   <button
                     type="button"
                     data-testid="footer-btn-salvar"
-                    className="erp-btn-ghost erp-btn-sm text-xs"
+                    className="erp-btn-ghost erp-btn-sm"
                     disabled={!podeSalvar || !alteracoesNaoSalvas || saveLoading}
                     onClick={() => void handleSave()}
                   >
@@ -2450,7 +2372,7 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-ver-danfe-previa"
-                      className="erp-btn-outline erp-btn-sm text-xs"
+                      className="erp-btn-outline erp-btn-sm"
                       disabled={danfeLoading}
                       onClick={() => void handleVerDanfePrevia()}
                     >
@@ -2464,7 +2386,7 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-baixar-danfe-previa"
-                      className="erp-btn-outline erp-btn-sm text-xs"
+                      className="erp-btn-outline erp-btn-sm"
                       disabled={danfeLoading}
                       onClick={() => void handleBaixarDanfeDireto()}
                     >
@@ -2482,9 +2404,9 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-descartar"
-                      className="erp-btn-ghost erp-btn-sm text-xs text-destructive hover:bg-destructive/10"
-                      disabled={descarteLoading || busyGlobal}
-                      onClick={() => setDescarteOpen(true)}
+                      className="erp-btn-ghost erp-btn-sm text-destructive hover:bg-destructive/10"
+                      disabled={busyGlobal}
+                      onClick={() => navigate(`/nfe-saida/${nfeId}/descartar-rascunho`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } })}
                     >
                       <Trash2 className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
                       Descartar rascunho
@@ -2507,7 +2429,7 @@ export function NFeSaidaConferenciaPanel({
                       <button
                         type="button"
                         data-testid="footer-btn-baixar-danfe"
-                        className="erp-btn-primary erp-btn-sm"
+                        className="erp-btn-primary"
                         disabled={danfeLoading}
                         onClick={() => void handleBaixarDanfeDireto()}
                       >
@@ -2515,42 +2437,35 @@ export function NFeSaidaConferenciaPanel({
                         Baixar DANFE
                       </button>
                       {!cancelada ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              data-testid="footer-btn-mais-acoes"
-                              aria-label="Mais ações pós-autorização"
-                              className="erp-btn-outline erp-btn-sm px-2"
-                            >
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onSelect={() => setEnvioEmailOpen(true)}
-                            >
-                              <Mail className="h-3.5 w-3.5 mr-2" aria-hidden="true" />
-                              Enviar E-mail
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onSelect={() => setCartaCorrecaoOpen(true)}
-                            >
-                              <FileEdit className="h-3.5 w-3.5 mr-2" aria-hidden="true" />
-                              Carta de Correção (CC-e)
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="cursor-pointer text-destructive focus:text-destructive"
-                              onSelect={() => setCancelamentoOpen(true)}
-                            >
-                              <XCircle className="h-3.5 w-3.5 mr-2" aria-hidden="true" />
-                              Cancelar NF-e
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <>
+                          <button
+                            type="button"
+                            data-testid="footer-btn-enviar-email"
+                            className="erp-btn-outline erp-btn-sm"
+                            onClick={() => setEnvioEmailOpen(true)}
+                          >
+                            <Mail className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
+                            Enviar E-mail
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="footer-btn-carta-correcao"
+                            className="erp-btn-outline erp-btn-sm"
+                            onClick={() => setCartaCorrecaoOpen(true)}
+                          >
+                            <FileEdit className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
+                            Carta de Correção (CC-e)
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="footer-btn-cancelar-nfe"
+                            className="erp-btn-outline erp-btn-sm border-destructive/50 text-destructive hover:bg-destructive/10"
+                            onClick={() => setCancelamentoOpen(true)}
+                          >
+                            <XCircle className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
+                            Cancelar NF-e
+                          </button>
+                        </>
                       ) : null}
                     </>
                   ) : cancelada ? (
@@ -2568,7 +2483,7 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-emitir"
-                      className="erp-btn-primary erp-btn-sm"
+                      className="erp-btn-primary"
                       disabled={!prontaParaEmissao || !podeEmitirAtual || emissaoLoading}
                       title={
                         !prontaParaEmissao
@@ -2577,7 +2492,9 @@ export function NFeSaidaConferenciaPanel({
                       }
                       onClick={() => {
                         if (!isAmbienteProducaoNfe) {
-                          setEmitirHomologConfirmOpen(true);
+                          navigate(`/nfe-saida/${nfeId}/emitir-homologacao`, {
+                            state: { voltar: `/nfe-saida/${nfeId}/conferencia` },
+                          });
                         }
                       }}
                     >
@@ -2590,7 +2507,7 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-gerar-cr"
-                      className="erp-btn-primary erp-btn-sm"
+                      className="erp-btn-primary"
                       disabled={!podeGerarCr || busyGlobal}
                       title={
                         !autorizada
@@ -2619,7 +2536,7 @@ export function NFeSaidaConferenciaPanel({
                     <button
                       type="button"
                       data-testid="footer-btn-atualizar-impostos"
-                      className="erp-btn-primary erp-btn-sm"
+                      className="erp-btn-primary"
                       disabled={!podeAtualizarImpostos || busyGlobal}
                       onClick={() => setAtualizarImpostosOpen(true)}
                     >
@@ -2642,7 +2559,7 @@ export function NFeSaidaConferenciaPanel({
                   <button
                     type="button"
                     data-testid="footer-btn-baixar-danfe"
-                    className="erp-btn-primary erp-btn-sm"
+                    className="erp-btn-primary"
                     disabled={danfeLoading}
                     onClick={() => void handleBaixarDanfeDireto()}
                   >
@@ -2653,7 +2570,7 @@ export function NFeSaidaConferenciaPanel({
                   <button
                     type="button"
                     data-testid="footer-btn-emitir"
-                    className="erp-btn-primary erp-btn-sm"
+                    className="erp-btn-primary"
                     disabled={!podeEmitirAtual || emissaoLoading}
                     title={motivoEmitirBloqueado || undefined}
                     onClick={() => setActiveTab('sefaz')}
@@ -2665,7 +2582,7 @@ export function NFeSaidaConferenciaPanel({
                   <button
                     type="button"
                     data-testid="footer-btn-marcar-pronta"
-                    className="erp-btn-primary erp-btn-sm"
+                    className="erp-btn-primary"
                     disabled={!podeMarcarPronta || marcarProntaLoading || alteracoesNaoSalvas}
                     title={motivoMarcarProntaBloqueado || undefined}
                     onClick={() => void handleMarcarPronta()}
@@ -2681,7 +2598,7 @@ export function NFeSaidaConferenciaPanel({
                   <button
                     type="button"
                     data-testid="footer-btn-validar"
-                    className="erp-btn-primary erp-btn-sm"
+                    className="erp-btn-primary"
                     disabled={!podeValidarConferencia || validacaoLoading}
                     onClick={() => void handleValidarConferencia()}
                   >
@@ -2699,8 +2616,8 @@ export function NFeSaidaConferenciaPanel({
         </div>
       </div>
 
-      {/* MODAIS DE AÇÕES E CONFIRMAÇÃO */}
-      <NFeSaidaAtualizarImpostosModal
+      {/* SEÇÕES DEDICADAS DE AÇÕES E CONFIRMAÇÃO (Lote 6B) */}
+      <NFeSaidaAtualizarImpostosSecao
         nfeId={nfeId}
         isOpen={atualizarImpostosOpen}
         onClose={() => setAtualizarImpostosOpen(false)}
@@ -2708,79 +2625,39 @@ export function NFeSaidaConferenciaPanel({
         onApplied={handleImpostosAtualizados}
       />
 
-      <NFeEnvioDanfeXmlModal
+      <NFeEnvioDanfeXmlSecao
         open={envioEmailOpen}
         nfeId={nfeId}
         onClose={() => setEnvioEmailOpen(false)}
         onEnviado={() => setHistoricoRefreshKey((k) => k + 1)}
       />
 
-      <NFeChecklistHomologacaoModal
+      <NFeChecklistHomologacaoSecao
         open={checklistOpen}
         onClose={() => setChecklistOpen(false)}
         nfeSaidaId={nfeId}
       />
 
-      <AlertDialog open={mod9ConfirmOpen} onOpenChange={setMod9ConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Modalidade sem ocorrência de transporte</AlertDialogTitle>
-            <AlertDialogDescription>
-              Alterar para modalidade 9 limpa transportadora, volumes, pesos e placa. Deseja continuar?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                limparDadosTransporte();
-                setMod9ConfirmOpen(false);
-              }}
-            >
-              Confirmar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <InlineConfirmationSection
+        confirmation={
+          mod9ConfirmOpen
+            ? {
+                title: 'Modalidade sem ocorrência de transporte',
+                message:
+                  'Alterar para modalidade 9 limpa transportadora, volumes, pesos e placa.',
+                confirmLabel: 'Limpar transporte e usar modalidade 9',
+                onConfirm: () => {
+                  limparDadosTransporte();
+                  setMod9ConfirmOpen(false);
+                },
+              }
+            : null
+        }
+        onCancel={() => setMod9ConfirmOpen(false)}
+      />
 
-      <AlertDialog open={emitirHomologConfirmOpen} onOpenChange={setEmitirHomologConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar emissão em homologação SEFAZ</AlertDialogTitle>
-            <AlertDialogDescription>
-              A NF-e será transmitida ao ambiente de homologação da SEFAZ (sem valor fiscal). Deseja prosseguir?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={emissaoLoading}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction disabled={emissaoLoading} onClick={() => void executarEmitirHomologacao()}>
-              {emissaoLoading ? 'Transmitindo...' : 'Emitir homologação'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={autorizacaoInternaOpen} onOpenChange={setAutorizacaoInternaOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Aplicar autorização interna (simulação)</AlertDialogTitle>
-            <AlertDialogDescription>
-              Simulação operacional pré-SEFAZ. Não transmite para a SEFAZ, não gera protocolo fiscal real. Deseja aplicar os efeitos internos?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={autorizacaoInternaLoading}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={autorizacaoInternaLoading}
-              onClick={() => void handleAutorizacaoInterna()}
-            >
-              {autorizacaoInternaLoading ? 'Aplicando...' : 'Aplicar autorização interna'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <Modal isOpen={xmlModalOpen} onClose={() => setXmlModalOpen(false)} title="Prévia XML NF-e" size="lg">
+      {xmlSecaoOpen ? (
+        <DedicatedSection title="Prévia XML NF-e" onClose={() => setXmlSecaoOpen(false)}>
         {xmlPreview?.xml ? (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">{xmlPreview.mensagem ?? 'Prévia sem transmissão SEFAZ'}</p>
@@ -2794,28 +2671,10 @@ export function NFeSaidaConferenciaPanel({
             </button>
           </div>
         ) : null}
-      </Modal>
+        </DedicatedSection>
+      ) : null}
 
-      <MotivoAcaoDestrutivaModal
-        open={descarteOpen}
-        onOpenChange={setDescarteOpen}
-        title="Descartar NF-e rascunho"
-        description={mensagemConfirmacaoDescarteRascunho({
-          numero_nfe: nfe.numero_nfe ? String(nfe.numero_nfe) : undefined,
-          serie_nfe: conf.emissao_sefaz?.serie_nfe || (nfe.serie_nfe ? String(nfe.serie_nfe) : undefined),
-        })}
-        avisoSefaz="Nenhum evento será enviado à SEFAZ porque a NF-e não está autorizada."
-        detalhes={
-          <p className="text-sm text-muted-foreground">
-            NF-e: <strong>{apresentacao?.titulo_exibicao || String(nfe.numero)}</strong>
-          </p>
-        }
-        confirmLabel="Descartar rascunho"
-        loading={descarteLoading}
-        onConfirm={descartarRascunho}
-      />
-
-      <GerarContasReceberNfeModal
+      <GerarContasReceberNfeSecao
         open={gerarCrOpen}
         nfeId={nfeId}
         onClose={() => setGerarCrOpen(false)}
@@ -2825,7 +2684,7 @@ export function NFeSaidaConferenciaPanel({
         }}
       />
 
-      <NFeConsultaSefazModal
+      <NFeConsultaSefazSecao
         open={consultaSefazOpen}
         nfeId={nfeId}
         onClose={() => setConsultaSefazOpen(false)}
@@ -2835,7 +2694,7 @@ export function NFeSaidaConferenciaPanel({
         }}
       />
 
-      <NFeCartaCorrecaoModal
+      <NFeCartaCorrecaoSecao
         open={cartaCorrecaoOpen}
         nfeId={nfeId}
         homologacao={autorizadaHomolog}
@@ -2847,7 +2706,7 @@ export function NFeSaidaConferenciaPanel({
         }}
       />
 
-      <NFeCancelamentoModal
+      <NFeCancelamentoSecao
         open={cancelamentoOpen}
         nfeId={nfeId}
         onClose={() => setCancelamentoOpen(false)}
@@ -2857,16 +2716,17 @@ export function NFeSaidaConferenciaPanel({
         }}
       />
 
-      <NFeInutilizacaoModal
-        mode="nfe"
-        open={inutilizacaoOpen}
-        nfeId={nfeId}
-        onClose={() => setInutilizacaoOpen(false)}
-        onInutilizada={() => {
-          void load();
-          setHistoricoRefreshKey((k) => k + 1);
-        }}
-      />
+      {inutilizacaoOpen ? (
+        <NFeInutilizacaoPanel
+          mode="nfe"
+          nfeId={nfeId}
+          onClose={() => setInutilizacaoOpen(false)}
+          onInutilizada={() => {
+            void load();
+            setHistoricoRefreshKey((k) => k + 1);
+          }}
+        />
+      ) : null}
     </FormShell>
   );
 }

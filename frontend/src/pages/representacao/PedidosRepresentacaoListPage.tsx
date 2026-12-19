@@ -2,13 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, FileText, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { FilterBar } from '@/components/list/FilterBar';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import {
   ClienteRepresentacaoSelect,
   RepresentadaSearchSelect,
@@ -58,17 +55,6 @@ const PedidosRepresentacaoListPage = () => {
     fetchPage: pedidosRepresentacaoService.listPaginated,
   });
 
-  const handleDelete = async (p: PedidoRepresentacao) => {
-    if (!confirm(`Excluir o pedido de representação "${p.numero}"?`)) return;
-    try {
-      await pedidosRepresentacaoService.delete(p.id);
-      toast.success('Pedido de representação excluído.');
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e));
-    }
-  };
-
   const handleOpenPdf = async (p: PedidoRepresentacao) => {
     try {
       const blob = await pedidosRepresentacaoService.downloadPdf(p.id);
@@ -80,16 +66,22 @@ const PedidosRepresentacaoListPage = () => {
   };
 
   return (
-    <div>
-      <PageHeader
-        title="Pedidos de Representação Comercial"
-        description="Pedidos de intermediação comercial enviados às empresas representadas (sem movimentação de estoque próprio)."
-        onAdd={() => navigate('/representacao/pedidos/novo')}
-        addLabel="Novo pedido de representação"
-        searchValue={search}
-        onSearch={setSearch}
-      />
-
+    <ListPageShell
+      title="Pedidos de Representação Comercial"
+      description="Pedidos de intermediação comercial enviados às empresas representadas (sem movimentação de estoque próprio)."
+      onAdd={() => navigate('/representacao/pedidos/novo')}
+      addLabel="Novo pedido de representação"
+      searchValue={search}
+      onSearch={setSearch}
+      loading={loading}
+      error={error ? 'Não foi possível carregar os pedidos de representação.' : null}
+      onRetry={() => void reload()}
+      empty={!loading && items.length === 0}
+      emptyTitle="Nenhum pedido de representação encontrado."
+      emptyActionLabel="Novo pedido de representação"
+      onEmptyAction={() => navigate('/representacao/pedidos/novo')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={(
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3 items-end">
         <div>
           <span className="text-xs font-medium text-muted-foreground">Filtrar por Empresa Representada</span>
@@ -141,12 +133,8 @@ const PedidosRepresentacaoListPage = () => {
           />
         </div>
       </div>
-
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={8} /> : null}
-
-      {!loading && !error ? (
-        <DataTableShell>
+      )}
+    >
           <DataTable>
             <thead>
               <tr>
@@ -161,18 +149,7 @@ const PedidosRepresentacaoListPage = () => {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={8}>
-                    <EmptyState
-                      message="Nenhum pedido de representação encontrado."
-                      actionLabel="Novo pedido de representação"
-                      onAction={() => navigate('/representacao/pedidos/novo')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((p) => (
+              {items.map((p) => (
                   <tr key={p.id}>
                     <td className="font-mono text-xs font-medium">{p.numero}</td>
                     <td>{p.data_emissao}</td>
@@ -192,6 +169,7 @@ const PedidosRepresentacaoListPage = () => {
                           onClick={() => navigate(`/representacao/pedidos/${p.id}`)}
                           className="erp-btn-ghost erp-btn-sm"
                           title="Abrir pedido"
+                          aria-label={`Abrir pedido ${p.numero}`}
                         >
                           <Eye className="h-4 w-4" />
                         </button>
@@ -200,15 +178,17 @@ const PedidosRepresentacaoListPage = () => {
                           onClick={() => void handleOpenPdf(p)}
                           className="erp-btn-ghost erp-btn-sm"
                           title="Espelho PDF"
+                          aria-label={`Espelho PDF do pedido ${p.numero}`}
                         >
                           <FileText className="h-4 w-4" />
                         </button>
                         {p.status === 'RASCUNHO' ? (
                           <button
                             type="button"
-                            onClick={() => void handleDelete(p)}
+                            onClick={() => navigate(`/representacao/pedidos/${p.id}/excluir`, { state: { voltar: '/representacao/pedidos' } })}
                             className="erp-btn-ghost erp-btn-sm text-destructive"
                             title="Excluir rascunho"
+                            aria-label={`Excluir pedido ${p.numero}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -216,23 +196,10 @@ const PedidosRepresentacaoListPage = () => {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
+              ))}
             </tbody>
-          </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
-    </div>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

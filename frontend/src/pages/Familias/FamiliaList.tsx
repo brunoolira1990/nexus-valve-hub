@@ -1,16 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Power, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { familiasProdutoService } from '@/services/api/produtos';
-import { apiErrorMessage } from '@/services/api/config';
 import type { FamiliaProduto } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { DEFAULT_PAGE_SIZE, type ListQueryParams, type PaginatedResponse } from '@/lib/apiList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState, LoadingState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -137,46 +133,24 @@ const FamiliaList = () => {
     setFilter('ncm_status', '');
   };
 
-  const rotulo = (f: FamiliaProduto) => `${f.codigo_figura} — ${f.descricao_base}`;
-
-  const handleToggleAtivo = async (f: FamiliaProduto) => {
-    const acao = f.ativo ? 'inativar' : 'reativar';
-    if (!confirm(`Deseja ${acao} a família "${rotulo(f)}"?`)) return;
-    try {
-      await familiasProdutoService.update(f.id, { ativo: !f.ativo });
-      toast.success(
-        f.ativo
-          ? `Família ${f.codigo_figura} inativada com sucesso.`
-          : `Família ${f.codigo_figura} reativada com sucesso.`,
-      );
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: `Não foi possível ${acao} a família.` }));
-    }
-  };
-
-  const handleDelete = async (f: FamiliaProduto) => {
-    if (!confirm(`Excluir a família "${rotulo(f)}"?\nEsta ação não pode ser desfeita.`)) return;
-    try {
-      await familiasProdutoService.delete(f.id);
-      toast.success(`Família ${f.codigo_figura} excluída com sucesso.`);
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível excluir a família.' }));
-    }
-  };
-
   return (
-    <div>
-      <PageHeader
-        title="Famílias / Figuras"
-        description="Modelos de produto: regra de código, tipo dimensional, NCM padrão e classificação herdada pelos produtos."
-        onAdd={() => navigate('/familias/nova')}
-        addLabel="Nova família"
-        searchValue={search}
-        onSearch={setSearch}
-        searchPlaceholder="Buscar por código ou descrição…"
-      />
+    <ListPageShell
+      title="Famílias / Figuras"
+      description="Modelos de produto: regra de código, tipo dimensional, NCM padrão e classificação herdada pelos produtos."
+      onAdd={() => navigate('/familias/nova')}
+      addLabel="Nova família"
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Buscar por código ou descrição…"
+      loading={loading}
+      error={error}
+      onRetry={() => void reload()}
+      empty={!loading && !error && items.length === 0}
+      emptyTitle="Nenhuma família encontrada"
+      emptyActionLabel={temFiltrosAtivos ? 'Limpar filtros' : 'Nova família'}
+      onEmptyAction={temFiltrosAtivos ? limparFiltros : () => navigate('/familias/nova')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={
 
       <div className="px-0 pb-3 flex items-center gap-3 flex-wrap">
         <div className="w-44">
@@ -228,12 +202,9 @@ const FamiliaList = () => {
         )}
       </div>
 
-      <DataTableShell>
-        {error ? <ErrorState onRetry={() => void reload()} /> : null}
-        {loading ? <LoadingState /> : null}
-
-        {!loading && !error ? (
-          <DataTable>
+      }
+    >
+      <DataTable>
             <thead>
               <tr>
                 <th>Código</th>
@@ -246,19 +217,8 @@ const FamiliaList = () => {
                 <th className="w-28">Ações</th>
               </tr>
             </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={8}>
-                    <EmptyState
-                      message="Nenhuma família encontrada."
-                      actionLabel={temFiltrosAtivos ? 'Limpar filtros' : 'Nova família'}
-                      onAction={temFiltrosAtivos ? limparFiltros : () => navigate('/familias/nova')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((f) => {
+        <tbody>
+          {items.map((f) => {
                   const regraKey = normalizarTipoRegra(f.tipo_regra_codigo) || f.tipo_regra_codigo;
                   const regraInfo = regraMap[regraKey];
                   const tdLabel = f.tipo_dimensional
@@ -300,7 +260,7 @@ const FamiliaList = () => {
                         {ncmCodigo ? (
                           <span className="font-mono text-xs">{ncmCodigo}</span>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-400">
+                          <Badge variant="outline" className="text-[10px] text-warning-soft-foreground border-warning/50 bg-warning-soft">
                             Sem NCM
                           </Badge>
                         )}
@@ -314,6 +274,7 @@ const FamiliaList = () => {
                         <div className="flex gap-1">
                           <button
                             type="button"
+                            aria-label={`Editar família ${f.codigo_figura}`}
                             title="Editar"
                             onClick={() => navigate(`/familias/${f.id}/editar`)}
                             className="erp-btn-ghost erp-btn-sm"
@@ -322,16 +283,18 @@ const FamiliaList = () => {
                           </button>
                           <button
                             type="button"
+                            aria-label={`${f.ativo ? 'Inativar' : 'Reativar'} família ${f.codigo_figura}`}
                             title={f.ativo ? 'Inativar' : 'Reativar'}
-                            onClick={() => void handleToggleAtivo(f)}
+                            onClick={() => navigate(`/familias/${f.id}/${f.ativo ? 'inativar' : 'reativar'}`)}
                             className="erp-btn-ghost erp-btn-sm"
                           >
                             <Power className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
+                            aria-label={`Excluir família ${f.codigo_figura}`}
                             title="Excluir"
-                            onClick={() => void handleDelete(f)}
+                            onClick={() => navigate(`/familias/${f.id}/excluir`)}
                             className="erp-btn-ghost erp-btn-sm text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -340,24 +303,10 @@ const FamiliaList = () => {
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </DataTable>
-        ) : null}
-
-        {!loading && !error && count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-      </DataTableShell>
-    </div>
+          })}
+        </tbody>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

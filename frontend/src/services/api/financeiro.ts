@@ -639,6 +639,128 @@ export type CategoriaFinanceira = {
   observacoes?: string;
 };
 
+// Conciliação bancária (Etapa 5, item 1)
+
+export type ConciliacaoVinculo = {
+  id: number;
+  lancamento: number;
+  baixa: number | null;
+  tipo: 'BAIXA' | 'PONTE_TRANSITO' | 'PONTE_AJUSTE';
+  tipo_label: string;
+  baixa_tipo_movimento_label?: string;
+  baixa_data?: string | null;
+  baixa_valor?: string | null;
+  baixa_titulo_id?: number | null;
+  baixa_titulo_descricao?: string;
+  categoria?: number | null;
+  categoria_nome?: string;
+  centro_custo?: number | null;
+  centro_custo_nome?: string;
+  observacoes?: string;
+  criado_por?: number | null;
+  criado_em: string;
+};
+
+export type LancamentoExtrato = {
+  id: number;
+  extrato: number;
+  data: string;
+  valor: string;
+  descricao?: string;
+  documento?: string;
+  fitid?: string;
+  tipo: 'CREDITO' | 'DEBITO';
+  tipo_label: string;
+  status: 'PENDENTE' | 'CONCILIADO' | 'IGNORADO' | 'PONTE';
+  status_label: string;
+  motivo_resolucao?: string;
+  resolvido_por?: number | null;
+  resolvido_em?: string | null;
+  criado_em: string;
+  vinculo?: ConciliacaoVinculo | null;
+};
+
+export type ExtratoBancario = {
+  id: number;
+  conta_financeira: number;
+  conta_financeira_nome: string;
+  arquivo_nome: string;
+  formato: 'OFX' | 'CSV';
+  status: 'EM_ANDAMENTO' | 'CONCILIADO';
+  status_label: string;
+  observacoes?: string;
+  criado_por?: number | null;
+  criado_em: string;
+  total_lancamentos: number;
+  pendentes: number;
+  conciliados: number;
+  ignorados: number;
+  pontes: number;
+  total_entradas: string;
+  total_saidas: string;
+};
+
+export type SugestaoVinculo = {
+  baixa_id: number;
+  baixa_tipo_movimento: string;
+  baixa_tipo_movimento_label: string;
+  baixa_data: string;
+  baixa_valor: string;
+  baixa_valor_efetivo: string;
+  baixa_titulo_id: number | null;
+  baixa_titulo_descricao: string;
+  pontuacao: 'EXATA' | 'PROVAVEL' | 'POSSIVEL';
+  pontuacao_label: string;
+  diferenca_dias: number;
+  base_valor: 'valor' | 'valor_efetivo';
+  descricao_relacionada: boolean;
+};
+
+export type LancamentoSugestoes = {
+  lancamento_id: number;
+  sugestoes: SugestaoVinculo[];
+};
+
+export type ImportarExtratoResumo = {
+  extrato_id: number;
+  formato: string;
+  total_linhas: number;
+  importados: number;
+  duplicados: number;
+  erros: { linha: number; motivo: string }[];
+};
+
+export type ConciliacaoResumo = {
+  conta: {
+    id: number;
+    nome: string;
+    banco?: string;
+    agencia?: string;
+    conta?: string;
+    saldo_inicial?: string | null;
+    data_saldo_inicial?: string | null;
+  };
+  periodo: { data_inicio: string; data_fim: string };
+  saldo_erp: {
+    possui_saldo_inicial: boolean;
+    entradas_realizadas: string;
+    saidas_realizadas: string;
+    saldo_calculado: string;
+  };
+  extrato: { entradas: string; saidas: string; saldo_periodo: string; quantidade: number };
+  por_status: Record<string, { quantidade: number; total: string }>;
+  diferenca_pendente: string;
+  extratos: number[];
+};
+
+export type PonteLancamentoPayload = {
+  tipo: 'PONTE_TRANSITO' | 'PONTE_AJUSTE';
+  motivo: string;
+  categoria?: number | null;
+  centro_custo?: number | null;
+  observacoes?: string;
+};
+
 export type AgingFaixa = {
   codigo: string;
   label: string;
@@ -900,6 +1022,26 @@ export type ParcelaDefinidaPayload = {
   observacoes?: string;
 };
 
+export type RateioFinanceiro = {
+  id: number;
+  titulo: number;
+  categoria?: number | null;
+  categoria_nome?: string;
+  centro_custo?: number | null;
+  centro_custo_nome?: string;
+  percentual: string;
+  valor: string;
+  ordem: number;
+};
+
+export type RateioFinanceiroInput = {
+  categoria?: number | null;
+  centro_custo?: number | null;
+  percentual?: string | number | null;
+  valor?: string | number | null;
+  ordem?: number;
+};
+
 export type TituloFinanceiro = {
   id: number;
   tipo: 'RECEBER' | 'PAGAR';
@@ -921,6 +1063,7 @@ export type TituloFinanceiro = {
   codigo_receita?: string;
   titulo_resumo?: string;
   categoria_nome?: string;
+  centro_custo_nome?: string;
   documento_origem?: string;
   origem_tipo: string;
   origem_id?: number | null;
@@ -968,6 +1111,7 @@ export type TituloFinanceiro = {
   motivo_cancelamento?: string;
   cancelado_em?: string | null;
   parcelas?: ParcelaFinanceira[];
+  rateios?: RateioFinanceiro[];
   baixas?: BaixaFinanceira[];
   eventos?: FinanceiroEvento[];
   pode_editar?: boolean;
@@ -1017,6 +1161,7 @@ export type TituloCreatePayload = {
   intervalo_dias?: number;
   primeiro_vencimento_dias?: number;
   parcelas?: ParcelaDefinidaPayload[];
+  rateios?: RateioFinanceiroInput[];
 };
 
 export type BaixaPayload = {
@@ -1140,6 +1285,8 @@ const centrosPath = 'financeiro/centros-custo/';
 const receberPath = 'financeiro/contas-receber/';
 const pagarPath = 'financeiro/contas-pagar/';
 const baixasPath = 'financeiro/baixas/';
+const conciliacaoExtratosPath = 'financeiro/conciliacao/extratos/';
+const conciliacaoLancamentosPath = 'financeiro/conciliacao/lancamentos/';
 
 async function listAll<T>(path: string, params?: ListQueryParams): Promise<PaginatedResponse<T>> {
   const response = await api.get<PaginatedResponse<T> | T[]>(path, { params: buildListParams(params) });
@@ -1214,6 +1361,23 @@ export const financeiroService = {
     (await api.post<TituloFinanceiro>(pagarPath, data)).data,
   patchContaPagar: async (id: number, data: Partial<TituloFinanceiro>) =>
     (await api.patch<TituloFinanceiro>(`${pagarPath}${id}/`, data)).data,
+  getRateiosTitulo: async (tipo: 'RECEBER' | 'PAGAR', id: number) =>
+    (
+      await api.get<{ titulo_id: number; valor_original: string; rateios: RateioFinanceiro[] }>(
+        `${tipo === 'RECEBER' ? receberPath : pagarPath}${id}/rateios/`,
+      )
+    ).data,
+  updateRateiosTitulo: async (
+    tipo: 'RECEBER' | 'PAGAR',
+    id: number,
+    rateios: RateioFinanceiroInput[],
+  ) =>
+    (
+      await api.put<{ titulo: TituloFinanceiro; rateios: RateioFinanceiro[] }>(
+        `${tipo === 'RECEBER' ? receberPath : pagarPath}${id}/rateios/`,
+        { rateios },
+      )
+    ).data,
   baixarPagar: async (id: number, data: BaixaPayload) =>
     (
       await api.post<{ titulo: TituloFinanceiro; baixa: BaixaFinanceira }>(
@@ -1338,4 +1502,52 @@ export const financeiroService = {
     });
     return resp.data;
   },
+
+  // Conciliação bancária (Etapa 5, item 1)
+  listExtratos: (params?: ListQueryParams) =>
+    listAll<ExtratoBancario>(conciliacaoExtratosPath, params),
+  getExtrato: async (id: number) =>
+    (await api.get<ExtratoBancario>(`${conciliacaoExtratosPath}${id}/`)).data,
+  listLancamentosExtrato: (extratoId: number, params?: ListQueryParams) =>
+    listAll<LancamentoExtrato>(`${conciliacaoExtratosPath}${extratoId}/lancamentos/`, params),
+  listSugestoesExtrato: async (extratoId: number, lancamentoId?: number) =>
+    (
+      await api.get<LancamentoSugestoes[]>(`${conciliacaoExtratosPath}${extratoId}/sugestoes/`, {
+        params: lancamentoId ? { lancamento_id: lancamentoId } : undefined,
+      })
+    ).data,
+  importarExtrato: async (contaFinanceira: number, arquivo: File) => {
+    const form = new FormData();
+    form.append('conta_financeira', String(contaFinanceira));
+    form.append('arquivo', arquivo);
+    return (
+      await api.post<{ extrato: ExtratoBancario; resumo: ImportarExtratoResumo }>(
+        'financeiro/conciliacao/importar/',
+        form,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      )
+    ).data;
+  },
+  vincularLancamento: async (lancamentoId: number, baixaId: number) =>
+    (
+      await api.post<LancamentoExtrato>(`${conciliacaoLancamentosPath}${lancamentoId}/vincular/`, {
+        baixa_id: baixaId,
+      })
+    ).data,
+  desvincularLancamento: async (lancamentoId: number) =>
+    (
+      await api.post<LancamentoExtrato>(`${conciliacaoLancamentosPath}${lancamentoId}/desvincular/`, {})
+    ).data,
+  ignorarLancamento: async (lancamentoId: number, motivo: string) =>
+    (
+      await api.post<LancamentoExtrato>(`${conciliacaoLancamentosPath}${lancamentoId}/ignorar/`, {
+        motivo,
+      })
+    ).data,
+  ponteLancamento: async (lancamentoId: number, data: PonteLancamentoPayload) =>
+    (
+      await api.post<LancamentoExtrato>(`${conciliacaoLancamentosPath}${lancamentoId}/ponte/`, data)
+    ).data,
+  resumoConciliacao: async (params: RelatorioQueryParams) =>
+    (await api.get<ConciliacaoResumo>('financeiro/conciliacao/resumo/', { params })).data,
 };

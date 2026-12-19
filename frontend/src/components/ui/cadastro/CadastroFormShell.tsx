@@ -1,17 +1,22 @@
+import { PageHeader } from '@/components/PageHeader';
 import { cn } from '@/lib/utils';
 
 type Props = {
   title: string;
+  description?: string;
   children: React.ReactNode;
   className?: string;
 };
 
-/** Cabeçalho + cartão para formulários de cadastro (Cliente / Fornecedor / Transportadora). */
-export function CadastroFormShell({ title, children, className }: Props) {
+/**
+ * Compatibilidade para cadastros antigos. O cabeçalho já é o PageHeader
+ * oficial; novos formulários devem usar FormShell diretamente.
+ */
+export function CadastroFormShell({ title, description, children, className }: Props) {
   return (
-    <div className={cn('max-w-6xl', className)}>
-      <h1 className="text-2xl font-bold text-foreground mb-4 border-b border-border pb-3">{title}</h1>
-      <div className="erp-card p-4 md:p-6">{children}</div>
+    <div className={cn(className)}>
+      <PageHeader title={title} description={description} />
+      <div className="nexus-card p-6">{children}</div>
     </div>
   );
 }

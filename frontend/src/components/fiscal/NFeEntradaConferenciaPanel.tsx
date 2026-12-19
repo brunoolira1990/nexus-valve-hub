@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormShell } from '@/components/layout/FormShell';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { UnifiedEntradaFeed } from '@/components/auditoria/UnifiedEntradaFeed';
 import {
   FinanceiroEntradaBloco,
@@ -32,10 +31,6 @@ import {
 import { ItemConferenciaDetalhesTabs } from '@/components/fiscal/ItemConferenciaDetalhesTabs';
 import { ItemConferenciaCompacto } from '@/components/fiscal/ItemConferenciaCompacto';
 import { podePreselecionarAutomaticamente } from '@/components/fiscal/PedidoCompraCombobox';
-import {
-  ReaberturaEntradaBloco,
-  type ReaberturaEntradaBlocoHandle,
-} from '@/components/fiscal/ReaberturaEntradaBloco';
 import {
   DevolucaoEntradaBloco,
   type DevolucaoEntradaBlocoHandle,
@@ -149,7 +144,6 @@ function NFeEntradaConferenciaPanelInstance({
   const [decisoesCarregando, setDecisoesCarregando] = useState<Record<number, boolean>>({});
   const [decisoesErro, setDecisoesErro] = useState<Record<number, string>>({});
   const [expandirItemToken, setExpandirItemToken] = useState<Record<number, number>>({});
-  const reabrirBlocoRef = useRef<ReaberturaEntradaBlocoHandle>(null);
   const devolucaoBlocoRef = useRef<DevolucaoEntradaBlocoHandle>(null);
   const financeiroBlocoRef = useRef<FinanceiroEntradaBlocoHandle>(null);
   const estoqueBlocoRef = useRef<EstoqueEntradaBlocoHandle>(null);
@@ -314,7 +308,7 @@ function NFeEntradaConferenciaPanelInstance({
     });
     if (pedidoMudou && tinhaVinculos) {
       acoes.setAvisoPedido(
-        'O pedido de compra foi alterado. Os vínculos de itens do pedido nas linhas foram removidos; vincule novamente.',
+       'O pedido de compra foi alterado. Os vínculos de itens do pedido nas linhas foram removidos; vincule novamente.',
       );
     } else {
       acoes.setAvisoPedido('');
@@ -435,7 +429,7 @@ function NFeEntradaConferenciaPanelInstance({
     }
     setExpandirItemToken((prev) => ({ ...prev, [itemId]: (prev[itemId] ?? 0) + 1 }));
     const msg =
-      'Existem itens com decisão fiscal pendente ou revisão necessária. Confirme a grade fiscal antes de salvar ou finalizar.';
+     'Existem itens com decisão fiscal pendente ou revisão necessária. Confirme a grade fiscal antes de salvar ou finalizar.';
     acoes.setErro(msg);
     toast.warning(msg);
     window.setTimeout(() => {
@@ -505,7 +499,7 @@ function NFeEntradaConferenciaPanelInstance({
       acoes.setAvisoPedido('');
       if (next.financeiro?.possui_pendencias_operacionais) {
         toast.success(
-          'Conferência salva com pendências. Você ainda pode gerar contas a pagar, mas a conferência não foi finalizada e a aplicação de estoque permanece pendente.',
+         'Conferência salva com pendências. Você ainda pode gerar contas a pagar, mas a conferência não foi finalizada e a aplicação de estoque permanece pendente.',
         );
       } else {
         toast.success('Conferência salva.');
@@ -894,9 +888,10 @@ function NFeEntradaConferenciaPanelInstance({
             <button
               type="button"
               className="lg:hidden erp-btn-outline erp-btn-sm px-2 py-1.5"
-              aria-label="Abrir painel contextual"
+              aria-label="Contexto da conferência"
+              aria-expanded={sidebarMobileAberta}
               data-testid="btn-abrir-sidebar-mobile"
-              onClick={() => setSidebarMobileAberta(true)}
+              onClick={() => setSidebarMobileAberta((aberta) => !aberta)}
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -925,7 +920,7 @@ function NFeEntradaConferenciaPanelInstance({
           </div>
         </header>
 
-        {/* Zona 2 — Sidebar Contextual (280px desktop; Drawer <lg) */}
+        {/* Zona 2 — Sidebar Contextual (280px desktop; seção no fluxo <lg) */}
         <aside
           data-testid="cockpit-sidebar-desktop"
           className="hidden lg:block w-[280px] overflow-y-auto border-r border-border bg-muted/10 p-3 max-h-[calc(100vh-16rem)]"
@@ -933,18 +928,18 @@ function NFeEntradaConferenciaPanelInstance({
           {sidebarConteudo}
         </aside>
 
-        <Sheet open={sidebarMobileAberta} onOpenChange={setSidebarMobileAberta}>
-          <SheetContent
-            side="left"
-            className="w-[300px] sm:w-[320px] p-4 overflow-y-auto"
-            data-testid="cockpit-sidebar-drawer"
+        {sidebarMobileAberta ? (
+          <section
+            aria-label="Contexto da Conferência"
+            data-testid="cockpit-sidebar-mobile"
+            className="lg:hidden border-b border-border bg-muted/10 p-3"
           >
-            <SheetHeader className="mb-3 text-left">
-              <SheetTitle className="text-sm">Contexto da Conferência</SheetTitle>
-            </SheetHeader>
+            <h2 className="mb-3 font-display text-sm font-semibold text-nexus-petrol">
+              Contexto da Conferência
+            </h2>
             {sidebarConteudo}
-          </SheetContent>
-        </Sheet>
+          </section>
+        ) : null}
 
         {/* Zona 3 — Área de Trabalho */}
         <main
@@ -1045,7 +1040,7 @@ function NFeEntradaConferenciaPanelInstance({
             className="flex-1 overflow-y-auto p-3 space-y-3 max-h-[calc(100vh-22rem)]"
           >
             {avisoPedido ? (
-              <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="rounded border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground  ">
                 {avisoPedido}
               </div>
             ) : null}
@@ -1053,7 +1048,7 @@ function NFeEntradaConferenciaPanelInstance({
               <div
                 role="alert"
                 data-testid="banner-pendencias-conferencia"
-                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800"
+                className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2.5 text-warning-soft-foreground"
               >
                 <p className="text-xs font-semibold">
                   Atenção: Existem pendências que impedem a finalização segura.
@@ -1065,7 +1060,7 @@ function NFeEntradaConferenciaPanelInstance({
                       <button
                         type="button"
                         data-testid="banner-ancora-fornecedor"
-                        className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
+                        className="erp-btn-outline erp-btn-sm border-warning/40 bg-white/70"
                         onClick={() => navegarEtapaStepper('recepcao')}
                       >
                         Cadastrar ou vincular fornecedor
@@ -1082,7 +1077,7 @@ function NFeEntradaConferenciaPanelInstance({
                       <button
                         type="button"
                         data-testid="banner-ancora-itens"
-                        className="erp-btn-outline erp-btn-sm border-amber-300 bg-white/70"
+                        className="erp-btn-outline erp-btn-sm border-warning/40 bg-white/70"
                         onClick={() => rolarParaAncora('conferencia-itens')}
                       >
                         Ver as linhas
@@ -1123,9 +1118,9 @@ function NFeEntradaConferenciaPanelInstance({
                 forceOpenToken={expandirItemToken[it.id]}
                 className={`border-b border-border border-b-border hover:bg-muted/50 ${
                   statusDerivadoItem.codigo === 'PENDENTE_PRODUTO'
-                    ? 'border-l-4 border-red-500 bg-red-50/20 dark:bg-red-950/10'
+                    ? 'border-l-4 border-destructive/40 bg-destructive-soft '
                     : pendenteFiscal
-                      ? 'border-l-4 border-amber-500 bg-amber-50/30 dark:bg-amber-950/10'
+                      ? 'border-l-4 border-warning/40 bg-warning-soft '
                       : ''
                 }`}
                 resumo={(
@@ -1153,6 +1148,14 @@ function NFeEntradaConferenciaPanelInstance({
                   </>
                 )}
               >
+                <div className="flex justify-end px-4 pt-3">
+                  <Link
+                    to={`/nfe-entrada/${nfId}/itens/${it.id}`}
+                    className="text-sm font-semibold text-nexus-orange-strong hover:underline"
+                  >
+                    Abrir página do item
+                  </Link>
+                </div>
                 <ItemConferenciaDetalhesTabs
                   itemId={it.id}
                   situacaoFiscal={situacaoItem}
@@ -1194,7 +1197,7 @@ function NFeEntradaConferenciaPanelInstance({
                       {(it.divergencias?.length ?? 0) > 0 ? (
                         <div
                           data-testid={`resumo-divergencias-item-${it.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300/80 bg-amber-50/70 px-2.5 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/40 bg-warning-soft px-2.5 py-2 text-warning-soft-foreground  "
                         >
                           <div className="space-y-0.5 min-w-0 flex-1">
                             <div className="text-[10px] font-semibold uppercase tracking-wide">
@@ -1217,7 +1220,7 @@ function NFeEntradaConferenciaPanelInstance({
                                     .join(' · '),
                                 })
                               }
-                              className="erp-btn-outline erp-btn-sm border-amber-400 bg-white/80 text-amber-900 hover:bg-amber-100 shrink-0"
+                              className="erp-btn-outline erp-btn-sm border-warning/40 bg-white/80 text-warning-soft-foreground hover:bg-warning-soft shrink-0"
                             >
                               Resolver
                             </button>
@@ -1294,11 +1297,11 @@ function NFeEntradaConferenciaPanelInstance({
                                 (r) => r.item_pedido_id === it.item_pedido_compra_id
                               )?.status_quantitativo;
                               if (!q) return null;
-                              if (q === 'completo') return <span className="text-emerald-600 inline-block mr-1 mb-1">Pedido: completo</span>;
-                              if (q === 'parcial') return <span className="text-amber-700 inline-block mr-1 mb-1">Pedido: parcial</span>;
+                              if (q === 'completo') return <span className="text-success-soft-foreground inline-block mr-1 mb-1">Pedido: completo</span>;
+                              if (q === 'parcial') return <span className="text-warning-soft-foreground inline-block mr-1 mb-1">Pedido: parcial</span>;
                               if (q === 'excedente') return <span className="text-destructive inline-block mr-1 mb-1">Pedido: excedente</span>;
                               if (q === 'nao_vinculado') return <span className="text-muted-foreground inline-block mr-1 mb-1">Pedido: nao_vinculado</span>;
-                              return <span className="text-emerald-600 inline-block mr-1 mb-1">Pedido: {q}</span>;
+                              return <span className="text-success-soft-foreground inline-block mr-1 mb-1">Pedido: {q}</span>;
                             })()}
                             {((modoTecnico || it.estoque_status === 'BLOQUEADO') &&
                               (it.elegibilidade_estoque.mensagens || []).length > 0) ? (
@@ -1361,7 +1364,7 @@ function NFeEntradaConferenciaPanelInstance({
                         ) : null;
                       })()}
                       {!it.item_pedido_compra_id && it.status !== 'IGNORADO' ? (
-                        <p className="text-[10px] text-amber-700 dark:text-amber-300">
+                        <p className="text-[10px] text-warning-soft-foreground ">
                           Linha ainda sem vínculo com o pedido.
                         </p>
                       ) : null}
@@ -1397,7 +1400,7 @@ function NFeEntradaConferenciaPanelInstance({
                   <h4 className="mb-1 text-xs font-medium">Produto (estoque)</h4>
                   <div className="space-y-1 [&_input]:mt-0 [&_input]:h-8 [&_input]:text-xs [&_.erp-btn-outline]:text-[10px] [&_.erp-btn-outline]:py-0.5 [&_.erp-btn-outline]:mt-1">
                     {it.produto_sugerido && !it.produto_id && !sugestoesCorrelacaoIgnoradas.has(it.id) ? (
-                      <div className="rounded border border-amber-300/80 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+                      <div className="rounded border border-warning/40 bg-warning-soft px-2 py-1.5 text-[10px] text-warning-soft-foreground  ">
                         <div className="font-medium">Sugestão pelo histórico deste fornecedor</div>
                         <div className="truncate" title={`${it.produto_sugerido.codigo} · ${it.produto_sugerido.descricao}`}>
                           {it.produto_sugerido.codigo} · {it.produto_sugerido.descricao}
@@ -1405,7 +1408,7 @@ function NFeEntradaConferenciaPanelInstance({
                         <div className="mt-1 flex flex-wrap gap-1">
                           <button
                             type="button"
-                            className="erp-btn-outline erp-btn-sm border-amber-400 text-[10px]"
+                            className="erp-btn-outline erp-btn-sm border-warning/40 text-[10px]"
                             onClick={() => {
                               const sug = it.produto_sugerido!;
                               const stub = {
@@ -1542,7 +1545,7 @@ function NFeEntradaConferenciaPanelInstance({
                     </div>
                   )}
                   {it.divergencias?.length ? (
-                    <div className="text-xs text-amber-600 mt-1 space-y-0.5">
+                    <div className="text-xs text-warning-soft-foreground mt-1 space-y-0.5">
                       {it.divergencias.map((d) => (
                         <div key={d}>{labelDivergenciaConferencia(d)}</div>
                       ))}
@@ -1653,7 +1656,7 @@ function NFeEntradaConferenciaPanelInstance({
                 <button
                   type="button"
                   className={`erp-btn-outline w-full sm:w-auto justify-center disabled:cursor-not-allowed disabled:opacity-50 ${
-                    temPendenciaBloqueanteDerivada ? 'border-amber-400 text-amber-800 dark:text-amber-200' : ''
+                    temPendenciaBloqueanteDerivada ? 'border-warning/40 text-warning-soft-foreground ': ''
                   }`}
                   aria-disabled={temPendenciaBloqueanteDerivada || undefined}
                   title={
@@ -1689,7 +1692,7 @@ function NFeEntradaConferenciaPanelInstance({
                 {podeAplicarEstoque ? (
                   <button
                     type="button"
-                    className="erp-btn-primary w-full sm:w-auto justify-center bg-emerald-700 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="erp-btn-primary w-full sm:w-auto justify-center bg-success hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-50"
                     onClick={() => estoqueBlocoRef.current?.abrir()}
                     disabled={busy || !aplicarEstoqueHabilitado}
                     title={
@@ -1704,7 +1707,7 @@ function NFeEntradaConferenciaPanelInstance({
                 {acaoOperacionalDisponivel ? (
                   <button
                     type="button"
-                    className="erp-btn-outline w-full sm:w-auto justify-center border-amber-500 text-amber-800 hover:bg-amber-50"
+                    className="erp-btn-outline w-full sm:w-auto justify-center border-warning/40 text-warning-soft-foreground hover:bg-warning-soft"
                     onClick={() => devolucaoBlocoRef.current?.abrir()}
                     disabled={busy}
                   >
@@ -1715,7 +1718,7 @@ function NFeEntradaConferenciaPanelInstance({
                   <button
                     type="button"
                     className="erp-btn-outline w-full sm:w-auto justify-center"
-                    onClick={() => reabrirBlocoRef.current?.abrir()}
+                    onClick={() => navigate(`/nfe-entrada/${nfId}/reabrir`, { state: { voltar: embedded ? '/central-dfe' : `/nfe-entrada/${nfId}/conferencia` } })}
                     disabled={busy}
                   >
                     Reabrir para correção
@@ -1724,7 +1727,7 @@ function NFeEntradaConferenciaPanelInstance({
               </div>
             </div>
             {estoqueJaAplicado ? (
-              <p className="text-xs text-emerald-700 mt-2 max-w-3xl ml-auto text-right">
+              <p className="text-xs text-success-soft-foreground mt-2 max-w-3xl ml-auto text-right">
                 Estoque aplicado em{' '}
                 {dados?.estoque_aplicado_em ? new Date(dados.estoque_aplicado_em).toLocaleString('pt-BR') : '—'}.
               </p>
@@ -1776,19 +1779,6 @@ function NFeEntradaConferenciaPanelInstance({
           }
         }}
       />
-      <ReaberturaEntradaBloco
-        ref={reabrirBlocoRef}
-        nfId={nfId}
-        embedded={embedded}
-        onUpdated={notifyUpdated}
-        onConferenciaReaberta={(resultado) => {
-          if (!ativoRef.current) return;
-          acoes.setDados(resultado.conferencia);
-          void acoes.hydrateProdutoCache(resultado.conferencia);
-        }}
-        onNavigateConferencia={() => { if (ativoRef.current) navigate(`/nfe-entrada/${nfId}/conferencia`); }}
-      />
-
       <DevolucaoEntradaBloco
         ref={devolucaoBlocoRef}
         nfeHistoricaId={nfId}

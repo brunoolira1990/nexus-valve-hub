@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import { CTeHistoricoDetalheModal } from '@/components/fiscal/CTeHistoricoDetalheModal';
+import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { NexusButton } from '@/components/nexus';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { cteEntradasService } from '@/services/api/fiscal';
 import type { CTeEntrada } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
+import { DataTable } from '@/components/nexus/DataTable';
 import { formatDateBr } from '@/lib/dateBr';
 import {formatMoneyBRL} from '@/lib/numberFields';
 
@@ -43,7 +40,7 @@ const CTeEntrada = () => {
 
   return (
     <div>
-      <PageHeader
+      <ListPageShell
         title="CT-e Entrada"
         description="Conhecimentos conferidos para uso operacional (frete, impostos e NF-es). No detalhe: rateio assistido e geração explícita de Contas a Pagar — a conferência sozinha não gera financeiro."
         searchValue={search}
@@ -55,11 +52,18 @@ const CTeEntrada = () => {
             Ir para Base CT-e Importada
           </NexusButton>
         }
-      />
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={9} /> : null}
-      {!loading && !error ? (
-        <DataTableShell>
+        loading={loading}
+        error={error ? 'Não foi possível carregar os CT-es de entrada.' : null}
+        onRetry={() => void reload()}
+        pagination={{
+          page,
+          pageSize,
+          count,
+          totalPages,
+          onPageChange: setPage,
+          onPageSizeChange: setPageSize,
+        }}
+      >
           <DataTable mobileMode="cards">
             <thead>
               <tr>
@@ -143,20 +147,9 @@ const CTeEntrada = () => {
               )}
             </tbody>
           </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
+      </ListPageShell>
 
-      <CTeHistoricoDetalheModal
+      <CTeHistoricoDetalheSecao
         open={detalheId != null}
         cteId={detalheId}
         onClose={() => setDetalheId(null)}

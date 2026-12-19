@@ -1,96 +1,119 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { FormShell } from '@/components/layout/FormShell';
+import { FormField, FormSection } from '@/components/nexus/FormField';
+import { PasswordInput } from '@/components/nexus/inputs';
 import { minhaContaService } from '@/services/api/minhaConta';
 import { apiErrorMessage } from '@/services/api/config';
 
+type FieldErrors = Partial<Record<'senha_atual' | 'nova_senha' | 'confirmar_senha', string>>;
+
+/** Formulário de referência: FormShell único + FormField acessível, sem rail. */
 export default function MinhaContaAlterarSenha() {
+  const navigate = useNavigate();
   const [form, setForm] = useState({ senha_atual: '', nova_senha: '', confirmar_senha: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.senha_atual) {
-      setError('Informe a senha atual.');
-      return;
+  const submit = async () => {
+    const nextErrors: FieldErrors = {};
+    if (!form.senha_atual) nextErrors.senha_atual = 'Informe a senha atual.';
+    if (!form.nova_senha) nextErrors.nova_senha = 'Informe a nova senha.';
+    if (!form.confirmar_senha) {
+      nextErrors.confirmar_senha = 'Confirme a nova senha.';
+    } else if (form.nova_senha !== form.confirmar_senha) {
+      nextErrors.confirmar_senha = 'Nova senha e confirmação não conferem.';
     }
-    if (!form.nova_senha) {
-      setError('Informe a nova senha.');
-      return;
-    }
-    if (form.nova_senha !== form.confirmar_senha) {
-      setError('Nova senha e confirmação não conferem.');
-      return;
-    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     setLoading(true);
     setError(null);
     try {
-      const res = await minhaContaService.alterarSenha(form);
-      toast.success(res.mensagem || 'Senha alterada com sucesso.');
+      const response = await minhaContaService.alterarSenha(form);
+      toast.success(response.mensagem || 'Senha alterada com sucesso.');
       setForm({ senha_atual: '', nova_senha: '', confirmar_senha: '' });
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setError(apiErrorMessage(err, { fallback: 'Não foi possível alterar a senha.' }));
     } finally {
       setLoading(false);
     }
   };
 
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submit();
+  };
+
   return (
-    <div className="erp-page">
-      <PageHeader
-        title="Alterar senha"
-        description="Minha conta — troque sua senha informando a senha atual."
-        breadcrumbs={[
-          { label: 'Início', path: '/dashboard' },
-          { label: 'Minha conta' },
-          { label: 'Alterar senha' },
+    <div className="mx-auto w-full max-w-[760px]">
+      <FormShell
+        titulo="Alterar senha"
+        subtitulo="Troque sua senha informando a senha atual."
+        onVoltar={() => navigate('/minha-conta')}
+        acoesPrincipais={[
+          {
+            label: loading ? 'Alterando…' : 'Alterar senha',
+            variant: 'primary',
+            loading,
+            onClick: () => void submit(),
+          },
         ]}
-      />
-      <form onSubmit={(e) => void handleSubmit(e)} className="max-w-md rounded-lg border border-border bg-card p-6 space-y-4">
-        {error ? (
-          <p className="text-sm text-destructive rounded border border-destructive/30 bg-destructive/10 px-3 py-2">{error}</p>
-        ) : null}
-        <div>
-          <label className="erp-label">Senha atual *</label>
-          <input
-            type="password"
-            autoComplete="current-password"
-            className="erp-input mt-1 w-full"
-            value={form.senha_atual}
-            onChange={(e) => setForm((p) => ({ ...p, senha_atual: e.target.value }))}
-          />
-        </div>
-        <div>
-          <label className="erp-label">Nova senha *</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            className="erp-input mt-1 w-full"
-            value={form.nova_senha}
-            onChange={(e) => setForm((p) => ({ ...p, nova_senha: e.target.value }))}
-          />
-        </div>
-        <div>
-          <label className="erp-label">Confirmar nova senha *</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            className="erp-input mt-1 w-full"
-            value={form.confirmar_senha}
-            onChange={(e) => setForm((p) => ({ ...p, confirmar_senha: e.target.value }))}
-          />
-        </div>
-        <div className="flex gap-2 pt-2">
-          <button type="submit" className="erp-btn-primary" disabled={loading}>
-            {loading ? 'Salvando…' : 'Alterar senha'}
+      >
+        <form
+          onSubmit={handleSubmit}
+          className="nexus-card space-y-5 p-[var(--card-padding)]"
+          noValidate
+        >
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground"
+            >
+              {error}
+            </p>
+          ) : null}
+          <FormSection columns={1}>
+            <FormField label="Senha atual" required error={fieldErrors.senha_atual}>
+              <PasswordInput
+                autoComplete="current-password"
+                value={form.senha_atual}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, senha_atual: event.target.value }))
+                }
+              />
+            </FormField>
+            <FormField
+              label="Nova senha"
+              required
+              error={fieldErrors.nova_senha}
+              helperText="Use uma senha que você não usa em outros sistemas."
+            >
+              <PasswordInput
+                autoComplete="new-password"
+                value={form.nova_senha}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, nova_senha: event.target.value }))
+                }
+              />
+            </FormField>
+            <FormField label="Confirmar nova senha" required error={fieldErrors.confirmar_senha}>
+              <PasswordInput
+                autoComplete="new-password"
+                value={form.confirmar_senha}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, confirmar_senha: event.target.value }))
+                }
+              />
+            </FormField>
+          </FormSection>
+          <button type="submit" className="sr-only">
+            Alterar senha
           </button>
-          <Link to="/apps" className="erp-btn-outline inline-flex items-center">
-            Voltar
-          </Link>
-        </div>
-      </form>
+        </form>
+      </FormShell>
     </div>
   );
 }

@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { nfeEntradaConferenciaService } from '@/services/api/nfeEntradaConferencia';
 import type {
@@ -45,7 +39,7 @@ function valorResumo(value: boolean | number | null | undefined): string {
   return String(value);
 }
 
-export function NFeEntradaReabrirModal({
+export function NFeEntradaReabrirSecao({
   open,
   nfeHistoricaId,
   onOpenChange,
@@ -57,6 +51,7 @@ export function NFeEntradaReabrirModal({
   const [enviando, setEnviando] = useState(false);
   const [desvinculando, setDesvinculando] = useState(false);
   const [erro, setErro] = useState('');
+  const [confirmandoDesvincular, setConfirmandoDesvincular] = useState(false);
 
   useEffect(() => {
     if (!open || !nfeHistoricaId) {
@@ -91,13 +86,6 @@ export function NFeEntradaReabrirModal({
 
   const desvincularAlocacoes = async () => {
     if (!nfeHistoricaId) return;
-    if (
-      !window.confirm(
-        'Desvincular todas as alocações Entrada × Pedido de Venda desta NF? Estoque e financeiro não são alterados.',
-      )
-    ) {
-      return;
-    }
     setDesvinculando(true);
     setErro('');
     try {
@@ -132,18 +120,16 @@ export function NFeEntradaReabrirModal({
 
   const motivoValido = motivo.trim().length >= MOTIVO_MINIMO;
 
+  if (!open) return null;
   return (
-    <Dialog open={open} onOpenChange={(value) => (value ? onOpenChange(true) : fechar())}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Reabrir entrada de fornecedor para correção</DialogTitle>
-          <DialogDescription>
-            Reabre somente a conferência operacional interna do Nexus.
-          </DialogDescription>
-        </DialogHeader>
+    <DedicatedSection
+      title="Reabrir entrada de fornecedor para correção"
+      description="Reabre somente a conferência operacional interna do Nexus."
+      onClose={fechar}
+    >
 
         <div className="space-y-3 text-sm">
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-100">
+          <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-warning-soft-foreground ">
             Esta ação reabre somente a conferência interna do Nexus. Ela não cancela, não altera e não
             transmite eventos para a NF-e emitida pelo fornecedor.
           </p>
@@ -180,7 +166,7 @@ export function NFeEntradaReabrirModal({
                         type="button"
                         className="erp-btn-outline text-sm"
                         disabled={desvinculando || enviando}
-                        onClick={() => void desvincularAlocacoes()}
+                        onClick={() => setConfirmandoDesvincular(true)}
                       >
                         {desvinculando ? 'Desvinculando…' : 'Desvincular alocações Entrada × Venda'}
                       </button>
@@ -188,7 +174,7 @@ export function NFeEntradaReabrirModal({
                   ) : null}
                 </div>
               ) : (
-                <p className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-emerald-800 dark:text-emerald-200">
+                <p className="rounded-md border border-success/40 bg-success-soft px-3 py-2 text-success-soft-foreground ">
                   Nenhum efeito que exija estorno foi encontrado.
                 </p>
               )}
@@ -226,7 +212,18 @@ export function NFeEntradaReabrirModal({
           {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <InlineConfirmationSection
+          confirmation={confirmandoDesvincular ? {
+            title: 'Desvincular alocações Entrada × Venda?',
+            message: 'Desvincular todas as alocações Entrada × Pedido de Venda desta NF? Estoque e financeiro não são alterados.',
+            confirmLabel: 'Desvincular alocações',
+            destructive: true,
+            loading: desvinculando,
+            onConfirm: () => { setConfirmandoDesvincular(false); void desvincularAlocacoes(); },
+          } : null}
+          onCancel={() => setConfirmandoDesvincular(false)}
+        />
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           <button type="button" className="erp-btn-outline" disabled={enviando || desvinculando} onClick={fechar}>
             Fechar
           </button>
@@ -238,8 +235,11 @@ export function NFeEntradaReabrirModal({
           >
             {enviando ? 'Reabrindo…' : 'Reabrir entrada para correção'}
           </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+    </DedicatedSection>
   );
 }
+
+/** Alias p/ wrapper protegido ReaberturaEntradaBloco (não editar); sem overlay. */
+export const NFeEntradaReabrirModal = NFeEntradaReabrirSecao;
+

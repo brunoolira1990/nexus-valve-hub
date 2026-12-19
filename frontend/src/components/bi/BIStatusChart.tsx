@@ -20,6 +20,8 @@ import { chartRowsFromChart, hasChartData } from '@/lib/biChartData';
 import { BI_CHART_COLORS } from './biFormat';
 import { BIEmptyChart } from './BIEmptyChart';
 import { cn } from '@/lib/utils';
+import { useContext } from 'react';
+import { UNSAFE_NavigationContext } from 'react-router-dom';
 
 type BIStatusChartProps = {
   chart: BIChart;
@@ -31,7 +33,17 @@ type BIStatusChartProps = {
 const DEFAULT_CHART_CLASS = 'min-h-[240px] sm:min-h-[280px] h-[280px] sm:h-[320px] w-full min-w-0 aspect-auto';
 
 export function BIStatusChart({ chart, className, emptyTitle, emptyMessage }: BIStatusChartProps) {
+  // Sem useNavigate: o gráfico também renderiza fora de Router (testes/embeds)
+  // e o drill-down só navega quando há contexto de navegação.
+  const navigation = useContext(UNSAFE_NavigationContext);
   const rows = chartRowsFromChart(chart);
+  // Drill-down: clique numa barra/fatia abre a lista correspondente (link do
+  // ponto quando houver, senão o link geral do gráfico).
+  const drillDown = (row: { link?: string; payload?: { link?: string } }) => {
+    const destino = row?.link || row?.payload?.link || chart.link;
+    if (destino) navigation?.navigator?.push(destino);
+  };
+  const cursor = chart.link || rows.some((r) => r.link) ? 'cursor-pointer' : undefined;
 
   if (!hasChartData(rows)) {
     return (
@@ -70,7 +82,7 @@ export function BIStatusChart({ chart, className, emptyTitle, emptyMessage }: BI
       <ChartContainer config={config} className={heightClass}>
         <PieChart>
           <ChartTooltip content={<ChartTooltipContent />} />
-          <Pie data={rows} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="78%" paddingAngle={2}>
+          <Pie data={rows} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="78%" paddingAngle={2} className={cursor} onClick={(d) => drillDown(d as { link?: string; payload?: { link?: string } })}>
             {rows.map((_, i) => (
               <Cell key={i} fill={BI_CHART_COLORS[i % BI_CHART_COLORS.length]} />
             ))}
@@ -96,7 +108,7 @@ export function BIStatusChart({ chart, className, emptyTitle, emptyMessage }: BI
         />
         <YAxis tickLine={false} axisLine={false} fontSize={11} width={40} />
         <ChartTooltip content={<ChartTooltipContent />} />
-        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+        <Bar dataKey="value" radius={[4, 4, 0, 0]} className={cursor} onClick={(d) => drillDown(d as { link?: string; payload?: { link?: string } })}>
           {rows.map((_, i) => (
             <Cell key={i} fill={BI_CHART_COLORS[i % BI_CHART_COLORS.length]} />
           ))}

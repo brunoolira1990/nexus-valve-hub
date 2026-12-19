@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConferenceStepper } from '@/components/fiscal/ConferenceStepper';
 import { ExecutiveKpis } from '@/components/fiscal/ExecutiveKpis';
-import { ResolverDivergenciaModal } from '@/components/fiscal/ResolverDivergenciaModal';
+import { ResolverDivergenciaSecao } from '@/components/fiscal/ResolverDivergenciaModal';
 import { SidebarWidgets } from '@/components/fiscal/SidebarWidgets';
 import { VirtualConferenciaItemList } from '@/components/fiscal/VirtualConferenciaItemList';
 import type { NFeEntradaConferencia } from '@/types';
@@ -102,7 +102,7 @@ describe('ExecutiveKpis (Cockpit Spec E)', () => {
     );
 
     expect(screen.getByTestId('exec-kpi-revisados')).toHaveTextContent('1/3');
-    expect(screen.getByTestId('exec-kpi-progress-bar').className).toContain('bg-amber-500');
+    expect(screen.getByTestId('exec-kpi-progress-bar').className).toContain('bg-warning');
     expect(screen.getByTestId('exec-kpi-alertas')).toHaveTextContent('1');
     expect(screen.getByTestId('exec-kpi-estoque')).toHaveTextContent('Bloqueado');
     expect(screen.getByTestId('exec-kpi-valor')).toHaveTextContent('489,00');
@@ -184,10 +184,10 @@ describe('SidebarWidgets (Cockpit Spec E)', () => {
     expect(onIrPendentes).toHaveBeenCalledTimes(1);
   });
 
-  it('ResolverDivergenciaModal exige motivo curto e registra formato auditável', () => {
+  it('ResolverDivergenciaSecao exige motivo curto e registra formato auditável', () => {
     const onConfirmar = vi.fn();
     render(
-      <ResolverDivergenciaModal
+      <ResolverDivergenciaSecao
         divergencia={{
           chave: 'ped-1',
           titulo: 'Pedido vs NF · SKU-1',

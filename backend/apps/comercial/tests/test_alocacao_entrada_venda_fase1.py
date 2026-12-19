@@ -509,7 +509,19 @@ class AlocacaoEntradaVendaFase1Tests(TestCase):
         self.assertIsNotNone(aloc.pk)
         self.assertEqual(EstoqueCorrida.objects.count(), 0)
 
-    def test_quantidade_interna_zerada_bloqueia(self):
+    def test_quantidade_interna_zerada_recalcula_da_nf(self):
+        """Qtd. interna zerada com NF > 0 na mesma unidade NÃO bloqueia.
+
+        Comportamento deliberado (decisão do Bruno em 18/12/2026): a linha
+        com quantidade_estoque_calculada zerada é o sintoma do bug de
+        conversão UN×PC; ao alocar, o sistema sana a linha a partir da NF
+        (sanear_conversao_unidade_peca_item, em fiscal/conferencia_pedido.py,
+        persistindo o recálculo) e, como segunda rede, o cálculo de
+        disponibilidade cai para a quantidade da NF quando as unidades são
+        equivalentes (quantidade_disponivel_entrada, no service de alocação).
+        O bloqueio por quantidade zerada/ausente só se aplica quando não há
+        NF equivalente para recalcular.
+        """
         self.linha.quantidade_estoque_calculada = Decimal('0')
         self.linha.save(update_fields=['quantidade_estoque_calculada'])
         r = self.client.post(
@@ -521,8 +533,12 @@ class AlocacaoEntradaVendaFase1Tests(TestCase):
             },
             format='json',
         )
-        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('quantidade_estoque_calculada', (r.data.get('detail') or '').lower())
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data['acao'], 'criado')
+        self.assertEqual(r.data['resumo']['saldo_entrada'], '9.000')
+        # O saneamento persistiu o recálculo a partir da NF (10 PC).
+        self.linha.refresh_from_db()
+        self.assertEqual(self.linha.quantidade_estoque_calculada, Decimal('10'))
 
     def test_unidade_incompativel_bloqueia(self):
         self.item_pv.unidade_estoque_calculada = 'KG'

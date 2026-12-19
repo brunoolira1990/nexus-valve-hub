@@ -262,3 +262,18 @@ class CriarRascunhoSerializer(serializers.Serializer):
 
 class ReabrirSerializer(serializers.Serializer):
     motivo = serializers.CharField(min_length=5, max_length=500)
+
+
+class GerarContasPagarSerializer(serializers.Serializer):
+    """Entrada da geração assistida de contas a pagar (Etapa 5, item 2).
+
+    Tudo opcional: sem fornecedor, usa o cadastro SEFAZ; sem SEFAZ
+    cadastrada, gera sem fornecedor (o recebedor pode ser vinculado
+    depois); sem categoria, usa 'Impostos e tributos'; sem vencimento,
+    usa o dia 15 do mês seguinte.
+    """
+
+    fornecedor = serializers.IntegerField(required=False, allow_null=True)
+    categoria = serializers.IntegerField(required=False, allow_null=True)
+    centro_custo = serializers.IntegerField(required=False, allow_null=True)
+    data_vencimento = serializers.DateField(required=False, allow_null=True)

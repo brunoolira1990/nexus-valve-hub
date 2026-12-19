@@ -2,10 +2,10 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CreditosPage } from '@/pages/financeiro/Creditos';
-import { CreditoNovoModal } from '@/components/financeiro/CreditoNovoModal';
-import { AplicarCreditoModal } from '@/components/financeiro/AplicarCreditoModal';
-import { AbaterDevolucaoModal } from '@/components/financeiro/AbaterDevolucaoModal';
-import { TituloFinanceiroDetalheDrawer } from '@/components/financeiro/TituloFinanceiroDetalheDrawer';
+import { CreditoNovoPanel } from '@/components/financeiro/CreditoNovoPanel';
+import { AplicarCreditoPanel } from '@/components/financeiro/AplicarCreditoPanel';
+import { AbaterDevolucaoPanel } from '@/components/financeiro/AbaterDevolucaoPanel';
+import { TituloFinanceiroDetalhePanel } from '@/components/financeiro/TituloFinanceiroDetalhePanel';
 import {
   FINANCEIRO_ACTION_LABELS,
   FINANCEIRO_CREDITO_MESSAGES,
@@ -105,7 +105,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('novo crédito de cliente abre modal correto', () => {
     render(
       <MemoryRouter>
-        <CreditoNovoModal open tipo="CLIENTE" onClose={() => {}} onCreated={() => {}} />
+        <CreditoNovoPanel open tipo="CLIENTE" onClose={() => {}} onCreated={() => {}} />
       </MemoryRouter>,
     );
     expect(screen.getByText(FINANCEIRO_ACTION_LABELS.novoCreditoCliente)).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('novo crédito de fornecedor abre modal correto', () => {
     render(
       <MemoryRouter>
-        <CreditoNovoModal open tipo="FORNECEDOR" onClose={() => {}} onCreated={() => {}} />
+        <CreditoNovoPanel open tipo="FORNECEDOR" onClose={() => {}} onCreated={() => {}} />
       </MemoryRouter>,
     );
     expect(screen.getByText(FINANCEIRO_ACTION_LABELS.novoCreditoFornecedor)).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('drawer abre modal aplicar crédito via callback', async () => {
     const onAplicar = vi.fn();
     render(
-      <TituloFinanceiroDetalheDrawer
+      <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
@@ -156,7 +156,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('drawer abre modal abater via callback', async () => {
     const onAbater = vi.fn();
     render(
-      <TituloFinanceiroDetalheDrawer
+      <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
@@ -181,7 +181,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
 
   it('modal abater por devolução renderiza campos', () => {
     render(
-      <AbaterDevolucaoModal
+      <AbaterDevolucaoPanel
         open
         onClose={() => {}}
         modo="RECEBER"
@@ -202,7 +202,7 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
       results: [{ id: 3, saldo: '200.00', motivo: 'Crédito A', pode_aplicar: true }],
     });
     render(
-      <AplicarCreditoModal
+      <AplicarCreditoPanel
         open
         onClose={() => {}}
         modo="RECEBER"

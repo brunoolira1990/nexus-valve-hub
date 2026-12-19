@@ -123,6 +123,8 @@ describe('FechamentoComissaoDetalhePage', () => {
     expect(await screen.findByText(/870\.00 \* 8\.0000% = 69\.60/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Fechar \(Congelar Snapshot\)/i }));
+    // Confirmação em seção dedicada (Lote 4).
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar fechamento' }));
     await waitFor(() => {
       expect(mockFechar).toHaveBeenCalledWith(7, '');
     });

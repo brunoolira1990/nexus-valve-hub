@@ -50,6 +50,27 @@ class CnpjNormalizadoMixin:
     def validate_cnpj(self, value):
         return normalizar_cnpj(value)
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        # A unicidade do CNPJ precisa ser checada com o valor normalizado:
+        # o UniqueValidator do DRF roda sobre o valor bruto (formatado) antes
+        # do validate_cnpj, enquanto o banco guarda só dígitos (save() do
+        # modelo normaliza) — sem esta checagem, um CNPJ duplicado formatado
+        # passava na validação e estourava IntegrityError (HTTP 500).
+        cnpj = attrs.get('cnpj')
+        if cnpj is None and self.instance is not None:
+            cnpj = self.instance.cnpj
+        cnpj_norm = normalizar_cnpj(cnpj or '')
+        if cnpj_norm:
+            qs = self.Meta.model.objects.filter(cnpj=cnpj_norm)
+            if self.instance is not None and self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {'cnpj': 'Já existe um cadastro com este CNPJ.'}
+                )
+        return attrs
+
 
 class EmpresaSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
     empresa_pai_id = serializers.PrimaryKeyRelatedField(

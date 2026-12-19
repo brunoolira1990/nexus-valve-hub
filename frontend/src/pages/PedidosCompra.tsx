@@ -1,22 +1,13 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Trash2, MoreVertical, FileDown, Download } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Pencil, Trash2, FileDown, Download } from 'lucide-react';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { pedidosCompraService } from '@/services/api/comercial';
 import type { PedidoCompra } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { EmptyState } from '@/components/list/ListStates';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { toast } from 'sonner';
 import { formatMoneyBRL } from '@/lib/numberFields';
 
@@ -55,17 +46,17 @@ const PedidosCompra = () => {
     navigate(`/pedidos-compra/${pid}`);
   }, [navigate]);
 
-  const handleDelete = useCallback(async (id: number) => {
-    const nid = Number(id);
-    if (!Number.isFinite(nid) || nid <= 0) {
-      toast.error('Pedido inválido para exclusão. Recarregue a lista.');
-      return;
-    }
-    if (confirm('Excluir?')) {
-      await pedidosCompraService.delete(nid);
-      void reloadList();
-    }
-  }, [reloadList]);
+  const handleDelete = useCallback(
+    (id: number) => {
+      const nid = Number(id);
+      if (!Number.isFinite(nid) || nid <= 0) {
+        toast.error('Pedido inválido para exclusão. Recarregue a lista.');
+        return;
+      }
+      navigate(`/pedidos-compra/${nid}/excluir`);
+    },
+    [navigate],
+  );
 
   const handleVisualizarPdf = useCallback(async (pedido: PedidoCompra) => {
     const rawId = pedido?.id;
@@ -110,7 +101,7 @@ const PedidosCompra = () => {
 
   return (
     <div>
-      <PageHeader
+      <ListPageShell
         title="Pedidos de Compra"
         description="Controle de compras, fornecedores e acompanhamento de recebimento."
         onAdd={handleNovo}
@@ -118,11 +109,11 @@ const PedidosCompra = () => {
         searchValue={search}
         onSearch={setSearch}
         searchPlaceholder="Digite parte do número do pedido de compra."
-      />
-      {loadError ? <ErrorState onRetry={() => void reloadList()} /> : null}
-      {loadingList ? <TableSkeleton rows={6} cols={6} /> : null}
-      {!loadingList && !loadError ? (
-        <DataTableShell>
+        loading={loadingList}
+        error={loadError ? 'Não foi possível carregar os pedidos de compra.' : null}
+        onRetry={() => void reloadList()}
+        pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      >
         <DataTable mobileMode="cards">
           <thead>
             <tr>
@@ -156,64 +147,27 @@ const PedidosCompra = () => {
                 </td>
                 <td data-label="Valor total">{formatMoneyBRL(numSeguro(pedido.valor_total))}</td>
                 <td data-label="Ações" className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Ações do pedido">
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      className="w-52"
-                    >
-                      <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleEditar(pedido.id)}>
-                        <span className="flex items-center gap-2">
-                          <Pencil className="h-4 w-4" />
-                          Editar
-                        </span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleVisualizarPdf(pedido)}>
-                        <span className="flex items-center gap-2">
-                          <FileDown className="h-4 w-4" />
-                          Visualizar PDF
-                        </span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleBaixarPdf(pedido)}>
-                        <span className="flex items-center gap-2">
-                          <Download className="h-4 w-4" />
-                          Baixar PDF
-                        </span>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="cursor-pointer text-destructive focus:text-destructive"
-                        onSelect={() => void handleDelete(pedido.id)}
-                      >
-                        <span className="flex items-center gap-2">
-                          <Trash2 className="h-4 w-4" />
-                          Excluir
-                        </span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Editar pedido" title="Editar" onClick={() => void handleEditar(pedido.id)}>
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Visualizar PDF do pedido" title="Visualizar PDF" onClick={() => void handleVisualizarPdf(pedido)}>
+                      <FileDown className="h-4 w-4" />
+                    </button>
+                    <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Baixar PDF do pedido" title="Baixar PDF" onClick={() => void handleBaixarPdf(pedido)}>
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <button type="button" className="erp-btn-ghost erp-btn-sm text-destructive" aria-label="Excluir pedido" title="Excluir" onClick={() => handleDelete(pedido.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))
             )}
           </tbody>
         </DataTable>
-          {count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-        </DataTableShell>
-      ) : null}
+      </ListPageShell>
     </div>
   );
 };

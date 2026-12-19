@@ -100,7 +100,7 @@ export function AlocacaoAtendimentoVinculosForm({
 
   return (
     <div className="space-y-3 border-t border-border pt-3">
-      <p className="text-xs text-amber-800 dark:text-amber-200 rounded-md bg-amber-500/10 px-2 py-1.5">
+      <p className="text-xs text-warning-soft-foreground rounded-md bg-warning-soft px-2 py-1.5">
         {AVISO_VINCULO_DFE}
       </p>
 

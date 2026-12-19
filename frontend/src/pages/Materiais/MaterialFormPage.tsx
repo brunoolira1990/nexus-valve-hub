@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Loader2, Save, X } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
-import { NexusButton } from '@/components/nexus';
+import { FormShell } from '@/components/layout/FormShell';
+import { FormField } from '@/components/nexus/FormField';
+import { LoadingState } from '@/components/pattern/PageStates';
 import {
   Card,
   CardContent,
@@ -30,15 +30,6 @@ import {
   type MaterialFormState,
 } from '@/types/material';
 import { FlaskConical, FileText, Percent } from 'lucide-react';
-
-/** Rótulo de campo padronizado. */
-function CampoLabel({ children }: { children: React.ReactNode }) {
-  return <Label className="text-sm font-medium mb-1.5 block">{children}</Label>;
-}
-
-function Obrigatorio() {
-  return <span className="text-destructive" aria-hidden> *</span>;
-}
 
 const MaterialFormPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -122,43 +113,29 @@ const MaterialFormPage = () => {
   const handleCancel = () => navigate('/materiais');
 
   if (carregando) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <Loader2 className="h-8 w-8 animate-spin" />
-          <span>Carregando material…</span>
-        </div>
-      </div>
-    );
+    return <LoadingState variant="page" message="Carregando material…" />;
   }
 
   return (
+    <FormShell
+      titulo={isEdit ? 'Editar material' : 'Novo material'}
+      subtitulo="Identificação, especificação técnica e aliases do material."
+      onVoltar={handleCancel}
+      acoesPrincipais={[
+        {
+          label: salvando ? 'Salvando…' : isEdit ? 'Salvar material' : 'Criar material',
+          variant: 'primary',
+          loading: salvando,
+          onClick: () => void handleSubmit(),
+        },
+      ]}
+    >
     <div className="space-y-6">
-      <PageHeader
-        title={isEdit ? `Editar material #${id}` : 'Novo material'}
-        breadcrumbs={[
-          { label: 'Catálogo', path: '/produtos' },
-          { label: 'Materiais', path: '/materiais' },
-          { label: isEdit ? `Editar #${id}` : 'Novo' },
-        ]}
-        actions={
-          <div className="flex items-center gap-2">
-            <NexusButton type="button" variant="outline" onClick={handleCancel} disabled={salvando}>
-              <X className="h-4 w-4 mr-2" />
-              Cancelar
-            </NexusButton>
-            <NexusButton type="button" onClick={handleSubmit} disabled={salvando} loading={salvando}>
-              <Save className="h-4 w-4 mr-2" />
-              Salvar
-            </NexusButton>
-          </div>
-        }
-      />
 
       {erro && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-md border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground"
         >
           {erro}
         </div>
@@ -179,39 +156,27 @@ const MaterialFormPage = () => {
           <CardContent className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {/* Nome completo */}
-              <div className="lg:col-span-2">
-                <CampoLabel>
-                  Nome completo
-                  <Obrigatorio />
-                </CampoLabel>
+              <FormField label="Nome completo" required className="lg:col-span-2">
                 <Input
                   className="h-10"
                   value={form.nome}
                   onChange={(e) => handleField('nome', e.target.value)}
                   placeholder="Ex.: Aço Inox 316L"
                 />
-              </div>
+              </FormField>
 
               {/* Nome curto */}
-              <div>
-                <CampoLabel>
-                  Nome curto (UI compacta)
-                  <Obrigatorio />
-                </CampoLabel>
+              <FormField label="Nome curto (UI compacta)" required>
                 <Input
                   className="h-10"
                   value={form.nome_curto}
                   onChange={(e) => handleField('nome_curto', e.target.value)}
                   placeholder="Ex.: 316L"
                 />
-              </div>
+              </FormField>
 
               {/* Categoria */}
-              <div>
-                <CampoLabel>
-                  Categoria
-                  <Obrigatorio />
-                </CampoLabel>
+              <FormField label="Categoria" required>
                 <Select
                   value={form.categoria}
                   onValueChange={(v) => handleField('categoria', v as MaterialFormState['categoria'])}
@@ -227,11 +192,10 @@ const MaterialFormPage = () => {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
 
               {/* Ordem */}
-              <div>
-                <CampoLabel>Ordem de exibição</CampoLabel>
+              <FormField label="Ordem de exibição" helperText="Menor número aparece primeiro nas listas.">
                 <Input
                   type="number"
                   className="h-10"
@@ -240,10 +204,7 @@ const MaterialFormPage = () => {
                   onChange={(e) => handleField('ordem', Number(e.target.value) || 100)}
                   placeholder="100"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Menor número aparece primeiro nas listas.
-                </p>
-              </div>
+              </FormField>
 
               {/* Ativo */}
               <div className="flex items-center gap-3 pt-6">
@@ -274,19 +235,17 @@ const MaterialFormPage = () => {
           <CardContent className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {/* Norma ASTM */}
-              <div className="lg:col-span-2">
-                <CampoLabel>Norma / especificação</CampoLabel>
+              <FormField label="Norma / especificação" className="lg:col-span-2">
                 <Input
                   className="h-10"
                   value={form.norma_astm}
                   onChange={(e) => handleField('norma_astm', e.target.value)}
                   placeholder="Ex.: ASTM A182 F316L/CF3M"
                 />
-              </div>
+              </FormField>
 
               {/* NCM sugerido */}
-              <div>
-                <CampoLabel>NCM sugerido</CampoLabel>
+              <FormField label="NCM sugerido" helperText="Apenas orientativo — o NCM real é definido no produto/família.">
                 <Input
                   className="h-10 font-mono"
                   value={form.ncm_sugerido}
@@ -294,14 +253,10 @@ const MaterialFormPage = () => {
                   placeholder="7307.23.00"
                   maxLength={10}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Apenas orientativo — o NCM real é definido no produto/família.
-                </p>
-              </div>
+              </FormField>
 
               {/* Densidade */}
-              <div>
-                <CampoLabel>Densidade (kg/m³)</CampoLabel>
+              <FormField label="Densidade (kg/m³)">
                 <Input
                   type="number"
                   step="0.01"
@@ -312,7 +267,7 @@ const MaterialFormPage = () => {
                   }
                   placeholder="Ex.: 7900.00"
                 />
-              </div>
+              </FormField>
             </div>
           </CardContent>
         </Card>
@@ -341,6 +296,7 @@ const MaterialFormPage = () => {
         </Card>
       </div>
     </div>
+    </FormShell>
   );
 };
 

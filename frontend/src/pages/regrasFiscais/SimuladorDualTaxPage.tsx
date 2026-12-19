@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileInput, FileOutput, Scale, X } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import {
-  AuditoriaReformaDrawer,
+  AuditoriaReformaSecao,
   type AuditoriaReformaAlvo,
-} from '@/components/fiscal/reforma2027/AuditoriaReformaDrawer';
+} from '@/components/fiscal/reforma2027/AuditoriaReformaSecao';
 import {
   SimuladorDualTaxPanel,
   type SimuladorDualTaxPrefill,
@@ -130,7 +130,7 @@ const SimuladorDualTaxPage = () => {
         onAbrirAuditoria={(alvo) => setAuditoriaAlvo(alvo)}
       />
 
-      <AuditoriaReformaDrawer alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
+      <AuditoriaReformaSecao alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
     </div>
   );
 };

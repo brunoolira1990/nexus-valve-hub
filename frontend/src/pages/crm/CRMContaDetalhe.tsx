@@ -374,7 +374,7 @@ const CRMContaDetalhe = () => {
                               {st.papel_label}
                             </span>
                             {st.principal ? (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                              <span className="inline-flex items-center gap-0.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                                 <Star className="h-2.5 w-2.5" />
                                 Principal
                               </span>
@@ -455,7 +455,7 @@ const CRMContaDetalhe = () => {
                             Vencida
                           </span>
                         ) : alerta === 'HOJE' ? (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                             Hoje
                           </span>
                         ) : null}

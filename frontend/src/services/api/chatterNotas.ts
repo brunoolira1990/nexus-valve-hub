@@ -60,6 +60,9 @@ export const chatterNotasService = {
     ).data;
   },
 
+  obterAnexo: async (id: number) =>
+    (await api.get<AnexoChatter>(`chatter/anexos/${id}/`)).data,
+
   excluirAnexo: async (id: number) => {
     await api.delete(`chatter/anexos/${id}/`);
   },

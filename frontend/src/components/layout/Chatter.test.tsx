@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chatter } from '@/components/layout/Chatter';
+import ChatterAnexoExcluirPage from '@/pages/confirmacao/ChatterAnexoExcluirPage';
 import {
   chatterNotasService,
   type AnexoChatter,
@@ -15,6 +17,7 @@ vi.mock('@/services/api/chatterNotas', () => ({
     atualizar: vi.fn(),
     excluir: vi.fn(),
     uploadAnexo: vi.fn(),
+    obterAnexo: vi.fn(),
     excluirAnexo: vi.fn(),
   },
 }));
@@ -102,11 +105,24 @@ function selecionarArquivos(...files: File[]) {
   });
 }
 
-/** O X só abre a confirmação; a chamada à API acontece no "Excluir" do diálogo. */
+/** O X navega para a página de confirmação; a API só é chamada no "Excluir" dela. */
 async function abrirConfirmacaoExcluirAnexo(anexoId: number) {
+  vi.mocked(chatterNotasService.obterAnexo).mockResolvedValue(anexo(anexoId, 'laudo.pdf'));
   fireEvent.click(await screen.findByTestId(`chatter-anexo-excluir-${anexoId}`));
-  const dialogo = await screen.findByTestId('chatter-confirmar-anexo');
-  return { dialogo, excluir: within(dialogo).getByRole('button', { name: 'Excluir' }) };
+  const dialogo = await screen.findByRole('heading', { name: 'Excluir anexo?' });
+  return { dialogo: dialogo.closest('form') as HTMLElement, excluir: screen.getByRole('button', { name: 'Excluir' }) };
+}
+
+/** Chatter vive numa rota do registro; excluir anexo navega para a página dedicada. */
+function renderChatter(ui: React.ReactElement) {
+  return render(
+    <MemoryRouter initialEntries={['/familias/94/editar']}>
+      <Routes>
+        <Route path="/familias/94/editar" element={ui} />
+        <Route path="/chatter/anexos/:id/excluir" element={<ChatterAnexoExcluirPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 describe('Chatter', () => {
@@ -116,11 +132,13 @@ describe('Chatter', () => {
     vi.mocked(chatterNotasService.criar).mockReset();
     vi.mocked(chatterNotasService.uploadAnexo).mockReset();
     vi.mocked(chatterNotasService.excluirAnexo).mockReset();
+    vi.mocked(chatterNotasService.obterAnexo).mockReset();
+    vi.mocked(chatterNotasService.obterAnexo).mockImplementation(async (id: number) => anexo(id, 'laudo.pdf'));
     vi.mocked(auditoriaService.historicoObjeto).mockReset();
   });
 
   it('sem entityId orienta a salvar o registro primeiro e não monta as abas', () => {
-    render(<Chatter entityType="familia" entityId={null} />);
+    renderChatter(<Chatter entityType="familia" entityId={null} />);
     expect(screen.getByTestId('chatter-sem-registro')).toHaveTextContent(
       'Salve o registro primeiro para ver o histórico e adicionar notas.',
     );
@@ -137,7 +155,7 @@ describe('Chatter', () => {
       results: [],
     });
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
 
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     await waitFor(() =>
@@ -182,7 +200,7 @@ describe('Chatter', () => {
         results: [],
       });
 
-      render(<Chatter entityType={entityType} entityId={5} />);
+      renderChatter(<Chatter entityType={entityType} entityId={5} />);
 
       await waitFor(() =>
         expect(auditoriaService.historicoObjeto).toHaveBeenCalledWith(appLabel, modelName, 5, {
@@ -198,7 +216,7 @@ describe('Chatter', () => {
     // A union de ChatterEntityType fecha o caso em tempo de compilação: esta linha
     // abaixo só existe para provar o contrato — o gate de tsc falha se ela compilar.
     // @ts-expect-error entityType não aceita alias sem histórico de auditoria
-    render(<Chatter entityType="ordem_producao" entityId={5} />);
+    renderChatter(<Chatter entityType="ordem_producao" entityId={5} />);
 
     expect(await screen.findByTestId('chatter-historico-indisponivel')).toBeInTheDocument();
     expect(auditoriaService.historicoObjeto).not.toHaveBeenCalled();
@@ -211,7 +229,7 @@ describe('Chatter', () => {
       ),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     const nota2 = await screen.findByTestId('chatter-nota-2');
@@ -228,52 +246,52 @@ describe('Chatter', () => {
     expect(chatterNotasService.listar).toHaveBeenCalledWith('familia', 94, { page_size: 50 });
   });
 
-  it('autor da nota exclui anexo gravado e a lista recarrega sem o arquivo', async () => {
+  it('autor da nota exclui anexo gravado pela página de confirmação e volta ao registro', async () => {
     vi.mocked(chatterNotasService.listar)
       .mockResolvedValueOnce(lista(nota(2, 'Laudo do lote', 'Bruno Lira', [anexo(77, 'laudo.pdf')])))
       .mockResolvedValue(lista(nota(2, 'Laudo do lote', 'Bruno Lira', [])));
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     // O nome acessível identifica o arquivo, não é uma X anônima.
     expect(await screen.findByRole('button', { name: 'Excluir laudo.pdf' })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('chatter-anexo-excluir-77'));
 
-    // O clique pede confirmação: nada vai à API antes do "Excluir" do diálogo.
-    const dialogo = await screen.findByTestId('chatter-confirmar-anexo');
-    expect(within(dialogo).getByRole('heading', { name: 'Excluir anexo?' })).toBeInTheDocument();
-    expect(dialogo).toHaveTextContent('O arquivo "laudo.pdf" será removido permanentemente.');
+    // Navega para a página dedicada: nada vai à API antes do "Excluir" dela,
+    // e nenhum diálogo abre sobre o registro.
+    expect(await screen.findByRole('heading', { name: 'Excluir anexo?' })).toBeInTheDocument();
+    expect(screen.getByText('O arquivo "laudo.pdf" será removido permanentemente.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(chatterNotasService.excluirAnexo).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
 
     await waitFor(() => expect(chatterNotasService.excluirAnexo).toHaveBeenCalledWith(77));
-    await waitFor(() => expect(screen.queryByTestId('chatter-confirmar-anexo')).not.toBeInTheDocument());
+    // Volta para a tela do registro; a lista recarrega sem o arquivo.
+    abrirAba('Notas internas');
     await waitFor(() => expect(screen.queryByTestId('chatter-anexo-77')).not.toBeInTheDocument());
-    // Delete + refetch: a lista vem da API, não de corte otimista no estado local.
     expect(chatterNotasService.listar).toHaveBeenCalledTimes(2);
   });
 
-  it('cancelar no diálogo de confirmação não toca na API nem remove o anexo', async () => {
+  it('voltar na página de confirmação não toca na API nem remove o anexo', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(
       lista(nota(2, 'Laudo do lote', 'Bruno Lira', [anexo(77, 'laudo.pdf')])),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     const { dialogo } = await abrirConfirmacaoExcluirAnexo(77);
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Voltar' }));
 
-    await waitFor(() => expect(screen.queryByTestId('chatter-confirmar-anexo')).not.toBeInTheDocument());
+    abrirAba('Notas internas');
+    expect(await screen.findByTestId('chatter-anexo-77')).toBeInTheDocument();
     expect(chatterNotasService.excluirAnexo).not.toHaveBeenCalled();
-    expect(screen.getByTestId('chatter-anexo-77')).toBeInTheDocument();
-    expect(chatterNotasService.listar).toHaveBeenCalledTimes(1);
 
-    // Depois de cancelar dá para repetir o fluxo — nada ficou travado.
+    // Depois de voltar dá para repetir o fluxo — nada ficou travado.
     const segundo = await abrirConfirmacaoExcluirAnexo(77);
-    fireEvent.click(within(segundo.dialogo).getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(segundo.excluir);
     await waitFor(() => expect(chatterNotasService.excluirAnexo).toHaveBeenCalledWith(77));
   });
 
@@ -283,7 +301,7 @@ describe('Chatter', () => {
       lista(nota(2, 'Nota do Bruno', 'Bruno Lira', [anexo(77, 'laudo.pdf')])),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     const notaEl = await screen.findByTestId('chatter-nota-2');
@@ -297,7 +315,7 @@ describe('Chatter', () => {
       lista(nota(2, 'Nota do Bruno', 'Bruno Lira', [anexo(77, 'laudo.pdf')])),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     const { dialogo } = await abrirConfirmacaoExcluirAnexo(77);
@@ -305,7 +323,7 @@ describe('Chatter', () => {
     await waitFor(() => expect(chatterNotasService.excluirAnexo).toHaveBeenCalledWith(77));
   });
 
-  it('recusa da API mantém o anexo na tela e nomeia o arquivo no papel de erro', async () => {
+  it('recusa da API mantém a confirmação na página e nomeia o erro', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(
       lista(nota(2, 'Laudo do lote', 'Bruno Lira', [anexo(77, 'laudo.pdf')])),
     );
@@ -315,25 +333,24 @@ describe('Chatter', () => {
       }),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
-    const { dialogo, excluir } = await abrirConfirmacaoExcluirAnexo(77);
+    const { excluir } = await abrirConfirmacaoExcluirAnexo(77);
     fireEvent.click(excluir);
 
     const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('Não foi possível excluir laudo.pdf');
-    expect(screen.getByTestId('chatter-anexo-77')).toBeInTheDocument();
-    expect(chatterNotasService.listar).toHaveBeenCalledTimes(1);
-    // Botão volta a habilitar: falha não deixa o chatter travado.
-    expect(screen.getByTestId('chatter-anexo-excluir-77')).toBeEnabled();
+    expect(alerta).toHaveTextContent('Você não tem permissão para executar esta ação.');
+    // Continua na página de confirmação, com o botão liberado para tentar de novo.
+    expect(screen.getByRole('heading', { name: 'Excluir anexo?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeEnabled();
   });
 
   it('composer envia a nota e a lista atualiza sem recarregar', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(lista(nota(1, 'Nota antiga')));
     vi.mocked(chatterNotasService.criar).mockResolvedValue(nota(9, 'Nota nova'));
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
     expect(await screen.findByTestId('chatter-nota-1')).toBeInTheDocument();
 
@@ -358,7 +375,7 @@ describe('Chatter', () => {
   it('mostra o anexo pendente com nome, tamanho e contador, e remove pela X', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(vazio());
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     expect(screen.getByRole('button', { name: 'Anexar' })).toBeInTheDocument();
@@ -383,7 +400,7 @@ describe('Chatter', () => {
     vi.mocked(chatterNotasService.criar).mockResolvedValue(nota(9, 'Com anexos'));
     vi.mocked(chatterNotasService.uploadAnexo).mockResolvedValue(anexo(1, 'um.pdf'));
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     fireEvent.change(screen.getByLabelText('Nova nota interna'), {
@@ -415,7 +432,7 @@ describe('Chatter', () => {
       }),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     fireEvent.change(screen.getByLabelText('Nova nota interna'), {
@@ -439,7 +456,7 @@ describe('Chatter', () => {
       }),
     );
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Notas internas');
 
     fireEvent.change(screen.getByLabelText('Nova nota interna'), {
@@ -455,7 +472,7 @@ describe('Chatter', () => {
   it('aba Atividades anuncia a Sprint 3.15', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(vazio());
 
-    render(<Chatter entityType="familia" entityId={94} />);
+    renderChatter(<Chatter entityType="familia" entityId={94} />);
     abrirAba('Atividades');
 
     expect(await screen.findByTestId('chatter-atividades-breve')).toHaveTextContent(

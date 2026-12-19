@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink, Eye, FileDown, Inbox, Loader2, MoreVertical, Printer, RefreshCw, Stamp } from 'lucide-react';
+import { Copy, ExternalLink, Eye, FileDown, Inbox, Loader2, Printer, RefreshCw, Stamp } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CTeHistoricoDetalheModal } from '@/components/fiscal/CTeHistoricoDetalheModal';
-import { CentralDfeCteDetalheModal } from '@/components/fiscal/CentralDfeCteDetalheModal';
-import { CentralDfeWorkspaceSheet } from '@/components/fiscal/CentralDfeWorkspaceSheet';
-import { ManifestacaoDestinatarioModals } from '@/components/fiscal/ManifestacaoDestinatarioModals';
+import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
+import { CentralDfeCteDetalheSecao } from '@/components/fiscal/CentralDfeCteDetalheSecao';
+import { CentralDfeWorkspaceSecao } from '@/components/fiscal/CentralDfeWorkspaceSecao';
+import { ManifestacaoDestinatarioSecoes } from '@/components/fiscal/ManifestacaoDestinatarioSecoes';
 import { FilterBar } from '@/components/list/FilterBar';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { PaginationControls } from '@/components/list/PaginationControls';
@@ -14,13 +14,7 @@ import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { useAppContexto } from '@/hooks/useAppContexto';
 import { useManifestacaoDestinatario } from '@/hooks/useManifestacaoDestinatario';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
@@ -110,13 +104,13 @@ const fmtCnpj = (cnpj: string): string => {
 const CLASSE_COLUNA_MANIFEST_TH = 'min-w-[7.5rem] w-[7.5rem] whitespace-nowrap';
 const CLASSE_COLUNA_MANIFEST_TD = 'min-w-[7.5rem] w-[7.5rem] whitespace-nowrap align-middle';
 const CLASSE_COLUNA_XML_TH =
-  'sticky right-[6rem] z-10 min-w-[8rem] w-[8rem] whitespace-nowrap bg-muted/95 shadow-[-2px_0_4px_-2px_hsl(var(--border))]';
+  'sticky right-[12rem] z-10 min-w-[8rem] w-[8rem] whitespace-nowrap bg-muted/95 shadow-[-2px_0_4px_-2px_hsl(var(--border))]';
 const CLASSE_COLUNA_XML_TD =
-  'sticky right-[6rem] z-10 min-w-[8rem] w-[8rem] whitespace-nowrap bg-card shadow-[-2px_0_4px_-2px_hsl(var(--border))] group-hover:bg-muted/50';
+  'sticky right-[12rem] z-10 min-w-[8rem] w-[8rem] whitespace-nowrap bg-card shadow-[-2px_0_4px_-2px_hsl(var(--border))] group-hover:bg-muted/50';
 const CLASSE_COLUNA_ACOES_TH =
-  'sticky right-0 z-20 min-w-[6rem] w-[6rem] whitespace-nowrap bg-muted/95 text-right shadow-[-4px_0_6px_-2px_hsl(var(--border))]';
+  'sticky right-0 z-20 min-w-[12rem] w-[12rem] whitespace-nowrap bg-muted/95 text-right shadow-[-4px_0_6px_-2px_hsl(var(--border))]';
 const CLASSE_COLUNA_ACOES_TD =
-  'sticky right-0 z-20 min-w-[6rem] w-[6rem] whitespace-nowrap bg-card text-right align-middle shadow-[-4px_0_6px_-2px_hsl(var(--border))] group-hover:bg-muted/50';
+  'sticky right-0 z-20 min-w-[12rem] w-[12rem] whitespace-nowrap bg-card text-right align-middle shadow-[-4px_0_6px_-2px_hsl(var(--border))] group-hover:bg-muted/50';
 const CLASSE_BADGE_COLUNA_INBOX = 'whitespace-nowrap shrink-0 max-w-none';
 
 type CentralDfeAcoesLinhaProps = {
@@ -167,187 +161,163 @@ function CentralDfeAcoesLinha({
   const nfe = isNfeFornecedorAplicavel(row);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="erp-btn-ghost erp-btn-sm inline-flex items-center gap-1 text-xs font-medium"
-          aria-label="Ações do documento"
-        >
-          Ações
-          <MoreVertical className="h-3.5 w-3.5 shrink-0 opacity-70" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+    <div className="flex flex-wrap justify-end gap-1" aria-label="Ações do documento">
         {nfe && (
           <>
-            <DropdownMenuItem className="cursor-pointer" onSelect={onAbrirDetalhe}>
+            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalhe}>
               <span className="flex items-center gap-2">
                 <Eye className="h-4 w-4 shrink-0" />
                 Ver detalhe
               </span>
-            </DropdownMenuItem>
+            </button>
             {exibirManifestar && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 disabled={loadingAcaoManual}
-                onSelect={onManifestar}
+                onClick={onManifestar}
               >
                 <span className="flex items-center gap-2">
                   <Stamp className="h-4 w-4 shrink-0" />
                   Manifestar
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirArmazenarXml && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 disabled={loadingAcaoManual}
                 title={TOOLTIP_IMPORTAR_XML_NFE}
-                onSelect={onArmazenarXmlNfe}
+                onClick={onArmazenarXmlNfe}
               >
                 <span className="flex items-center gap-2">
                   <FileDown className="h-4 w-4 shrink-0" />
                   {LABEL_IMPORTAR_XML_NFE}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirBaixarXml && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={TOOLTIP_BAIXAR_XML}
-                onSelect={onBaixarXml}
+                onClick={onBaixarXml}
               >
                 <span className="flex items-center gap-2">
                   <FileDown className="h-4 w-4 shrink-0" />
                   {LABEL_BAIXAR_XML}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirImprimirPdf && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={TOOLTIP_IMPRIMIR_DANFE}
-                onSelect={onImprimirPdf}
+                onClick={onImprimirPdf}
               >
                 <span className="flex items-center gap-2">
                   <Printer className="h-4 w-4 shrink-0" />
                   {LABEL_IMPRIMIR_DANFE}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirAbrirBaseImportada && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={tooltipAbrirBaseImportada(row)}
-                onSelect={() => navigate(rotaAbrirBaseImportada(row))}
+                onClick={() => navigate(rotaAbrirBaseImportada(row))}
               >
                 <span className="flex items-center gap-2">
                   <ExternalLink className="h-4 w-4 shrink-0" />
                   {labelAbrirBaseImportada(row)}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {manifestacao && (
-              <DropdownMenuItem className="cursor-pointer" onSelect={onAbrirDetalhe}>
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalhe}>
                 <span className="flex items-center gap-2">
                   <Eye className="h-4 w-4 shrink-0" />
                   Histórico
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {row.detalhe_rota && !somenteResumo && !exibirAbrirBaseImportada && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={tooltipAbrirBaseImportada(row)}
-                onSelect={() => navigate(row.detalhe_rota)}
+                onClick={() => navigate(row.detalhe_rota)}
               >
                 <span className="flex items-center gap-2">
                   <ExternalLink className="h-4 w-4 shrink-0" />
                   Abrir registro
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
           </>
         )}
         {cte && (
           <>
-            <DropdownMenuItem className="cursor-pointer" onSelect={onAbrirDetalheCte}>
+            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalheCte}>
               <span className="flex items-center gap-2" title={TOOLTIP_VER_CTE}>
                 {LABEL_VER_CTE}
               </span>
-            </DropdownMenuItem>
+            </button>
             {podeArmazenarXmlCte(row) && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 disabled={loadingAcaoManual}
                 title={TOOLTIP_IMPORTAR_XML_CTE}
-                onSelect={onArmazenarXmlCte}
+                onClick={onArmazenarXmlCte}
               >
                 <span className="flex items-center gap-2">
                   <FileDown className="h-4 w-4 shrink-0" />
                   {LABEL_IMPORTAR_XML_CTE}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirBaixarXml && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={TOOLTIP_BAIXAR_XML}
-                onSelect={onBaixarXml}
+                onClick={onBaixarXml}
               >
                 <span className="flex items-center gap-2">
                   <FileDown className="h-4 w-4 shrink-0" />
                   {LABEL_BAIXAR_XML}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirImprimirPdf && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={TOOLTIP_IMPRIMIR_DACTE}
-                onSelect={onImprimirPdf}
+                onClick={onImprimirPdf}
               >
                 <span className="flex items-center gap-2">
                   <Printer className="h-4 w-4 shrink-0" />
                   {LABEL_IMPRIMIR_DACTE}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
             {exibirAbrirBaseImportada && podeAbrirBaseImportada(row) && (
-              <DropdownMenuItem
-                className="cursor-pointer"
+              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
                 title={tooltipAbrirBaseImportada(row)}
-                onSelect={() => navigate(rotaAbrirBaseImportada(row))}
+                onClick={() => navigate(rotaAbrirBaseImportada(row))}
               >
                 <span className="flex items-center gap-2">
                   <ExternalLink className="h-4 w-4 shrink-0" />
                   {labelAbrirBaseImportada(row)}
                 </span>
-              </DropdownMenuItem>
+              </button>
             )}
-            <DropdownMenuItem
-              className="cursor-pointer"
+            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
               title={TOOLTIP_CONFERIR_CTE}
-              onSelect={onConferirCte}
+              onClick={onConferirCte}
             >
               <span className="flex items-center gap-2">{LABEL_CONFERIR_CTE}</span>
-            </DropdownMenuItem>
+            </button>
           </>
         )}
         {row.chave_acesso && (
           <>
-            {(nfe || cte) && <DropdownMenuSeparator />}
-            <DropdownMenuItem className="cursor-pointer" onSelect={onCopiarChave}>
+            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onCopiarChave}>
               <span className="flex items-center gap-2">
                 <Copy className="h-4 w-4 shrink-0" />
                 {copiadoId === row.id ? 'Chave copiada!' : 'Copiar chave'}
               </span>
-            </DropdownMenuItem>
+            </button>
           </>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    </div>
   );
 }
 
@@ -492,9 +462,9 @@ const CentralDfe = () => {
   const [chaveFiltro, setChaveFiltro] = useState('');
   const [copiadoId, setCopiadoId] = useState<number | null>(null);
   const [cteDetalheLocalRow, setCteDetalheLocalRow] = useState<CentralDfeDocumento | null>(null);
-  const [modalCteDetalheLocalOpen, setModalCteDetalheLocalOpen] = useState(false);
+  const [secaoCteDetalheLocalOpen, setSecaoCteDetalheLocalOpen] = useState(false);
   const [cteConferenciaRow, setCteConferenciaRow] = useState<CentralDfeDocumento | null>(null);
-  const [modalCteConferenciaOpen, setModalCteConferenciaOpen] = useState(false);
+  const [secaoCteConferenciaOpen, setSecaoCteConferenciaOpen] = useState(false);
   const [atualizandoDfe, setAtualizandoDfe] = useState(false);
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState<Date | null>(null);
   const [erroAtualizacao, setErroAtualizacao] = useState<string | null>(null);
@@ -525,8 +495,8 @@ const CentralDfe = () => {
     setDetalhe,
     manifestRow,
     setManifestRow,
-    manifestModalKey,
-    abrirModalManifestacao,
+    manifestSecaoKey,
+    abrirSecaoManifestacao,
     confirmBaixar,
     setConfirmBaixar,
     confirmArmazenar,
@@ -876,21 +846,21 @@ const CentralDfe = () => {
 
   const abrirDetalheCteLocal = (row: CentralDfeDocumento) => {
     setCteDetalheLocalRow(row);
-    setModalCteDetalheLocalOpen(true);
+    setSecaoCteDetalheLocalOpen(true);
   };
 
   const fecharDetalheCteLocal = () => {
-    setModalCteDetalheLocalOpen(false);
+    setSecaoCteDetalheLocalOpen(false);
     setCteDetalheLocalRow(null);
   };
 
   const abrirConferenciaCte = (row: CentralDfeDocumento) => {
     setCteConferenciaRow(row);
-    setModalCteConferenciaOpen(true);
+    setSecaoCteConferenciaOpen(true);
   };
 
   const fecharConferenciaCte = () => {
-    setModalCteConferenciaOpen(false);
+    setSecaoCteConferenciaOpen(false);
     setCteConferenciaRow(null);
   };
 
@@ -1011,7 +981,7 @@ const CentralDfe = () => {
             <span className="text-destructive">{erroAtualizacao}</span>
           )}
           {!atualizandoDfe && !erroAtualizacao && avisoAtualizacao && (
-            <span className="text-amber-700 dark:text-amber-400">{avisoAtualizacao}</span>
+            <span className="text-warning-soft-foreground ">{avisoAtualizacao}</span>
           )}
           {!atualizandoDfe && !erroAtualizacao && !avisoAtualizacao && (
             <span className="text-xs text-muted-foreground">
@@ -1260,8 +1230,8 @@ const CentralDfe = () => {
                               key={texto}
                               className={`text-xs rounded border px-2 py-1 leading-snug ${
                                 alertaExcecao
-                                  ? 'text-orange-950 bg-orange-50 border-orange-200 dark:text-orange-100 dark:bg-orange-950/40 dark:border-orange-800'
-                                  : 'text-amber-950 bg-amber-50 border-amber-200 dark:text-amber-100 dark:bg-amber-950/40 dark:border-amber-800'
+                                  ? 'text-warning-soft-foreground bg-warning-soft border-warning/40   '
+                                  : 'text-warning-soft-foreground bg-warning-soft border-warning/40   '
                               }`}
                             >
                               {texto}
@@ -1335,9 +1305,9 @@ const CentralDfe = () => {
         )}
       </DataTableShell>
 
-      <ManifestacaoDestinatarioModals
+      <ManifestacaoDestinatarioSecoes
         manifestRow={manifestRow}
-        manifestModalKey={manifestModalKey}
+        manifestSecaoKey={manifestSecaoKey}
         onManifestRowChange={fecharManifestacao}
         detalhe={detalhe}
         onDetalheChange={setDetalhe}
@@ -1360,7 +1330,7 @@ const CentralDfe = () => {
           );
         }}
         onAbrirManifestacaoDocumento={(doc) => {
-          abrirModalManifestacao(doc);
+          abrirSecaoManifestacao(doc);
           setDetalhe(null);
         }}
         onAbrirHistoricoDocumento={(doc) => {
@@ -1381,46 +1351,39 @@ const CentralDfe = () => {
         onExecutarBaixarXml={() => void executarArmazenarXmlNfe(() => recarregarTudo(), chavesCentralNfe)}
       />
 
-      {confirmArmazenarCte && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-background border rounded-lg p-6 max-w-md w-full space-y-4 shadow-lg">
-            <h3 className="font-semibold">Armazenar XML CT-e?</h3>
-            <p className="text-sm text-muted-foreground">
-              O XML será confirmado na Base CT-e Importada, sem gerar financeiro, estoque, expedição, rateio ou
-              apuração automática.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="erp-btn-outline" onClick={() => setConfirmArmazenarCte(null)}>
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="erp-btn-primary"
-                disabled={loadingAcaoManual}
-                onClick={() => void executarArmazenarXmlCte(() => recarregarTudo())}
-              >
-                Armazenar XML
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="mt-4">
+        <InlineConfirmationSection
+          confirmation={
+            confirmArmazenarCte
+              ? {
+                  title: 'Armazenar XML do CT-e',
+                  message:
+                    'O XML será confirmado na Base CT-e Importada, sem gerar financeiro, estoque, expedição, rateio ou apuração automática.',
+                  confirmLabel: 'Armazenar XML',
+                  loading: loadingAcaoManual,
+                  onConfirm: () => void executarArmazenarXmlCte(() => recarregarTudo()),
+                }
+              : null
+          }
+          onCancel={() => setConfirmArmazenarCte(null)}
+        />
+      </div>
 
-      <CentralDfeCteDetalheModal
-        open={modalCteDetalheLocalOpen}
+      <CentralDfeCteDetalheSecao
+        open={secaoCteDetalheLocalOpen}
         row={cteDetalheLocalRow}
         onClose={fecharDetalheCteLocal}
       />
 
-      <CTeHistoricoDetalheModal
+      <CTeHistoricoDetalheSecao
         cteId={cteConferenciaRow?.tipo_documento === 'CTE' ? cteConferenciaRow.id : null}
-        open={modalCteConferenciaOpen}
+        open={secaoCteConferenciaOpen}
         abaInicial="conferencia"
         onClose={fecharConferenciaCte}
         onConferenciaAtualizada={() => void recarregarTudo()}
       />
 
-      <CentralDfeWorkspaceSheet
+      <CentralDfeWorkspaceSecao
         open={workspaceOpen}
         row={workspaceCtx?.row ?? null}
         manifestacao={

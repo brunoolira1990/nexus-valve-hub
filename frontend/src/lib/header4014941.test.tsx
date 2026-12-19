@@ -1,42 +1,66 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { UserMenu } from '@/components/header/UserMenu';
+import { TopBar } from '@/components/layout/TopBar';
+import { getUsuarioNomeExibicao } from '@/lib/usuarioExibicao';
 
-describe('UserMenu 4014941', () => {
-  const usuario = {
-    id: 1,
-    nome: 'admin',
-    nome_exibicao: 'admin',
-    colaborador_nome: 'BRUNO PRADO DE LIRA',
-    colaborador_id: 1,
-    email: 'admin@localhost',
-    username: 'admin',
-    perfil: 'Superusuário',
-    perfil_label: 'Superusuário',
-    is_admin: true,
-  };
+vi.mock('@/hooks/useAppContexto', () => ({
+  useAppContexto: () => ({
+    contexto: {
+      empresa: null,
+      usuario: {
+        id: 1,
+        nome: 'admin',
+        nome_exibicao: 'admin',
+        colaborador_nome: 'BRUNO PRADO DE LIRA',
+        colaborador_id: 1,
+        email: 'admin@localhost',
+        username: 'admin',
+        perfil: 'Superusuário',
+        perfil_label: 'Superusuário',
+        is_admin: true,
+      },
+      colaborador: null,
+      ambiente: 'homologacao',
+      ambiente_label: 'Homologação',
+    },
+    loading: false,
+  }),
+  clearAppContextoCache: vi.fn(),
+}));
 
+vi.mock('@/components/layout/NotificacoesSino', () => ({
+  NotificacoesSino: () => <a href="/notificacoes" aria-label="Notificações" />,
+}));
+
+describe('Usuário 4014941', () => {
   it('mostra colaborador_nome quando nome_exibicao ainda é o login', () => {
+    expect(
+      getUsuarioNomeExibicao({
+        nome: 'admin',
+        nome_exibicao: 'admin',
+        colaborador_nome: 'BRUNO PRADO DE LIRA',
+        username: 'admin',
+      } as never),
+    ).toBe('BRUNO PRADO DE LIRA');
     render(
       <MemoryRouter>
-        <UserMenu usuario={usuario} />
+        <TopBar />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: /Menu do usuário BRUNO PRADO DE LIRA/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Minha conta de BRUNO PRADO DE LIRA/i }),
+    ).toHaveAttribute('href', '/minha-conta');
     expect(screen.queryByText(/^admin$/)).not.toBeInTheDocument();
   });
 
-  it('abre dropdown com Minha conta e Alterar senha', async () => {
+  it('não abre dropdown de usuário', () => {
     render(
       <MemoryRouter>
-        <UserMenu usuario={usuario} />
+        <TopBar />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Menu do usuário/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('menuitem', { name: /Minha conta/i })).toBeInTheDocument();
-      expect(screen.getByRole('menuitem', { name: /Alterar senha/i })).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Alterar senha/i })).not.toBeInTheDocument();
   });
 });

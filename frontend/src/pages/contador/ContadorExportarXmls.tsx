@@ -51,13 +51,13 @@ export default function ContadorExportarXmls() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6">
       <PageHeader
         title="Exportar XMLs"
         description="Gere um pacote ZIP com os XMLs fiscais armazenados no período selecionado, organizados em pastas por tipo (NF-e saída, NF-e entrada e CT-e)."
       />
 
-      <div className="erp-card p-6 space-y-5">
+      <div className="nexus-form-card space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 block">
             <span className="text-sm font-medium">Data inicial</span>

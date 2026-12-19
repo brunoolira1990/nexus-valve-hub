@@ -37,6 +37,12 @@ from apps.financeiro.gestao_resultado import (
     _pct_str,
 )
 from apps.financeiro.models import BaixaFinanceira, CategoriaFinanceira, TituloFinanceiro
+from apps.financeiro.services.rateio import (
+    fatia_corresponde_classificacao,
+    fatias_rateio,
+    prefetch_rateios,
+    prefetch_rateios_titulo,
+)
 from apps.fiscal.models import ItemNFeSaida, NFeEntradaConferencia, NFeSaida
 from apps.fiscal.nfe_saida_bloqueio import nf_autorizada_producao, nf_cancelada_operacional
 from apps.fiscal.nfe_saida_condicao_pagamento import nfe_venda_integralmente_a_vista
@@ -295,6 +301,18 @@ def relatorio_dre_gerencial(params) -> dict[str, Any]:
         row['valor'] += valor
         row['quantidade'] += 1
 
+    def _fatias_cc(titulo, valor):
+        fatias = fatias_rateio(titulo, valor)
+        if not filtro_cc_ativo:
+            return fatias
+        return [
+            f
+            for f in fatias
+            if fatia_corresponde_classificacao(
+                f, centro_custo_id=None if cc_sem_centro else cc_id
+            )
+        ]
+
     if regime == 'competencia':
         nfe_ids_computadas: set[int] = set()
 
@@ -448,97 +466,98 @@ def relatorio_dre_gerencial(params) -> dict[str, Any]:
             .annotate(data_comp=Coalesce('competencia', 'data_emissao'))
             .filter(data_comp__gte=ini, data_comp__lte=fim)
             .select_related('categoria', 'centro_custo', 'cliente', 'fornecedor')
+            .prefetch_related(prefetch_rateios())
             .order_by('data_comp', 'id')
         )
-        if cc_sem_centro:
-            qs_titulos = qs_titulos.filter(centro_custo__isnull=True)
-        elif cc_id is not None:
-            qs_titulos = qs_titulos.filter(centro_custo_id=cc_id)
 
         for t in qs_titulos:
             dt_ref = t.competencia or t.data_emissao
-            val = _dec(t.valor_original)
-            if val <= ZERO:
+            if _dec(t.valor_original) <= ZERO:
                 continue
-            gd = t.categoria.grupo_dre if (t.categoria_id and t.categoria) else None
+            if (
+                t.tipo == TituloFinanceiro.Tipo.RECEBER
+                and t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA
+                and t.origem_id in nfe_ids_computadas
+            ):
+                titulos_nfe_reconciliados += 1
+                continue
             cp_nome = _contraparte_nome(t)
-            cc_nome = t.centro_custo.nome if (t.centro_custo_id and t.centro_custo) else 'Sem centro de custo'
-            cat_nome = t.categoria.nome if (t.categoria_id and t.categoria) else 'Sem categoria'
-            base_item = {
-                'origem': 'TITULO_FINANCEIRO',
-                'id': t.id,
-                'data': dt_ref.isoformat(),
-                'documento': (t.numero or '').strip() or f'TIT-{t.id}',
-                'contraparte': cp_nome,
-                'categoria': cat_nome,
-                'centro_custo': cc_nome,
-                'descricao': t.descricao or cat_nome,
-                'valor': _dec_str(val),
-            }
-
-            if t.tipo == TituloFinanceiro.Tipo.RECEBER:
-                # Reconciliação: se já entrou pela NF-e Saída autorizada em produção, não duplica!
-                if (
-                    t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA
-                    and t.origem_id in nfe_ids_computadas
-                ):
-                    titulos_nfe_reconciliados += 1
+            sem_grupo_no_titulo = False
+            for fatia in _fatias_cc(t, t.valor_original):
+                val = _dec(fatia['valor'])
+                if val <= ZERO:
                     continue
-
-                if gd == G.RECEITA_FINANCEIRA:
-                    rec_financeira_titulos += val
-                    _add_mensal(dt_ref, 'resultado_financeiro', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_FINANCEIRA', base_item, limite_itens)
-                elif gd == G.OUTRAS_RECEITAS:
-                    outras_receitas_op += val
-                    _add_mensal(dt_ref, 'outras_receitas', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'OUTRAS_RECEITAS', base_item, limite_itens)
-                elif gd == G.NAO_OPERACIONAL:
-                    nao_operacional_rec += val
-                    _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
-                elif t.origem_tipo == TituloFinanceiro.OrigemTipo.REP_COMISSAO:
-                    rec_rep_comissao += val
-                    _add_mensal(dt_ref, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_COMISSOES', base_item, limite_itens)
-                elif gd == G.RECEITA_BRUTA:
-                    rec_outras_brutas += val
-                    _add_mensal(dt_ref, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
+                gd = fatia['grupo_dre']
+                cc_nome = fatia['centro_custo_nome'] or 'Sem centro de custo'
+                cat_nome = fatia['categoria_nome'] or 'Sem categoria'
+                base_item = {
+                    'origem': 'TITULO_FINANCEIRO',
+                    'id': t.id,
+                    'data': dt_ref.isoformat(),
+                    'documento': (t.numero or '').strip() or f'TIT-{t.id}',
+                    'contraparte': cp_nome,
+                    'categoria': cat_nome,
+                    'centro_custo': cc_nome,
+                    'descricao': t.descricao or cat_nome,
+                    'valor': _dec_str(val),
+                    'rateio_percentual': str(fatia['percentual']),
+                }
+                if t.tipo == TituloFinanceiro.Tipo.RECEBER:
+                    if gd == G.RECEITA_FINANCEIRA:
+                        rec_financeira_titulos += val
+                        _add_mensal(dt_ref, 'resultado_financeiro', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_FINANCEIRA', base_item, limite_itens)
+                    elif gd == G.OUTRAS_RECEITAS:
+                        outras_receitas_op += val
+                        _add_mensal(dt_ref, 'outras_receitas', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'OUTRAS_RECEITAS', base_item, limite_itens)
+                    elif gd == G.NAO_OPERACIONAL:
+                        nao_operacional_rec += val
+                        _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
+                    elif t.origem_tipo == TituloFinanceiro.OrigemTipo.REP_COMISSAO:
+                        rec_rep_comissao += val
+                        _add_mensal(dt_ref, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_COMISSOES', base_item, limite_itens)
+                    elif gd == G.RECEITA_BRUTA:
+                        rec_outras_brutas += val
+                        _add_mensal(dt_ref, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
+                    else:
+                        rec_sem_classificacao += val
+                        sem_grupo_no_titulo = True
+                        valor_titulos_sem_grupo_dre += val
+                        _add_mensal(dt_ref, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
                 else:
-                    rec_sem_classificacao += val
-                    qtd_titulos_sem_grupo_dre += 1
-                    valor_titulos_sem_grupo_dre += val
-                    _add_mensal(dt_ref, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
-            else:
-                # Conta a Pagar
-                if gd == G.DEDUCOES_RECEITA:
-                    ded_outras += val
-                    _add_mensal(dt_ref, 'deducoes', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_OUTRAS', base_item, limite_itens)
-                elif gd == G.CUSTO_PRODUTOS_SERVICOS:
-                    custos_diretos_cp += val
-                    _add_mensal(dt_ref, 'custos', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'CUSTOS_DIRETOS', base_item, limite_itens)
-                elif gd == G.DESPESA_FINANCEIRA:
-                    desp_financeira_titulos += val
-                    _add_mensal(dt_ref, 'resultado_financeiro', -val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_FINANCEIRA', base_item, limite_itens)
-                elif gd == G.NAO_OPERACIONAL:
-                    nao_operacional_desp += val
-                    _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
-                elif gd in desp_grupos:
-                    desp_grupos[gd] += val
-                    _add_mensal(dt_ref, 'despesas_operacionais', val)
-                    _add_despesa_cc(t.centro_custo_id, cc_nome, val)
-                    _registrar_drilldown(drilldown, drilldown_totais, gd, base_item, limite_itens)
-                else:
-                    desp_grupos['SEM_CLASSIFICACAO'] += val
-                    qtd_titulos_sem_grupo_dre += 1
-                    valor_titulos_sem_grupo_dre += val
-                    _add_mensal(dt_ref, 'despesas_operacionais', val)
-                    _add_despesa_cc(t.centro_custo_id, cc_nome, val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_SEM_CLASSIFICACAO', base_item, limite_itens)
+                    if gd == G.DEDUCOES_RECEITA:
+                        ded_outras += val
+                        _add_mensal(dt_ref, 'deducoes', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_OUTRAS', base_item, limite_itens)
+                    elif gd == G.CUSTO_PRODUTOS_SERVICOS:
+                        custos_diretos_cp += val
+                        _add_mensal(dt_ref, 'custos', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'CUSTOS_DIRETOS', base_item, limite_itens)
+                    elif gd == G.DESPESA_FINANCEIRA:
+                        desp_financeira_titulos += val
+                        _add_mensal(dt_ref, 'resultado_financeiro', -val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_FINANCEIRA', base_item, limite_itens)
+                    elif gd == G.NAO_OPERACIONAL:
+                        nao_operacional_desp += val
+                        _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
+                    elif gd in desp_grupos:
+                        desp_grupos[gd] += val
+                        _add_mensal(dt_ref, 'despesas_operacionais', val)
+                        _add_despesa_cc(fatia['centro_custo_id'], cc_nome, val)
+                        _registrar_drilldown(drilldown, drilldown_totais, gd, base_item, limite_itens)
+                    else:
+                        desp_grupos['SEM_CLASSIFICACAO'] += val
+                        sem_grupo_no_titulo = True
+                        valor_titulos_sem_grupo_dre += val
+                        _add_mensal(dt_ref, 'despesas_operacionais', val)
+                        _add_despesa_cc(fatia['centro_custo_id'], cc_nome, val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_SEM_CLASSIFICACAO', base_item, limite_itens)
+            if sem_grupo_no_titulo:
+                qtd_titulos_sem_grupo_dre += 1
 
         # Query 5: Resultado Financeiro de baixas reais (juros, multa, desconto, tarifa) sem N+1
         qs_fin_baixas = (
@@ -550,23 +569,21 @@ def relatorio_dre_gerencial(params) -> dict[str, Any]:
             .filter(
                 Q(juros__gt=ZERO) | Q(multa__gt=ZERO) | Q(desconto__gt=ZERO) | Q(tarifa__gt=ZERO),
             )
-            .select_related('titulo', 'titulo__cliente', 'titulo__fornecedor')
+            .select_related('titulo', 'titulo__categoria', 'titulo__centro_custo', 'titulo__cliente', 'titulo__fornecedor')
+            .prefetch_related(prefetch_rateios_titulo())
             .order_by('data_baixa', 'id')
         )
-        if cc_sem_centro:
-            qs_fin_baixas = qs_fin_baixas.filter(titulo__centro_custo__isnull=True)
-        elif cc_id is not None:
-            qs_fin_baixas = qs_fin_baixas.filter(titulo__centro_custo_id=cc_id)
 
         for b in qs_fin_baixas:
-            j = _dec(b.juros)
-            m = _dec(b.multa)
-            d = _dec(b.desconto)
-            tar = _dec(b.tarifa)
             t = b.titulo
+            def _componente(valor_componente):
+                return _dec(sum((f['valor'] for f in _fatias_cc(t, valor_componente)), ZERO))
+            j = _componente(b.juros)
+            m = _componente(b.multa)
+            d = _componente(b.desconto)
+            tar = _componente(b.tarifa)
             eh_rec = bool(t and t.tipo == TituloFinanceiro.Tipo.RECEBER)
             eh_pag = bool(t and t.tipo == TituloFinanceiro.Tipo.PAGAR)
-
             ganho = ZERO
             custo_fin = ZERO
             if eh_rec:
@@ -583,45 +600,16 @@ def relatorio_dre_gerencial(params) -> dict[str, Any]:
                 custo_fin += j + m
             fin_detalhe['tarifas_bancarias'] += tar
             custo_fin += tar
-
             doc_ref = (t.numero if t else f'BAIXA-{b.id}') or f'BAIXA-{b.id}'
             cp_ref = _contraparte_nome(t) if t else '—'
             if ganho > ZERO:
                 rec_financeira_baixas += ganho
                 _add_mensal(b.data_baixa, 'resultado_financeiro', ganho)
-                _registrar_drilldown(
-                    drilldown,
-                    drilldown_totais,
-                    'RECEITA_FINANCEIRA',
-                    {
-                        'origem': 'BAIXA_FINANCEIRA',
-                        'id': b.id,
-                        'data': b.data_baixa.isoformat(),
-                        'documento': doc_ref,
-                        'contraparte': cp_ref,
-                        'descricao': 'Juros/multas recebidos ou desconto obtido na baixa',
-                        'valor': _dec_str(ganho),
-                    },
-                    limite_itens,
-                )
+                _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_FINANCEIRA', {'origem': 'BAIXA_FINANCEIRA', 'id': b.id, 'data': b.data_baixa.isoformat(), 'documento': doc_ref, 'contraparte': cp_ref, 'descricao': 'Juros/multas recebidos ou desconto obtido na baixa', 'valor': _dec_str(ganho)}, limite_itens)
             if custo_fin > ZERO:
                 desp_financeira_baixas += custo_fin
                 _add_mensal(b.data_baixa, 'resultado_financeiro', -custo_fin)
-                _registrar_drilldown(
-                    drilldown,
-                    drilldown_totais,
-                    'DESPESA_FINANCEIRA',
-                    {
-                        'origem': 'BAIXA_FINANCEIRA',
-                        'id': b.id,
-                        'data': b.data_baixa.isoformat(),
-                        'documento': doc_ref,
-                        'contraparte': cp_ref,
-                        'descricao': 'Juros/multas pagos, desconto concedido ou tarifa bancária',
-                        'valor': _dec_str(custo_fin),
-                    },
-                    limite_itens,
-                )
+                _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_FINANCEIRA', {'origem': 'BAIXA_FINANCEIRA', 'id': b.id, 'data': b.data_baixa.isoformat(), 'documento': doc_ref, 'contraparte': cp_ref, 'descricao': 'Juros/multas pagos, desconto concedido ou tarifa bancária', 'valor': _dec_str(custo_fin)}, limite_itens)
 
     else:
         # REGIME CAIXA: 1 query para baixas reais no período + 1 query para NF-e à vista sem CR
@@ -642,112 +630,113 @@ def relatorio_dre_gerencial(params) -> dict[str, Any]:
                 'credito__fornecedor',
                 'conta_financeira',
             )
+            .prefetch_related(prefetch_rateios_titulo())
             .order_by('data_baixa', 'id')
         )
-        if cc_sem_centro:
-            qs_baixas = qs_baixas.filter(titulo__centro_custo__isnull=True)
-        elif cc_id is not None:
-            qs_baixas = qs_baixas.filter(titulo__centro_custo_id=cc_id)
 
         nfe_ids_com_baixa_caixa: set[int] = set()
 
         for b in qs_baixas:
-            val = _dec(b.valor)
-            if val <= ZERO:
+            if _dec(b.valor) <= ZERO:
                 continue
             t = b.titulo
-            gd = t.categoria.grupo_dre if (t and t.categoria_id and t.categoria) else None
-            cc_id_item = t.centro_custo_id if t else None
-            cc_nome = (t.centro_custo.nome if (t and t.centro_custo_id and t.centro_custo) else 'Sem centro de custo')
-            cat_nome = (t.categoria.nome if (t and t.categoria_id and t.categoria) else 'Sem categoria')
+            if t and t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA and t.origem_id:
+                nfe_ids_com_baixa_caixa.add(t.origem_id)
             cp_nome = _contraparte_nome(t) if t else (
                 b.credito.cliente.razao_social if (b.credito_id and b.credito and b.credito.cliente_id)
                 else b.credito.fornecedor.razao_social if (b.credito_id and b.credito and b.credito.fornecedor_id)
                 else '—'
             )
-            if t and t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA and t.origem_id:
-                nfe_ids_com_baixa_caixa.add(t.origem_id)
-
-            base_item = {
-                'origem': 'BAIXA_FINANCEIRA',
-                'id': b.id,
-                'data': b.data_baixa.isoformat(),
-                'documento': (t.numero if t else f'CRÉD-{b.credito_id}') or f'BAIXA-{b.id}',
-                'contraparte': cp_nome,
-                'categoria': cat_nome,
-                'centro_custo': cc_nome,
-                'descricao': f'{b.get_tipo_movimento_display()} ({b.conta_financeira.nome if b.conta_financeira_id else "—"})',
-                'valor': _dec_str(val),
-            }
-
-            if b.tipo_movimento in TIPOS_ENTRADA_CAIXA:
-                if gd == G.RECEITA_FINANCEIRA:
-                    rec_financeira_titulos += val
-                    _add_mensal(b.data_baixa, 'resultado_financeiro', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_FINANCEIRA', base_item, limite_itens)
-                elif gd == G.OUTRAS_RECEITAS:
-                    outras_receitas_op += val
-                    _add_mensal(b.data_baixa, 'outras_receitas', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'OUTRAS_RECEITAS', base_item, limite_itens)
-                elif gd == G.NAO_OPERACIONAL:
-                    nao_operacional_rec += val
-                    _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
-                elif t and t.origem_tipo == TituloFinanceiro.OrigemTipo.REP_COMISSAO:
-                    rec_rep_comissao += val
-                    _add_mensal(b.data_baixa, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_COMISSOES', base_item, limite_itens)
-                elif t and t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA:
-                    rec_nfe_vendas += val
-                    _add_mensal(b.data_baixa, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_VENDAS', base_item, limite_itens)
-                elif gd == G.RECEITA_BRUTA:
-                    rec_outras_brutas += val
-                    _add_mensal(b.data_baixa, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
-                else:
-                    rec_sem_classificacao += val
-                    qtd_titulos_sem_grupo_dre += 1
-                    valor_titulos_sem_grupo_dre += val
-                    _add_mensal(b.data_baixa, 'receita_bruta', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
-            elif b.tipo_movimento in TIPOS_SAIDA_CAIXA:
-                if b.tipo_movimento == TipoMovimentoFinanceiro.REEMBOLSO_CLIENTE:
-                    ded_devolucoes += val
-                    _add_mensal(b.data_baixa, 'deducoes', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_DEVOLUCOES', base_item, limite_itens)
-                elif gd == G.DEDUCOES_RECEITA:
-                    ded_outras += val
-                    _add_mensal(b.data_baixa, 'deducoes', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_OUTRAS', base_item, limite_itens)
-                elif gd == G.CUSTO_PRODUTOS_SERVICOS:
-                    custos_diretos_cp += val
-                    _add_mensal(b.data_baixa, 'custos', val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'CUSTOS_DIRETOS', base_item, limite_itens)
-                elif gd == G.DESPESA_FINANCEIRA:
-                    desp_financeira_titulos += val
-                    _add_mensal(b.data_baixa, 'resultado_financeiro', -val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_FINANCEIRA', base_item, limite_itens)
-                elif gd == G.NAO_OPERACIONAL:
-                    nao_operacional_desp += val
-                    _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
-                elif gd in desp_grupos:
-                    desp_grupos[gd] += val
-                    _add_mensal(b.data_baixa, 'despesas_operacionais', val)
-                    _add_despesa_cc(cc_id_item, cc_nome, val)
-                    _registrar_drilldown(drilldown, drilldown_totais, gd, base_item, limite_itens)
-                else:
-                    desp_grupos['SEM_CLASSIFICACAO'] += val
-                    qtd_titulos_sem_grupo_dre += 1
-                    valor_titulos_sem_grupo_dre += val
-                    _add_mensal(b.data_baixa, 'despesas_operacionais', val)
-                    _add_despesa_cc(cc_id_item, cc_nome, val)
-                    _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_SEM_CLASSIFICACAO', base_item, limite_itens)
-
-            # Componentes financeiros registrados na baixa (tarifas, juros, multa, desconto)
-            j = _dec(b.juros)
-            m = _dec(b.multa)
-            d = _dec(b.desconto)
-            tar = _dec(b.tarifa)
+            sem_grupo_na_baixa = False
+            for fatia in _fatias_cc(t, b.valor):
+                val = _dec(fatia['valor'])
+                if val <= ZERO:
+                    continue
+                gd = fatia['grupo_dre']
+                cc_nome = fatia['centro_custo_nome'] or 'Sem centro de custo'
+                cat_nome = fatia['categoria_nome'] or 'Sem categoria'
+                base_item = {
+                    'origem': 'BAIXA_FINANCEIRA',
+                    'id': b.id,
+                    'data': b.data_baixa.isoformat(),
+                    'documento': (t.numero if t else f'CRÉD-{b.credito_id}') or f'BAIXA-{b.id}',
+                    'contraparte': cp_nome,
+                    'categoria': cat_nome,
+                    'centro_custo': cc_nome,
+                    'descricao': f'{b.get_tipo_movimento_display()} ({b.conta_financeira.nome if b.conta_financeira_id else "—"})',
+                    'valor': _dec_str(val),
+                    'rateio_percentual': str(fatia['percentual']),
+                }
+                if b.tipo_movimento in TIPOS_ENTRADA_CAIXA:
+                    if gd == G.RECEITA_FINANCEIRA:
+                        rec_financeira_titulos += val
+                        _add_mensal(b.data_baixa, 'resultado_financeiro', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_FINANCEIRA', base_item, limite_itens)
+                    elif gd == G.OUTRAS_RECEITAS:
+                        outras_receitas_op += val
+                        _add_mensal(b.data_baixa, 'outras_receitas', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'OUTRAS_RECEITAS', base_item, limite_itens)
+                    elif gd == G.NAO_OPERACIONAL:
+                        nao_operacional_rec += val
+                        _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
+                    elif t and t.origem_tipo == TituloFinanceiro.OrigemTipo.REP_COMISSAO:
+                        rec_rep_comissao += val
+                        _add_mensal(b.data_baixa, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_COMISSOES', base_item, limite_itens)
+                    elif t and t.origem_tipo == TituloFinanceiro.OrigemTipo.NFE_SAIDA:
+                        rec_nfe_vendas += val
+                        _add_mensal(b.data_baixa, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_VENDAS', base_item, limite_itens)
+                    elif gd == G.RECEITA_BRUTA:
+                        rec_outras_brutas += val
+                        _add_mensal(b.data_baixa, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
+                    else:
+                        rec_sem_classificacao += val
+                        sem_grupo_na_baixa = True
+                        valor_titulos_sem_grupo_dre += val
+                        _add_mensal(b.data_baixa, 'receita_bruta', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'RECEITA_BRUTA_OUTRAS', base_item, limite_itens)
+                elif b.tipo_movimento in TIPOS_SAIDA_CAIXA:
+                    if b.tipo_movimento == TipoMovimentoFinanceiro.REEMBOLSO_CLIENTE:
+                        ded_devolucoes += val
+                        _add_mensal(b.data_baixa, 'deducoes', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_DEVOLUCOES', base_item, limite_itens)
+                    elif gd == G.DEDUCOES_RECEITA:
+                        ded_outras += val
+                        _add_mensal(b.data_baixa, 'deducoes', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DEDUCOES_OUTRAS', base_item, limite_itens)
+                    elif gd == G.CUSTO_PRODUTOS_SERVICOS:
+                        custos_diretos_cp += val
+                        _add_mensal(b.data_baixa, 'custos', val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'CUSTOS_DIRETOS', base_item, limite_itens)
+                    elif gd == G.DESPESA_FINANCEIRA:
+                        desp_financeira_titulos += val
+                        _add_mensal(b.data_baixa, 'resultado_financeiro', -val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_FINANCEIRA', base_item, limite_itens)
+                    elif gd == G.NAO_OPERACIONAL:
+                        nao_operacional_desp += val
+                        _registrar_drilldown(drilldown, drilldown_totais, 'NAO_OPERACIONAL', base_item, limite_itens)
+                    elif gd in desp_grupos:
+                        desp_grupos[gd] += val
+                        _add_mensal(b.data_baixa, 'despesas_operacionais', val)
+                        _add_despesa_cc(fatia['centro_custo_id'], cc_nome, val)
+                        _registrar_drilldown(drilldown, drilldown_totais, gd, base_item, limite_itens)
+                    else:
+                        desp_grupos['SEM_CLASSIFICACAO'] += val
+                        sem_grupo_na_baixa = True
+                        valor_titulos_sem_grupo_dre += val
+                        _add_mensal(b.data_baixa, 'despesas_operacionais', val)
+                        _add_despesa_cc(fatia['centro_custo_id'], cc_nome, val)
+                        _registrar_drilldown(drilldown, drilldown_totais, 'DESPESA_SEM_CLASSIFICACAO', base_item, limite_itens)
+            if sem_grupo_na_baixa:
+                qtd_titulos_sem_grupo_dre += 1
+            def _componente_caixa(valor_componente):
+                return _dec(sum((f['valor'] for f in _fatias_cc(t, valor_componente)), ZERO))
+            j = _componente_caixa(b.juros)
+            m = _componente_caixa(b.multa)
+            d = _componente_caixa(b.desconto)
+            tar = _componente_caixa(b.tarifa)
             if tar > ZERO:
                 fin_detalhe['tarifas_bancarias'] += tar
                 desp_financeira_baixas += tar

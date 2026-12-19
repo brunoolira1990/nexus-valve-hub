@@ -11,7 +11,6 @@ import { EmptyState } from '@/components/nexus/EmptyState';
 import { ErrorState } from '@/components/nexus/ErrorState';
 import { MainLayout } from '@/components/MainLayout';
 import { Header } from '@/components/Header';
-import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import { resolveStatusToken } from '@/design-system/tokens';
 import DashboardHome from '@/pages/dashboard/DashboardHome';
@@ -113,16 +112,17 @@ describe('ERP 4.0.9 — Design System Nexus', () => {
     expect(screen.getByText('Falha ao carregar.')).toBeInTheDocument();
   });
 
-  it('App shell renderiza sidebar e topbar', () => {
+  it('App shell renderiza topbar e breadcrumb sem submenu lateral', () => {
     render(
       <MemoryRouter>
-        <TopBar onOpenAppSwitcher={vi.fn()} />
-        <Sidebar isOpen onClose={vi.fn()} />
-        <Header breadcrumbs={[{ label: 'Dashboard' }]} onToggleSidebar={vi.fn()} />
+        <TopBar />
+        <Header breadcrumbs={[{ label: 'Início', path: '/apps' }, { label: 'Dashboard' }]} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('NEXUS APP')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /sair/i })).toBeInTheDocument();
+    expect(screen.getByText('Nexus Válvulas')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sair/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ir para a tela inicial/i })).toHaveAttribute('href', '/apps');
+    expect(screen.queryByRole('button', { name: /abrir menu/i })).not.toBeInTheDocument();
   });
 
   it('MainLayout renderiza outlet', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal } from '@/components/Modal';
+import { FormField } from '@/components/nexus/FormField';
+import { TextInput } from '@/components/nexus/inputs';
 import { apiErrorMessage } from '@/services/api/config';
 import { polegadasService } from '@/services/api/produtos';
 import type { Polegada } from '@/types';
@@ -266,21 +267,24 @@ export function PolegadaAutocomplete({
         </div>
       ) : null}
 
-      <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title="Cadastrar nova polegada" size="sm">
-        <div className="space-y-3">
-          <div>
-            <label className="erp-label">Código oficial</label>
-            <input className="erp-input mt-1" value={novo.codigo_oficial} onChange={(e) => setNovo((p) => ({ ...p, codigo_oficial: e.target.value }))} />
-          </div>
-          <div>
-            <label className="erp-label">Polegada/descrição</label>
-            <input className="erp-input mt-1" value={novo.descricao} onChange={(e) => setNovo((p) => ({ ...p, descricao: e.target.value }))} />
-          </div>
+      {createOpen ? (
+        <section
+          aria-label="Cadastrar nova polegada"
+          className="mt-3 space-y-3 rounded-md border border-border bg-card p-3"
+        >
+          <h3 className="text-sm font-semibold">Cadastrar nova polegada</h3>
+          <p className="text-xs text-muted-foreground">
+            O cadastro abre nesta página, sem perder o que já foi preenchido no produto.
+          </p>
+          <FormField label="Código oficial" required>
+            <TextInput value={novo.codigo_oficial} onChange={(e) => setNovo((p) => ({ ...p, codigo_oficial: e.target.value }))} />
+          </FormField>
+          <FormField label="Polegada/descrição" required>
+            <TextInput value={novo.descricao} onChange={(e) => setNovo((p) => ({ ...p, descricao: e.target.value }))} />
+          </FormField>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="erp-label">Valor decimal</label>
-              <input
-                className="erp-input mt-1"
+            <FormField label="Valor decimal" required>
+              <TextInput
                 value={novo.valor_decimal}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -288,31 +292,30 @@ export function PolegadaAutocomplete({
                   setNovo((p) => ({ ...p, valor_decimal: v, valor_mm: Number.isFinite(d) ? formatMm(decimalToMm(d)) : p.valor_mm }));
                 }}
               />
-            </div>
-            <div>
-              <label className="erp-label">Valor em mm</label>
-              <input className="erp-input mt-1" value={novo.valor_mm} onChange={(e) => setNovo((p) => ({ ...p, valor_mm: e.target.value }))} />
-            </div>
+            </FormField>
+            <FormField label="Valor em mm">
+              <TextInput value={novo.valor_mm} onChange={(e) => setNovo((p) => ({ ...p, valor_mm: e.target.value }))} />
+            </FormField>
           </div>
-          <div>
-            <label className="erp-label">Aliases</label>
-            <input className="erp-input mt-1" value={novo.aliases} onChange={(e) => setNovo((p) => ({ ...p, aliases: e.target.value }))} />
-          </div>
-          <div>
-            <label className="erp-label">Observações</label>
-            <input className="erp-input mt-1" value={novo.observacoes} onChange={(e) => setNovo((p) => ({ ...p, observacoes: e.target.value }))} />
-          </div>
-          {createErr ? <p className="text-xs text-destructive">{createErr}</p> : null}
-          <div className="flex justify-end gap-2">
+          <FormField label="Aliases">
+            <TextInput value={novo.aliases} onChange={(e) => setNovo((p) => ({ ...p, aliases: e.target.value }))} />
+          </FormField>
+          <FormField label="Observações">
+            <TextInput value={novo.observacoes} onChange={(e) => setNovo((p) => ({ ...p, observacoes: e.target.value }))} />
+          </FormField>
+          {createErr ? (
+            <p role="alert" className="text-xs text-destructive">{createErr}</p>
+          ) : null}
+          <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className="erp-btn-outline" onClick={() => setCreateOpen(false)}>
-              Cancelar
+              Voltar
             </button>
-            <button type="button" className="erp-btn" onClick={salvarNova}>
+            <button type="button" className="erp-btn-primary" onClick={salvarNova}>
               Salvar polegada
             </button>
           </div>
-        </div>
-      </Modal>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -284,6 +284,38 @@ def transmitir_evento_nfe(
         raise PyNFeComunicacaoError(f'Erro na transmissão do evento NF-e: {exc}') from exc
 
 
+def criar_comunicacao_evento_an(
+    uf: str,
+    caminho_certificado: str,
+    senha: str,
+    *,
+    homologacao: bool = False,
+) -> Any:
+    """ComunicacaoSefaz para eventos do Ambiente Nacional (EPEC, manifestação).
+
+    A PyNFe só roteia para o AN eventos com tpEvento iniciado em '2'
+    (manifestação do destinatário); o EPEC (110140) cairia no serviço da UF
+    de origem — justamente a SEFAZ indisponível. Aqui a resolução de URL de
+    EVENTOS é forçada para o Ambiente Nacional (cOrgao=91).
+    """
+    comunicacao = criar_comunicacao_sefaz(
+        uf,
+        caminho_certificado,
+        senha,
+        homologacao=homologacao,
+    )
+
+    def _get_url_an_eventos(modelo, consulta, contingencia=False):
+        if consulta != 'EVENTOS':
+            raise PyNFeComunicacaoError(
+                'Comunicação de evento AN suporta apenas o serviço EVENTOS.',
+            )
+        return comunicacao._get_url_an(consulta='EVENTOS')  # noqa: SLF001
+
+    comunicacao._get_url = _get_url_an_eventos  # noqa: SLF001 — adaptador sobre a PyNFe
+    return comunicacao
+
+
 def criar_comunicacao_cte(
     uf: str,
     caminho_certificado: str,
@@ -390,3 +422,92 @@ def consulta_distribuicao_dfe_cte(
         if 'connection' in msg or 'conex' in msg or 'network' in msg:
             raise PyNFeComunicacaoError('Erro ao conectar ao WebService de distribuição CT-e.') from exc
         raise PyNFeComunicacaoError(f'Erro na distribuição DF-e CT-e: {exc}') from exc
+
+
+# ---------------------------------------------------------------------------
+# Contingência SVC-AN / SVC-RS (tpEmis 6/7) — endpoints atuais layout 4.00.
+# A PyNFe instalada traz URLs antigas (pré-4.00) e, com contingencia=True,
+# roteia SP para a SVAN; por isso a comunicação SVC é explícita aqui,
+# reaproveitando apenas a construção SOAP e o certificado da PyNFe.
+# ---------------------------------------------------------------------------
+
+URLS_CONTINGENCIA_SVC = {
+    # tpEmis 6 — SVC-AN (Ambiente Nacional)
+    '6': {
+        False: {  # produção
+            'AUTORIZACAO': 'https://www.sefazvirtual.fazenda.gov.br/NFeAutorizacao4/NFeAutorizacao4.asmx',
+            'RECIBO': 'https://www.sefazvirtual.fazenda.gov.br/NFeRetAutorizacao4/NFeRetAutorizacao4.asmx',
+            'CHAVE': 'https://www.sefazvirtual.fazenda.gov.br/NFeConsultaProtocolo4/NFeConsultaProtocolo4.asmx',
+            'STATUS': 'https://www.sefazvirtual.fazenda.gov.br/NFeStatusServico4/NFeStatusServico4.asmx',
+            'EVENTOS': 'https://www.sefazvirtual.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx',
+            'INUTILIZACAO': 'https://www.sefazvirtual.fazenda.gov.br/NFeInutilizacao4/NFeInutilizacao4.asmx',
+        },
+        True: {  # homologação
+            'AUTORIZACAO': 'https://hom.sefazvirtual.fazenda.gov.br/NFeAutorizacao4/NFeAutorizacao4.asmx',
+            'RECIBO': 'https://hom.sefazvirtual.fazenda.gov.br/NFeRetAutorizacao4/NFeRetAutorizacao4.asmx',
+            'CHAVE': 'https://hom.sefazvirtual.fazenda.gov.br/NFeConsultaProtocolo4/NFeConsultaProtocolo4.asmx',
+            'STATUS': 'https://hom.sefazvirtual.fazenda.gov.br/NFeStatusServico4/NFeStatusServico4.asmx',
+            'EVENTOS': 'https://hom.sefazvirtual.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx',
+            'INUTILIZACAO': 'https://hom.sefazvirtual.fazenda.gov.br/NFeInutilizacao4/NFeInutilizacao4.asmx',
+        },
+    },
+    # tpEmis 7 — SVC-RS (SEFAZ Virtual de Contingência do RS)
+    '7': {
+        False: {  # produção
+            'AUTORIZACAO': 'https://nfe.svrs.rs.gov.br/ws/NfeAutorizacao/NFeAutorizacao4.asmx',
+            'RECIBO': 'https://nfe.svrs.rs.gov.br/ws/NfeRetAutorizacao/NFeRetAutorizacao4.asmx',
+            'CHAVE': 'https://nfe.svrs.rs.gov.br/ws/NfeConsulta/NfeConsulta4.asmx',
+            'STATUS': 'https://nfe.svrs.rs.gov.br/ws/NfeStatusServico/NfeStatusServico4.asmx',
+            'EVENTOS': 'https://nfe.svrs.rs.gov.br/ws/recepcaoevento/recepcaoevento4.asmx',
+            'INUTILIZACAO': 'https://nfe.svrs.rs.gov.br/ws/nfeinutilizacao/nfeinutilizacao4.asmx',
+        },
+        True: {  # homologação
+            'AUTORIZACAO': 'https://nfe-homologacao.svrs.rs.gov.br/ws/NfeAutorizacao/NFeAutorizacao4.asmx',
+            'RECIBO': 'https://nfe-homologacao.svrs.rs.gov.br/ws/NfeRetAutorizacao/NFeRetAutorizacao4.asmx',
+            'CHAVE': 'https://nfe-homologacao.svrs.rs.gov.br/ws/NfeConsulta/NfeConsulta4.asmx',
+            'STATUS': 'https://nfe-homologacao.svrs.rs.gov.br/ws/NfeStatusServico/NfeStatusServico4.asmx',
+            'EVENTOS': 'https://nfe-homologacao.svrs.rs.gov.br/ws/recepcaoevento/recepcaoevento4.asmx',
+            'INUTILIZACAO': 'https://nfe-homologacao.svrs.rs.gov.br/ws/nfeinutilizacao/nfeinutilizacao4.asmx',
+        },
+    },
+}
+
+
+def criar_comunicacao_contingencia(
+    uf: str,
+    caminho_certificado: str,
+    senha: str,
+    *,
+    homologacao: bool = False,
+    tp_emis: str = '6',
+) -> Any:
+    """ComunicacaoSefaz apontando para a SVC (tpEmis 6=SVC-AN, 7=SVC-RS).
+
+    Sobrescreve apenas a resolução de URL; SOAP, certificado A1 e parsing
+    de retorno continuam os da PyNFe.
+    """
+    tp = ''.join(c for c in str(tp_emis) if c.isdigit())[:1]
+    if tp not in URLS_CONTINGENCIA_SVC:
+        raise PyNFeComunicacaoError(
+            f'tpEmis={tp_emis} não é contingência SVC (use 6=SVC-AN ou 7=SVC-RS).',
+        )
+    comunicacao = criar_comunicacao_sefaz(
+        uf,
+        caminho_certificado,
+        senha,
+        homologacao=homologacao,
+    )
+    urls = URLS_CONTINGENCIA_SVC[tp][bool(homologacao)]
+
+    def _get_url_svc(modelo, consulta, contingencia=False, _urls=urls):
+        if modelo != 'nfe':
+            raise PyNFeComunicacaoError('Contingência SVC suportada apenas para NF-e (modelo 55).')
+        url = _urls.get(consulta)
+        if not url:
+            raise PyNFeComunicacaoError(f'Serviço {consulta} sem URL SVC configurada.')
+        comunicacao.url = url
+        return url
+
+    comunicacao._get_url = _get_url_svc  # noqa: SLF001 — adaptador sobre a PyNFe
+    comunicacao.tp_emis_contingencia = tp
+    return comunicacao

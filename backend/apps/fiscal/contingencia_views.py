@@ -2,10 +2,11 @@
 
 Adiciona ações na NFeSaidaViewSet:
 - /contingencia/status (get)        — situação da contingência de uma empresa
-- /contingencia/ativar (post)       — ativar modo de contingência (tpEmis 2/6/7)
+- /contingencia/ativar (post)       — ativar modo de contingência (tpEmis 4/6/7)
 - /contingencia/encerrar (post)     — encerrar a contingência ativa
 - /contingencia/transmitir-pendentes (post) — transmitir NFs emitidas em contingência
-- /emitir-contingencia (post, por NF) — emitir NF-e em contingência (EPEC)
+- /emitir-contingencia (post, por NF) — emitir NF-e em contingência (SVC transmite; EPEC registra evento no AN)
+- /contingencia/dados (get, por NF) — dados p/ página dedicada de emissão em contingência
 """
 
 from rest_framework import response, status
@@ -55,8 +56,8 @@ def _pendentes_contingencia(empresa) -> int:
 
     return NFeSaida.objects.filter(
         empresa_emitente=empresa,
-        tipo_emissao__in=('2', '6', '7'),
-        status_emissao_sefaz__in=('xml_assinado', 'xml_gerado', 'enviada_homologacao', 'enviada_producao'),
+        tipo_emissao__in=('4', '6', '7'),
+        status_emissao_sefaz__in=('XML_ASSINADO', 'XML_GERADO', 'ERRO_TRANSMISSAO', 'ERRO_RETORNO_SEFAZ', 'ENVIADA_HOMOLOGACAO', 'ENVIADA_PRODUCAO'),
     ).count()
 
 
@@ -96,7 +97,7 @@ def ativar_contingencia(viewset, request, pk=None):
             {'detail': 'Informe o motivo da contingência (ex.: SEFAZ-SP indisponível).'},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    tp_emis = ''.join(c for c in str(request.data.get('tp_emis') or '2') if c.isdigit())[:1] or '2'
+    tp_emis = ''.join(c for c in str(request.data.get('tp_emis') or '6') if c.isdigit())[:1] or '6'
     if tp_emis not in TP_EMIS_PERMITIDOS_NFE or tp_emis == '1':
         return response.Response(
             {'detail': f'tpEmis inválido. Use {", ".join(sorted(TP_EMIS_PERMITIDOS_NFE))}.'},
@@ -160,3 +161,59 @@ def emitir_contingencia(viewset, request, pk=None):
         return response.Response(resultado)
     except ContingenciaSefazError as exc:
         return response.Response({'detail': str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+def dados_contingencia_nf(viewset, request, pk=None):
+    """GET /nfe-saida/{pk}/contingencia/dados/ — página dedicada de emissão."""
+    from apps.fiscal import contingencia_sefaz as _cf
+    from apps.fiscal.models import NFeSaida
+    from apps.fiscal.nfe_emissao.empresa_emitente import resolver_empresa_emitente_nfe
+
+    nf = viewset.get_object()
+    try:
+        empresa = resolver_empresa_emitente_nfe(nf)
+    except Exception:  # noqa: BLE001 — página mostra o bloqueio
+        empresa = None
+    registro = _cf.obter_contingencia_ativa(empresa) if empresa else None
+
+    pode_emitir = True
+    motivo_bloqueio = ''
+    if not registro:
+        pode_emitir = False
+        motivo_bloqueio = (
+            'Nenhuma contingência ativa para a empresa emitente. Ative a '
+            'contingência na página Status SEFAZ antes de emitir.'
+        )
+    elif nf.status_emissao_sefaz in (
+        NFeSaida.StatusEmissaoSefaz.AUTORIZADA_PRODUCAO,
+        NFeSaida.StatusEmissaoSefaz.AUTORIZADA_HOMOLOGACAO,
+    ):
+        pode_emitir = False
+        motivo_bloqueio = 'NF-e já autorizada; não emitir em contingência.'
+    elif nf.tipo_emissao == _cf.TP_EMIS_EPEC and _cf._epec_ja_registrado(nf):
+        pode_emitir = False
+        motivo_bloqueio = (
+            'Evento EPEC já registrado para esta NF-e; aguardando transmissão '
+            'da NF completa em até 168h.'
+        )
+    elif nf.tipo_emissao not in ('1', registro.tp_emis):
+        pode_emitir = False
+        motivo_bloqueio = 'NF-e já emitida em outro modo de contingência.'
+
+    return response.Response({
+        'nfe_id': nf.pk,
+        'numero_nfe': nf.numero_nfe,
+        'serie_nfe': nf.serie_nfe,
+        'chave_acesso': nf.chave_acesso,
+        'tipo_emissao': nf.tipo_emissao,
+        'ambiente_emissao': nf.ambiente_emissao,
+        'status_emissao_sefaz': nf.status_emissao_sefaz,
+        'empresa_id': empresa.pk if empresa else None,
+        'pode_emitir_contingencia': pode_emitir,
+        'motivo_bloqueio': motivo_bloqueio,
+        'contingencia': (
+            _resumo_registro(registro, _pendentes_contingencia(empresa))
+            if registro and empresa
+            else None
+        ),
+    })
+

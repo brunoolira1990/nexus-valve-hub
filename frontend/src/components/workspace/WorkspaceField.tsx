@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { FormField } from '@/components/nexus/FormField';
 
 type WorkspaceFieldProps = {
   label: string;
@@ -9,16 +10,11 @@ type WorkspaceFieldProps = {
   className?: string;
 };
 
+/** Campo de workspace delega ao FormField oficial. */
 export function WorkspaceField({ label, required, help, error, children, className }: WorkspaceFieldProps) {
   return (
-    <div className={`flex flex-col gap-1 ${className ?? ''}`}>
-      <label className="erp-label">
-        {label}
-        {required && <span className="text-destructive ml-0.5">*</span>}
-      </label>
+    <FormField label={label} required={required} helperText={help} error={error} className={className}>
       {children}
-      {help && !error && <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>}
-      {error && <p className="text-[11px] text-destructive leading-snug">{error}</p>}
-    </div>
+    </FormField>
   );
 }

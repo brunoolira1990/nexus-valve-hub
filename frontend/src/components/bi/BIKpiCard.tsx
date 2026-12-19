@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { BIKpi } from '@/services/api/dashboard';
 import { formatKpiValor } from './biFormat';
+import { BIKpiVariacao } from './BIKpiVariacao';
 
 /**
  * Deriva um ícone de contexto a partir do link de destino do KPI.
@@ -45,6 +46,7 @@ export function BIKpiCard({ kpi }: { kpi: BIKpi }) {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground line-clamp-2">{kpi.titulo}</p>
         <p className="mt-2 text-xl font-bold tabular-nums text-foreground break-words sm:text-2xl">{value}</p>
         {kpi.subtitulo ? <p className="mt-1 text-xs text-muted-foreground">{kpi.subtitulo}</p> : null}
+        <BIKpiVariacao kpi={kpi} className="mt-2" />
       </div>
     </div>
   );

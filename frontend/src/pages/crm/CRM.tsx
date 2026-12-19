@@ -33,8 +33,8 @@ const formatDateShort = (iso: string | null | undefined) => {
 const ALERTA_LABEL: Record<string, { label: string; tone: string }> = {
   ACAO_ATRASADA: { label: 'Ação atrasada', tone: 'bg-destructive/15 text-destructive' },
   PREVISAO_VENCIDA: { label: 'Previsão vencida', tone: 'bg-destructive/15 text-destructive' },
-  ESTAGNADA: { label: 'Estagnada', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' },
-  ACAO_HOJE: { label: 'Ação hoje', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' },
+  ESTAGNADA: { label: 'Estagnada', tone: 'bg-warning-soft text-warning-soft-foreground ' },
+  ACAO_HOJE: { label: 'Ação hoje', tone: 'bg-warning-soft text-warning-soft-foreground ' },
   SEM_PROXIMA_ACAO: { label: 'Sem próx. ação', tone: 'bg-muted text-muted-foreground' },
 };
 
@@ -350,7 +350,7 @@ const CRM = () => {
                                   Vencida
                                 </span>
                               ) : atv.urgencia === 'HOJE' ? (
-                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                                   Hoje
                                 </span>
                               ) : null}
@@ -392,7 +392,7 @@ const CRM = () => {
                         Negociações abertas estagnadas, com ação atrasada ou sem próxima ação.
                       </p>
                     </div>
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertTriangle className="h-4 w-4 text-warning-soft-foreground" />
                   </div>
 
                   {filaOportunidades.length === 0 ? (

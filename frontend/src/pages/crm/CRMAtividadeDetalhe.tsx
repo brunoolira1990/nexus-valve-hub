@@ -226,16 +226,11 @@ const CRMAtividadeDetalhe = () => {
     }
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!atividade) return;
-    if (!confirm(`Excluir a atividade "${atividade.titulo}"?`)) return;
-    try {
-      await crmService.atividades.delete(atividade.id);
-      toast.success('Atividade excluída.');
-      navigate('/crm/atividades');
-    } catch (err) {
-      setFormError(apiErrorMessage(err));
-    }
+    navigate(`/crm/atividades/${atividade.id}/excluir`, {
+      state: { voltar: `/crm/atividades/${atividade.id}` },
+    });
   };
 
   if (loading) {
@@ -303,7 +298,7 @@ const CRMAtividadeDetalhe = () => {
               <button
                 type="button"
                 className="erp-btn-ghost text-destructive inline-flex items-center gap-1.5"
-                onClick={() => void remove()}
+                onClick={remove}
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Excluir</span>

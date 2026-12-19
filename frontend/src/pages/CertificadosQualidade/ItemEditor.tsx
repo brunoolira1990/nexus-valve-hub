@@ -1,7 +1,7 @@
 /**
  * Editor de item do Certificado de Qualidade.
  *
- * Etapa 5b-1 — subconjunto do editor do modal antigo:
+ * Etapa 5b-1 — subconjunto do editor antigo:
  *  - Inputs basicos (ordem, codigo, descricao, qtd, un, norma, lote, ncm)
  *  - Tipo de dados tecnicos
  *  - Incluir no certificado + motivo/observacao
@@ -10,7 +10,7 @@
  *  - 5b-2: corrida/lote + rastreabilidade por produto
  *  - 5b-3: composicao + ensaios
  *  - 5b-4: componentes de valvula
- *  - Etapa 6: corridas CF (via modal existente)
+ *  - Etapa 6: corridas CF (via seção dedicada)
  */
 import { useState } from 'react';
 
@@ -59,7 +59,7 @@ export type CorridasProps = {
   onRemoveLinha: (linhaIdx: number) => void;
   onUpdateLinha: (linhaIdx: number, patch: Partial<LinhaDivisaoCorrida>) => void;
   onAplicarDistribuicao: () => void;
-  onAbrirModalCorridasCf: () => void;
+  onAbrirSecaoCorridasCf: () => void;
   onBuscarDadosFornecedor: () => void;
   fornecedorBuscaLoading: boolean;
   fornecedorBuscaMsg?: { type: 'error' | 'info'; text: string };
@@ -133,7 +133,7 @@ export function ItemEditor({
   return (
     <details
       open
-      className={`rounded border p-3 ${!incl ? 'border-amber-300 bg-amber-50/30 dark:border-amber-700 dark:bg-amber-900/10' : 'border-border'}`}
+      className={`rounded border p-3 ${!incl ? 'border-warning/40 bg-warning-soft  ' : 'border-border'}`}
     >
       <summary className="cursor-pointer text-sm font-medium">
         <span className="inline-flex items-center gap-2 flex-wrap">
@@ -166,7 +166,7 @@ export function ItemEditor({
       </summary>
 
       {incl && (it.rastreabilidade_avisos?.length ?? 0) > 0 ? (
-        <ul className="text-[11px] text-sky-800 dark:text-sky-300 mt-1 mb-2 list-disc pl-5">
+        <ul className="text-[11px] text-info-soft-foreground mt-1 mb-2 list-disc pl-5">
           {it.rastreabilidade_avisos!.map((msg) => (
             <li key={msg}>{msg}</li>
           ))}
@@ -174,7 +174,7 @@ export function ItemEditor({
       ) : null}
 
       {incl && (it.rastreabilidade_mensagens?.length ?? 0) > 0 ? (
-        <ul className="text-[11px] text-amber-800 dark:text-amber-300 mt-1 mb-2 list-disc pl-5">
+        <ul className="text-[11px] text-warning-soft-foreground mt-1 mb-2 list-disc pl-5">
           {it.rastreabilidade_mensagens!.map((msg) => (
             <li key={msg}>{msg}</li>
           ))}
@@ -282,7 +282,7 @@ export function ItemEditor({
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-amber-700 dark:text-amber-300 mb-2">
+              <p className="text-xs text-warning-soft-foreground mb-2">
                 Este item da NF-e ainda nao esta vinculado a um produto cadastrado. Vincule o produto para listar corridas disponiveis.
               </p>
             )}
@@ -387,7 +387,7 @@ export function ItemEditor({
               </select>
               {coerceProdutoItemId(it.produto) &&
               (corridas.corridasDisponiveis || []).length === 0 ? (
-                <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                <p className="text-xs text-warning-soft-foreground mt-1">
                   Nenhuma corrida/lote disponivel encontrada para este produto cadastrado.
                 </p>
               ) : null}
@@ -408,7 +408,7 @@ export function ItemEditor({
                     ? 'Vincule este item ao Certificado de Fornecedor e ao item exato do CF antes de adicionar corridas.'
                     : 'Distribui este item em uma linha por corrida do CF vinculado, com quantidade e dados tecnicos por corrida.'
                 }
-                onClick={corridas.onAbrirModalCorridasCf}
+                onClick={corridas.onAbrirSecaoCorridasCf}
               >
                 {TITULO_MODAL_CORRIDAS_CF_CQ}
               </button>
@@ -464,7 +464,7 @@ export function ItemEditor({
                 className={
                   corridas.fornecedorBuscaMsg.type === 'error'
                     ? 'text-sm text-destructive mt-2'
-                    : 'text-sm text-amber-800 dark:text-amber-200 mt-2'
+                    : 'text-sm text-warning-soft-foreground  mt-2'
                 }
                 role={
                   corridas.fornecedorBuscaMsg.type === 'error' ? 'alert' : 'status'
@@ -480,7 +480,7 @@ export function ItemEditor({
           <div className="md:col-span-6 rounded border border-border p-3 bg-muted/20">
             <p className="text-sm font-semibold mb-2">Dividir item em varias corridas</p>
             {corridas.dividindo.length > 0 ? (
-              <p className="text-xs text-amber-800 dark:text-amber-300 mb-2">
+              <p className="text-xs text-warning-soft-foreground mb-2">
                 Este item sera substituido por {corridas.dividindo.length} itens, um por corrida.
               </p>
             ) : null}
@@ -584,7 +584,7 @@ export function ItemEditor({
                         <div className="flex flex-col sm:flex-row justify-between items-center text-sm gap-2">
                           <span>Total do item: {total}</span>
                           <span>Soma: {soma.toFixed(3)}</span>
-                          <span className={somaOk ? '' : 'text-red-600'}>
+                          <span className={somaOk ? '' : 'text-destructive-soft-foreground'}>
                             Saldo: {saldo.toFixed(3)}
                           </span>
                         </div>
@@ -642,7 +642,7 @@ export function ItemEditor({
                   onChange={(e) => onChange({ observacao_nao_inclusao: e.target.value })}
                 />
               </div>
-              <div className="md:col-span-2 text-xs text-amber-700 dark:text-amber-300">
+              <div className="md:col-span-2 text-xs text-warning-soft-foreground ">
                 Nao incluido
                 {it.motivo_nao_inclusao ? ` - Motivo: ${it.motivo_nao_inclusao}` : ''}.
               </div>
@@ -807,7 +807,7 @@ export function ItemEditor({
               </div>
             </div>
             {componentes.lista.length === 0 ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
+              <p className="text-xs text-warning-soft-foreground ">
                 Este item esta marcado como valvula, mas ainda nao possui componentes.
               </p>
             ) : (
@@ -918,7 +918,7 @@ export function ItemEditor({
                           className={
                             componentes.fornecedorBuscaCompMsg.type === 'error'
                               ? 'text-sm text-destructive'
-                              : 'text-sm text-amber-800 dark:text-amber-200'
+                              : 'text-sm text-warning-soft-foreground '
                           }
                           role={
                             componentes.fornecedorBuscaCompMsg.type === 'error'

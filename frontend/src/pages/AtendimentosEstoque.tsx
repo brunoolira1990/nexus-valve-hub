@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { AtendimentoOperacionalBadge } from '@/components/comercial/AtendimentoOperacionalBadge';
-import { AtendimentoOperacionalEditModal } from '@/components/comercial/AtendimentoOperacionalEditModal';
+import { SecaoEditarAtendimentoOperacional } from '@/components/comercial/SecaoEditarAtendimentoOperacional';
 import { ClienteComercialField } from '@/components/comercial/ClienteComercialField';
 import { ProdutoComercialField } from '@/components/comercial/ProdutoComercialField';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
@@ -529,7 +529,7 @@ const AtendimentosEstoque = () => {
                           {(row.pendencias ?? []).slice(0, 2).map((pendencia) => (
                             <p
                               key={`${row.id}-${pendencia.codigo}`}
-                              className="text-xs leading-snug text-amber-900 dark:text-amber-100"
+                              className="text-xs leading-snug text-warning-soft-foreground "
                               title={pendencia.descricao}
                             >
                               {pendencia.descricao}
@@ -537,7 +537,7 @@ const AtendimentosEstoque = () => {
                           ))}
                           {(row.pendencias ?? []).length > 2 ? (
                             <span
-                              className="inline-flex items-center rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-100 px-2 py-0.5 text-[10px] font-medium"
+                              className="inline-flex items-center rounded-full bg-warning-soft text-warning-soft-foreground px-2 py-0.5 text-[10px] font-medium"
                               title={(row.pendencias ?? []).slice(2).map((p) => p.descricao).join('\n')}
                             >
                               +{(row.pendencias ?? []).length - 2} pendência(s)
@@ -608,7 +608,7 @@ const AtendimentosEstoque = () => {
         </DataTableShell>
       ) : null}
 
-      <AtendimentoOperacionalEditModal
+      <SecaoEditarAtendimentoOperacional
         open={editId != null}
         alocacaoId={editId}
         onClose={() => setEditId(null)}

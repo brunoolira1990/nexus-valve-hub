@@ -46,9 +46,9 @@ function getIcon(id: CockpitEtapaId) {
 function getButtonClasses(status: CockpitEtapaStatus): string {
   switch (status) {
     case 'concluido':
-      return 'border-emerald-300/90 bg-emerald-50/80 text-emerald-900 hover:bg-emerald-100/70 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
+      return 'border-success/90 bg-success-soft text-success-soft-foreground hover:bg-success-soft   ';
     case 'atual':
-      return 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100/80 ring-1 ring-amber-300/60 dark:border-amber-700 dark:bg-amber-950/45 dark:text-amber-100';
+      return 'border-warning/60 bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft ring-1 ring-warning   ';
     case 'bloqueado':
       return 'border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted/60';
   }
@@ -151,7 +151,7 @@ export function ConferenceStepper({
                   <Icone className="h-3.5 w-3.5" />
                   {etapa.status === 'atual' ? (
                     <span
-                      className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"
+                      className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-warning animate-pulse"
                       aria-hidden="true"
                     />
                   ) : null}
@@ -165,12 +165,12 @@ export function ConferenceStepper({
                     : etapa.label}
                 </span>
                 {etapa.pendencias > 0 ? (
-                  <span className="lg:hidden rounded-full bg-amber-200/90 px-1 text-[9px] font-bold text-amber-950 dark:bg-amber-900 dark:text-amber-100">
+                  <span className="lg:hidden rounded-full bg-warning-soft px-1 text-[9px] font-bold text-warning-soft-foreground ">
                     {etapa.pendencias}
                   </span>
                 ) : null}
                 {etapa.status === 'concluido' ? (
-                  <CheckCircle2 className="hidden xl:inline h-3 w-3 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                  <CheckCircle2 className="hidden xl:inline h-3 w-3 text-success-soft-foreground shrink-0" />
                 ) : etapa.status === 'bloqueado' ? (
                   <Lock className="hidden xl:inline h-3 w-3 opacity-70 shrink-0" />
                 ) : null}

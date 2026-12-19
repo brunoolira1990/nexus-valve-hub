@@ -13,16 +13,16 @@ export function BIPreparationState({
 }: BIPreparationStateProps) {
   if (compact) {
     return (
-      <div className="rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 px-4 py-3">
-        <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">{title}</p>
+      <div className="rounded-lg border border-dashed border-warning/40 bg-warning-soft/60 px-4 py-3">
+        <p className="text-sm font-semibold text-warning-soft-foreground">{title}</p>
         <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{message}</p>
       </div>
     );
   }
 
   return (
-    <div className="erp-card border-amber-500/30 bg-gradient-to-br from-amber-500/5 to-background p-8 text-center">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-200">
+    <div className="erp-card border-warning/30 bg-gradient-to-br from-warning-soft/60 to-background p-8 text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-warning-soft text-warning-soft-foreground">
         <Construction className="h-7 w-7" />
       </div>
       <h2 className="text-xl font-semibold text-foreground">{title}</h2>

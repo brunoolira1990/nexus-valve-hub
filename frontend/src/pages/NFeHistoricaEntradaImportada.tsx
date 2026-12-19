@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileUp, FileCheck, Copy, ClipboardList, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { empresasService } from '@/services/api/empresas';
 import { fornecedoresService } from '@/services/api/fornecedores';
@@ -25,7 +25,7 @@ import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
-import { NFeEntradaReabrirModal } from '@/components/fiscal/NFeEntradaReabrirModal';
+import { NFeEntradaReabrirSecao } from '@/components/fiscal/NFeEntradaReabrirModal';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { NexusButton } from '@/components/nexus';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
@@ -164,7 +164,7 @@ const NFeHistoricaEntradaImportada = () => {
   const [resultado, setResultado] = useState<NFeEntradaHistoricaImportResultado | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState<NFeEntradaHistoricaDetalhe | null>(null);
-  const [modal, setModal] = useState(false);
+  const [secaoDetalhe, setSecaoDetalhe] = useState(false);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
   const [diagCopiado, setDiagCopiado] = useState(false);
@@ -190,7 +190,7 @@ const NFeHistoricaEntradaImportada = () => {
       .then((d) => {
         if (cancelled) return;
         setDetalhe(d);
-        setModal(true);
+        setSecaoDetalhe(true);
         const next = new URLSearchParams(searchParams);
         next.delete('id');
         setSearchParams(next, { replace: true });
@@ -536,7 +536,7 @@ const NFeHistoricaEntradaImportada = () => {
                       size="sm"
                       className="w-full sm:w-auto justify-center"
                       onClick={() => {
-                        void nfeHistoricaEntradaImportadaService.getById(r.id).then((d) => { setDetalhe(d); setModal(true); }).catch((e) => setErro(apiErrorMessage(e)));
+                        void nfeHistoricaEntradaImportadaService.getById(r.id).then((d) => { setDetalhe(d); setSecaoDetalhe(true); }).catch((e) => setErro(apiErrorMessage(e)));
                       }}
                     >
                       Detalhes
@@ -592,7 +592,8 @@ const NFeHistoricaEntradaImportada = () => {
         </DataTableShell>
       ) : null}
 
-      <Modal isOpen={modal} onClose={() => setModal(false)} title="NF-e de entrada importada (histórico)" size="xl">
+      {secaoDetalhe ? (
+      <DedicatedSection title="NF-e de entrada importada (histórico)" onClose={() => setSecaoDetalhe(false)}>
         {detalhe && (
           <div className="space-y-3 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -607,8 +608,9 @@ const NFeHistoricaEntradaImportada = () => {
             </NexusButton>
           </div>
         )}
-      </Modal>
-      <NFeEntradaReabrirModal
+      </DedicatedSection>
+      ) : null}
+      <NFeEntradaReabrirSecao
         open={reabrirId !== null}
         nfeHistoricaId={reabrirId}
         onOpenChange={(open) => {
@@ -616,7 +618,7 @@ const NFeHistoricaEntradaImportada = () => {
         }}
         onSuccess={(resultado) => {
           toast.success(resultado.mensagem);
-          setModal(false);
+          setSecaoDetalhe(false);
           void reload();
           navigate(`/nfe-entrada/${resultado.conferencia.nf_entrada_historica}/conferencia`);
         }}

@@ -2,16 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Loader2, ShieldAlert, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,7 +45,7 @@ export function NFeSaidaEmissaoProducaoPanel({
   onAbrirGerarContasReceber,
 }: Props) {
   const navigate = useNavigate();
-  const [modalOpen, setModalOpen] = useState(false);
+  const [confirmacaoOpen, setConfirmacaoOpen] = useState(false);
   const [checkboxOk, setCheckboxOk] = useState(false);
   const [textoConfirmacao, setTextoConfirmacao] = useState('');
   const [loading, setLoading] = useState(false);
@@ -142,14 +133,14 @@ export function NFeSaidaEmissaoProducaoPanel({
   const botaoAtivo = botaoEmitirProducaoHabilitado(emissaoProducao, permissoes, checklistApi);
   const confirmacaoOk = confirmacaoProducaoValida(checkboxOk, textoConfirmacao);
 
-  const resetModal = () => {
+  const resetConfirmacao = () => {
     setCheckboxOk(false);
     setTextoConfirmacao('');
   };
 
-  const fecharModal = () => {
-    setModalOpen(false);
-    resetModal();
+  const fecharConfirmacao = () => {
+    setConfirmacaoOpen(false);
+    resetConfirmacao();
   };
 
   const verContasReceber = (tituloId?: number | null) => {
@@ -198,7 +189,7 @@ export function NFeSaidaEmissaoProducaoPanel({
         toast.error(parsed.texto);
       }
       if (parsed.tipo === 'sucesso') {
-        fecharModal();
+        fecharConfirmacao();
       }
       await onEmissaoConcluida();
     } catch (err) {
@@ -218,19 +209,19 @@ export function NFeSaidaEmissaoProducaoPanel({
 
   return (
     <div
-      className="rounded-md border-2 border-red-600/50 bg-red-950/5 dark:bg-red-950/20 p-4 space-y-3"
+      className="rounded-md border-2 border-destructive/50 bg-destructive-soft p-4 space-y-3"
       data-testid="nfe-producao-panel"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <ShieldAlert className="h-5 w-5 text-red-600 shrink-0" aria-hidden />
-        <span className="font-semibold text-red-700 dark:text-red-400 uppercase tracking-wide text-sm">
+        <ShieldAlert className="h-5 w-5 text-destructive-soft-foreground shrink-0" aria-hidden />
+        <span className="font-semibold text-destructive-soft-foreground uppercase tracking-wide text-sm">
           PRODUÇÃO SEFAZ — documento fiscal real
         </span>
       </div>
 
       {autorizada ? (
         <div className="space-y-1 text-sm" data-testid="nfe-producao-autorizada">
-          <p className="font-medium text-emerald-700 dark:text-emerald-400">NF-e autorizada em produção SEFAZ.</p>
+          <p className="font-medium text-success-soft-foreground ">NF-e autorizada em produção SEFAZ.</p>
           {emissaoProducao?.protocolo_autorizacao ? (
             <p>Protocolo: {emissaoProducao.protocolo_autorizacao}</p>
           ) : null}
@@ -244,7 +235,7 @@ export function NFeSaidaEmissaoProducaoPanel({
           ) : null}
           {feedbackFin.tipo === 'gerado' || feedbackFin.tipo === 'ja_existente' ? (
             <div className="pt-2 space-y-2" data-testid="nfe-producao-financeiro-ok">
-              <p className="text-emerald-700 dark:text-emerald-400">{feedbackFin.texto}</p>
+              <p className="text-success-soft-foreground ">{feedbackFin.texto}</p>
               <button
                 type="button"
                 className="erp-btn-outline erp-btn-sm inline-flex"
@@ -262,7 +253,7 @@ export function NFeSaidaEmissaoProducaoPanel({
           ) : null}
           {feedbackFin.tipo === 'erro' ? (
             <div className="pt-2 space-y-2" data-testid="nfe-producao-financeiro-aviso">
-              <p className="text-amber-800 dark:text-amber-200">{feedbackFin.texto}</p>
+              <p className="text-warning-soft-foreground ">{feedbackFin.texto}</p>
               {onAbrirGerarContasReceber ? (
                 <button
                   type="button"
@@ -296,7 +287,7 @@ export function NFeSaidaEmissaoProducaoPanel({
               {aviso}
             </p>
           ) : !permissoes?.usuario_pode_emitir_producao ? (
-            <p className="text-sm text-amber-800 dark:text-amber-200" data-testid="nfe-producao-sem-permissao">
+            <p className="text-sm text-warning-soft-foreground " data-testid="nfe-producao-sem-permissao">
               {aviso}
             </p>
           ) : (
@@ -361,10 +352,10 @@ export function NFeSaidaEmissaoProducaoPanel({
                     ))}
                   </ul>
                 ) : checklist.pronta ? (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300">Checklist produção: pronta.</p>
+                  <p className="text-xs text-success-soft-foreground ">Checklist produção: pronta.</p>
                 ) : null}
                 {(checklist.alertas?.length ?? 0) > 0 ? (
-                  <ul className="list-disc pl-4 text-xs text-amber-800 dark:text-amber-200 space-y-0.5">
+                  <ul className="list-disc pl-4 text-xs text-warning-soft-foreground space-y-0.5">
                     {checklist.alertas?.map((a, i) => (
                       <li key={`alert-prod-${i}`}>{a.mensagem}</li>
                     ))}
@@ -375,17 +366,17 @@ export function NFeSaidaEmissaoProducaoPanel({
               {mostrarBotao ? (
                 <div className="space-y-2">
                   {!botaoAtivo && aviso ? (
-                    <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-100 rounded border border-amber-500/40 bg-amber-500/10 p-2">
+                    <div className="flex items-start gap-2 text-xs text-warning-soft-foreground rounded border border-warning/40 bg-warning-soft p-2">
                       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                       <span>{aviso}</span>
                     </div>
                   ) : null}
                   <button
                     type="button"
-                    className="erp-btn-sm bg-red-700 hover:bg-red-800 text-white border-red-800 disabled:opacity-50"
+                    className="erp-btn-sm bg-destructive hover:bg-destructive text-white border-destructive/60 disabled:opacity-50"
                     disabled={!botaoAtivo || loading}
                     data-testid="nfe-producao-btn-emitir"
-                    onClick={() => setModalOpen(true)}
+                    onClick={() => setConfirmacaoOpen(true)}
                   >
                     Emitir em produção SEFAZ
                   </button>
@@ -400,7 +391,7 @@ export function NFeSaidaEmissaoProducaoPanel({
         <div
           className={`text-xs rounded p-2 ${
             resultadoTipo === 'sucesso'
-              ? 'border border-emerald-500/40 bg-emerald-500/10'
+              ? 'border border-success/40 bg-success-soft'
               : 'border border-destructive/40 bg-destructive/5'
           }`}
           data-testid="nfe-producao-resultado"
@@ -416,15 +407,17 @@ export function NFeSaidaEmissaoProducaoPanel({
         </div>
       ) : null}
 
-      <AlertDialog open={modalOpen} onOpenChange={(open) => (open ? setModalOpen(true) : fecharModal())}>
-        <AlertDialogContent className="max-w-lg border-red-600/40" data-testid="nfe-producao-modal">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-red-700 dark:text-red-400">
-              Confirmar emissão em PRODUÇÃO SEFAZ
-            </AlertDialogTitle>
-            <AlertDialogDescription asChild>
+      {confirmacaoOpen ? (
+        <DedicatedSection
+          title="Confirmar emissão em PRODUÇÃO SEFAZ"
+          onClose={() => {
+            if (!loading) fecharConfirmacao();
+          }}
+          testId="nfe-producao-confirmacao"
+          className="border-destructive/40"
+        >
               <div className="space-y-3 text-sm text-foreground">
-                <p className="font-semibold text-red-700 dark:text-red-400">
+                <p className="font-semibold text-destructive-soft-foreground ">
                   PRODUÇÃO SEFAZ — documento fiscal real
                 </p>
                 <p>
@@ -461,27 +454,23 @@ export function NFeSaidaEmissaoProducaoPanel({
                   />
                 </div>
               </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={loading} onClick={fecharModal}>
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-between">
+            <button type="button" className="erp-btn-outline" disabled={loading} onClick={fecharConfirmacao}>
+              Voltar
+            </button>
+            <button
+              type="button"
               disabled={loading || !confirmacaoOk}
-              className="bg-red-700 hover:bg-red-800"
+              className="erp-btn-primary bg-destructive hover:bg-destructive border-destructive/60"
               data-testid="nfe-producao-confirmar"
-              onClick={(e) => {
-                e.preventDefault();
-                void executarEmissao();
-              }}
+              onClick={() => void executarEmissao()}
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin inline mr-1" /> : null}
               Confirmar emissão produção
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </button>
+          </div>
+        </DedicatedSection>
+      ) : null}
     </div>
   );
 }

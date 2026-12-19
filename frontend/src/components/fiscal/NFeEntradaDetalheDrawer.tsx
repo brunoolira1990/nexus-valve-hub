@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
+import { Loader2 } from 'lucide-react';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { NFeEntradaEmissaoPanel } from '@/components/fiscal/NFeEntradaEmissaoPanel';
 import { NFeEntradaEmitidaRevisaoFiscal } from '@/components/fiscal/NFeEntradaEmitidaRevisaoFiscal';
@@ -32,7 +25,7 @@ type Props = {
   onChanged?: () => void;
 };
 
-export function NFeEntradaDetalheDrawer({ nfeId, open, onClose, onChanged }: Props) {
+export function NFeEntradaDetalheSecao({ nfeId, open, onClose, onChanged }: Props) {
   const [nfe, setNfe] = useState<NFeEntrada | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,20 +53,9 @@ export function NFeEntradaDetalheDrawer({ nfeId, open, onClose, onChanged }: Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when drawer opens / id changes
   }, [open, nfeId]);
 
+  if (!open) return null;
   return (
-    <Drawer open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent className="max-h-[90vh]">
-        <DrawerHeader className="border-b border-border pb-4">
-          <div className="flex items-start justify-between gap-3">
-            <DrawerTitle className="text-left">Detalhes da NF-e de entrada</DrawerTitle>
-            <DrawerClose className="rounded-md p-1 hover:bg-muted" aria-label="Fechar">
-              <X className="h-4 w-4" />
-            </DrawerClose>
-          </div>
-          <p className="text-sm text-muted-foreground text-left mt-1">
-            Resumo operacional, revisão fiscal (CFOP/itens) e emissão SEFAZ quando aplicável.
-          </p>
-        </DrawerHeader>
+    <DedicatedSection title="Detalhes da NF-e de entrada" description="Resumo operacional, revisão fiscal (CFOP/itens) e emissão SEFAZ quando aplicável." onClose={onClose}>
 
         <div className="overflow-y-auto px-4 py-4 space-y-4 text-sm">
           {loading ? (
@@ -163,12 +145,11 @@ export function NFeEntradaDetalheDrawer({ nfeId, open, onClose, onChanged }: Pro
           ) : null}
         </div>
 
-        <DrawerFooter className="border-t border-border">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={onClose}>
             Fechar
           </button>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+        </div>
+    </DedicatedSection>
   );
 }

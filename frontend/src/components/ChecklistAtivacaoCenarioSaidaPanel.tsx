@@ -196,7 +196,7 @@ export const ChecklistAtivacaoCenarioSaidaPanel = ({ cenarioId }: Props) => {
               </div>
 
               {dados.status === 'PODE_ATIVAR' ? (
-                <p className="text-[11px] text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 rounded px-3 py-2">
+                <p className="text-[11px] text-success-soft-foreground border border-success/30 bg-success-soft rounded px-3 py-2">
                   O cenário fiscal parece pronto para ativação global, mas a decisão final ainda deve ser feita via
                   configuração de ambiente.
                 </p>

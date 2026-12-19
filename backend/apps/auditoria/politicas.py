@@ -1636,6 +1636,242 @@ EXPEDICAO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
 )
 EXPEDICAO_ALLOWLIST: frozenset[str] = EXPEDICAO_CAMPOS_VALOR | EXPEDICAO_CAMPOS_MASCARADOS
 
+# Financeiro (Etapa 5, item 4): valores, datas, status e vínculos têm valor
+# antes/depois — é o dado central da auditoria financeira. Mascarados: texto
+# livre digitado pelo usuário (observações, motivos, descrição), dados
+# bancários da conta (agência/conta, mesma política do fornecedor) e o texto
+# bruto do extrato (descrição/documento/fitid/nome do arquivo podem carregar
+# nome/documento de terceiros). Excluídos: id, criado_em/atualizado_em e os
+# FKs de usuário *_por (o ator já vai no próprio RegistroAuditoria).
+CONTA_FINANCEIRA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'nome',
+        'tipo',
+        'banco',
+        'saldo_inicial',
+        'data_saldo_inicial',
+        'ativo',
+    }
+)
+CONTA_FINANCEIRA_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'agencia',
+        'conta',
+        'observacoes',
+    }
+)
+CONTA_FINANCEIRA_ALLOWLIST: frozenset[str] = (
+    CONTA_FINANCEIRA_CAMPOS_VALOR | CONTA_FINANCEIRA_CAMPOS_MASCARADOS
+)
+
+CATEGORIA_FINANCEIRA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'nome',
+        'tipo',
+        'grupo_dre',
+        'categoria_pai_id',
+        'ativo',
+    }
+)
+CATEGORIA_FINANCEIRA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CATEGORIA_FINANCEIRA_ALLOWLIST: frozenset[str] = (
+    CATEGORIA_FINANCEIRA_CAMPOS_VALOR | CATEGORIA_FINANCEIRA_CAMPOS_MASCARADOS
+)
+
+CENTRO_CUSTO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'nome',
+        'ativo',
+    }
+)
+CENTRO_CUSTO_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CENTRO_CUSTO_ALLOWLIST: frozenset[str] = (
+    CENTRO_CUSTO_CAMPOS_VALOR | CENTRO_CUSTO_CAMPOS_MASCARADOS
+)
+
+TITULO_FINANCEIRO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'tipo',
+        'numero',
+        'cliente_id',
+        'fornecedor_id',
+        'tipo_lancamento',
+        'competencia',
+        'tipo_tributo',
+        'periodo_apuracao',
+        'numero_guia',
+        'codigo_receita',
+        'documento_origem',
+        'origem_tipo',
+        'origem_id',
+        'origem_numero',
+        'origem_data',
+        'data_emissao',
+        'data_vencimento',
+        'valor_original',
+        'valor_aberto',
+        'valor_baixado',
+        'status',
+        'forma_pagamento_prevista_codigo',
+        'conta_financeira_prevista_id',
+        'categoria_id',
+        'centro_custo_id',
+        'cancelado',
+        'cancelado_em',
+    }
+)
+TITULO_FINANCEIRO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'descricao',
+        'origem_descricao',
+        'observacoes',
+        'motivo_cancelamento',
+    }
+)
+TITULO_FINANCEIRO_ALLOWLIST: frozenset[str] = (
+    TITULO_FINANCEIRO_CAMPOS_VALOR | TITULO_FINANCEIRO_CAMPOS_MASCARADOS
+)
+
+PARCELA_FINANCEIRA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'titulo_id',
+        'numero_parcela',
+        'data_vencimento',
+        'valor_original',
+        'valor_aberto',
+        'valor_baixado',
+        'status',
+    }
+)
+PARCELA_FINANCEIRA_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+PARCELA_FINANCEIRA_ALLOWLIST: frozenset[str] = (
+    PARCELA_FINANCEIRA_CAMPOS_VALOR | PARCELA_FINANCEIRA_CAMPOS_MASCARADOS
+)
+
+CREDITO_FINANCEIRO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'tipo',
+        'cliente_id',
+        'fornecedor_id',
+        'valor_original',
+        'valor_utilizado',
+        'saldo',
+        'status',
+        'origem_tipo',
+        'origem_numero',
+        'data_credito',
+        'cancelado',
+        'cancelado_em',
+    }
+)
+CREDITO_FINANCEIRO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'origem_descricao',
+        'motivo',
+        'observacoes',
+        'motivo_cancelamento',
+    }
+)
+CREDITO_FINANCEIRO_ALLOWLIST: frozenset[str] = (
+    CREDITO_FINANCEIRO_CAMPOS_VALOR | CREDITO_FINANCEIRO_CAMPOS_MASCARADOS
+)
+
+BAIXA_FINANCEIRA_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'titulo_id',
+        'parcela_id',
+        'credito_id',
+        'tipo_movimento',
+        'forma_pagamento_codigo',
+        'data_baixa',
+        'valor',
+        'conta_financeira_id',
+        'juros',
+        'multa',
+        'desconto',
+        'tarifa',
+        'estornada',
+        'estornada_em',
+    }
+)
+BAIXA_FINANCEIRA_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'observacoes',
+        'motivo_estorno',
+    }
+)
+BAIXA_FINANCEIRA_ALLOWLIST: frozenset[str] = (
+    BAIXA_FINANCEIRA_CAMPOS_VALOR | BAIXA_FINANCEIRA_CAMPOS_MASCARADOS
+)
+
+RATEIO_FINANCEIRO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'titulo_id',
+        'categoria_id',
+        'centro_custo_id',
+        'percentual',
+        'valor',
+        'ordem',
+    }
+)
+RATEIO_FINANCEIRO_CAMPOS_MASCARADOS: frozenset[str] = frozenset()
+RATEIO_FINANCEIRO_ALLOWLIST: frozenset[str] = (
+    RATEIO_FINANCEIRO_CAMPOS_VALOR | RATEIO_FINANCEIRO_CAMPOS_MASCARADOS
+)
+
+EXTRATO_BANCARIO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'conta_financeira_id',
+        'formato',
+        'status',
+    }
+)
+EXTRATO_BANCARIO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'arquivo_nome',
+        'observacoes',
+    }
+)
+EXTRATO_BANCARIO_ALLOWLIST: frozenset[str] = (
+    EXTRATO_BANCARIO_CAMPOS_VALOR | EXTRATO_BANCARIO_CAMPOS_MASCARADOS
+)
+
+LANCAMENTO_EXTRATO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'extrato_id',
+        'data',
+        'valor',
+        'tipo',
+        'status',
+        'resolvido_em',
+    }
+)
+LANCAMENTO_EXTRATO_CAMPOS_MASCARADOS: frozenset[str] = frozenset(
+    {
+        'descricao',
+        'documento',
+        'fitid',
+        'motivo_resolucao',
+    }
+)
+LANCAMENTO_EXTRATO_ALLOWLIST: frozenset[str] = (
+    LANCAMENTO_EXTRATO_CAMPOS_VALOR | LANCAMENTO_EXTRATO_CAMPOS_MASCARADOS
+)
+
+CONCILIACAO_VINCULO_CAMPOS_VALOR: frozenset[str] = frozenset(
+    {
+        'lancamento_id',
+        'baixa_id',
+        'tipo',
+        'categoria_id',
+        'centro_custo_id',
+    }
+)
+CONCILIACAO_VINCULO_CAMPOS_MASCARADOS: frozenset[str] = frozenset({'observacoes'})
+CONCILIACAO_VINCULO_ALLOWLIST: frozenset[str] = (
+    CONCILIACAO_VINCULO_CAMPOS_VALOR | CONCILIACAO_VINCULO_CAMPOS_MASCARADOS
+)
+
 # Bloqueio semântico obrigatório (nunca armazenar valor).
 CAMPOS_BLOQUEADOS_SEMPRE: frozenset[str] = frozenset(
     {

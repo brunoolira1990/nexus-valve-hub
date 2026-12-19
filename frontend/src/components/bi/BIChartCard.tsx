@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import type { BIChart } from '@/services/api/dashboard';
 import { hasChartData, chartRowsFromChart } from '@/lib/biChartData';
 import { BIStatusChart } from './BIStatusChart';
@@ -18,7 +20,18 @@ export function BIChartCard({
 
   return (
     <div className="erp-card p-5 flex flex-col min-w-0 overflow-visible">
-      <h3 className="text-sm font-semibold text-foreground mb-1">{chart.titulo}</h3>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-foreground">{chart.titulo}</h3>
+        {chart.link ? (
+          <Link
+            to={chart.link}
+            className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-nexus-blue hover:underline"
+          >
+            Ver detalhes
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        ) : null}
+      </div>
       <div className={CHART_WRAPPER_CLASS}>
         {canRenderChart ? (
           <BIStatusChart

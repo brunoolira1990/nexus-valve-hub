@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { FornecedorSearchSelect } from '@/components/financeiro/FornecedorSearchSelect';
 import { apiErrorMessage } from '@/services/api/config';
 import type { Fornecedor, FornecedorEntradaStatus } from '@/types';
@@ -22,8 +22,8 @@ export function FornecedorEntradaAcoes({
   onCadastrar,
   className = '',
 }: Props) {
-  const [modalCadastro, setModalCadastro] = useState(false);
-  const [modalVincular, setModalVincular] = useState(false);
+  const [secaoCadastro, setSecaoCadastro] = useState(false);
+  const [secaoVincular, setSecaoVincular] = useState(false);
   const [form, setForm] = useState({
     razao_social: '',
     cnpj: '',
@@ -54,14 +54,14 @@ export function FornecedorEntradaAcoes({
       bairro: sugestao?.bairro || '',
       cep: sugestao?.cep || '',
     });
-    setModalCadastro(true);
+    setSecaoCadastro(true);
   };
 
   const salvarCadastro = async () => {
     setAcaoBusy(true);
     try {
       await onCadastrar(form);
-      setModalCadastro(false);
+      setSecaoCadastro(false);
       toast.success('Fornecedor cadastrado e vinculado à entrada.');
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -78,7 +78,7 @@ export function FornecedorEntradaAcoes({
     setAcaoBusy(true);
     try {
       await onVincular(fornecedorSel.id);
-      setModalVincular(false);
+      setSecaoVincular(false);
       setFornecedorSel(null);
       toast.success('Fornecedor vinculado à entrada.');
     } catch (e) {
@@ -90,7 +90,7 @@ export function FornecedorEntradaAcoes({
 
   if (st?.status === 'propria_empresa' || st?.remetente_propria_empresa) {
     return (
-      <div className={`text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-md px-3 py-2 ${className}`}>
+      <div className={`text-xs text-info-soft-foreground bg-info-soft border border-info/40 rounded-md px-3 py-2 ${className}`}>
         <strong>Remetente é a própria empresa</strong>
         {st?.fornecedor_nome ? <> — {st.fornecedor_nome}</> : null}
         <span className="block mt-1 text-muted-foreground">
@@ -103,7 +103,7 @@ export function FornecedorEntradaAcoes({
 
   if (identificado) {
     return (
-      <div className={`text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 ${className}`}>
+      <div className={`text-xs text-success-soft-foreground bg-success-soft border border-success/40 rounded-md px-3 py-2 ${className}`}>
         Fornecedor identificado: <strong>{st?.fornecedor_nome}</strong>
         {st?.vinculo_automatico ? ' (vínculo automático por CNPJ)' : ''}
       </div>
@@ -112,7 +112,7 @@ export function FornecedorEntradaAcoes({
 
   return (
     <div className={`space-y-2 ${className}`}>
-      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+      <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2">
         {st?.mensagem || 'Fornecedor não identificado na NF-e Entrada.'}
         {st?.cnpj_documento ? (
           <span className="block mt-1 text-muted-foreground">CNPJ do XML: {st.cnpj_documento}</span>
@@ -129,7 +129,7 @@ export function FornecedorEntradaAcoes({
             type="button"
             className="erp-btn-outline erp-btn-sm"
             disabled={busy || acaoBusy}
-            onClick={() => setModalVincular(true)}
+            onClick={() => setSecaoVincular(true)}
           >
             Vincular fornecedor
           </button>
@@ -145,7 +145,8 @@ export function FornecedorEntradaAcoes({
         </ul>
       ) : null}
 
-      <Modal isOpen={modalCadastro} onClose={() => setModalCadastro(false)} title="Cadastrar fornecedor">
+      {secaoCadastro ? (
+      <DedicatedSection title="Cadastrar fornecedor" onClose={() => setSecaoCadastro(false)}>
         <div className="grid gap-3 sm:grid-cols-2 text-sm">
           <label className="sm:col-span-2">
             <span className="text-xs text-muted-foreground">Razão social *</span>
@@ -193,16 +194,18 @@ export function FornecedorEntradaAcoes({
           </label>
         </div>
         <div className="flex justify-end gap-2 mt-4">
-          <button type="button" className="erp-btn-outline" onClick={() => setModalCadastro(false)}>
+          <button type="button" className="erp-btn-outline" onClick={() => setSecaoCadastro(false)}>
             Cancelar
           </button>
           <button type="button" className="erp-btn-primary" disabled={acaoBusy} onClick={() => void salvarCadastro()}>
             Salvar e vincular
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal isOpen={modalVincular} onClose={() => setModalVincular(false)} title="Vincular fornecedor existente">
+      {secaoVincular ? (
+      <DedicatedSection title="Vincular fornecedor existente" onClose={() => setSecaoVincular(false)}>
         <FornecedorSearchSelect
           valueId={fornecedorSel?.id ?? null}
           selectedFornecedor={fornecedorSel}
@@ -210,14 +213,15 @@ export function FornecedorEntradaAcoes({
           onClear={() => setFornecedorSel(null)}
         />
         <div className="flex justify-end gap-2 mt-4">
-          <button type="button" className="erp-btn-outline" onClick={() => setModalVincular(false)}>
+          <button type="button" className="erp-btn-outline" onClick={() => setSecaoVincular(false)}>
             Cancelar
           </button>
           <button type="button" className="erp-btn-primary" disabled={acaoBusy} onClick={() => void salvarVinculo()}>
             Vincular
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 }

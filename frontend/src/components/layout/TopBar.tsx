@@ -1,140 +1,94 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, LayoutGrid, LogOut, Plus } from 'lucide-react';
-import { NexusButton } from '@/components/nexus';
-import { clearAuthSession } from '@/services/api/config';
-import { clearAppContextoCache, useAppContexto } from '@/hooks/useAppContexto';
-import { GlobalSearch } from '@/components/header/GlobalSearch';
-import { UserMenu } from '@/components/header/UserMenu';
+import { Search } from 'lucide-react';
+import { useAppContexto } from '@/hooks/useAppContexto';
+import { getUsuarioNomeExibicao } from '@/lib/usuarioExibicao';
 import { NotificacoesSino } from '@/components/layout/NotificacoesSino';
-import { cn } from '@/lib/utils';
 
 /**
- * Criações rápidas. Cada destino é uma rota real declarada em App.tsx:
- * produtos/novo, familias/nova e pedidos-compra/novo. Rotas de criação que não
- * existem (ex.: NF-e Saída) não entram aqui.
+ * Barra superior do protótipo aprovado: marca (volta ao início), busca,
+ * notificações e usuário — cada um abre sua página dedicada. Sem grade de
+ * módulos, sem botão Novo e sem Sair aqui (sair fica em Minha conta, com
+ * página de confirmação).
  */
-const QUICK_CREATE_ITEMS = [
-  { label: 'Novo Produto', path: '/produtos/novo' },
-  { label: 'Nova Família', path: '/familias/nova' },
-  { label: 'Novo Pedido de Compra', path: '/pedidos-compra/novo' },
-];
-
-interface TopBarProps {
-  onOpenAppSwitcher: () => void;
-}
-
-export const TopBar = ({ onOpenAppSwitcher }: TopBarProps) => {
+export const TopBar = () => {
   const navigate = useNavigate();
-  const { contexto } = useAppContexto();
-  const quickCreateRef = useRef<HTMLDivElement>(null);
-  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const { contexto, loading } = useAppContexto();
+  const [query, setQuery] = useState('');
+  const nomeUsuario = getUsuarioNomeExibicao(contexto.usuario);
+  const cargoUsuario = contexto.usuario.perfil_label || '';
+  const iniciais = nomeUsuario.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() || 'N';
 
-  useEffect(() => {
-    if (!quickCreateOpen) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (!quickCreateRef.current?.contains(event.target as Node)) setQuickCreateOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setQuickCreateOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [quickCreateOpen]);
-
-  const handleLogout = () => {
-    clearAppContextoCache();
-    clearAuthSession();
-    navigate('/login');
+  const handleSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const termo = query.trim();
+    navigate(termo ? `/busca?q=${encodeURIComponent(termo)}` : '/busca');
   };
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-2 shadow-sm sm:gap-3 sm:px-4">
-      <NexusButton
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onOpenAppSwitcher}
-        aria-label="Trocar de módulo"
-        title="Módulos"
-        className="shrink-0"
+    <header className="flex shrink-0 flex-wrap items-center gap-4 bg-nexus-petrol py-[10px] text-white shadow-topbar px-[max(18px,calc((100%-1180px)/2))]">
+      <Link
+        to="/apps"
+        aria-label="Ir para a tela inicial"
+        className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-[10px] px-0.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexus-orange"
       >
-        <LayoutGrid className="h-5 w-5" />
-      </NexusButton>
-
-      <Link to="/apps" className="flex shrink-0 items-center gap-2 rounded-md px-1 py-1">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-          NV
+        <span className="flex h-9 w-9 items-center justify-center rounded-[9px] bg-nexus-orange font-display text-[19px] font-extrabold text-white">
+          N
         </span>
-        <span className="hidden text-sm font-semibold tracking-wide text-foreground sm:inline">NEXUS APP</span>
+        <span className="leading-[1.1]">
+          <span className="block font-display text-[17px] font-bold">Nexus Válvulas</span>
+          <span className="block text-[11px] tracking-[.04em] text-white/70">ERP</span>
+        </span>
       </Link>
 
-      <div ref={quickCreateRef} className="relative shrink-0">
-        <NexusButton
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-haspopup="menu"
-          aria-expanded={quickCreateOpen}
-          aria-label="Criar rapidamente"
-          title="Criar rapidamente"
-          onClick={() => setQuickCreateOpen((open) => !open)}
-          className={cn(
-            'gap-1 border-transparent bg-nexus-orange text-white hover:bg-nexus-orange-strong hover:text-white',
-            quickCreateOpen && 'bg-nexus-orange-strong',
-          )}
+      <form onSubmit={handleSearch} role="search" className="ml-auto flex min-w-0 max-w-[460px] flex-1 basis-[260px]">
+        <div className="relative min-w-0 flex-1">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar tela, cliente, documento..."
+            aria-label="Buscar tela, cliente, documento"
+            className="h-[42px] w-full rounded-l-[10px] border border-r-0 border-white/25 bg-white/10 px-3.5 text-white outline-none placeholder:text-white/60 focus:border-nexus-orange focus:bg-white/[.16]"
+          />
+        </div>
+        <button
+          type="submit"
+          aria-label="Buscar"
+          className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-r-[10px] bg-nexus-orange px-4 font-semibold text-white transition-colors hover:bg-nexus-orange-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Novo</span>
-          <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', quickCreateOpen && 'rotate-180')} />
-        </NexusButton>
-        {quickCreateOpen ? (
-          <div
-            role="menu"
-            className="absolute left-0 top-full z-[65] mt-1 w-56 rounded-md border border-border bg-popover py-1 shadow-lg"
-          >
-            <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Criar rápido
-            </p>
-            {QUICK_CREATE_ITEMS.map((item) => (
-              <button
-                type="button"
-                key={item.path}
-                role="menuitem"
-                className="block w-full px-3 py-2 text-left text-sm text-foreground/90 transition-colors hover:bg-muted/60"
-                onClick={() => {
-                  setQuickCreateOpen(false);
-                  navigate(item.path);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
+          <Search className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+      </form>
 
-      {/* Ordem: [Grid] [Logo] [+ Novo] [Busca] [🔔] [👤] — a busca ocupa o meio, sem spacer vazio. */}
-      <div className="min-w-0 flex-1">
-        <GlobalSearch />
-      </div>
       <NotificacoesSino />
-      <UserMenu usuario={contexto.usuario} />
-      <NexusButton
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={handleLogout}
-        className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        title="Sair"
+
+      <Link
+        to="/minha-conta"
+        aria-label={`Minha conta${nomeUsuario ? ` de ${nomeUsuario}` : ''}`}
+        title={nomeUsuario || 'Minha conta'}
+        className="flex min-h-11 min-w-0 shrink-0 items-center gap-[9px] rounded-[10px] px-0.5 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexus-orange"
       >
-        <LogOut className="h-4 w-4" />
-        <span className="hidden sm:inline">Sair</span>
-      </NexusButton>
+        {loading ? (
+          <span data-testid="topbar-usuario-loading" aria-hidden className="flex items-center gap-[9px]">
+            <span className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-white/40" />
+            <span className="hidden md:block">
+              <span className="block h-3.5 w-24 animate-pulse rounded bg-white/40" />
+              <span className="mt-1.5 block h-2.5 w-16 animate-pulse rounded bg-white/25" />
+            </span>
+          </span>
+        ) : (
+          <>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[13px] font-bold text-nexus-petrol" aria-hidden>
+              {iniciais}
+            </span>
+            <span className="hidden leading-[1.15] md:block">
+              <span className="block max-w-40 truncate text-left text-[13.5px] font-semibold">{nomeUsuario}</span>
+              {cargoUsuario ? <span className="block max-w-40 truncate text-left text-[11px] text-white/70">{cargoUsuario}</span> : null}
+            </span>
+          </>
+        )}
+      </Link>
     </header>
   );
 };

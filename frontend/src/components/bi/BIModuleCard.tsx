@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { DashboardModuloHome } from '@/services/api/dashboard';
 import { formatKpiValor } from './biFormat';
+import { BIKpiVariacao } from './BIKpiVariacao';
 import {
   MODULO_HERO_KPI,
   MODULO_ICONE,
@@ -12,22 +13,22 @@ import {
 
 function alertClass(sev: string) {
   if (sev === 'critico') return 'border-destructive/40 bg-destructive/10 text-destructive';
-  if (sev === 'aviso') return 'border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100';
+  if (sev === 'aviso') return 'border-warning/40 bg-warning-soft text-warning-soft-foreground';
   return 'border-border bg-muted/40 text-muted-foreground';
 }
 
 const NUMERO_CLS: Record<KpiTom, string> = {
   neutro: 'text-foreground',
-  positivo: 'text-emerald-600',
-  alerta: 'text-amber-600',
-  erro: 'text-red-600',
+  positivo: 'text-success',
+  alerta: 'text-warning',
+  erro: 'text-destructive',
 };
 
 const BADGE_CLS: Record<KpiTom, string> = {
-  neutro: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  positivo: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-  alerta: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  erro: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
+  neutro: 'bg-muted text-muted-foreground',
+  positivo: 'bg-success-soft text-success-soft-foreground',
+  alerta: 'bg-warning-soft text-warning-soft-foreground',
+  erro: 'bg-destructive-soft text-destructive-soft-foreground',
 };
 
 export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
@@ -53,6 +54,7 @@ export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
           <p className={`mt-1 text-2xl font-bold tabular-nums tracking-tight ${NUMERO_CLS[kpiTom(heroKpi)]}`}>
             {formatKpiValor(heroKpi)}
           </p>
+          <BIKpiVariacao kpi={heroKpi} className="mt-2" />
         </div>
       ) : null}
 

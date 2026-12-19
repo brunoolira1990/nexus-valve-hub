@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from nexus_erp.dashboard_bi_service import (
-    MODULO_BUILDERS,
+    com_comparacao_periodo_anterior,
     montar_dashboard_home,
 )
 from nexus_erp.dashboard_filters import parse_dashboard_filters
@@ -44,7 +44,7 @@ def dashboard_home(request):
 def dashboard_comercial(request):
     if not exigir_modulo(request.user, 'comercial'):
         return _deny_modulo('comercial')
-    return Response(MODULO_BUILDERS['comercial'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('comercial', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -52,7 +52,7 @@ def dashboard_comercial(request):
 def dashboard_fiscal(request):
     if not exigir_modulo(request.user, 'fiscal'):
         return _deny_modulo('fiscal')
-    return Response(MODULO_BUILDERS['fiscal'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('fiscal', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -60,7 +60,7 @@ def dashboard_fiscal(request):
 def dashboard_estoque(request):
     if not exigir_modulo(request.user, 'estoque'):
         return _deny_modulo('estoque')
-    return Response(MODULO_BUILDERS['estoque'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('estoque', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -68,7 +68,7 @@ def dashboard_estoque(request):
 def dashboard_compras(request):
     if not exigir_modulo(request.user, 'compras'):
         return _deny_modulo('compras')
-    return Response(MODULO_BUILDERS['compras'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('compras', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -76,7 +76,7 @@ def dashboard_compras(request):
 def dashboard_qualidade(request):
     if not exigir_modulo(request.user, 'qualidade'):
         return _deny_modulo('qualidade')
-    return Response(MODULO_BUILDERS['qualidade'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('qualidade', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -84,7 +84,7 @@ def dashboard_qualidade(request):
 def dashboard_expedicao(request):
     if not exigir_modulo(request.user, 'expedicao'):
         return _deny_modulo('expedicao')
-    return Response(MODULO_BUILDERS['expedicao'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('expedicao', _filters_from_request(request)))
 
 
 @api_view(['GET'])
@@ -92,7 +92,7 @@ def dashboard_expedicao(request):
 def dashboard_financeiro(request):
     if not exigir_modulo(request.user, 'financeiro'):
         return _deny_modulo('financeiro')
-    return Response(MODULO_BUILDERS['financeiro'](_filters_from_request(request)))
+    return Response(com_comparacao_periodo_anterior('financeiro', _filters_from_request(request)))
 
 
 @api_view(['GET'])

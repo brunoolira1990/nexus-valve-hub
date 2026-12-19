@@ -192,16 +192,8 @@ const CRMOportunidades = () => {
     navigate(`/crm/oportunidades/${opportunity.id}`);
   };
 
-  const remove = async (opportunity: CrmOportunidade) => {
-    if (!confirm(`Excluir a oportunidade "${opportunity.titulo}"?`)) return;
-    try {
-      await crmService.oportunidades.delete(opportunity.id);
-      setRefreshTick((n) => n + 1);
-      void reload();
-    } catch (err) {
-      alert(apiErrorMessage(err));
-    }
-  };
+  const remove = (opportunity: CrmOportunidade) =>
+    navigate(`/crm/oportunidades/${opportunity.id}/excluir`);
 
   const moverEtapa = async (opportunity: CrmOportunidade, novaEtapa: string) => {
     if (!novaEtapa || novaEtapa === opportunity.etapa) return;
@@ -296,7 +288,7 @@ const CRMOportunidades = () => {
         <NexusCard className="p-3.5">
           <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Estagnadas</span>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-lg font-bold tabular-nums text-amber-700 dark:text-amber-400">
+            <span className="text-lg font-bold tabular-nums text-warning-soft-foreground ">
               {resumoFunil.estagnadas_total ?? 0}
             </span>
             <button
@@ -355,7 +347,7 @@ const CRMOportunidades = () => {
                 <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums text-muted-foreground">
                   <span>Pond.: {formatBrl(stage.receita_ponderada)}</span>
                   {estagnadasEtapa > 0 ? (
-                    <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                    <span className="rounded bg-warning-soft px-1 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                       {estagnadasEtapa} estag.
                     </span>
                   ) : null}
@@ -427,7 +419,7 @@ const CRMOportunidades = () => {
                           {formatBrl(resp.receita_ponderada)}
                         </span>
                         {resp.estagnadas > 0 ? (
-                          <span className="ml-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          <span className="ml-1 text-[10px] font-semibold text-warning-soft-foreground ">
                             · {resp.estagnadas} estag.
                           </span>
                         ) : null}
@@ -596,7 +588,7 @@ const CRMOportunidades = () => {
                               <span>{opportunity.responsavel_nome || 'Sem responsável'}</span>
                               {estagnada ? (
                                 <span
-                                  className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400"
+                                  className="inline-flex items-center gap-0.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground "
                                   title={`Sem atualização ou atividade há ${diasSemMov} dia(s)`}
                                 >
                                   <Clock3 className="h-3 w-3" />
@@ -647,7 +639,7 @@ const CRMOportunidades = () => {
                                     Atrasada
                                   </span>
                                 ) : statusAcao === 'HOJE' ? (
-                                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                  <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                                     Hoje
                                   </span>
                                 ) : null}
@@ -702,7 +694,7 @@ const CRMOportunidades = () => {
                               <button type="button" onClick={() => openEdit(opportunity)} className="erp-btn-ghost erp-btn-sm" title="Editar">
                                 <Pencil className="h-4 w-4" />
                               </button>
-                              <button type="button" onClick={() => void remove(opportunity)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
+                              <button type="button" onClick={() => remove(opportunity)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -750,7 +742,7 @@ const CRMOportunidades = () => {
                     <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums text-muted-foreground">
                       <span>Pond.: {formatBrl(coluna.receita_ponderada)}</span>
                       {coluna.estagnadas > 0 ? (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                           {coluna.estagnadas} estag.
                         </span>
                       ) : null}
@@ -829,7 +821,7 @@ const CRMOportunidades = () => {
 
                             <div className="mt-2 flex flex-wrap gap-1">
                               {estagnada ? (
-                                <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                <span className="inline-flex items-center gap-0.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                                   <Clock3 className="h-3 w-3" />
                                   Estagnada ({diasSemMov}d)
                                 </span>
@@ -845,7 +837,7 @@ const CRMOportunidades = () => {
                                   Próx. ação atrasada
                                 </span>
                               ) : statusAcao === 'HOJE' ? (
-                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                                   Ação hoje
                                 </span>
                               ) : null}

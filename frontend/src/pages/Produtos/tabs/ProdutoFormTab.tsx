@@ -392,14 +392,10 @@ export function ProdutoFormTab({
   /** Como o Bloco 2 é desenhado: ficha em leitura, ou produto salvo com as medidas travadas. */
   const leituraMedidas = somenteLeitura || medidasBloqueadas;
 
-  const liberarMedidas = () => {
-    const ok = window.confirm(
-      'Liberar a edição das medidas deste produto salvo?\n\n' +
-        'Estes campos participam do código do produto: alterá-los passa a apontar para outro ' +
-        'código e pode duplicar um SKU já vendido. Use apenas para corrigir erro de cadastro.',
-    );
-    if (ok) setMedidasLiberadas(true);
-  };
+  // Confirmação em seção dedicada na própria página (Lote 1): sem janela nativa
+  // e sem perder o estado do formulário do produto.
+  const [confirmandoLiberacao, setConfirmandoLiberacao] = useState(false);
+  const liberarMedidas = () => setConfirmandoLiberacao(true);
 
   /* --- Identidade técnica (molde da família) -------------------------------- */
   const materialLeitura = produto?.material_nome ?? form.material ?? '';
@@ -712,7 +708,7 @@ export function ProdutoFormTab({
                   : preview.codigo || editingCodigo || '—'}
               </p>
               {modo === 'INTERNO' && preview.mensagem && (
-                <p className="text-xs text-amber-700 dark:text-amber-300">{preview.mensagem}</p>
+                <p className="text-xs text-warning-soft-foreground ">{preview.mensagem}</p>
               )}
               {duplicateCodigo && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-destructive">
@@ -755,7 +751,7 @@ export function ProdutoFormTab({
                       analiseDesc.nivel === 'bloqueio'
                         ? 'font-semibold text-destructive'
                         : analiseDesc.nivel === 'aviso'
-                          ? 'font-semibold text-amber-700 dark:text-amber-300'
+                          ? 'font-semibold text-warning-soft-foreground '
                           : 'text-muted-foreground',
                     )}
                   >
@@ -780,7 +776,7 @@ export function ProdutoFormTab({
                       'text-xs mt-1',
                       analiseDesc.nivel === 'bloqueio'
                         ? 'font-medium text-destructive'
-                        : 'text-amber-700 dark:text-amber-300',
+                        : 'text-warning-soft-foreground ',
                     )}
                   >
                     {analiseDesc.mensagem}
@@ -802,7 +798,7 @@ export function ProdutoFormTab({
                           statusPreview === 'bloqueio'
                             ? 'font-semibold text-destructive'
                             : statusPreview === 'aviso'
-                              ? 'font-semibold text-amber-700 dark:text-amber-300'
+                              ? 'font-semibold text-warning-soft-foreground '
                               : 'text-muted-foreground',
                         )}
                       >
@@ -938,7 +934,7 @@ export function ProdutoFormTab({
                   </p>
                 )}
                 {!materialInputBloqueado && materialPadraoFamilia !== null && (
-                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                  <p className="text-xs text-warning-soft-foreground mt-1">
                     Este produto usa material diferente do padrão da família.
                   </p>
                 )}
@@ -974,15 +970,49 @@ export function ProdutoFormTab({
                 <p className="text-xs text-muted-foreground">
                   As medidas definem o código deste produto. Para um tamanho diferente, crie um novo produto.
                 </p>
-                {ehAdmin && (
+                {ehAdmin && !confirmandoLiberacao && (
                   <button type="button" className="erp-btn-outline erp-btn-sm" onClick={liberarMedidas}>
                     Liberar edição de medidas
                   </button>
                 )}
               </div>
             )}
+            {medidasBloqueadas && confirmandoLiberacao && (
+              <section
+                aria-label="Confirmar liberação das medidas"
+                className="space-y-3 rounded-md border border-warning/40 bg-warning-soft px-3 py-3"
+              >
+                <p className="text-sm font-medium text-warning-soft-foreground">
+                  Liberar a edição das medidas deste produto salvo?
+                </p>
+                <p className="text-xs text-warning-soft-foreground">
+                  Estes campos participam do código do produto: alterá-los passa a apontar para
+                  outro código e pode duplicar um SKU já vendido. Use apenas para corrigir erro de
+                  cadastro.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="erp-btn-outline erp-btn-sm"
+                    onClick={() => setConfirmandoLiberacao(false)}
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    className="erp-btn-primary erp-btn-sm"
+                    onClick={() => {
+                      setMedidasLiberadas(true);
+                      setConfirmandoLiberacao(false);
+                    }}
+                  >
+                    Liberar edição das medidas
+                  </button>
+                </div>
+              </section>
+            )}
             {medidasLiberadas && !somenteLeitura && produtoSalvo && (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
+              <p className="text-xs text-warning-soft-foreground ">
                 Edição de medidas liberada: mudar estes campos faz o produto salvar com código
                 diferente de {editingCodigo || 'atual'}.
               </p>
@@ -1908,7 +1938,7 @@ export function ProdutoFormTab({
                           família/figura.
                         </p>
                         {form.ncm && !ncmHerdadoDaFamilia && (
-                          <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                          <p className="text-xs text-warning-soft-foreground mt-1">
                             Este produto usa NCM diferente do padrão da família.
                           </p>
                         )}

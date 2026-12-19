@@ -101,9 +101,9 @@ export function NFeFinanceiroPanel({
 
   const statusClass =
     statusInfo.tone === 'success'
-      ? 'border-emerald-600/30 bg-emerald-600/5 text-emerald-900 dark:text-emerald-100'
+      ? 'border-success/30 bg-success-soft text-success-soft-foreground '
       : statusInfo.tone === 'warning'
-        ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100'
+        ? 'border-warning/40 bg-warning-soft text-warning-soft-foreground '
         : 'border-border bg-muted/20 text-muted-foreground';
 
   return (
@@ -121,7 +121,7 @@ export function NFeFinanceiroPanel({
       <div className={`rounded-md border px-3 py-2 text-sm ${statusClass}`}>{statusInfo.texto}</div>
 
       {flags.nfe_cancelada_com_financeiro ? (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+        <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2">
           A NF-e de origem foi cancelada. Revise os títulos financeiros vinculados.
         </p>
       ) : null}

@@ -55,12 +55,6 @@ export function RedefinirSenhaColaboradorPanel({ colaborador, onSuccess, onClose
       saveLabel="Redefinir senha"
       error={error}
     >
-      {error ? (
-        <p className="text-sm text-destructive rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 mb-4">
-          {error}
-        </p>
-      ) : null}
-
       <p className="text-sm text-muted-foreground mb-2">
         Usuário: <strong>{colaborador.usuario_login || colaborador.usuario_email}</strong>
       </p>

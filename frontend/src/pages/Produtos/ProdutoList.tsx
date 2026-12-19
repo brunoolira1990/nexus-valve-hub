@@ -1,13 +1,10 @@
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { DataTable } from '@/components/nexus/DataTable';
 import { produtosService } from '@/services/api/produtos';
-import { apiErrorMessage } from '@/services/api/config';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { ErrorState, LoadingState } from '@/components/list/ListStates';
 import type { Produto } from '@/types';
 import { formatProdutoMaterial } from '@/lib/produtoMaterial';
 import { ROTULO_MODO_CODIGO } from '@/lib/produtoRotulos';
@@ -49,16 +46,6 @@ const Produtos = () => {
     [reloadProdutos, setSearch],
   );
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Excluir este produto?')) return;
-    try {
-      await produtosService.delete(id);
-      toast.success('Produto excluído com sucesso.');
-      await fetchProdutos();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível excluir o produto.' }));
-    }
-  };
 
   const filtrosProdutosAtivos = !!search.trim() || !!semNcmUrl;
   const limparFiltrosProdutos = () => {
@@ -73,15 +60,24 @@ const Produtos = () => {
   };
 
   return (
-    <div>
-      <PageHeader
-        title="Produtos"
-        description="Cadastro de produtos e informações fiscais."
-        onAdd={() => navigate('/produtos/novo')}
-        addLabel="Novo Produto"
-        searchValue={search}
-        onSearch={setSearch}
-      />
+    <ListPageShell
+      title="Produtos"
+      description="Cadastro de produtos e informações fiscais."
+      onAdd={() => navigate('/produtos/novo')}
+      addLabel="Novo Produto"
+      searchValue={search}
+      onSearch={setSearch}
+      loading={listLoading}
+      error={listError}
+      onRetry={() => void reloadProdutos()}
+      empty={!listLoading && !listError && items.length === 0}
+      emptyTitle={filtrosProdutosAtivos ? 'Nenhum produto encontrado com o filtro atual' : 'Nenhum produto cadastrado'}
+      emptyMessage={filtrosProdutosAtivos ? 'Há filtros ativos. Limpe os filtros para ver todos os produtos.' : undefined}
+      emptyActionLabel={filtrosProdutosAtivos ? 'Limpar filtros' : 'Novo Produto'}
+      onEmptyAction={filtrosProdutosAtivos ? limparFiltrosProdutos : () => navigate('/produtos/novo')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={
+        <>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button
@@ -119,11 +115,10 @@ const Produtos = () => {
         </div>
       ) : null}
 
-      <div className="erp-card overflow-x-auto">
-        {listError ? <ErrorState onRetry={() => void reloadProdutos()} /> : null}
-        {listLoading ? <LoadingState /> : null}
-        {!listLoading && !listError ? (
-          <table className="erp-table" data-mobile-table-mode="cards">
+        </>
+      }
+    >
+      <DataTable mobileMode="cards">
             <thead>
               <tr>
                 <th>Código</th>
@@ -135,25 +130,8 @@ const Produtos = () => {
                 <th className="w-24">Ações</th>
               </tr>
             </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-sm text-muted-foreground py-6 px-3">
-                    {filtrosProdutosAtivos ? (
-                      <div className="space-y-2">
-                        <p>Nenhum produto encontrado com o filtro atual.</p>
-                        <p>Há filtros ativos. Limpe os filtros para ver todos os produtos.</p>
-                        <button type="button" className="erp-btn-outline erp-btn-sm" onClick={limparFiltrosProdutos}>
-                          Limpar filtros
-                        </button>
-                      </div>
-                    ) : (
-                      'Nenhum produto cadastrado.'
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                items.map((e) => (
+        <tbody>
+          {items.map((e) => (
                   <tr key={e.id}>
                     <td className="font-mono text-xs">{e.codigo_completo}</td>
                     <td className="font-medium">{e.descricao}</td>
@@ -169,14 +147,16 @@ const Produtos = () => {
                           type="button"
                           onClick={() => navigate(`/produtos/${e.id}/editar`)}
                           className="erp-btn-ghost erp-btn-sm"
+                          aria-label={`Editar produto ${e.codigo_completo}`}
                           title="Editar produto"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(e.id)}
+                          onClick={() => navigate(`/produtos/${e.id}/excluir`)}
                           className="erp-btn-ghost erp-btn-sm text-destructive"
+                          aria-label={`Excluir produto ${e.codigo_completo}`}
                           title="Excluir produto"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -184,23 +164,10 @@ const Produtos = () => {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        ) : null}
-        {!listLoading && !listError && count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-      </div>
-    </div>
+          ))}
+        </tbody>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

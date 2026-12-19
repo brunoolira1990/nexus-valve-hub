@@ -1,11 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { NFeChecklistHomologacaoModal } from '@/components/fiscal/NFeChecklistHomologacaoModal';
-import { NFeSaidaDetalheDrawer } from '@/components/fiscal/NFeSaidaDetalheDrawer';
+import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
+import { NFeSaidaDetalheSecao } from '@/components/fiscal/NFeSaidaDetalheSecao';
 import { nfeSaidasService } from '@/services/api/fiscal';
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  // A seção de Guias DIFAL/FCP do detalhe usa <Link> para a página dedicada.
+  Link: ({ to, children, ...props }: any) => (
+    <a href={typeof to === 'string' ? to : '#'} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('@/components/comercial/AtendimentoOperacionalResumo', () => ({
@@ -14,16 +20,6 @@ vi.mock('@/components/comercial/AtendimentoOperacionalResumo', () => ({
 
 vi.mock('@/components/fiscal/NFeReformaTributariaResumo', () => ({
   NFeReformaTributariaResumo: () => <div>Reforma mock</div>,
-}));
-
-vi.mock('@/components/ui/drawer', () => ({
-  Drawer: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
-    open ? <div data-testid="drawer">{children}</div> : null,
-  DrawerContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DrawerHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DrawerTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
-  DrawerFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DrawerClose: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('@/services/api/fiscal', () => ({
@@ -202,10 +198,10 @@ const nfeMock = {
   reforma_tributaria: { status: 'nao_preparada', status_label: 'Em preparação' },
 };
 
-describe('NFeChecklistHomologacaoModal', () => {
+describe('NFeChecklistHomologacaoSecao', () => {
   it('mostra aviso de que não transmite NF-e', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovada);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/não transmite NF-e/i)).toBeInTheDocument();
     });
@@ -213,7 +209,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra itens OK e Reforma em preparação', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovada);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/Duplicatas da NF-e/)).toBeInTheDocument();
     });
@@ -226,7 +222,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra mensagem de aprovado', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovada);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/Pronto para novo teste de homologação/i)).toBeInTheDocument();
     });
@@ -234,7 +230,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra mensagem de aprovado com alertas', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovadaComAlertas);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/Checklist aprovado com alertas/i)).toBeInTheDocument();
     });
@@ -244,7 +240,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra seção Financeiro', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovadaComAlertas);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText('Financeiro')).toBeInTheDocument();
     });
@@ -252,7 +248,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra seção DANFE como OK quando backend aprovar', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaDanfeOk);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/DANFE renderizado com sucesso/i)).toBeInTheDocument();
       expect(screen.getByText(/Duplicata 001/i)).toBeInTheDocument();
@@ -261,7 +257,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra erro amigável quando DANFE falha', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaDanfeFalha);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getAllByText(/DANFE não pôde ser renderizado/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/1 bloqueio/i)).toBeInTheDocument();
@@ -270,7 +266,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra resumo geral com contadores', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovadaComAlertas);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/bloqueio\(s\)/i)).toBeInTheDocument();
       expect(screen.getByText(/alerta\(s\)/i)).toBeInTheDocument();
@@ -280,7 +276,7 @@ describe('NFeChecklistHomologacaoModal', () => {
 
   it('mostra bloqueios', async () => {
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaBloqueada);
-    render(<NFeChecklistHomologacaoModal open nfeSaidaId={1} onClose={() => undefined} />);
+    render(<NFeChecklistHomologacaoSecao open nfeSaidaId={1} onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByText(/Checklist bloqueado/i)).toBeInTheDocument();
       expect(screen.getByText(/Bloqueado/)).toBeInTheDocument();
@@ -288,21 +284,21 @@ describe('NFeChecklistHomologacaoModal', () => {
   });
 });
 
-describe('NFeSaidaDetalheDrawer checklist', () => {
+describe('NFeSaidaDetalheSecao checklist', () => {
   beforeEach(() => {
     vi.mocked(nfeSaidasService.getById).mockResolvedValue(nfeMock as never);
     vi.mocked(nfeSaidasService.checklistHomologacao).mockResolvedValue(respostaAprovadaComAlertas);
   });
 
   it('mostra botão Validar', async () => {
-    render(<NFeSaidaDetalheDrawer nfeId={1} open onClose={() => undefined} />);
+    render(<NFeSaidaDetalheSecao nfeId={1} open onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument();
     });
   });
 
-  it('clique em Validar chama endpoint e exibe badge no drawer', async () => {
-    render(<NFeSaidaDetalheDrawer nfeId={1} open onClose={() => undefined} />);
+  it('clique em Validar chama endpoint e exibe badge na seção', async () => {
+    render(<NFeSaidaDetalheSecao nfeId={1} open onClose={() => undefined} />);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument();
     });
@@ -311,9 +307,9 @@ describe('NFeSaidaDetalheDrawer checklist', () => {
       expect(nfeSaidasService.checklistHomologacao).toHaveBeenCalledWith(1);
       expect(screen.getByText('Checklist fiscal de homologação')).toBeInTheDocument();
     });
-    const fecharModal = screen.getAllByRole('button', { name: 'Fechar' }).pop();
-    expect(fecharModal).toBeDefined();
-    fireEvent.click(fecharModal!);
+    const fecharSecao = screen.getAllByRole('button', { name: 'Fechar' }).pop();
+    expect(fecharSecao).toBeDefined();
+    fireEvent.click(fecharSecao!);
     await waitFor(() => {
       expect(screen.getByText('Pré-homologação validada')).toBeInTheDocument();
     });

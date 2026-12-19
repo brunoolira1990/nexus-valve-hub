@@ -4,6 +4,10 @@ import { CheckCircle2, Lock, Plus, Save, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
+import {
+  InlineConfirmationSection,
+  type InlineConfirmation,
+} from '@/components/pattern/InlineConfirmationSection';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
 import {
   EmpresaRepresentacaoSelect,
@@ -60,6 +64,7 @@ const ContratoDetalhePage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [auditReloadKey, setAuditReloadKey] = useState(0);
+  const [confirmacao, setConfirmacao] = useState<InlineConfirmation | null>(null);
 
   const [headerForm, setHeaderForm] = useState({
     empresa: '',
@@ -271,13 +276,6 @@ const ContratoDetalhePage = () => {
 
   const handleAtivarVersao = async () => {
     if (!contratoId || !versaoSelecionada) return;
-    if (
-      !confirm(
-        `Ativar a versão v${versaoSelecionada.versao}? Após a ativação ela se torna imutável.`,
-      )
-    ) {
-      return;
-    }
     setSaving(true);
     setError(null);
     try {
@@ -294,7 +292,6 @@ const ContratoDetalhePage = () => {
 
   const handleEncerrarVersao = async () => {
     if (!contratoId || !versaoSelecionada) return;
-    if (!confirm(`Encerrar a versão vigente v${versaoSelecionada.versao}?`)) return;
     setSaving(true);
     try {
       await contratoVersoesService.encerrar(versaoSelecionada.id);
@@ -347,7 +344,7 @@ const ContratoDetalhePage = () => {
   };
 
   const handleDeleteFaixa = async (faixaId: number) => {
-    if (!contratoId || !versaoSelecionada || !confirm('Remover faixa de comissão?')) return;
+    if (!contratoId || !versaoSelecionada) return;
     try {
       await faixasComissaoService.delete(faixaId);
       toast.success('Faixa removida.');
@@ -421,6 +418,13 @@ const ContratoDetalhePage = () => {
           {error}
         </div>
       ) : null}
+
+      <div className="mb-4">
+        <InlineConfirmationSection
+          confirmation={confirmacao}
+          onCancel={() => setConfirmacao(null)}
+        />
+      </div>
 
       {loading ? (
         <p className="text-muted-foreground">Carregando…</p>
@@ -1086,9 +1090,21 @@ const ContratoDetalhePage = () => {
                                   {versaoEditavel ? (
                                     <button
                                       type="button"
-                                      onClick={() => void handleDeleteFaixa(fx.id)}
+                                      onClick={() =>
+                                        setConfirmacao({
+                                          title: 'Remover faixa de comissão',
+                                          message: `A faixa "${fx.descricao || 'Faixa'}" (${fx.aliquota_comissao}%) é removida desta versão em rascunho.`,
+                                          confirmLabel: 'Remover faixa de comissão',
+                                          destructive: true,
+                                          onConfirm: () => {
+                                            setConfirmacao(null);
+                                            void handleDeleteFaixa(fx.id);
+                                          },
+                                        })
+                                      }
                                       className="erp-btn-ghost erp-btn-sm text-destructive"
                                       title="Remover faixa"
+                                      aria-label="Remover faixa de comissão"
                                     >
                                       <Trash2 className="h-4 w-4" />
                                     </button>
@@ -1126,7 +1142,18 @@ const ContratoDetalhePage = () => {
                               type="button"
                               variant="default"
                               loading={saving}
-                              onClick={() => void handleAtivarVersao()}
+                              onClick={() =>
+                                setConfirmacao({
+                                  title: `Ativar versão v${versaoSelecionada.versao}`,
+                                  message:
+                                    'Após a ativação, esta versão se torna imutável e passa a valer para as regras de comissão. Alterações futuras exigem uma nova versão.',
+                                  confirmLabel: `Ativar versão v${versaoSelecionada.versao}`,
+                                  onConfirm: () => {
+                                    setConfirmacao(null);
+                                    void handleAtivarVersao();
+                                  },
+                                })
+                              }
                             >
                               <CheckCircle2 className="h-4 w-4 mr-1" /> Ativar versão
                             </NexusButton>
@@ -1138,7 +1165,19 @@ const ContratoDetalhePage = () => {
                             type="button"
                             variant="outline"
                             loading={saving}
-                            onClick={() => void handleEncerrarVersao()}
+                            onClick={() =>
+                            setConfirmacao({
+                              title: `Encerrar versão vigente v${versaoSelecionada.versao}`,
+                              message:
+                                'A vigência desta versão é encerrada. Fechamentos já congelados não são recalculados.',
+                              confirmLabel: `Encerrar versão v${versaoSelecionada.versao}`,
+                              destructive: true,
+                              onConfirm: () => {
+                                setConfirmacao(null);
+                                void handleEncerrarVersao();
+                              },
+                            })
+                          }
                           >
                             <XCircle className="h-4 w-4 mr-1" /> Encerrar vigência
                           </NexusButton>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import RegrasFiscaisEntradaPage from '@/pages/regrasFiscais/RegrasFiscaisEntradaPage';
 import RegrasFiscaisLegadoPage from '@/pages/regrasFiscais/RegrasFiscaisLegadoPage';
@@ -224,7 +224,7 @@ describe('Etapa C — Páginas Dedicadas de Entrada, Legado, Simulador e Reforma
         page_size: 50,
       });
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar trilha de auditoria' }));
+    fireEvent.click(within(screen.getByTestId('auditoria-reforma-secao')).getByRole('button', { name: /Voltar/ }));
 
     // Navega do trace diretamente para o editor da regra de saída vencedora
     fireEvent.click(screen.getByTestId('btn-trace-abrir-regra-saida-101'));

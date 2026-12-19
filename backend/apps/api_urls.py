@@ -49,10 +49,14 @@ from apps.financeiro.views import (
     BaixaFinanceiraViewSet,
     CategoriaFinanceiraViewSet,
     CentroCustoViewSet,
+    ConciliacaoExtratoViewSet,
+    ConciliacaoLancamentoViewSet,
     ContaFinanceiraViewSet,
     ContaPagarViewSet,
     ContaReceberViewSet,
     CreditoFinanceiroViewSet,
+    conciliacao_importar_extrato,
+    conciliacao_resumo,
     financeiro_formas_fixas,
     financeiro_relatorio_aging,
     financeiro_relatorio_categorias,
@@ -78,6 +82,7 @@ from apps.expedicao.views import ExpedicaoViewSet
 from apps.corridas.views import CorridaViewSet
 from apps.fiscal.nfe_integracao.views import NFeSefazIntegracaoViewSet
 from apps.fiscal.central_dfe.views import CentralDfeViewSet
+from apps.fiscal.guia_difal_views import GuiaDifalFcpViewSet
 from apps.fiscal.dfe_recebidos.views import DfeRecebidosCapturaView
 from apps.fiscal.manifestacao_destinatario.views import ManifestacaoDestinatarioViewSet
 from apps.fiscal.views import (
@@ -226,6 +231,7 @@ router.register(r'crm/historico-leads', HistoricoLeadViewSet, basename='crm-hist
 router.register(r'notificacoes', NotificacaoViewSet, basename='notificacao')
 router.register(r'nf-entradas', NFeEntradaViewSet, basename='nfentrada')
 router.register(r'nf-saidas', NFeSaidaViewSet, basename='nfsaida')
+router.register(r'fiscal/guias-difal-fcp', GuiaDifalFcpViewSet, basename='guia-difal-fcp')
 router.register(r'nfe-numeracoes', NFeNumeracaoConfiguracaoViewSet, basename='nfe-numeracao')
 router.register(r'nfe-sefaz-status', NFeSefazIntegracaoViewSet, basename='nfe-sefaz-status')
 router.register(
@@ -280,6 +286,8 @@ router.register(r'financeiro/contas-receber', ContaReceberViewSet, basename='fin
 router.register(r'financeiro/contas-pagar', ContaPagarViewSet, basename='financeiro-conta-pagar')
 router.register(r'financeiro/baixas', BaixaFinanceiraViewSet, basename='financeiro-baixa')
 router.register(r'financeiro/creditos', CreditoFinanceiroViewSet, basename='financeiro-credito')
+router.register(r'financeiro/conciliacao/extratos', ConciliacaoExtratoViewSet, basename='financeiro-conciliacao-extrato')
+router.register(r'financeiro/conciliacao/lancamentos', ConciliacaoLancamentoViewSet, basename='financeiro-conciliacao-lancamento')
 router.register(
     r'fiscal/apuracoes',
     ApuracaoFiscalPersistidaViewSet,
@@ -404,6 +412,8 @@ urlpatterns = [
     path('dashboard/financeiro/', dashboard_financeiro, name='dashboard-financeiro'),
     path('contador/exportar-xmls/', contador_exportar_xmls, name='contador-exportar-xmls'),
     path('financeiro/resumo/', financeiro_resumo_operacional, name='financeiro-resumo'),
+    path('financeiro/conciliacao/importar/', conciliacao_importar_extrato, name='financeiro-conciliacao-importar'),
+    path('financeiro/conciliacao/resumo/', conciliacao_resumo, name='financeiro-conciliacao-resumo'),
     path('financeiro/formas-fixas/', financeiro_formas_fixas, name='financeiro-formas-fixas'),
     path(
         'financeiro/relatorios/contas-receber/',

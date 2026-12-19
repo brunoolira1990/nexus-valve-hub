@@ -1,15 +1,15 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { CreditoDetalheDrawer } from '@/components/financeiro/CreditoDetalheDrawer';
-import { FinanceiroDrawerHistoricoSection } from '@/components/financeiro/FinanceiroDrawerHistoricoSection';
-import { TituloFinanceiroDetalheDrawer } from '@/components/financeiro/TituloFinanceiroDetalheDrawer';
+import { CreditoDetalhePanel } from '@/components/financeiro/CreditoDetalhePanel';
+import { FinanceiroHistoricoSection } from '@/components/financeiro/FinanceiroHistoricoSection';
+import { TituloFinanceiroDetalhePanel } from '@/components/financeiro/TituloFinanceiroDetalhePanel';
 import {
   FINANCEIRO_ACTION_LABELS,
-  agruparFinanceiroDrawerAcoes,
-  creditoOperacionalDrawerTitulo,
+  agruparFinanceiroAcoes,
+  creditoOperacionalTitulo,
   getCreditoFinanceiroAcoes,
   getTituloFinanceiroAcoes,
-  tituloOperacionalDrawerTitulo,
+  tituloOperacionalTitulo,
 } from '@/lib/financeiroUi';
 
 const getCredito = vi.fn();
@@ -70,7 +70,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       data_vencimento: '2026-06-15',
     });
     render(
-      <TituloFinanceiroDetalheDrawer
+      <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
@@ -133,7 +133,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       eventos: [],
     });
     render(
-      <CreditoDetalheDrawer
+      <CreditoDetalhePanel
         creditoId={1}
         open
         onClose={vi.fn()}
@@ -164,7 +164,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       eventos: [{ descricao: 'Uso estornado', criado_em: '2026-06-02T16:08:00Z' }],
     });
     render(
-      <CreditoDetalheDrawer
+      <CreditoDetalhePanel
         creditoId={2}
         open
         onClose={vi.fn()}
@@ -178,7 +178,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
 
   it('histórico começa recolhido por padrão', () => {
     render(
-      <FinanceiroDrawerHistoricoSection
+      <FinanceiroHistoricoSection
         eventos={[
           {
             descricao: 'Crédito criado.',
@@ -197,13 +197,13 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
 
   it('drawer de crédito mostra título operacional', () => {
     expect(
-      creditoOperacionalDrawerTitulo({ tipo: 'CLIENTE', contraparte_nome: 'ACME Ltda' }),
+      creditoOperacionalTitulo({ tipo: 'CLIENTE', contraparte_nome: 'ACME Ltda' }),
     ).toBe('Crédito de cliente — ACME Ltda');
   });
 
   it('drawer de título mostra título operacional', () => {
     expect(
-      tituloOperacionalDrawerTitulo({ numero: 'CR-001', cliente_nome: 'ACME Ltda' }, 'RECEBER'),
+      tituloOperacionalTitulo({ numero: 'CR-001', cliente_nome: 'ACME Ltda' }, 'RECEBER'),
     ).toBe('Conta a receber — ACME Ltda');
   });
 
@@ -213,7 +213,7 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       { id: 'editar', label: 'Editar', variant: 'outline' as const },
       { id: 'excluir', label: 'Excluir', variant: 'destructive' as const },
     ];
-    const grupos = agruparFinanceiroDrawerAcoes(acoes, vi.fn());
+    const grupos = agruparFinanceiroAcoes(acoes, vi.fn());
     expect(grupos.principal).toHaveLength(1);
     expect(grupos.secundarias).toHaveLength(1);
     expect(grupos.perigosas).toHaveLength(1);

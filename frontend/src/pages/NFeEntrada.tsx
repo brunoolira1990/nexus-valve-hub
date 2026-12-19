@@ -3,19 +3,17 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, X, ExternalLink, FileUp, AlertCircle, Copy, FileSearch, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { NexusButton } from '@/components/nexus';
-import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { NFeEntradaDetalheDrawer } from '@/components/fiscal/NFeEntradaDetalheDrawer';
-import { NFeEntradaRevisaoDrawer } from '@/components/fiscal/NFeEntradaRevisaoDrawer';
+import { NFeEntradaDetalheSecao } from '@/components/fiscal/NFeEntradaDetalheDrawer';
+import { NFeEntradaRevisaoSecao } from '@/components/fiscal/NFeEntradaRevisaoDrawer';
 import { nfeEntradasService } from '@/services/api/fiscal';
 import { apiErrorMessage } from '@/services/api/config';
 import type { NFeEntrada, ItemNFe, NFeEntradaPropriaImportResultado } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
+import { EmptyState } from '@/components/list/ListStates';
+import { DataTable } from '@/components/nexus/DataTable';
 import { chaveNfeResumida } from '@/lib/chaveNfeResumida';
 import { formatDateBr } from '@/lib/dateBr';
 import { formatMoneyBRL } from '@/lib/money';
@@ -45,8 +43,8 @@ const NFeEntrada = () => {
     error,
     reload,
   } = usePaginatedList<NFeEntrada>({ fetchPage: nfeEntradasService.listPaginated });
-  const [modalOpen, setModalOpen] = useState(false);
-  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [secaoFormAberta, setSecaoFormAberta] = useState(false);
+  const [secaoImportAberta, setSecaoImportAberta] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [importErro, setImportErro] = useState<string | null>(null);
   const [importResultado, setImportResultado] = useState<NFeEntradaPropriaImportResultado | null>(null);
@@ -160,13 +158,13 @@ const NFeEntrada = () => {
       cte_id: undefined,
     });
     setItens([]);
-    setModalOpen(true);
+    setSecaoFormAberta(true);
   };
 
   const openImportEntradaPropria = () => {
     setImportErro(null);
     setImportResultado(null);
-    setImportModalOpen(true);
+    setSecaoImportAberta(true);
   };
 
   const onImportFiles = async (files: FileList | null) => {
@@ -249,12 +247,12 @@ const NFeEntrada = () => {
       } else {
         const criada = await nfeEntradasService.criarEntradaPropriaEmitida(data);
         toast.success('Rascunho criado — abra os detalhes para emitir na SEFAZ.');
-        setModalOpen(false);
+        setSecaoFormAberta(false);
         void reload();
         abrirDetalhe(criada.id);
         return;
       }
-      setModalOpen(false);
+      setSecaoFormAberta(false);
       void reload();
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -272,7 +270,7 @@ const NFeEntrada = () => {
 
   return (
     <div>
-      <PageHeader
+      <ListPageShell
         title="Entrada Própria"
         description="Entradas próprias emitidas ou importadas manualmente pela empresa (ex.: devolução). XMLs de fornecedor devem ser tratados no Inbox Fiscal."
         searchValue={search}
@@ -294,11 +292,11 @@ const NFeEntrada = () => {
             </NexusButton>
           </>
         }
-      />
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={9} /> : null}
-      {!loading && !error ? (
-        <DataTableShell>
+        loading={loading}
+        error={error ? 'Não foi possível carregar as entradas próprias.' : null}
+        onRetry={() => void reload()}
+        pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      >
           <DataTable mobileMode="cards">
             <thead>
               <tr>
@@ -391,25 +389,10 @@ const NFeEntrada = () => {
               )}
             </tbody>
           </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
+      </ListPageShell>
 
-      <Modal
-        isOpen={importModalOpen}
-        onClose={() => setImportModalOpen(false)}
-        title="Importar entrada própria já emitida"
-        size="lg"
-      >
+      {secaoImportAberta ? (
+      <DedicatedSection title="Importar entrada própria já emitida" onClose={() => setSecaoImportAberta(false)}>
         <p className="text-sm text-muted-foreground mb-4">
           XML de NF-e de entrada própria já emitida pela empresa (ex.: devolução ou recusa de cliente). Não gera
           financeiro, estoque ou transmissão SEFAZ.
@@ -464,14 +447,11 @@ const NFeEntrada = () => {
             </NexusButton>
           </div>
         ) : null}
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Editar entrada própria emitida' : 'Emitir entrada própria'}
-        size="xl"
-      >
+      {secaoFormAberta ? (
+      <DedicatedSection title={editing ? 'Editar entrada própria emitida' : 'Emitir entrada própria'} onClose={() => setSecaoFormAberta(false)}>
         <p className="text-sm text-muted-foreground mb-4">
           Cria rascunho <strong>ENTRADA_PROPRIA_EMITIDA</strong> (sem estoque). Após salvar, use
           <strong> Ver detalhes</strong> para validar, numerar e transmitir à SEFAZ.
@@ -692,7 +672,7 @@ const NFeEntrada = () => {
           </div>
         </div>
         <div className="flex flex-col-reverse sm:flex-row justify-end items-stretch sm:items-center gap-2 mt-6 pt-4 border-t border-border">
-          <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-outline w-full sm:w-auto justify-center">
+          <button type="button" onClick={() => setSecaoFormAberta(false)} className="erp-btn-outline w-full sm:w-auto justify-center">
             Cancelar
           </button>
           <button
@@ -704,15 +684,16 @@ const NFeEntrada = () => {
             {saveBusy ? 'Salvando…' : 'Salvar rascunho'}
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <NFeEntradaDetalheDrawer
+      <NFeEntradaDetalheSecao
         nfeId={detalheId}
         open={detalheOpen}
         onClose={fecharDetalhe}
         onChanged={() => void reload()}
       />
-      <NFeEntradaRevisaoDrawer nfeId={revisaoId} open={revisaoOpen} onClose={fecharRevisao} />
+      <NFeEntradaRevisaoSecao nfeId={revisaoId} open={revisaoOpen} onClose={fecharRevisao} />
     </div>
   );
 };

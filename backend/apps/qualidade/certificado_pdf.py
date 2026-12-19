@@ -2,6 +2,7 @@ import io
 import logging
 from datetime import date, datetime
 from decimal import Decimal
+from xml.sax.saxutils import escape as _xml_escape
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -628,16 +629,26 @@ def gerar_certificado_qualidade_pdf(cert: CertificadoQualidade, preview: bool = 
     itens_comuns = [it for it in itens_cert if it.tipo_dados_tecnicos != 'VALVULA_COMPONENTES']
     itens_valvula = [it for it in itens_cert if it.tipo_dados_tecnicos == 'VALVULA_COMPONENTES']
 
+    comercial_style = ParagraphStyle(
+        'comercial_cq',
+        fontName='Helvetica-Bold',
+        fontSize=7.1,
+        leading=8.6,
+        alignment=1,
+        textColor=PDF_THEME['text'],
+    )
+
     def comercial_flowables() -> list:
+        # Paragraph quebra linha: nome longo de cliente nao estoura a celula.
         comercial_data = [[
-            f'Cliente: {cert.cliente_nome_snapshot or "-"}',
-            f'Pedido Cliente: {cert.pedido_cliente or "-"}',
-            f'Nota Fiscal: {cert.nota_fiscal_numero or "-"}',
-            f'Data: {data_certificado}',
+            Paragraph(_xml_escape(f'Cliente: {cert.cliente_nome_snapshot or "-"}'), comercial_style),
+            Paragraph(_xml_escape(f'Pedido Cliente: {cert.pedido_cliente or "-"}'), comercial_style),
+            Paragraph(_xml_escape(f'Nota Fiscal: {cert.nota_fiscal_numero or "-"}'), comercial_style),
+            Paragraph(_xml_escape(f'Data: {data_certificado}'), comercial_style),
         ]]
         return [
             section_title('DADOS COMERCIAIS'),
-            data_table(comercial_data, [110 * mm, 68 * mm, 54 * mm, 43 * mm], row_h=7.8 * mm),
+            data_table_auto(comercial_data, [128 * mm, 52 * mm, 52 * mm, 43 * mm]),
             Spacer(1, 2 * mm),
         ]
 

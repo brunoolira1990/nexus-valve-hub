@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { formatDateBr } from '@/lib/dateBr';
 import { formatCnpjDisplay } from '@/lib/cnpj';
 import { formatMoneyBRL } from '@/lib/money';
@@ -32,7 +32,7 @@ function somaParcelas(parcelas: NFeGerarContasPagarParcela[]): number {
   return parcelas.reduce((acc, p) => acc + (Number.parseFloat(String(p.valor).replace(',', '.')) || 0), 0);
 }
 
-export function GerarContasPagarNfeEntradaModal({ open, nfeEntradaId, onClose, onGenerated }: Props) {
+export function GerarContasPagarNfeEntradaSecao({ open, nfeEntradaId, onClose, onGenerated }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -168,24 +168,25 @@ export function GerarContasPagarNfeEntradaModal({ open, nfeEntradaId, onClose, o
     </div>
   );
 
+  if (!open) return null;
   return (
-    <Modal isOpen={open} onClose={onClose} title="Gerar contas a pagar" size="lg" footer={footer}>
+    <DedicatedSection title="Gerar contas a pagar" onClose={onClose}>
       <p className="text-sm text-muted-foreground mb-4">Revise as parcelas antes de gerar o financeiro.</p>
 
       {preview?.aviso_origem_parcelas ? (
-        <p className="text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-md px-3 py-2 mb-4">
+        <p className="text-sm text-info-soft-foreground bg-info-soft border border-info/40 rounded-md px-3 py-2 mb-4">
           {preview.aviso_origem_parcelas}
         </p>
       ) : null}
 
       {preview?.origem_parcelas === 'XML' ? (
-        <p className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2 mb-4">
+        <p className="text-sm text-success-soft-foreground bg-success-soft border border-success/40 rounded-md px-3 py-2 mb-4">
           Parcelas sugeridas a partir das duplicatas do XML (vencimentos e valores preservados).
         </p>
       ) : null}
 
       {preview?.possui_pendencias_operacionais ? (
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-4">
+        <p className="text-sm text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2 mb-4">
           {formatarAvisoPendenciasOperacionaisNfeEntrada(
             preview.aviso_pendencias_wizard || preview.aviso_pendencias_operacionais,
           )}
@@ -394,7 +395,7 @@ export function GerarContasPagarNfeEntradaModal({ open, nfeEntradaId, onClose, o
           {step === 4 ? (
             <div className="space-y-2 text-sm">
               {exigeConfirmacaoPendencias ? (
-                <label className="flex items-start gap-2 text-xs border border-amber-200 bg-amber-50 rounded-md p-3 mb-2">
+                <label className="flex items-start gap-2 text-xs border border-warning/40 bg-warning-soft rounded-md p-3 mb-2">
                   <input
                     type="checkbox"
                     className="mt-0.5"
@@ -430,6 +431,11 @@ export function GerarContasPagarNfeEntradaModal({ open, nfeEntradaId, onClose, o
           ) : null}
         </>
       ) : null}
-    </Modal>
+      <div className="border-t border-border pt-3">{footer}</div>
+    </DedicatedSection>
   );
 }
+
+/** Alias p/ wrapper protegido FinanceiroEntradaBloco (não editar); sem overlay. */
+export const GerarContasPagarNfeEntradaModal = GerarContasPagarNfeEntradaSecao;
+

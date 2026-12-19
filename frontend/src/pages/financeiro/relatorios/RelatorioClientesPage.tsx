@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { RelatorioFiltrosPanel } from '@/components/financeiro/relatorios/RelatorioFiltrosPanel';
@@ -39,8 +39,7 @@ export default function RelatorioClientesPage() {
   }, []);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Relatório por cliente"
         description="Cobrança e acompanhamento de recebíveis agrupados por cliente."
         actions={
@@ -51,7 +50,8 @@ export default function RelatorioClientesPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <RelatorioFiltrosPanel
         modo="CLIENTES"
@@ -118,6 +118,6 @@ export default function RelatorioClientesPage() {
         </>
       ) : null}
 
-    </div>
+    </ReportShell>
   );
 }

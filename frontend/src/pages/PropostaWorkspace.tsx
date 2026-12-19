@@ -4,17 +4,9 @@ import { CheckCircle2, Download, ExternalLink, FileDown, MoreVertical, Pencil, R
 import {
   Tabs, TabsContent, TabsList, TabsTrigger,
 } from '@/components/ui/tabs';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { MSG_SALVE_ANTES_PDF } from '@/lib/commercialPdfDownload';
 import { PageHeader } from '@/components/PageHeader';
 
-import { Modal } from '@/components/Modal';
 import { HomologacaoFiscalPropostaPanel } from '@/components/HomologacaoFiscalPropostaPanel';
 import { propostasService } from '@/services/api/comercial';
 import type { CrmOportunidade } from '@/services/api/crm';
@@ -39,9 +31,9 @@ import { buildDueDates, parsePaymentCondition } from '@/lib/paymentTerms';
 import { previewCondicaoPagamento } from '@/lib/condicaoPagamento';
 import { formatDateBr } from '@/lib/dateBr';
 import { DateBrInput } from '@/components/comercial/DateBrInput';
-import { GerarPedidoPropostaModal } from '@/components/comercial/GerarPedidoPropostaModal';
-import { RecuperarPropostaModal } from '@/components/comercial/RecuperarPropostaModal';
-import { ComercialModalSection } from '@/components/comercial/ComercialModalSection';
+import { SecaoGerarPedidoProposta } from '@/components/comercial/SecaoGerarPedidoProposta';
+import { SecaoRecuperarProposta } from '@/components/comercial/SecaoRecuperarProposta';
+import { ComercialSecao } from '@/components/comercial/ComercialSecao';
 
 import { CondicaoPagamentoResumo } from '@/components/comercial/CondicaoPagamentoResumo';
 import { PropostaAnaliseFinanceiraPanel } from '@/components/comercial/PropostaAnaliseFinanceiraPanel';
@@ -176,9 +168,9 @@ function labelStatusComparativo(status: StatusComparativoFiscalSaida): string {
 function classeStatusComparativo(status: StatusComparativoFiscalSaida): string {
   switch (status) {
     case 'IGUAL':
-      return 'text-emerald-700 dark:text-emerald-400';
+      return 'text-success-soft-foreground ';
     case 'DIVERGENTE':
-      return 'text-amber-700 dark:text-amber-400';
+      return 'text-warning-soft-foreground ';
     case 'CENARIO_NAO_ENCONTRADO':
     case 'LEGADO_NAO_ENCONTRADO':
     case 'AMBOS_NAO_ENCONTRADOS':
@@ -228,7 +220,7 @@ export default function PropostaWorkspace({
   onClose?: () => void;
 }) {
   const navigate = useNavigate();
-  const [modalOpen, setModalOpen] = useState(false);
+  const [formAberto, setFormAberto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Proposta | null>(null);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
@@ -595,15 +587,15 @@ export default function PropostaWorkspace({
   );
 
   useLayoutEffect(() => {
-    if (!modalOpen) return;
+    if (!formAberto) return;
     const podeCusto =
       itemRefCusto &&
       (itemRefCusto.produto_id != null || ncmFiscalDigitsValid(itemRefCusto.ncm_avulso || ''));
     if (podeCusto) setCustoCompraRefLoading(true);
-  }, [modalOpen, itemRefCusto]);
+  }, [formAberto, itemRefCusto]);
 
   useEffect(() => {
-    if (!modalOpen || itens.length === 0) return;
+    if (!formAberto || itens.length === 0) return;
     let cancelled = false;
     const t = setTimeout(() => {
       void (async () => {
@@ -617,7 +609,7 @@ export default function PropostaWorkspace({
       clearTimeout(t);
     };
   }, [
-    modalOpen,
+    formAberto,
     form.empresa_emitente_id,
     form.uf_destino_avulso,
     form.cliente_id,
@@ -628,12 +620,12 @@ export default function PropostaWorkspace({
   ]);
 
   useEffect(() => {
-    if (!modalOpen || empresas.length !== 1) return;
+    if (!formAberto || empresas.length !== 1) return;
     setForm((f) => ({ ...f, empresa_emitente_id: empresas[0].id }));
-  }, [modalOpen, empresas]);
+  }, [formAberto, empresas]);
 
   useEffect(() => {
-    if (!modalOpen) {
+    if (!formAberto) {
       setReferenciaCustoCompra(null);
       setCustoCompraRefLoading(false);
       return;
@@ -668,7 +660,7 @@ export default function PropostaWorkspace({
         else setReferenciaCustoCompra(null);
       })
       .finally(() => setCustoCompraRefLoading(false));
-  }, [modalOpen, form.data, form.empresa_emitente_id, itemRefCusto]);
+  }, [formAberto, form.data, form.empresa_emitente_id, itemRefCusto]);
 
   const addItem = () => {
     setItens((p) => [
@@ -699,12 +691,6 @@ export default function PropostaWorkspace({
     (i) => (i.item_avulso ?? inferItemAvulso(i)) && !ncmFiscalDigitsValid(i.ncm_avulso || ''),
   );
 
-  const openNew = () => {
-    navigate('/propostas/nova');
-  };
-  const openEdit = (e: Proposta) => {
-    navigate(`/propostas/${e.id}`);
-  };
 
   const initializeNew = () => {
     const hoje = dataHojeIso();
@@ -763,7 +749,7 @@ export default function PropostaWorkspace({
     setHomologacaoStatus('NAO_INICIADA');
     setHomologacaoObservacao('');
     setHomologacaoEm(null);
-    setModalOpen(true);
+    setFormAberto(true);
     if (prefill?.vendedor_id) {
       return;
     }
@@ -828,7 +814,7 @@ export default function PropostaWorkspace({
     setHomologacaoStatus(e.homologacao_fiscal_status ?? 'NAO_INICIADA');
     setHomologacaoObservacao(e.homologacao_fiscal_observacao ?? '');
     setHomologacaoEm(e.homologacao_fiscal_em ?? null);
-    setModalOpen(true);
+    setFormAberto(true);
   };
 
   const initializeRef = useRef({ initializeNew, initializeEdit });
@@ -867,7 +853,6 @@ export default function PropostaWorkspace({
       .then(setCenariosSaida)
       .catch(() => setCenariosSaida([]));
   }, []);
-  const handleDelete = async (id: number) => { if (confirm('Excluir?')) { await propostasService.delete(id); load(); } };
   const handleSave = async () => {
     if (saving) return;
     if (form.valor_frete < 0) {
@@ -935,7 +920,7 @@ export default function PropostaWorkspace({
   };
 
   const abrirPedidoPorId = (pedidoId: number) => {
-    navigate(`/pedidos-venda?pedido=${pedidoId}`);
+    navigate(`/pedidos-venda/${pedidoId}`);
   };
 
   const abrirPedidoDaProposta = (proposta: Pick<Proposta, 'pedido_venda_id' | 'pedido_venda_numero'>) => {
@@ -943,14 +928,14 @@ export default function PropostaWorkspace({
     abrirPedidoPorId(proposta.pedido_venda_id);
   };
 
-  const abrirGerarPedidoModal = async (proposta: Proposta) => {
+  const abrirSecaoGerarPedido = async (proposta: Proposta) => {
     setGerarPedidoLoading(true);
     try {
       const current = await propostasService.getById(proposta.id);
       setEditing(current);
       setGerarPedidoOpen(true);
     } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível abrir a geração de pedido.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível abrir a geração de pedido.' }));
     } finally {
       setGerarPedidoLoading(false);
     }
@@ -970,10 +955,14 @@ export default function PropostaWorkspace({
       setEditing(p);
       setHistoricoComercialEventos(null);
       await load();
-      const abrir = window.confirm(`Pedido de Venda nº ${r.numero} gerado com sucesso.\n\nDeseja abrir o pedido agora?`);
-      if (abrir) abrirPedidoPorId(r.pedido_id);
+      toast.success(`Pedido de Venda nº ${r.numero} gerado com sucesso.`, {
+        action: {
+          label: 'Abrir pedido de venda',
+          onClick: () => abrirPedidoPorId(r.pedido_id),
+        },
+      });
     } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível gerar o pedido de venda.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível gerar o pedido de venda.' }));
     } finally {
       setGerarPedidoLoading(false);
     }
@@ -989,9 +978,9 @@ export default function PropostaWorkspace({
       setRecuperarOpen(false);
       setHistoricoComercialEventos(null);
       await load();
-      alert(r.mensagem);
+      toast.success(r.mensagem);
     } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível recuperar a proposta.' }));
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível recuperar a proposta.' }));
     } finally {
       setRecuperarLoading(false);
     }
@@ -1028,11 +1017,11 @@ export default function PropostaWorkspace({
         abrirPedidoDaProposta(proposta);
         return;
       }
-      alert('Esta proposta já foi convertida integralmente em pedido de venda.');
+      toast.info('Esta proposta já foi convertida integralmente em pedido de venda.');
       return;
     }
     if (propostaPodeGerarPedido(proposta)) {
-      await abrirGerarPedidoModal(proposta);
+      await abrirSecaoGerarPedido(proposta);
       return;
     }
     setWizardOpen(true);
@@ -1234,7 +1223,6 @@ export default function PropostaWorkspace({
 
   const concluirConversao = async () => {
     if (!wizardProposta || !podeConverter) return;
-    if (!confirm(MSG_CONFIRMACAO_CONVERTER_PEDIDO)) return;
     setWizardLoading(true);
     setWizardError(null);
     try {
@@ -1245,7 +1233,12 @@ export default function PropostaWorkspace({
       });
       setWizardOpen(false);
       await load();
-      alert(`Pedido de venda ${r.numero} criado com sucesso (${r.itens_criados} itens).`);
+      toast.success(`Pedido de venda ${r.numero} criado com sucesso (${r.itens_criados} itens).`, {
+        action: {
+          label: 'Abrir pedido de venda',
+          onClick: () => abrirPedidoPorId(r.pedido_id),
+        },
+      });
     } catch (e) {
       setWizardError(apiErrorMessage(e, { fallback: 'Não foi possível converter a proposta em pedido.' }));
     } finally {
@@ -1256,32 +1249,32 @@ export default function PropostaWorkspace({
   const handleVisualizarPdf = async (proposta: Proposta) => {
     const id = Number(proposta?.id);
     if (!Number.isFinite(id) || id <= 0) {
-      alert(MSG_SALVE_ANTES_PDF);
+      toast.error(MSG_SALVE_ANTES_PDF);
       return;
     }
     const previewTab = window.open('about:blank', '_blank');
     if (!previewTab) {
-      alert('Não foi possível abrir uma nova aba (pop-up bloqueado). Permita pop-ups e tente novamente.');
+      toast.error('Não foi possível abrir uma nova aba (pop-up bloqueado). Permita pop-ups e tente novamente.');
       return;
     }
     try {
       await propostasService.visualizarPdf(id, proposta.numero || String(id), previewTab);
     } catch (e) {
       previewTab.close();
-      alert(e instanceof Error ? e.message : 'Não foi possível visualizar o PDF da proposta.');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível visualizar o PDF da proposta.');
     }
   };
 
   const handleBaixarPdf = async (proposta: Proposta) => {
     const id = Number(proposta?.id);
     if (!Number.isFinite(id) || id <= 0) {
-      alert(MSG_SALVE_ANTES_PDF);
+      toast.error(MSG_SALVE_ANTES_PDF);
       return;
     }
     try {
       await propostasService.baixarPdf(id, proposta.numero || String(id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Não foi possível baixar o PDF da proposta.');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o PDF da proposta.');
     }
   };
 
@@ -1341,7 +1334,7 @@ export default function PropostaWorkspace({
   if (editing && ['Pendente', 'pendente'].includes(editing.status)) {
     statusOpcoesProposta.push({ value: 'Pendente', label: 'Pendente (legado)' });
   }
-  const propostaConvertidaNoModal = Boolean(editing && propostaTotalmenteConvertida(editing));
+  const propostaConvertida = Boolean(editing && propostaTotalmenteConvertida(editing));
   const cenarioSelecionado =
     cenariosSaida.find((c) => c.id === form.cenario_fiscal_saida_id) ??
     cenariosSaida.find((c) => c.padrao) ??
@@ -1449,7 +1442,7 @@ return (
         description="Dados da proposta comercial"
         actions={
           <button type="button" className="erp-btn-outline shrink-0" onClick={closeForm}>
-            Voltar para listagem
+            Voltar
           </button>
         }
       />
@@ -1562,7 +1555,7 @@ return (
                   <select
                     className="erp-select mt-1 w-full"
                     value={form.status}
-                    disabled={propostaConvertidaNoModal}
+                    disabled={propostaConvertida}
                     onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
                   >
                     {statusOpcoesProposta.map((o) => (
@@ -1780,7 +1773,7 @@ return (
 
           <div className="pt-4 border-t border-border">
             <h3 className="text-sm font-semibold text-foreground border-b border-border pb-2 mb-4">D. Contexto fiscal da proposta</h3>
-          <ComercialModalSection title="Fiscal" description="Fonte fiscal operacional da proposta.">
+          <ComercialSecao title="Fiscal" description="Fonte fiscal operacional da proposta.">
             <div className="space-y-3">
               <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
                 <p className="text-xs font-semibold text-foreground">Fonte fiscal</p>
@@ -1791,7 +1784,7 @@ return (
                 </p>
               </div>
               {propostaLegadoFiscal ? (
-                <p className="text-[11px] text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                <p className="text-[11px] text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
                   Esta proposta foi criada usando regra fiscal legada. O cálculo histórico é preservado; novas edições
                   seguem o cenário quando salvas pelo fluxo atual.
                 </p>
@@ -1832,7 +1825,7 @@ return (
                 <p className="text-[11px] text-muted-foreground">Defina emitente e cliente (ou UF avulsa) para o contexto fiscal.</p>
               )}
             </div>
-          </ComercialModalSection>
+          </ComercialSecao>
           </div>
 
           {editing?.id && usaCenarioUi && !USE_CENARIO_FISCAL_SAIDA_FOR_PROPOSTAS ? (
@@ -1861,7 +1854,7 @@ return (
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Referência comercial de frete (apoio gerencial)</p>
               <p className="text-xs text-muted-foreground mt-1">{referenciaFrete.mensagem || '—'}</p>
               {referenciaFrete.tem_base_historica === false && (
-                <p className="text-xs text-amber-800 dark:text-amber-200 mt-1">
+                <p className="text-xs text-warning-soft-foreground mt-1">
                   Sem base histórica de frete no período selecionado. Os indicadores abaixo podem aparecer vazios.
                 </p>
               )}
@@ -1923,7 +1916,7 @@ return (
               <div>
                 <p className="text-xs text-muted-foreground mt-1">{referenciaCustoCompra.mensagem || '—'}</p>
                 {referenciaCustoCompra.tem_base_historica === false && (
-                  <p className="text-xs text-amber-800 dark:text-amber-200 mt-1">
+                  <p className="text-xs text-warning-soft-foreground mt-1">
                     Não há base histórica fiscal suficiente no período para este produto ou NCM. Use apenas como orientação gerencial.
                   </p>
                 )}
@@ -1965,7 +1958,7 @@ return (
         </TabsContent>
 
           <TabsContent value="itens" className="mt-0 space-y-4">
-            <ComercialModalSection title="Itens" className="mb-4">
+            <ComercialSecao title="Itens" className="mb-4">
               <div className="border border-border rounded-md overflow-visible">
                 <div className="bg-muted/20 border border-border rounded-t-md p-3">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -2108,7 +2101,7 @@ return (
                 )}
 
                 {itemAvulso && !ncmFiscalDigitsValid(item.ncm_avulso || '') && (
-                    <div className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-950 dark:text-amber-100">
+                    <div className="mb-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-1.5 text-xs text-warning-soft-foreground ">
                       Item avulso sem NCM válido (8 dígitos): informe o NCM para buscar a Regra Fiscal ou vincule um produto cadastrado.
                     </div>
                   )}
@@ -2466,7 +2459,7 @@ return (
                       <div className="md:col-span-2 text-[11px] text-muted-foreground flex flex-col justify-end leading-snug gap-0.5">
                         <span>{msgRegra}</span>
                         {item.regra_fiscal_origem === 'CENARIO_SAIDA' && item.pis_cofins_base_deduz_icms ? (
-                          <span className="text-[10px] text-amber-700 dark:text-amber-400">
+                          <span className="text-[10px] text-warning-soft-foreground ">
                             PIS/COFINS com base deduzida do ICMS
                           </span>
                         ) : null}
@@ -2611,9 +2604,9 @@ return (
             ) : null}
           </div>
         </div>
-            </ComercialModalSection>
+            </ComercialSecao>
 
-            {itens.length > 0 ? <ComercialModalSection title="Totais" className="mb-4">
+            {itens.length > 0 ? <ComercialSecao title="Totais" className="mb-4">
               <div className="text-right text-2xl font-bold text-foreground">Total da proposta: {formatMoneyBr(total)}</div>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="rounded-md border border-border bg-muted/20 p-3">
@@ -2675,7 +2668,7 @@ return (
                   </div>
                 </div>
               </div>
-            </ComercialModalSection> : null}
+            </ComercialSecao> : null}
           </TabsContent>
 
 <TabsContent value="pedido-venda" className="mt-0 space-y-3">
@@ -2697,7 +2690,7 @@ return (
             </div>
             {propostaRequerRecuperacao(editing) ? (
               <div className="mt-2 space-y-2">
-                <p className="text-xs text-amber-800 dark:text-amber-200">
+                <p className="text-xs text-warning-soft-foreground ">
                   Esta proposta está cancelada/perdida. Para gerar Pedido de Venda, recupere a proposta primeiro.
                 </p>
                 <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setRecuperarOpen(true)}>
@@ -2747,16 +2740,27 @@ return (
                       type="button"
                       className="erp-btn-primary inline-flex items-center gap-2"
                       disabled={gerarPedidoLoading}
-                      onClick={() => void abrirGerarPedidoModal(editing)}
+                      onClick={() => void abrirSecaoGerarPedido(editing)}
                     >
                       <ShoppingCart className="h-4 w-4" />
                       Gerar Pedido de Venda
                     </button>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Vincule cliente cadastrado e produtos em todos os itens pendentes para habilitar a geração de pedido.
-                  </p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      Vincule cliente cadastrado e produtos em todos os itens pendentes para habilitar a geração de pedido.
+                    </p>
+                    <button
+                      type="button"
+                      className="erp-btn-primary inline-flex items-center gap-2"
+                      disabled={wizardLoading}
+                      onClick={() => void startWizard(editing)}
+                    >
+                      <ShoppingCart className="h-4 w-4" />
+                      Converter em pedido de venda
+                    </button>
+                  </div>
                 )}
 {historicoComercialOpen ? (
                 <div className="mt-3 space-y-2">
@@ -2808,67 +2812,20 @@ return (
             )}
 
             <div className="mt-4">
-              <PropostaAnaliseFinanceiraPanel propostaId={editing.id} enabled={modalOpen} />
+              <PropostaAnaliseFinanceiraPanel propostaId={editing.id} enabled={formAberto} />
             </div>
             </div>
             </div>
             )}
-        </TabsContent>
-        </div>
-        </Tabs>
-
-      <div className="rounded-lg border border-border bg-card px-4 py-3 shadow-sm sm:px-4 sm:py-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
-            <div>
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Contexto</span>
-              <span className="font-medium text-sm">{editing?.numero?.trim() || form.numero?.trim() || 'Nova Proposta'}</span>
-              <span className="text-xs text-muted-foreground block">{statusResumo.label}</span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Resumo comercial</span>
-              <span className="font-medium tabular-nums text-sm">{itens.length} item(ns)</span>
-            </div>
-          </div>
-          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
-            <div className="mr-2 text-left sm:text-right">
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Total</span>
-              <span className="font-bold tabular-nums text-2xl tracking-tight">{formatMoneyBr(total)}</span>
-            </div>
-            <button onClick={closeForm} className="erp-btn-outline w-full sm:w-auto">Cancelar</button>
-            {editing?.id ? (
-              <div>
-                <button
-                  type="button"
-                  className="erp-btn-outline inline-flex w-full items-center gap-1 sm:w-auto"
-                  onClick={() => void handleVisualizarPdf(editing)}
-                >
-                  <FileDown className="h-4 w-4" />
-                  Visualizar PDF
-                </button>
-                <button
-                  type="button"
-                  className="erp-btn-outline inline-flex w-full items-center gap-1 sm:w-auto"
-                  onClick={() => void handleBaixarPdf(editing)}
-                >
-                  <Download className="h-4 w-4" />
-                  Baixar PDF
-                </button>
-              </div>
-            ) : (
-              <span className="text-xs text-muted-foreground self-center">{MSG_SALVE_ANTES_PDF}</span>
-            )}
-            <button onClick={handleSave} disabled={saving} className="erp-btn-primary w-full sm:w-auto">{saving ? 'Salvando...' : 'Salvar'}</button>
-          </div>
-        </div>
-      </div>
-
-      <Modal
-        isOpen={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        title={wizardProposta ? `Converter Proposta ${wizardProposta.numero}` : 'Converter proposta'}
-        size="xl"
-      >
+      {wizardOpen ? (
+        <section
+          aria-label={wizardProposta ? `Converter Proposta ${wizardProposta.numero}` : 'Converter proposta'}
+          className="nexus-card space-y-4 p-[var(--card-padding)]"
+        >
+          <h2 className="text-sm font-semibold">
+            {wizardProposta ? `Converter Proposta ${wizardProposta.numero}` : 'Converter proposta'}
+          </h2>
+          <p className="text-sm text-muted-foreground">{MSG_CONFIRMACAO_CONVERTER_PEDIDO}</p>
             {wizardError && !wizardProposta ? (
               <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{wizardError}</div>
             ) : null}
@@ -3052,7 +3009,7 @@ return (
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border pt-4">
               <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={() => setWizardOpen(false)} disabled={wizardLoading}>
-                Fechar
+                Voltar
               </button>
               <div className="flex flex-col-reverse sm:flex-row gap-2">
                 <button type="button" className="erp-btn-outline w-full sm:w-auto" disabled={wizardStep === 1 || wizardLoading} onClick={() => setWizardStep((s) => (s > 1 ? (s - 1) as 1 | 2 | 3 : s))}>
@@ -3076,9 +3033,10 @@ return (
             </div>
           </div>
         ) : null}
-      </Modal>
+        </section>
+      ) : null}
 
-      <GerarPedidoPropostaModal
+      <SecaoGerarPedidoProposta
         open={gerarPedidoOpen}
         proposta={editing}
         loading={gerarPedidoLoading}
@@ -3089,12 +3047,62 @@ return (
           setHistoricoComercialEventos(null);
         }}
       />
-      <RecuperarPropostaModal
+      <SecaoRecuperarProposta
         open={recuperarOpen}
         loading={recuperarLoading}
         onClose={() => setRecuperarOpen(false)}
         onConfirm={confirmarRecuperarProposta}
       />
+        </TabsContent>
+        </div>
+        </Tabs>
+
+      <div className="rounded-lg border border-border bg-card px-4 py-3 shadow-sm sm:px-4 sm:py-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
+            <div>
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Contexto</span>
+              <span className="font-medium text-sm">{editing?.numero?.trim() || form.numero?.trim() || 'Nova Proposta'}</span>
+              <span className="text-xs text-muted-foreground block">{statusResumo.label}</span>
+            </div>
+            <div>
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Resumo comercial</span>
+              <span className="font-medium tabular-nums text-sm">{itens.length} item(ns)</span>
+            </div>
+          </div>
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <div className="mr-2 text-left sm:text-right">
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground/80 block">Total</span>
+              <span className="font-bold tabular-nums text-2xl tracking-tight">{formatMoneyBr(total)}</span>
+            </div>
+            <button onClick={closeForm} className="erp-btn-outline w-full sm:w-auto">Cancelar</button>
+            {editing?.id ? (
+              <div>
+                <button
+                  type="button"
+                  className="erp-btn-outline inline-flex w-full items-center gap-1 sm:w-auto"
+                  onClick={() => void handleVisualizarPdf(editing)}
+                >
+                  <FileDown className="h-4 w-4" />
+                  Visualizar PDF
+                </button>
+                <button
+                  type="button"
+                  className="erp-btn-outline inline-flex w-full items-center gap-1 sm:w-auto"
+                  onClick={() => void handleBaixarPdf(editing)}
+                >
+                  <Download className="h-4 w-4" />
+                  Baixar PDF
+                </button>
+              </div>
+            ) : (
+              <span className="text-xs text-muted-foreground self-center">{MSG_SALVE_ANTES_PDF}</span>
+            )}
+            <button onClick={handleSave} disabled={saving} className="erp-btn-primary w-full sm:w-auto">{saving ? 'Salvando...' : 'Salvar proposta'}</button>
+          </div>
+        </div>
+      </div>
+
       </div>
     </div>
   );

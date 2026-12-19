@@ -1,14 +1,20 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import FinanceiroCadastros from '@/pages/financeiro/FinanceiroCadastros';
-import { Sidebar } from '@/components/Sidebar';
+
+vi.mock('@/services/api/auditoria', () => ({
+  auditoriaService: {
+    historicoObjeto: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
+  },
+}));
+import { ModuleTabs } from '@/components/pattern/ModuleTabs';
+import { getNavigationModule, resolveNavigation } from '@/config/navigation';
 import {
   contaFinanceiraTipoBanco,
   labelBancoContaListagem,
   validarContaFinanceiraForm,
 } from '@/lib/financeiroUi';
-import { isSidebarPathActive } from '@/lib/sidebarNav';
 
 vi.mock('@/hooks/useDashboardPermissoes', () => ({
   useDashboardPermissoes: () => ({ permissoes: [] }),
@@ -75,7 +81,7 @@ describe('financeiroUi 4.0.14.1.1 — conta tipo Banco', () => {
   });
 });
 
-describe('FinanceiroCadastros 4.0.14.1.1 — modal conta', () => {
+describe('FinanceiroCadastros 4.0.14.1.1 — página dedicada conta', () => {
   beforeEach(() => {
     listContas.mockResolvedValue({ results: [] });
     listCategorias.mockResolvedValue({ results: [] });
@@ -83,10 +89,21 @@ describe('FinanceiroCadastros 4.0.14.1.1 — modal conta', () => {
     createConta.mockResolvedValue({ id: 1 });
   });
 
-  it('modal mostra campos bancários quando Tipo = Banco', async () => {
+  it('página mostra campos bancários quando Tipo = Banco', async () => {
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     await waitFor(() => expect(listContas).toHaveBeenCalled());
@@ -97,10 +114,21 @@ describe('FinanceiroCadastros 4.0.14.1.1 — modal conta', () => {
     expect(document.getElementById('conta-conta')).toBeInTheDocument();
   });
 
-  it('modal esconde campos bancários quando Tipo = Caixa', async () => {
+  it('página esconde campos bancários quando Tipo = Caixa', async () => {
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     await waitFor(() => expect(listContas).toHaveBeenCalled());
@@ -115,46 +143,60 @@ describe('FinanceiroCadastros 4.0.14.1.1 — modal conta', () => {
       results: [{ id: 1, nome: 'Conta Itaú', tipo: 'BANCO', tipo_label: 'Banco', banco: 'Itaú', ativo: true }],
     });
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByText('Itaú')).toBeInTheDocument();
   });
 });
 
-describe('sidebarNav 4.0.14.1.1 — active state Financeiro', () => {
-  it('rota /financeiro/cadastros ativa apenas Cadastros', () => {
-    expect(isSidebarPathActive('/financeiro/cadastros', '/financeiro')).toBe(false);
-    expect(isSidebarPathActive('/financeiro/cadastros', '/financeiro/cadastros')).toBe(true);
+describe('navegação Financeiro — aba ativa', () => {
+  it('rota /financeiro/cadastros não é aba do protótipo', () => {
+    const resolved = resolveNavigation('/financeiro/cadastros');
+    expect(resolved.module?.label).toBe('Financeiro');
+    expect(resolved.tab).toBeNull();
   });
 
   it('rota /financeiro ativa apenas Visão geral', () => {
-    expect(isSidebarPathActive('/financeiro', '/financeiro')).toBe(true);
-    expect(isSidebarPathActive('/financeiro', '/financeiro/cadastros')).toBe(false);
+    const resolved = resolveNavigation('/financeiro');
+    expect(resolved.module?.label).toBe('Financeiro');
+    expect(resolved.tab?.label).toBe('Visão geral');
   });
 
-  it('Sidebar destaca só Cadastros em /financeiro/cadastros', () => {
+  it('abas do protótipo não destacam nada em /financeiro/cadastros', () => {
+    const module = getNavigationModule('financeiro');
+    const resolved = resolveNavigation('/financeiro/cadastros');
     render(
       <MemoryRouter initialEntries={['/financeiro/cadastros']}>
-        <Sidebar isOpen onClose={vi.fn()} />
+        {module ? <ModuleTabs module={module} activeTabId={resolved.tab?.id} /> : null}
       </MemoryRouter>,
     );
-    const visaoGeral = document.querySelector('a[href="/financeiro"]') as HTMLElement;
-    const cadastros = document.querySelector('a[href="/financeiro/cadastros"]') as HTMLElement;
-    expect(visaoGeral.className).not.toMatch(/bg-sidebar-active/);
-    expect(cadastros.className).toMatch(/bg-sidebar-active/);
+    expect(screen.queryByRole('link', { name: 'Cadastros' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Gestão de Resultado' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Visão geral' })).not.toHaveAttribute('aria-current');
   });
 
-  it('Sidebar destaca só Visão geral em /financeiro', () => {
+  it('abas destacam só Visão geral em /financeiro', () => {
+    const module = getNavigationModule('financeiro');
+    const resolved = resolveNavigation('/financeiro');
     render(
       <MemoryRouter initialEntries={['/financeiro']}>
-        <Sidebar isOpen onClose={vi.fn()} />
+        {module ? <ModuleTabs module={module} activeTabId={resolved.tab?.id} /> : null}
       </MemoryRouter>,
     );
-    const visaoGeral = document.querySelector('a[href="/financeiro"]') as HTMLElement;
-    const cadastros = document.querySelector('a[href="/financeiro/cadastros"]') as HTMLElement;
-    expect(visaoGeral.className).toMatch(/bg-sidebar-active/);
-    expect(cadastros.className).not.toMatch(/bg-sidebar-active/);
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Cadastros' })).not.toBeInTheDocument();
   });
 });

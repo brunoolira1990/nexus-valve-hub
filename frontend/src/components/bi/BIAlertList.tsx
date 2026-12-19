@@ -4,7 +4,7 @@ import { BIEmptyState } from './BIEmptyState';
 
 function severityClass(sev: BIAlert['severidade']) {
   if (sev === 'critico') return 'border-destructive/40 bg-destructive/10 text-destructive';
-  if (sev === 'aviso') return 'border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100';
+  if (sev === 'aviso') return 'border-warning/40 bg-warning-soft text-warning-soft-foreground';
   return 'border-border bg-muted/40 text-muted-foreground';
 }
 

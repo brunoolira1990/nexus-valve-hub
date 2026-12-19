@@ -52,6 +52,20 @@ MODELOS_AUDITADOS: frozenset[tuple[str, str]] = frozenset(
         ('regras_fiscais', 'regrafiscalentrada'),
         # Expedição / Logística (Fase 1B.1)
         ('expedicao', 'expedicao'),
+        # Financeiro (Etapa 5, item 4): títulos, baixas, créditos, rateio e
+        # conciliação bancária. FinanceiroEvento/CreditoFinanceiroEvento ficam
+        # fora: já são logs de evento do próprio módulo, auditar seria duplicar.
+        ('financeiro', 'contafinanceira'),
+        ('financeiro', 'categoriafinanceira'),
+        ('financeiro', 'centrocusto'),
+        ('financeiro', 'titulofinanceiro'),
+        ('financeiro', 'parcelafinanceira'),
+        ('financeiro', 'creditofinanceiro'),
+        ('financeiro', 'baixafinanceira'),
+        ('financeiro', 'rateiofinanceiro'),
+        ('financeiro', 'extratobancario'),
+        ('financeiro', 'lancamentoextrato'),
+        ('financeiro', 'conciliacaovinculo'),
     }
 )
 

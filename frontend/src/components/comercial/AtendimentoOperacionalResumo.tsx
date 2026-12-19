@@ -100,7 +100,7 @@ export function AtendimentoOperacionalResumo({
         </dd>
       </dl>
       {alertas.length > 0 ? (
-        <ul className="text-xs text-amber-800 dark:text-amber-200 space-y-1 list-disc pl-4 border-t border-border pt-2">
+        <ul className="text-xs text-warning-soft-foreground space-y-1 list-disc pl-4 border-t border-border pt-2">
           {alertas.map((a) => (
             <li key={a}>{a}</li>
           ))}

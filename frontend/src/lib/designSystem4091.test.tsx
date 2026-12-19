@@ -70,7 +70,7 @@ vi.mock('@/services/api/nfeHistoricaEntradaImportada', () => ({
 }));
 
 describe('ERP 4.0.9.1 — migração visual Nexus', () => {
-  it('Fornecedores renderiza PageHeader e DataTable', () => {
+  it('Fornecedores renderiza ListPageShell com estado vazio oficial', () => {
     render(
       <MemoryRouter>
         <FornecedorList />
@@ -78,8 +78,9 @@ describe('ERP 4.0.9.1 — migração visual Nexus', () => {
     );
     expect(screen.getByRole('heading', { name: 'Fornecedores' })).toBeInTheDocument();
     expect(screen.getByText(/dados comerciais\/fiscais/i)).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Razão Social' })).toBeInTheDocument();
+    // Lista vazia mostra o EmptyState oficial (a tabela só aparece com dados).
     expect(screen.getByText('Nenhum fornecedor encontrado.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Novo fornecedor' }).length).toBeGreaterThan(0);
   });
 
   it('Transportadoras renderiza PageHeader', () => {

@@ -1034,7 +1034,7 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
                         </div>
                       </div>
                       {dup ? (
-                        <div className="border-t border-amber-500/20 bg-amber-500/5 px-3 py-1.5 text-[11px] text-amber-950 dark:text-amber-100">
+                        <div className="border-t border-warning/20 bg-warning-soft px-3 py-1.5 text-[11px] text-warning-soft-foreground ">
                           Produto duplicado neste pedido — revise linhas ou some quantidades.
                         </div>
                       ) : null}

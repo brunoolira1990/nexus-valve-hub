@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Eye, Wallet } from 'lucide-react';
-import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
-import { TituloFinanceiroBaixaModal } from '@/components/financeiro/TituloFinanceiroBaixaModal';
-import { AplicarCreditoModal } from '@/components/financeiro/AplicarCreditoModal';
-import { AbaterDevolucaoModal } from '@/components/financeiro/AbaterDevolucaoModal';
-import { TituloFinanceiroDetalheDrawer } from '@/components/financeiro/TituloFinanceiroDetalheDrawer';
-import { ContaPagarDespesaModal } from '@/components/financeiro/ContaPagarDespesaModal';
-import { ContaPagarTributoModal } from '@/components/financeiro/ContaPagarTributoModal';
-import { TituloFinanceiroNovoModal } from '@/components/financeiro/TituloFinanceiroNovoModal';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, Eye, Wallet } from 'lucide-react';
 import {
   TituloFinanceiroFiltrosPanel,
   tituloFiltrosFromSearchParams,
@@ -17,12 +8,9 @@ import {
   type TituloFiltrosState,
 } from '@/components/financeiro/TituloFinanceiroFiltrosPanel';
 import { NexusButton } from '@/components/nexus';
-import { SearchInput } from '@/components/nexus/inputs';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { formatDateBr } from '@/lib/dateBr';
 import {
   FINANCEIRO_ACTION_LABELS,
@@ -40,6 +28,9 @@ type Props = { modo: TituloModo };
 
 export function TitulosFinanceirosPage({ modo }: Props) {
   const cfg = tituloModoConfig(modo);
+  const navigate = useNavigate();
+  const listaPath = modo === 'RECEBER' ? '/financeiro/contas-receber' : '/financeiro/contas-pagar';
+  const detalhePath = (id: number) => `/financeiro/titulos/${id}?tipo=${modo}&origem=${encodeURIComponent(listaPath)}`;
   const [searchParams, setSearchParams] = useSearchParams();
   const filtrosIniciais = useMemo(() => tituloFiltrosFromSearchParams(searchParams), []);
   const fetchPage = useCallback(
@@ -91,27 +82,18 @@ export function TitulosFinanceirosPage({ modo }: Props) {
     setSearchParams(sp, { replace: true });
   };
 
-  const [novoOpen, setNovoOpen] = useState(false);
-  const [despesaOpen, setDespesaOpen] = useState(false);
-  const [tributoOpen, setTributoOpen] = useState(false);
-  const [fornecedorOpen, setFornecedorOpen] = useState(false);
-  const [detalheId, setDetalheId] = useState<number | null>(null);
-  const [baixaTitulo, setBaixaTitulo] = useState<TituloFinanceiro | null>(null);
-  const [aplicarCreditoTitulo, setAplicarCreditoTitulo] = useState<TituloFinanceiro | null>(null);
-  const [abaterTitulo, setAbaterTitulo] = useState<TituloFinanceiro | null>(null);
-  const [drawerRefresh, setDrawerRefresh] = useState(0);
 
   useEffect(() => {
     const tituloParam = searchParams.get('titulo');
     if (!tituloParam) return;
     const id = Number(tituloParam);
     if (Number.isFinite(id) && id > 0) {
-      setDetalheId(id);
+      navigate(detalhePath(id), { replace: true });
       const next = new URLSearchParams(searchParams);
       next.delete('titulo');
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, navigate, modo]);
 
   const linhaPrincipal = (t: TituloFinanceiro) => {
     if (modo === 'RECEBER') return t.cliente_nome || '—';
@@ -126,105 +108,106 @@ export function TitulosFinanceirosPage({ modo }: Props) {
   const headerActions =
     modo === 'PAGAR' ? (
       <>
-        <SearchInput value={search} onChange={setSearch} />
-        <NexusButton type="button" variant="outline" onClick={() => setDespesaOpen(true)}>
+        <NexusButton type="button" variant="outline" onClick={() => navigate('/financeiro/contas-pagar/nova-despesa')}>
           {FINANCEIRO_ACTION_LABELS.novaDespesa}
         </NexusButton>
-        <NexusButton type="button" variant="outline" onClick={() => setTributoOpen(true)}>
+        <NexusButton type="button" variant="outline" onClick={() => navigate('/financeiro/contas-pagar/novo-tributo')}>
           {FINANCEIRO_ACTION_LABELS.novoTributo}
         </NexusButton>
-        <NexusButton type="button" onClick={() => setFornecedorOpen(true)}>
+        <NexusButton type="button" onClick={() => navigate('/financeiro/contas-pagar/nova')}>
           {FINANCEIRO_ACTION_LABELS.novaContaPagar}
         </NexusButton>
       </>
     ) : undefined;
 
   return (
-    <div>
-      <PageHeader
-        title={cfg.tituloPagina}
-        description={cfg.descricao}
-        onAdd={modo === 'RECEBER' ? () => setNovoOpen(true) : undefined}
-        addLabel={cfg.novoLabel}
-        searchValue={search}
-        onSearch={modo === 'RECEBER' ? setSearch : undefined}
-        actions={headerActions}
-      />
-
-      <TituloFinanceiroFiltrosPanel
-        modo={modo}
-        filtros={filtrosUi}
-        onChange={aplicarFiltrosUi}
-        categorias={categorias}
-        centros={centros}
-        contas={contasOpts}
-      />
-
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={8} cols={8} /> : null}
-
-      {!loading && !error ? (
-        <DataTableShell>
+    <ListPageShell
+      title={cfg.tituloPagina}
+      description={cfg.descricao}
+      onAdd={modo === 'RECEBER' ? () => navigate('/financeiro/contas-receber/nova') : undefined}
+      addLabel={cfg.novoLabel}
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Buscar por cliente, fornecedor ou número..."
+      actions={headerActions}
+      filters={
+        <TituloFinanceiroFiltrosPanel
+          modo={modo}
+          filtros={filtrosUi}
+          onChange={aplicarFiltrosUi}
+          categorias={categorias}
+          centros={centros}
+          contas={contasOpts}
+        />
+      }
+      loading={loading}
+      error={error ? 'Não foi possível carregar os títulos.' : null}
+      onRetry={() => void reload()}
+      empty={!loading && !error && items.length === 0}
+      emptyTitle="Nenhum título encontrado."
+      emptyActionLabel={modo === 'PAGAR' ? FINANCEIRO_ACTION_LABELS.novaDespesa : cfg.novoLabel}
+      onEmptyAction={() =>
+        navigate(modo === 'PAGAR' ? '/financeiro/contas-pagar/nova-despesa' : '/financeiro/contas-receber/nova')
+      }
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+    >
           <DataTable mobileMode="cards">
             <thead>
               <tr>
-                <th>Vencimento</th>
-                <th>{modo === 'PAGAR' ? 'Descrição / Fornecedor' : cfg.contraparteLabel}</th>
-                {modo === 'PAGAR' ? <th>Tipo</th> : null}
                 <th>Número</th>
-                <th>Valor</th>
-                <th>Saldo</th>
+                <th>Cliente / fornecedor</th>
+                <th>Vencimento</th>
+                <th className="text-right">Valor</th>
                 <th>Status</th>
+                {modo === 'PAGAR' ? <th>Tipo</th> : null}
+                <th className="text-right">Saldo</th>
                 <th>Origem</th>
                 <th className="w-28">Ações</th>
+                <th aria-label="Abrir" />
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={modo === 'PAGAR' ? 9 : 8}>
-                    <EmptyState
-                      message="Nenhum título encontrado."
-                      actionLabel={modo === 'PAGAR' ? FINANCEIRO_ACTION_LABELS.novaDespesa : cfg.novoLabel}
-                      onAction={() => (modo === 'PAGAR' ? setDespesaOpen(true) : setNovoOpen(true))}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((t) => (
-                  <tr key={t.id}>
-                    <td>{formatDateBr(t.data_vencimento)}</td>
-                    <td className="font-medium max-w-[200px] truncate" title={linhaPrincipal(t)}>
-                      {linhaPrincipal(t)}
+              {items.map((t) => (
+                  <tr key={t.id} className="cursor-pointer" onClick={() => navigate(detalhePath(t.id))}>
+                    <td className="font-bold tabular-nums text-nexus-petrol">{t.numero}</td>
+                    <td className="max-w-[260px]" title={linhaPrincipal(t)}>
+                      <b className="block truncate text-[14.5px]">{linhaPrincipal(t)}</b>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">
+                        {t.origem_descricao || t.origem_numero || 'Manual'}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap text-[13.5px] tabular-nums text-muted-foreground">
+                      Vence {formatDateBr(t.data_vencimento)}
+                    </td>
+                    <td className={`text-right font-bold tabular-nums ${modo === 'PAGAR' ? 'text-destructive' : 'text-success'}`}>
+                      {formatMoneyBRL(t.valor_original)}
+                    </td>
+                    <td>
+                      <div className="flex flex-col gap-1 items-start">
+                        <StatusBadge status={statusBadgeFinanceiro(t)} />
+                        {t.alerta_origem_cancelada ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground">
+                            Origem cancelada
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     {modo === 'PAGAR' ? (
                       <td className="text-xs text-muted-foreground">
                         {labelTipoLancamentoPagar(t.tipo_lancamento, t.tipo_lancamento_label)}
                       </td>
                     ) : null}
-                    <td>{t.numero}</td>
-                    <td>{formatMoneyBRL(t.valor_original)}</td>
-                    <td>{formatMoneyBRL(t.valor_aberto)}</td>
-                    <td>
-                      <div className="flex flex-col gap-1 items-start">
-                        <StatusBadge status={statusBadgeFinanceiro(t)} />
-                        {t.alerta_origem_cancelada ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                            Origem cancelada
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
+                    <td className="text-right font-bold tabular-nums">{formatMoneyBRL(t.valor_aberto)}</td>
                     <td className="text-xs text-muted-foreground max-w-[160px] truncate" title={t.origem_exibicao}>
                       {t.origem_descricao || t.origem_numero || 'Manual'}
                     </td>
-                    <td>
+                    <td onClick={(event) => event.stopPropagation()}>
                       <div className="flex flex-col sm:flex-row gap-1 w-full sm:w-auto">
                         <button
                           type="button"
                           className="erp-btn-ghost erp-btn-sm w-full sm:w-auto"
                           title={FINANCEIRO_ACTION_LABELS.verDetalhes}
-                          onClick={() => setDetalheId(t.id)}
+                          onClick={() => navigate(detalhePath(t.id))}
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -233,130 +216,19 @@ export function TitulosFinanceirosPage({ modo }: Props) {
                             type="button"
                             className="erp-btn-ghost erp-btn-sm w-full sm:w-auto"
                             title={cfg.baixarLabel}
-                            onClick={() => setBaixaTitulo(t)}
+                            onClick={() => navigate(`/financeiro/titulos/${t.id}/baixar?tipo=${modo}&origem=${encodeURIComponent(listaPath)}`)}
                           >
                             <Wallet className="h-3.5 w-3.5" />
                           </button>
                         ) : null}
                       </div>
                     </td>
+                    <td className="text-muted-foreground/50"><ChevronRight className="h-4 w-4" aria-hidden /></td>
                   </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </DataTable>
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            count={count}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        </DataTableShell>
-      ) : null}
-
-      {modo === 'RECEBER' ? (
-        <TituloFinanceiroNovoModal
-          open={novoOpen}
-          onClose={() => setNovoOpen(false)}
-          modo={modo}
-          onCreated={() => {
-            toast.success('Título criado com sucesso.');
-            void reload();
-          }}
-        />
-      ) : (
-        <>
-          <ContaPagarDespesaModal
-            open={despesaOpen}
-            onClose={() => setDespesaOpen(false)}
-            tipoLancamento="DESPESA_OPERACIONAL"
-            onCreated={() => {
-              toast.success('Despesa registrada com sucesso.');
-              void reload();
-            }}
-          />
-          <ContaPagarTributoModal
-            open={tributoOpen}
-            onClose={() => setTributoOpen(false)}
-            onCreated={() => {
-              toast.success('Tributo a pagar registrado com sucesso.');
-              void reload();
-            }}
-          />
-          <ContaPagarDespesaModal
-            open={fornecedorOpen}
-            onClose={() => setFornecedorOpen(false)}
-            tipoLancamento="FORNECEDOR"
-            tituloModal={FINANCEIRO_ACTION_LABELS.novaContaPagar}
-            onCreated={() => {
-              toast.success('Conta a pagar criada com sucesso.');
-              void reload();
-            }}
-          />
-        </>
-      )}
-
-      <TituloFinanceiroDetalheDrawer
-        tituloId={detalheId}
-        modo={modo}
-        open={detalheId != null}
-        onClose={() => setDetalheId(null)}
-        refreshToken={drawerRefresh}
-        onBaixar={(t) => {
-          setDetalheId(null);
-          setBaixaTitulo(t);
-        }}
-        onAplicarCredito={(t) => setAplicarCreditoTitulo(t)}
-        onAbaterDevolucao={(t) => setAbaterTitulo(t)}
-        onUpdated={() => {
-          setDrawerRefresh((n) => n + 1);
-          void reload();
-        }}
-        onExcluido={() => {
-          setDetalheId(null);
-          void reload();
-        }}
-      />
-
-      <AplicarCreditoModal
-        open={aplicarCreditoTitulo != null}
-        onClose={() => setAplicarCreditoTitulo(null)}
-        modo={modo}
-        titulo={aplicarCreditoTitulo}
-        onSuccess={(msg) => {
-          toast.success(msg);
-          setAplicarCreditoTitulo(null);
-          setDrawerRefresh((n) => n + 1);
-          void reload();
-        }}
-      />
-
-      <AbaterDevolucaoModal
-        open={abaterTitulo != null}
-        onClose={() => setAbaterTitulo(null)}
-        modo={modo}
-        titulo={abaterTitulo}
-        onSuccess={(msg) => {
-          toast.success(msg);
-          setAbaterTitulo(null);
-          setDrawerRefresh((n) => n + 1);
-          void reload();
-        }}
-      />
-
-      <TituloFinanceiroBaixaModal
-        open={baixaTitulo != null}
-        onClose={() => setBaixaTitulo(null)}
-        modo={modo}
-        titulo={baixaTitulo}
-        onSuccess={(msg) => {
-          toast.success(msg);
-          void reload();
-        }}
-      />
-    </div>
+    </ListPageShell>
   );
 }
 

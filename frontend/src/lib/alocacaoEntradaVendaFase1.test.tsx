@@ -246,17 +246,15 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
     vi.mocked(alocacaoAtendimentoService.desvincularEntradaVenda).mockResolvedValue({
       resumo: resumoBase,
     } as never);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(<AlocarEntradaParaVendaBlock itemConferenciaId={10} produtoId={1} />);
     abrirBloco();
     fireEvent.click(await screen.findByText('Desvincular'));
-
-    expect(confirmSpy).toHaveBeenCalled();
+    // Confirmação em seção dedicada (sem confirm() do navegador).
+    fireEvent.click(await screen.findByRole('button', { name: 'Desvincular alocação' }));
     await waitFor(() => expect(alocacaoAtendimentoService.desvincularEntradaVenda).toHaveBeenCalledWith(1));
     await waitFor(() => expect(screen.getByText('Qty: sem alocação')).toBeInTheDocument());
     expect(screen.queryByText(/qty 4\.000/)).not.toBeInTheDocument();
-    confirmSpy.mockRestore();
   });
 
   it('S4D: timeline read-only dos eventos da origem', async () => {

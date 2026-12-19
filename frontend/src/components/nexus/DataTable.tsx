@@ -56,7 +56,7 @@ export function DataTable({ children, className, mobileMode = 'auto' }: DataTabl
 
 export function TableToolbar({ children, className }: DataTableProps) {
   return (
-    <div className={cn('flex flex-col gap-3 mb-3 sm:flex-row sm:items-center sm:justify-between', className)}>
+    <div className={cn('mb-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
       {children}
     </div>
   );

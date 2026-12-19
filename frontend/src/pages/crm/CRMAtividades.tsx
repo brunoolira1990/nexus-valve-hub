@@ -78,19 +78,11 @@ const CRMAtividades = () => {
       toast.success(`Atividade "${atividade.titulo}" concluída.`);
       void reload();
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     }
   };
 
-  const remove = async (atividade: CrmAtividade) => {
-    if (!confirm(`Excluir a atividade "${atividade.titulo}"?`)) return;
-    try {
-      await crmService.atividades.delete(atividade.id);
-      void reload();
-    } catch (err) {
-      alert(apiErrorMessage(err));
-    }
-  };
+  const remove = (atividade: CrmAtividade) => navigate(`/crm/atividades/${atividade.id}/excluir`);
 
   const resumoAtividades = useMemo(() => {
     let pendentes = 0;
@@ -224,7 +216,7 @@ const CRMAtividades = () => {
                             Vencida
                           </span>
                         ) : classificarAtividadePendente(atividade) === 'HOJE' ? (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                             Hoje
                           </span>
                         ) : null}
@@ -246,7 +238,7 @@ const CRMAtividades = () => {
                         <button type="button" onClick={() => openEdit(atividade)} className="erp-btn-ghost erp-btn-sm" title="Editar">
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button type="button" onClick={() => void remove(atividade)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
+                        <button type="button" onClick={() => remove(atividade)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>

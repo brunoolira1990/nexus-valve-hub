@@ -1414,6 +1414,8 @@ export const nfeSaidasService = {
     );
     return res.data;
   },
+  contingenciaDadosNf: async (id: number) =>
+    (await api.get<NFeContingenciaDadosNf>(`${nfSai}${id}/contingencia/dados/`)).data,
   emitirContingencia: async (id: number) => {
     const res = await api.post<NFeEmissaoContingenciaResponse>(`${nfSai}${id}/emitir-contingencia/`, {}, {
       timeout: 120_000,
@@ -1448,7 +1450,31 @@ export type NFeEmissaoContingenciaResponse = {
   tp_emis: string;
   tp_emis_label?: string;
   chave_acesso: string;
+  numero_nfe?: string;
+  serie_nfe?: string;
   prazo_horas?: number;
+  autorizado?: boolean;
+  protocolo?: string;
+  cstat?: string;
+  xmotivo?: string;
+  status_emissao_sefaz?: string;
+  pendente_transmissao?: boolean;
+  mensagem?: string;
+  detail?: string;
+};
+
+export type NFeContingenciaDadosNf = {
+  nfe_id: number;
+  numero_nfe?: string;
+  serie_nfe?: string;
+  chave_acesso?: string;
+  tipo_emissao?: string;
+  ambiente_emissao?: string;
+  status_emissao_sefaz?: string;
+  empresa_id?: number | null;
+  pode_emitir_contingencia: boolean;
+  motivo_bloqueio?: string;
+  contingencia: NFeContingenciaStatus | null;
 };
 
 export type NFeEnvioEmailHistorico = {

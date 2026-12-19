@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  CadastroFormShell,
   CadastroSection,
   CadastroTabs,
   CheckboxField,
@@ -221,7 +220,7 @@ function AlertaEnderecoFiscal({ mensagem }: { mensagem: string }) {
   if (!mensagem) return null;
   return (
     <div
-      className="md:col-span-2 rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
+      className="md:col-span-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground"
       data-testid="alerta-endereco-fiscal-cliente"
     >
       {mensagem}
@@ -758,7 +757,7 @@ export const ClienteForm = forwardRef<ClienteFormHandle, Props>(function Cliente
   useImperativeHandle(ref, () => ({ salvar: () => void submeter() }), [submeter]);
 
   return (
-    <CadastroFormShell title="Cliente">
+    <div className="nexus-card p-[var(--card-padding)]">
       <form onSubmit={submeter} className="space-y-4">
         {errors.root?.message && (
           <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -770,7 +769,7 @@ export const ClienteForm = forwardRef<ClienteFormHandle, Props>(function Cliente
           {panel}
         </CadastroTabs>
       </form>
-    </CadastroFormShell>
+    </div>
   );
 });
 

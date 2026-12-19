@@ -31,6 +31,8 @@ export function formatPeriodoLabel(periodo?: DashboardPeriodo | null | undefined
     return label;
   }
   if (tipo === 'ultimos_30_dias') return 'Últimos 30 dias';
+  if (tipo === 'ultimos_90_dias') return 'Últimos 90 dias';
+  if (tipo === 'ano_atual' && data_inicio) return `Ano ${data_inicio.slice(0, 4)}`;
   if (tipo === 'ultimos_7_dias') return 'Últimos 7 dias';
   if (tipo === 'hoje') return 'Hoje';
   if (tipo === 'mes_atual' && data_inicio) {
@@ -94,13 +96,13 @@ export const MODULO_ICONE: Record<DashboardBIModulo, LucideIcon> = {
 };
 
 export const MODULO_ICONE_COR: Record<DashboardBIModulo, string> = {
-  comercial: 'text-emerald-600',
-  compras: 'text-cyan-600',
+  comercial: 'text-success',
+  compras: 'text-info',
   estoque: 'text-nexus-orange',
-  expedicao: 'text-violet-600',
+  expedicao: 'text-warning',
   fiscal: 'text-nexus-blue',
-  qualidade: 'text-blue-600',
-  financeiro: 'text-emerald-600',
+  qualidade: 'text-info',
+  financeiro: 'text-success',
 };
 
 export type KpiTom = 'neutro' | 'positivo' | 'alerta' | 'erro';
@@ -126,6 +128,15 @@ const KPI_POSITIVOS = new Set([
   'exp_entregue',
   'recebido_periodo',
   'pago_periodo',
+  'ticket_medio',
+  'propostas_ganhas',
+  'taxa_conversao',
+  'nfe_autorizadas_periodo',
+  'nfe_valor_autorizado_periodo',
+  'valor_estoque_custo',
+  'valor_estoque_venda',
+  'fluxo_entradas_previstas',
+  'dre_receita_liquida',
 ]);
 
 const KPI_ALERTAS = new Set([
@@ -159,6 +170,9 @@ const KPI_ALERTAS = new Set([
   'exp_em_transito',
   'cr_aberto',
   'cp_aberto',
+  'propostas_perdidas',
+  'nfe_pendentes_emissao',
+  'fluxo_saidas_previstas',
 ]);
 
 const KPI_ERROS = new Set([
@@ -170,6 +184,7 @@ const KPI_ERROS = new Set([
   'cp_vencido',
   'exp_ocorrencia',
   'exp_cancelado',
+  'nfe_rejeitadas_periodo',
 ]);
 
 /**

@@ -10,6 +10,7 @@ export function normalizeChartData(chart?: BIChart | null): BIChartPonto[] {
   return chart.dados.map((d) => ({
     label: String(d?.label ?? '').trim() || 'Sem classificação',
     valor: safeNumber(d?.valor),
+    link: d?.link,
   }));
 }
 
@@ -17,6 +18,7 @@ export function chartRowsFromChart(chart: BIChart) {
   return normalizeChartData(chart).map((d) => ({
     name: d.label,
     value: d.valor,
+    link: d.link,
   }));
 }
 

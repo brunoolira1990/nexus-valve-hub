@@ -282,7 +282,7 @@ export default function FechamentosComissaoListPage() {
               </div>
               <div className="rounded border border-border bg-card p-2">
                 <div className="text-muted-foreground">Créditos</div>
-                <div className="font-semibold text-emerald-700">
+                <div className="font-semibold text-success-soft-foreground">
                   {formatCurrency(previa.totais.total_creditos)}
                 </div>
               </div>
@@ -477,7 +477,7 @@ export default function FechamentosComissaoListPage() {
                         <div className="text-muted-foreground">{l.aliquota_aplicada}%</div>
                       </td>
                       <td className="py-2.5 pr-3 text-right font-semibold">
-                        <span className={l.sinal < 0 ? 'text-destructive' : 'text-emerald-700'}>
+                        <span className={l.sinal < 0 ? 'text-destructive' : 'text-success-soft-foreground'}>
                           {formatCurrency(l.valor_comissao)}
                         </span>
                       </td>

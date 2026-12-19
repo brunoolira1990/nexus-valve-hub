@@ -85,6 +85,10 @@ def parse_dashboard_filters(query_params) -> DashboardFilters:
         data_inicio = hoje - timedelta(days=29)
         data_fim = hoje
         label = 'Últimos 30 dias'
+    elif periodo == 'ultimos_90_dias':
+        data_inicio = hoje - timedelta(days=89)
+        data_fim = hoje
+        label = 'Últimos 90 dias'
     elif periodo == 'mes_anterior':
         data_inicio, data_fim, label = _mes_anterior(hoje)
     elif periodo == 'ano_atual':
@@ -126,3 +130,22 @@ def periodo_dict(f: DashboardFilters) -> dict:
         'empresa_id': f.empresa_id,
         'status': f.status,
     }
+
+
+def periodo_anterior(f: DashboardFilters) -> DashboardFilters:
+    """Janela imediatamente anterior, com a mesma duração (comparação BI).
+
+    Ex.: mês atual 01–14/dez compara com 17–30/nov (14 dias). É a base da
+    variação % dos KPIs de período — KPIs de foto (saldo/aberto) não comparam.
+    """
+    duracao = (f.data_fim - f.data_inicio).days + 1
+    fim_anterior = f.data_inicio - timedelta(days=1)
+    inicio_anterior = fim_anterior - timedelta(days=duracao - 1)
+    return DashboardFilters(
+        data_inicio=inicio_anterior,
+        data_fim=fim_anterior,
+        label=f'{_format_data_br(inicio_anterior)} a {_format_data_br(fim_anterior)}',
+        empresa_id=f.empresa_id,
+        status=f.status,
+        periodo='anterior',
+    )

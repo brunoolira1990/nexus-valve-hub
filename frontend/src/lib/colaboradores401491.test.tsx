@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { labelAcessoComPerfil, PERFIS_ACESSO } from '@/lib/colaboradorAcesso';
-import { CriarUsuarioColaboradorModal } from '@/components/cadastros/CriarUsuarioColaboradorModal';
+import { CriarUsuarioColaboradorPanel } from '@/components/cadastros/CriarUsuarioColaboradorPanel';
 import type { Colaborador } from '@/types';
 
 vi.mock('@/services/api/colaboradores', () => ({
@@ -46,10 +46,10 @@ describe('colaboradorAcesso', () => {
   });
 });
 
-describe('CriarUsuarioColaboradorModal', () => {
+describe('CriarUsuarioColaboradorPanel', () => {
   it('exige e-mail', async () => {
     render(
-      <CriarUsuarioColaboradorModal colaborador={{ ...base, email: '' }} onClose={() => undefined} onSuccess={() => undefined} />,
+      <CriarUsuarioColaboradorPanel colaborador={{ ...base, email: '' }} onClose={() => undefined} onSuccess={() => undefined} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Criar usuário/i }));
     expect(await screen.findByText(/Informe o e-mail|Informe um e-mail válido/i)).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('CriarUsuarioColaboradorModal', () => {
 
   it('mostra sugestão de perfil', () => {
     render(
-      <CriarUsuarioColaboradorModal colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
+      <CriarUsuarioColaboradorPanel colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
     );
     expect(screen.getByText(/Perfil sugerido com base nas funções internas/i)).toBeInTheDocument();
   });

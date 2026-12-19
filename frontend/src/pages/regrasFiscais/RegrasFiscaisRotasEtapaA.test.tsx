@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { resolveRegrasFiscaisBreadcrumbs } from '@/lib/regrasFiscaisBreadcrumbs';
-import { isSidebarPathActive, resolveActiveSidebarSection } from '@/lib/sidebarNav';
-import { SIDEBAR_MENU_ITEMS } from '@/config/sidebarMenuConfig';
+import { resolveNavigation } from '@/config/navigation';
 import RegrasFiscais from '@/pages/RegrasFiscais';
 import RegrasFiscaisSaidaPage from '@/pages/regrasFiscais/RegrasFiscaisSaidaPage';
 import CenarioSaidaDetalhePage from '@/pages/regrasFiscais/CenarioSaidaDetalhePage';
@@ -33,7 +32,7 @@ vi.mock('@/components/ChecklistAtivacaoCenarioSaidaPanel', () => ({
   ChecklistAtivacaoCenarioSaidaPanel: () => <div>Checklist Ativação</div>,
 }));
 
-describe('Etapa A — Breadcrumbs e Sidebar para rotas dedicadas de Regras Fiscais', () => {
+describe('Etapa A — Breadcrumbs e navegação para rotas dedicadas de Regras Fiscais', () => {
   it('resolve breadcrumbs corretos para todas as rotas dedicadas', () => {
     expect(resolveRegrasFiscaisBreadcrumbs('/regras-fiscais')).toEqual([
       { label: 'Fiscal' },
@@ -88,7 +87,7 @@ describe('Etapa A — Breadcrumbs e Sidebar para rotas dedicadas de Regras Fisca
     expect(resolveRegrasFiscaisBreadcrumbs('/clientes')).toBeNull();
   });
 
-  it('mantém a seção Fiscal ativa na sidebar para qualquer sub-rota de /regras-fiscais', () => {
+  it('mantém o módulo Fiscal e a aba Regras ativa para qualquer sub-rota de /regras-fiscais', () => {
     const rotas = [
       '/regras-fiscais/saida',
       '/regras-fiscais/saida/cenarios/1',
@@ -100,8 +99,9 @@ describe('Etapa A — Breadcrumbs e Sidebar para rotas dedicadas de Regras Fisca
       '/regras-fiscais/reforma-2027',
     ];
     for (const r of rotas) {
-      expect(isSidebarPathActive(r, '/regras-fiscais')).toBe(true);
-      expect(resolveActiveSidebarSection(r, SIDEBAR_MENU_ITEMS)).toBe('Fiscal');
+      const resolved = resolveNavigation(r);
+      expect(resolved.module?.label).toBe('Fiscal');
+      expect(resolved.tab?.label).toBe('Regras');
     }
   });
 });

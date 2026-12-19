@@ -131,10 +131,11 @@ describe('SaidaItemDetalhesTabs', () => {
 
     const subtabsBar = screen.getByTestId('saida-item-subtabs-501');
     const resumoTab = screen.getByTestId('saida-tab-resumo-501');
-    expect(subtabsBar.className).toContain('bg-muted/60');
-    expect(resumoTab.className).toContain('text-[11px]');
-    expect(resumoTab.className).not.toContain('border-b-2');
-    expect(resumoTab.className).not.toContain('border-primary');
+    // Contrato do protótipo: sub-abas do item são chips (40px/13,5px),
+    // sem cápsula cinza e sem texto miúdo de 11px.
+    expect(subtabsBar.className).not.toContain('bg-muted/60');
+    expect(resumoTab.className).toContain('nexus-chip');
+    expect(resumoTab.className).not.toContain('text-[11px]');
   });
 
   it('exibe complemento_descricao herdado e permite editar informacao_adicional_item na aba Complementos', () => {

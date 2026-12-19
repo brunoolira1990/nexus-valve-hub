@@ -107,6 +107,15 @@ def resolver_marca_dagua_danfe(
             return 'SEM VALOR FISCAL'
         return None
 
+    # Contingência (EPEC/SVC) ainda sem autorização definitiva: legenda
+    # obrigatória do DANFE em contingência, nunca "conferência".
+    tp_emis = (getattr(nfe_saida, 'tipo_emissao', '') or '').strip()
+    if tp_emis in ('4', '6', '7'):
+        rotulo = {'4': 'EPEC', '6': 'SVC-AN', '7': 'SVC-RS'}[tp_emis]
+        if homolog:
+            return f'DANFE EM CONTINGÊNCIA - {rotulo}\nSEM VALOR FISCAL'
+        return f'DANFE EM CONTINGÊNCIA - {rotulo}'
+
     if nfe_em_conferencia_ou_pre_emissao(nfe_saida, tem_protocolo=tem_protocolo):
         return 'DANFE DE CONFERÊNCIA\nSEM VALOR FISCAL'
 

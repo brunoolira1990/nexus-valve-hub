@@ -360,7 +360,7 @@ describe('CockpitReforma2027Panel e Auditoria', () => {
         page_size: 50,
       });
     });
-    expect(await screen.findByTestId('auditoria-reforma-drawer')).toBeInTheDocument();
+    expect(await screen.findByTestId('auditoria-reforma-secao')).toBeInTheDocument();
     expect(screen.getByText(/fiscal_admin/)).toBeInTheDocument();
   });
 });

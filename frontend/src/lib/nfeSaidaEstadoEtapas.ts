@@ -191,14 +191,14 @@ export function derivarEstadoEtapasSaidaDeParams({
 
   // Progresso Prontidão (KPI 1)
   const prontidao = autorizada
-    ? { label: 'Autorizada', pct: 100, corBarra: 'bg-emerald-600' }
+    ? { label: 'Autorizada', pct: 100, corBarra: 'bg-success' }
     : stConf === 'PRONTA_PARA_EMISSAO'
-      ? { label: 'Pronta p/ emissão', pct: 100, corBarra: 'bg-emerald-600' }
+      ? { label: 'Pronta p/ emissão', pct: 100, corBarra: 'bg-success' }
       : stConf === 'CONFERIDA'
-        ? { label: 'Conferida', pct: 75, corBarra: 'bg-sky-600' }
+        ? { label: 'Conferida', pct: 75, corBarra: 'bg-info' }
         : stConf === 'COM_PENDENCIAS' || pendConf > 0
-          ? { label: 'Com pendências', pct: 30, corBarra: 'bg-red-600' }
-          : { label: 'Em conferência', pct: 45, corBarra: 'bg-amber-500 animate-pulse' };
+          ? { label: 'Com pendências', pct: 30, corBarra: 'bg-destructive' }
+          : { label: 'Em conferência', pct: 45, corBarra: 'bg-warning animate-pulse' };
 
   const labelConfDetalhe =
     stConf === 'PRONTA_PARA_EMISSAO'

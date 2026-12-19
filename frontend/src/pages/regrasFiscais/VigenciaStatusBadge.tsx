@@ -4,10 +4,10 @@ import {
 } from '@/services/api/reforma2027';
 
 const STYLES: Record<StatusVigencia, string> = {
-  ATIVA: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-  FUTURA: 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30',
+  ATIVA: 'bg-success-soft text-success-soft-foreground  border-success/30',
+  FUTURA: 'bg-info-soft text-info-soft-foreground  border-info/30',
   EXPIRADA: 'bg-muted text-muted-foreground border-border',
-  BASE_SEM_DATA: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+  BASE_SEM_DATA: 'bg-muted-foreground text-foreground  border-muted-foreground/40',
 };
 
 const LABELS: Record<StatusVigencia, string> = {

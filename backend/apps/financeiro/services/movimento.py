@@ -7,6 +7,13 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import transaction
 
+from apps.auditoria.servico import (
+    registrar_baixa_financeira,
+    registrar_parcela_financeira,
+    registrar_titulo_financeiro,
+    snapshot_parcela_financeira,
+    snapshot_titulo_financeiro,
+)
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro
 from apps.financeiro.models import BaixaFinanceira, FinanceiroEvento, ParcelaFinanceira, TituloFinanceiro
 from apps.financeiro.services.eventos import registrar_evento_financeiro
@@ -82,9 +89,33 @@ def registrar_abatimento_devolucao(
         observacoes=' — '.join(obs_parts),
         registrada_por=usuario,
     )
+    titulo_antes = snapshot_titulo_financeiro(titulo)
+    parcela_antes = snapshot_parcela_financeira(parcela) if parcela else None
     if parcela:
         parcela.recalcular_saldos_e_status()
     titulo.recalcular_saldos_e_status()
+    registrar_baixa_financeira(
+        usuario=usuario,
+        baixa=baixa,
+        operacao='CREATE',
+        estado_anterior={},
+        acao='abatimento_devolucao',
+    )
+    registrar_titulo_financeiro(
+        usuario=usuario,
+        titulo=titulo,
+        operacao='UPDATE',
+        estado_anterior=titulo_antes,
+        acao='abatimento_devolucao',
+    )
+    if parcela:
+        registrar_parcela_financeira(
+            usuario=usuario,
+            parcela=parcela,
+            operacao='UPDATE',
+            estado_anterior=parcela_antes,
+            acao='abatimento_devolucao',
+        )
 
     parcela_ref = f', parcela {parcela.numero_parcela:03d}' if parcela else ''
     registrar_evento_financeiro(

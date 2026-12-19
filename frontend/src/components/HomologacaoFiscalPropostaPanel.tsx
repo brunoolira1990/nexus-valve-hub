@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
 import { propostasService } from '@/services/api/comercial';
 import { apiErrorMessage } from '@/services/api/config';
 import type {
@@ -97,12 +98,12 @@ function resumoCurtoEvento(resumo: ResumoHomologacaoFiscalProposta | null): stri
 function badgeHomologacaoClass(s: HomologacaoFiscalStatusProposta): string {
   switch (s) {
     case 'APROVADA':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+      return 'bg-success-soft text-success-soft-foreground  ';
     case 'EM_ANALISE':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300';
+      return 'bg-info-soft text-info-soft-foreground  ';
     case 'REPROVADA':
     case 'VOLTOU_LEGADO':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+      return 'bg-warning-soft text-warning-soft-foreground  ';
     default:
       return 'bg-muted text-muted-foreground';
   }
@@ -211,7 +212,7 @@ export function HomologacaoFiscalPropostaPanel({
       setAberto(true);
       await aplicarPayload(payload);
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     } finally {
       setAcaoLoading(false);
     }
@@ -222,7 +223,7 @@ export function HomologacaoFiscalPropostaPanel({
     try {
       await aplicarPayload(await propostasService.homologacaoFiscalAprovar(propostaId, { observacao }));
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     } finally {
       setAcaoLoading(false);
     }
@@ -233,7 +234,7 @@ export function HomologacaoFiscalPropostaPanel({
     try {
       await aplicarPayload(await propostasService.homologacaoFiscalReprovar(propostaId, { observacao }));
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     } finally {
       setAcaoLoading(false);
     }
@@ -246,7 +247,7 @@ export function HomologacaoFiscalPropostaPanel({
         await propostasService.homologacaoFiscalVoltarLegado(propostaId, { observacao }),
       );
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     } finally {
       setAcaoLoading(false);
     }
@@ -257,7 +258,7 @@ export function HomologacaoFiscalPropostaPanel({
     try {
       await aplicarPayload(await propostasService.homologacaoFiscalRecalcular(propostaId));
     } catch (err) {
-      alert(apiErrorMessage(err));
+      toast.error(apiErrorMessage(err));
     } finally {
       setAcaoLoading(false);
     }
@@ -332,7 +333,7 @@ export function HomologacaoFiscalPropostaPanel({
 
           {status === 'APROVADA' ? (
             <div className="pt-2 space-y-1">
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+              <p className="text-xs text-success-soft-foreground font-medium">
                 Esta proposta usa Cenário Fiscal de Saída.
               </p>
               {homologacaoEm ? (
@@ -359,7 +360,7 @@ export function HomologacaoFiscalPropostaPanel({
                 </div>
                 <div className="rounded border border-border/50 px-2 py-1">
                   <span className="text-muted-foreground">Divergentes</span>
-                  <p className="font-semibold text-amber-700 dark:text-amber-400">{resumo.divergentes}</p>
+                  <p className="font-semibold text-warning-soft-foreground ">{resumo.divergentes}</p>
                 </div>
                 <div className="rounded border border-border/50 px-2 py-1">
                   <span className="text-muted-foreground">Sem cenário</span>

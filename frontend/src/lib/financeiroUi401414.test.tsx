@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { TituloFinanceiroNovoModal } from '@/components/financeiro/TituloFinanceiroNovoModal';
+import { TituloFinanceiroNovoPanel } from '@/components/financeiro/TituloFinanceiroNovoPanel';
 import { ClienteSearchSelect } from '@/components/financeiro/ClienteSearchSelect';
 import {
   FINANCEIRO_ACTION_LABELS,
@@ -120,7 +120,7 @@ describe('ClienteSearchSelect', () => {
   });
 });
 
-describe('TituloFinanceiroNovoModal — conta a receber', () => {
+describe('TituloFinanceiroNovoPanel — conta a receber', () => {
   beforeEach(() => {
     listCategorias.mockResolvedValue({ results: [] });
     listCentrosCusto.mockResolvedValue({ results: [] });
@@ -135,7 +135,7 @@ describe('TituloFinanceiroNovoModal — conta a receber', () => {
   it('modal abre com título Nova conta a receber', () => {
     render(
       <MemoryRouter>
-        <TituloFinanceiroNovoModal open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
+        <TituloFinanceiroNovoPanel open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Nova conta a receber' })).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('TituloFinanceiroNovoModal — conta a receber', () => {
   it('não usa select simples de cliente', () => {
     render(
       <MemoryRouter>
-        <TituloFinanceiroNovoModal open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
+        <TituloFinanceiroNovoPanel open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
       </MemoryRouter>,
     );
     expect(screen.getByPlaceholderText(PLACEHOLDER_BUSCA_CLIENTE_FINANCEIRO)).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe('TituloFinanceiroNovoModal — conta a receber', () => {
   it('exige cliente ao salvar', async () => {
     render(
       <MemoryRouter>
-        <TituloFinanceiroNovoModal open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
+        <TituloFinanceiroNovoPanel open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -168,7 +168,7 @@ describe('TituloFinanceiroNovoModal — conta a receber', () => {
   it('grava id do cliente selecionado', async () => {
     render(
       <MemoryRouter>
-        <TituloFinanceiroNovoModal open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
+        <TituloFinanceiroNovoPanel open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
       </MemoryRouter>,
     );
     const input = screen.getByPlaceholderText(PLACEHOLDER_BUSCA_CLIENTE_FINANCEIRO);
@@ -184,7 +184,7 @@ describe('TituloFinanceiroNovoModal — conta a receber', () => {
   it('mostra Parcelar este título', () => {
     render(
       <MemoryRouter>
-        <TituloFinanceiroNovoModal open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
+        <TituloFinanceiroNovoPanel open onClose={vi.fn()} modo="RECEBER" onCreated={vi.fn()} />
       </MemoryRouter>,
     );
     expect(screen.getByText(FINANCEIRO_ACTION_LABELS.parcelarTitulo)).toBeInTheDocument();

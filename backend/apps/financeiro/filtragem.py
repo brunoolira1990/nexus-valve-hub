@@ -166,11 +166,21 @@ def aplicar_filtros_titulo(qs: QuerySet, params) -> QuerySet:
 
     cat = params.get('categoria')
     if cat:
-        qs = qs.filter(categoria_id=int(cat))
+        cat_id = int(cat)
+        # Inclui títulos cuja fatia de rateio usa a categoria, inclusive
+        # linhas só de centro que herdam a categoria principal.
+        qs = qs.filter(
+            Q(rateios__categoria_id=cat_id)
+            | Q(rateios__categoria__isnull=True, categoria_id=cat_id)
+        ).distinct()
 
     cc = params.get('centro_custo')
     if cc:
-        qs = qs.filter(centro_custo_id=int(cc))
+        cc_id = int(cc)
+        qs = qs.filter(
+            Q(rateios__centro_custo_id=cc_id)
+            | Q(rateios__centro_custo__isnull=True, centro_custo_id=cc_id)
+        ).distinct()
 
     conta = params.get('conta_financeira_prevista') or params.get('conta_prevista')
     if conta:
@@ -183,7 +193,11 @@ def aplicar_filtros_titulo(qs: QuerySet, params) -> QuerySet:
         qs = qs.filter(filtro_origem_fiscal_cancelada_q())
 
     if params.get('sem_categoria') in ('1', 'true', 'True', 'sim'):
-        qs = qs.filter(categoria__isnull=True, cancelado=False, valor_aberto__gt=CENTAVO)
+        qs = qs.filter(
+            categoria__isnull=True,
+            cancelado=False,
+            valor_aberto__gt=CENTAVO,
+        ).exclude(rateios__categoria__isnull=False).distinct()
 
     if params.get('sem_conta_prevista') in ('1', 'true', 'True', 'sim'):
         qs = qs.filter(

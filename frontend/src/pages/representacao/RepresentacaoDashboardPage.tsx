@@ -151,7 +151,7 @@ export default function RepresentacaoDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertTriangle className="h-4 w-4 text-warning-soft-foreground" />
               Alertas Operacionais ({dados.alertas_operacionais.length})
             </CardTitle>
           </CardHeader>
@@ -265,14 +265,14 @@ export default function RepresentacaoDashboardPage() {
                   <Wallet className="h-3.5 w-3.5" />
                   Recebimentos de Comissões
                 </CardDescription>
-                <CardTitle className="text-xl text-emerald-700">
+                <CardTitle className="text-xl text-success-soft-foreground">
                   {formatMoney(kpis.recebimentos_comissao.total_recebido)}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-1">
                 <div>
                   Em aberto:{' '}
-                  <strong className="text-amber-700">
+                  <strong className="text-warning-soft-foreground">
                     {formatMoney(kpis.recebimentos_comissao.total_aberto)}
                   </strong>{' '}
                   • Vencido: {formatMoney(kpis.recebimentos_comissao.total_vencido)}
@@ -388,7 +388,7 @@ export default function RepresentacaoDashboardPage() {
                           <TableCell className="text-right font-medium">
                             {formatMoney(row.comissao_liquida)}
                           </TableCell>
-                          <TableCell className="text-right text-emerald-700">
+                          <TableCell className="text-right text-success-soft-foreground">
                             {formatMoney(row.recebido)}
                           </TableCell>
                           <TableCell className="text-right">{formatMoney(row.em_aberto)}</TableCell>

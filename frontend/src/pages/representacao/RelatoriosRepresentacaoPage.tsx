@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import {
   ClienteRepresentacaoSelect,
   RepresentadaSearchSelect,
@@ -158,11 +158,14 @@ export default function RelatoriosRepresentacaoPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Relatórios Gerenciais — Representação Comercial"
-        description="Relatórios consolidados com filtros por período, representada, contrato, cliente comprador e situação, exportáveis em PDF e XLSX."
-        actions={
+    <ReportShell
+      className="space-y-6"
+      title="Relatórios Gerenciais — Representação Comercial"
+      description="Relatórios consolidados com filtros por período, representada, contrato, cliente comprador e situação, exportáveis em PDF e XLSX."
+      periodLabel={
+        dataInicio || dataFim ? `${dataInicio || 'início'} a ${dataFim || 'hoje'}` : undefined
+      }
+      exportActions={
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -181,8 +184,7 @@ export default function RelatoriosRepresentacaoPage() {
             </Button>
           </div>
         }
-      />
-
+    >
       {/* Seletor de relatório */}
       <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
         {catalogo.map((item) => {
@@ -398,6 +400,6 @@ export default function RelatoriosRepresentacaoPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </ReportShell>
   );
 }

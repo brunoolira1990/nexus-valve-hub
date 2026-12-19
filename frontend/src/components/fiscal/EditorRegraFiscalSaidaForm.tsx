@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { CatalogCodigoFiscalSelect } from '@/components/fiscal/CatalogCodigoFiscalSelect';
 import { CatalogCfopSearchSelect } from '@/components/fiscal/CatalogCfopSearchSelect';
 import { RecomendacoesNfeSaidaEditor } from '@/components/fiscal/RecomendacoesNfeSaidaEditor';
@@ -33,8 +34,8 @@ type Props = {
   abaForm: AbaFormRegraFiscalSaida;
   form: FormRegraFiscalSaida;
   setForm: React.Dispatch<React.SetStateAction<FormRegraFiscalSaida>>;
-  /** 'modal' preserva altura limitada com scroll interno; 'page' libera fluxo natural de página completa. */
-  layoutMode?: 'modal' | 'page';
+  /** Mantido por compatibilidade; o editor sempre vive em página/seção dedicada. */
+  layoutMode?: 'page';
   /** Bloco adicional opcional exibido na aba Reforma Tributária (ex.: vínculo estruturado 2027+). */
   reforma2027Slot?: ReactNode;
 };
@@ -58,10 +59,11 @@ export const EditorRegraFiscalSaidaForm = ({
   abaForm,
   form,
   setForm,
-  layoutMode = 'modal',
+  layoutMode = 'page',
   reforma2027Slot,
 }: Props) => {
   const [presetAviso, setPresetAviso] = useState('');
+  const [presetPendente, setPresetPendente] = useState<PresetIcmsSaida | null>(null);
   const [modoCodigoBeneficio, setModoCodigoBeneficio] = useState<'' | '__CUSTOM__'>(
     () => resolveModoCodigoBeneficio(form.codigo_beneficio_icms),
   );
@@ -79,13 +81,12 @@ export const EditorRegraFiscalSaidaForm = ({
     return '';
   };
 
-  const aplicarPresetIcms = (preset: PresetIcmsSaida) => {
-    if (icmsPresetConflita(form, preset.patch)) {
-      const ok = window.confirm(
-        `Aplicar o preset "${preset.label}" e substituir os campos fiscais da aba ICMS?`,
-      );
-      if (!ok) return;
+  const aplicarPresetIcms = (preset: PresetIcmsSaida, confirmado = false) => {
+    if (!confirmado && icmsPresetConflita(form, preset.patch)) {
+      setPresetPendente(preset);
+      return;
     }
+    setPresetPendente(null);
     const { icms_st_aplicavel, fcp_aplicavel, ...restPatch } = preset.patch;
     setForm((p) => ({
       ...p,
@@ -102,11 +103,7 @@ export const EditorRegraFiscalSaidaForm = ({
 
   return (
     <div
-      className={
-        layoutMode === 'page'
-          ? 'space-y-5 text-sm'
-          : 'space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-1'
-      }
+      className="space-y-5 text-sm"
       data-layout-mode={layoutMode}
     >
       <ul className="text-[10px] text-muted-foreground list-disc list-inside space-y-0.5 border border-border/60 rounded px-2 py-1.5 bg-muted/20">
@@ -115,10 +112,20 @@ export const EditorRegraFiscalSaidaForm = ({
         ))}
       </ul>
       {presetAviso ? (
-        <p className="text-[10px] text-amber-700 dark:text-amber-400 border border-amber-500/30 bg-amber-500/10 rounded px-2 py-1">
+        <p className="text-[10px] text-warning-soft-foreground border border-warning/30 bg-warning-soft rounded px-2 py-1">
           {presetAviso}
         </p>
       ) : null}
+
+      <InlineConfirmationSection
+        confirmation={presetPendente ? {
+          title: 'Aplicar preset de ICMS',
+          message: `Aplicar o preset "${presetPendente.label}" e substituir os campos fiscais da aba ICMS? Os demais campos do formulário são preservados.`,
+          confirmLabel: 'Aplicar preset',
+          onConfirm: () => aplicarPresetIcms(presetPendente, true),
+        } : null}
+        onCancel={() => setPresetPendente(null)}
+      />
 
       {abaForm === 'cfop' ? (
         <section>

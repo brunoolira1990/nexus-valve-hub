@@ -11,27 +11,27 @@ vi.mock('@/services/api/colaboradores', () => ({
   },
 }));
 
-vi.mock('@/components/cadastros/EditarAcessoModal', () => ({
-  EditarAcessoModal: ({ onClose }: { onClose: () => void }) => (
+vi.mock('@/components/cadastros/EditarAcessoPanel', () => ({
+  EditarAcessoPanel: ({ onClose }: { onClose: () => void }) => (
     <div>
-      Modal Editar acesso<button onClick={onClose}>fechar</button>
+      <h2>Editar acesso</h2><button onClick={onClose}>fechar</button>
     </div>
   ),
 }));
-vi.mock('@/components/cadastros/CriarUsuarioColaboradorModal', () => ({
-  CriarUsuarioColaboradorModal: () => null,
+vi.mock('@/components/cadastros/CriarUsuarioColaboradorPanel', () => ({
+  CriarUsuarioColaboradorPanel: () => null,
 }));
-vi.mock('@/components/cadastros/VincularUsuarioExistenteModal', () => ({
-  VincularUsuarioExistenteModal: () => null,
+vi.mock('@/components/cadastros/VincularUsuarioExistentePanel', () => ({
+  VincularUsuarioExistentePanel: () => null,
 }));
-vi.mock('@/components/cadastros/DefinirPerfilAcessoModal', () => ({
-  DefinirPerfilAcessoModal: () => null,
+vi.mock('@/components/cadastros/DefinirPerfilAcessoPanel', () => ({
+  DefinirPerfilAcessoPanel: () => null,
 }));
-vi.mock('@/components/cadastros/DesativarAcessoModal', () => ({
-  DesativarAcessoModal: () => null,
+vi.mock('@/components/cadastros/DesativarAcessoPanel', () => ({
+  DesativarAcessoPanel: () => null,
 }));
-vi.mock('@/components/cadastros/RedefinirSenhaColaboradorModal', () => ({
-  RedefinirSenhaColaboradorModal: () => null,
+vi.mock('@/components/cadastros/RedefinirSenhaColaboradorPanel', () => ({
+  RedefinirSenhaColaboradorPanel: () => null,
 }));
 
 const base: Colaborador = {

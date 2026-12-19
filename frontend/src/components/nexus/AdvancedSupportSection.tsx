@@ -50,7 +50,7 @@ export function AdvancedSupportSection({
       {open ? (
         <div className="border-t border-border/60 px-3 py-3 space-y-2">
           {warningText ? (
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">{warningText}</p>
+            <p className="text-[11px] text-warning-soft-foreground ">{warningText}</p>
           ) : null}
           {children}
         </div>

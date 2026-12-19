@@ -1107,9 +1107,78 @@ def gerar_danfe_bfr_autorizada(nfe_saida) -> tuple[bytes, dict[str, Any]]:
     raise DanfeBfrError('DANFE autorizado disponível apenas após autorização SEFAZ.')
 
 
+def gerar_danfe_bfr_contingencia(nfe_saida) -> tuple[bytes, dict[str, Any]]:
+    """DANFE de contingência (EPEC/SVC) a partir do XML assinado gravado.
+
+    Usa o XML de contingência (chave com tpEmis 4/6/7, dhCont/xJust) — nunca
+    o XML preliminar, que sairia com a chave antiga e marca de conferência.
+    O protocolo do evento EPEC (quando registrado) vai nos metadados; o campo
+    de protocolo de autorização do DANFE só é preenchido após a autorização
+    definitiva, como no DANFE válido emitido em contingência.
+    """
+    if not brazil_fiscal_report_disponivel():
+        raise DanfeBfrIndisponivelError('BrazilFiscalReport indisponível neste ambiente.')
+
+    xml = (getattr(nfe_saida, 'xml_assinado', '') or '').strip()
+    if not xml:
+        raise DanfeBfrError('NF-e em contingência sem XML assinado para gerar o DANFE.')
+
+    tp_emis = (getattr(nfe_saida, 'tipo_emissao', '') or '').strip()
+    rotulo = {'4': 'EPEC', '6': 'SVC-AN', '7': 'SVC-RS'}.get(tp_emis, 'CONTINGÊNCIA')
+    tp_amb = _tp_amb_do_xml(xml)
+    marca = resolver_marca_dagua_danfe(nfe_saida, tp_amb, tem_protocolo=False)
+    pdf = gerar_danfe_bfr_de_xml_string(
+        xml,
+        nfe_saida=nfe_saida,
+        ambiente=tp_amb,
+        tem_protocolo=False,
+        marca_dagua=marca,
+    )
+    meta = {
+        'preview': False,
+        'conferencia': False,
+        'preliminar': False,
+        'contingencia': True,
+        'tp_emis': tp_emis,
+        'bloqueado': False,
+        'render_engine': 'brazil_fiscal_report',
+        'danfe_origem': 'xml_assinado_contingencia',
+        'danfe_renderer_label': f'DANFE em contingência ({rotulo})',
+        'protocolo_evento': getattr(nfe_saida, 'protocolo_autorizacao', '') or '',
+        'chave_acesso': getattr(nfe_saida, 'chave_acesso', '') or '',
+        'nfe_saida_id': nfe_saida.pk,
+        'numero': getattr(nfe_saida, 'numero_nfe', '') or getattr(nfe_saida, 'numero', ''),
+        'serie': getattr(nfe_saida, 'serie_nfe', ''),
+        'ambiente_emissao': 'producao' if tp_amb == '1' else 'homologacao',
+        'tp_amb': tp_amb,
+        'content_type': 'application/pdf',
+        'filename': f'danfe-contingencia-{rotulo.lower()}-{nfe_saida.pk}.pdf',
+        'marca_dagua': marca,
+        'mensagens': [
+            f'DANFE em contingência ({rotulo}) gerado do XML assinado.',
+            'Autorização definitiva pendente de transmissão.',
+        ],
+    }
+    return pdf, meta
+
+
 def gerar_danfe_bfr_de_nfe_saida_preview(nfe_saida) -> tuple[bytes, dict[str, Any]]:
-    """Fluxo legado POC — delega para XML preliminar quando possível."""
+    """Fluxo legado POC — delega para XML preliminar quando possível.
+
+    NF em contingência (tpEmis 4/6/7) com XML assinado e ainda sem
+    autorização definitiva sai pelo DANFE de contingência (chave e legenda
+    corretas), nunca pelo preliminar/conferência.
+    """
     from apps.fiscal.nfe_saida_xml_nfelib import NFeXmlNfelibError
+
+    tp_emis = (getattr(nfe_saida, 'tipo_emissao', '') or '').strip()
+    status_emissao = (getattr(nfe_saida, 'status_emissao_sefaz', '') or '').strip()
+    if (
+        tp_emis in ('4', '6', '7')
+        and (getattr(nfe_saida, 'xml_assinado', '') or '').strip()
+        and status_emissao not in ('AUTORIZADA_PRODUCAO', 'AUTORIZADA_HOMOLOGACAO')
+    ):
+        return gerar_danfe_bfr_contingencia(nfe_saida)
 
     try:
         return gerar_danfe_bfr_nfe_preliminar(nfe_saida)

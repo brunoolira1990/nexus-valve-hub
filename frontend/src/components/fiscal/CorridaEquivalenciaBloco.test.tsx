@@ -76,7 +76,7 @@ describe('CorridaEquivalenciaBloco (Spec E — Polimento V2)', () => {
 
     // Abrir modal de divisão e salvar aplica splits iniciais
     fireEvent.click(btnDividir);
-    expect(screen.getByTestId('modal-divisoes-body-181')).toBeInTheDocument();
+    expect(screen.getByTestId('secao-divisoes-body-181')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('btn-salvar-divisoes-181'));
     expect(onSaveSplits).toHaveBeenCalledTimes(1);
     expect(onSaveSplits.mock.calls[0][0]).toHaveLength(2);
@@ -107,18 +107,18 @@ describe('CorridaEquivalenciaBloco (Spec E — Polimento V2)', () => {
 
     const badgeDivisoes = screen.getByTestId('badge-divisoes-ativo-181');
     expect(badgeDivisoes).toHaveTextContent('2 divisões');
-    expect(badgeDivisoes.className).toContain('bg-emerald-50');
+    expect(badgeDivisoes.className).toContain('bg-success-soft');
     expect(screen.getByTestId('btn-editar-divisoes-181')).toHaveTextContent('Editar Divisões');
 
     const badgeEquiv = screen.getByTestId('badge-equivalencia-ativo-181');
     expect(badgeEquiv).toHaveTextContent('Composição OK');
     expect(badgeEquiv).toHaveTextContent('2× 2.00m (4.00m)');
-    expect(badgeEquiv.className).toContain('bg-blue-50');
+    expect(badgeEquiv.className).toContain('bg-info-soft');
     expect(screen.getByTestId('btn-ver-equivalencia-181')).toHaveTextContent('Ver Detalhes');
 
     // Abrir modal de equivalência e clicar em Remover limpa equivalências
     fireEvent.click(screen.getByTestId('btn-ver-equivalencia-181'));
-    expect(screen.getByTestId('modal-equivalencia-body-181')).toBeInTheDocument();
+    expect(screen.getByTestId('secao-equivalencia-body-181')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('btn-remover-equivalencia-181'));
     expect(onSaveEquivalencias).toHaveBeenCalledWith([]);
   });
@@ -159,7 +159,7 @@ describe('CorridaEquivalenciaBloco (Spec E — Polimento V2)', () => {
 
     expect(screen.getByTestId('cockpit-step-estoque')).toHaveTextContent('Estoque • 1 pendência');
     const btnEquiv = screen.getByTestId('btn-informar-equivalencia-181');
-    expect(btnEquiv.className).toContain('bg-amber-50');
+    expect(btnEquiv.className).toContain('bg-warning-soft');
     expect(screen.getByTestId('badge-equivalencia-pendente-181')).toHaveTextContent('Pendente');
   });
 

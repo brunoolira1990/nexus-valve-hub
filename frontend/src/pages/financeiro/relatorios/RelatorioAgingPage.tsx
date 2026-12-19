@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { apiErrorMessage } from '@/services/api/config';
@@ -28,7 +28,7 @@ function AgingTabelaFaixas({
   lado: AgingLado;
   tone: 'receber' | 'pagar';
 }) {
-  const accent = tone === 'receber' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400';
+  const accent = tone === 'receber' ? 'text-success' : 'text-destructive';
 
   return (
     <div className="erp-card overflow-x-auto">
@@ -128,8 +128,7 @@ export default function RelatorioAgingPage() {
   }, [carregar]);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Aging de Contas a Receber e Pagar"
         description="Envelhecimento de títulos em aberto por faixas de atraso, indicadores PMR/PMP e segregação entre venda própria e comissão de representação."
         actions={
@@ -146,7 +145,8 @@ export default function RelatorioAgingPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <div className="erp-card p-4 mb-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
@@ -243,7 +243,7 @@ export default function RelatorioAgingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="erp-card p-4">
               <div className="text-xs text-muted-foreground">CR em aberto / vencido</div>
-              <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-success mt-1">
                 {formatMoneyBRL(data.receber.total_em_aberto)}
               </div>
               <div className="text-xs text-destructive mt-0.5 tabular-nums">
@@ -253,7 +253,7 @@ export default function RelatorioAgingPage() {
 
             <div className="erp-card p-4">
               <div className="text-xs text-muted-foreground">CP em aberto / vencido</div>
-              <div className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-400 mt-1">
+              <div className="text-lg font-semibold tabular-nums text-destructive mt-1">
                 {formatMoneyBRL(data.pagar.total_em_aberto)}
               </div>
               <div className="text-xs text-destructive mt-0.5 tabular-nums">
@@ -403,6 +403,6 @@ export default function RelatorioAgingPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

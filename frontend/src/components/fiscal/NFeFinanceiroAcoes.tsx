@@ -67,7 +67,7 @@ export function NFeFinanceiroAcoes({
     return (
       <div className={`space-y-2 ${className}`}>
         {flags.nfe_cancelada_com_financeiro ? (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+          <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2">
             Esta NF-e possui contas a receber vinculadas. A NF-e de origem foi cancelada — revise os títulos
             financeiros.
           </p>

@@ -62,7 +62,7 @@ export function RelatorioTitulosTable({ linhas, modo, onAbrir, onBaixar }: Props
               <td className="p-3">
                 <span className="line-clamp-2">{ln.origem}</span>
                 {ln.origem_fiscal_cancelada ? (
-                  <span className="text-xs text-amber-700 dark:text-amber-400 block mt-0.5">
+                  <span className="text-xs text-warning block mt-0.5">
                     Origem cancelada
                   </span>
                 ) : null}

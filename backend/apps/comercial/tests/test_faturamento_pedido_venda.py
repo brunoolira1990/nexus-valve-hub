@@ -208,6 +208,10 @@ class FaturamentoPedidoVendaTests(TestCase):
             empresa_emitente=emp,
             cliente=cli,
             status='Aprovada',
+            # Condição à vista válida: sem condição de pagamento a conversão é
+            # bloqueada pelo guard de liberação financeira (regra aprovada).
+            condicao_pagamento_texto='À vista',
+            dias_parcelas=[0],
         )
         prod = _produto()
         ItemProposta.objects.create(

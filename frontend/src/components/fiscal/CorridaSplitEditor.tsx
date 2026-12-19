@@ -64,8 +64,8 @@ export function CorridaSplitEditor({
       <div
         className={`text-[11px] rounded px-2 py-1 border ${
           somaOk
-            ? 'text-green-800 bg-green-50 border-green-200'
-            : 'text-red-800 bg-red-50 border-red-200'
+            ? 'text-success-soft-foreground bg-success-soft border-success/40'
+            : 'text-destructive-soft-foreground bg-destructive-soft border-destructive/40'
         }`}
       >
         Total alocado: {formatQty(totalAlocado)} / {formatQty(qtyAlvo)} {unidade}

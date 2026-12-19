@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { RelatorioFiltrosPanel } from '@/components/financeiro/relatorios/RelatorioFiltrosPanel';
@@ -57,8 +57,7 @@ export default function RelatorioFluxoPrevistoPage() {
     : [];
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Fluxo financeiro previsto"
         description="Previsão de entradas e saídas por data com base em títulos em aberto. Não é conciliação bancária."
         actions={
@@ -69,7 +68,8 @@ export default function RelatorioFluxoPrevistoPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       {data?.nota ? (
         <p className="text-xs text-muted-foreground mb-3 px-1" role="note">
@@ -107,10 +107,10 @@ export default function RelatorioFluxoPrevistoPage() {
                   {data.linhas.map((ln) => (
                     <tr key={ln.data} className="border-b border-border/50">
                       <td className="p-3">{formatDateBr(ln.data)}</td>
-                      <td className="p-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <td className="p-3 text-right tabular-nums text-success">
                         {formatMoneyBRL(ln.a_receber)}
                       </td>
-                      <td className="p-3 text-right tabular-nums text-rose-700 dark:text-rose-400">
+                      <td className="p-3 text-right tabular-nums text-destructive">
                         {formatMoneyBRL(ln.a_pagar)}
                       </td>
                       <td className="p-3 text-right tabular-nums">{formatMoneyBRL(ln.saldo_dia)}</td>
@@ -127,6 +127,6 @@ export default function RelatorioFluxoPrevistoPage() {
           )}
         </>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

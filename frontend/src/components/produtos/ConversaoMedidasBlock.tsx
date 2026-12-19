@@ -487,7 +487,7 @@ export function ConversaoMedidasBlock({
             </p>
           ))}
           {todosAvisos.length ? (
-            <ul className="mt-2 space-y-1 text-xs text-amber-800 dark:text-amber-200 list-disc pl-4">
+            <ul className="mt-2 space-y-1 text-xs text-warning-soft-foreground list-disc pl-4">
               {todosAvisos.map((a, i) => (
                 <li key={i}>{a}</li>
               ))}

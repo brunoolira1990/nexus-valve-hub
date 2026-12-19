@@ -4,7 +4,7 @@ import { FileUp, FileCheck, Copy, AlertCircle, RefreshCw, Info, ClipboardList, U
 import { toast } from 'sonner';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
 import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { clientesService } from '@/services/api/clientes';
 import { empresasService } from '@/services/api/empresas';
@@ -84,8 +84,8 @@ const getIcmsTot = (totaisJson: Record<string, unknown> | undefined) => {
 const badgeStatusClass = (statusVisual: string) => {
   const s = (statusVisual || '').toLowerCase();
   if (s.includes('cancel')) return 'bg-destructive/10 text-destructive';
-  if (s.includes('pend') || s.includes('erro')) return 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
-  return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
+  if (s.includes('pend') || s.includes('erro')) return 'bg-warning-soft text-warning-soft-foreground ';
+  return 'bg-success-soft text-success-soft-foreground ';
 };
 
 const NFeHistoricaImportada = () => {
@@ -98,8 +98,8 @@ const NFeHistoricaImportada = () => {
   const [ultimoResultado, setUltimoResultado] = useState<NFeHistoricaImportResultado | null>(null);
   const [erroUpload, setErroUpload] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState<NFeSaidaHistoricaDetalhe | null>(null);
-  const [modalDetalhe, setModalDetalhe] = useState(false);
-  const [abaModal, setAbaModal] = useState<'resumo' | 'totais' | 'itens' | 'eventos' | 'tecnico'>('resumo');
+  const [secaoDetalheAberta, setSecaoDetalheAberta] = useState(false);
+  const [abaDetalhe, setAbaDetalhe] = useState<'resumo' | 'totais' | 'itens' | 'eventos' | 'tecnico'>('resumo');
 
   // filtros do histórico acumulado
   const initTri = useMemo(() => defaultTrimestre(), []);
@@ -209,8 +209,8 @@ const NFeHistoricaImportada = () => {
     try {
       const d = await nfeHistoricaImportadaService.getById(id);
       setDetalhe(d);
-      setAbaModal('resumo');
-      setModalDetalhe(true);
+      setAbaDetalhe('resumo');
+      setSecaoDetalheAberta(true);
     } catch (e) {
       setErroUpload(apiErrorMessage(e));
     }
@@ -243,7 +243,7 @@ const NFeHistoricaImportada = () => {
           ? res.mensagem || 'Entrada própria já existia — abrindo rascunho.'
           : res.mensagem || 'Rascunho de entrada própria criado.',
       );
-      setModalDetalhe(false);
+      setSecaoDetalheAberta(false);
       navigate(`/nfe-entrada?detalhe=${res.nf_entrada_id}`);
     } catch (e) {
       toast.error(apiErrorMessage(e, { fallback: 'Não foi possível gerar a entrada própria.' }));
@@ -339,7 +339,7 @@ const NFeHistoricaImportada = () => {
         arquivo: p.arquivo || '—',
         chave: p.chave_nfe,
         situacao: 'Evento pendente',
-        badge: 'bg-blue-100 text-blue-800',
+        badge: 'bg-info-soft text-info-soft-foreground',
         mensagem: p.mensagem,
       }),
     );
@@ -433,7 +433,7 @@ const NFeHistoricaImportada = () => {
           </div>
 
           {infoImport && (
-            <div className="mb-4 text-sm rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-950">
+            <div className="mb-4 text-sm rounded-md border border-success/40 bg-success-soft px-3 py-2 text-success-soft-foreground">
               {infoImport}
             </div>
           )}
@@ -811,48 +811,49 @@ const NFeHistoricaImportada = () => {
         )}
       </div>
 
-      <Modal isOpen={modalDetalhe} onClose={() => setModalDetalhe(false)} title="NF-e importada (histórico)" size="xl">
+      {secaoDetalheAberta ? (
+      <DedicatedSection title="NF-e importada (histórico)" onClose={() => setSecaoDetalheAberta(false)}>
         {detalhe && (
           <div className="space-y-4 text-sm max-h-[70vh] overflow-y-auto">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-border pb-3">
               <button
                 type="button"
-                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaModal === 'resumo' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-                onClick={() => setAbaModal('resumo')}
+                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'resumo' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+                onClick={() => setAbaDetalhe('resumo')}
               >
                 Resumo da nota
               </button>
               <button
                 type="button"
-                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaModal === 'totais' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-                onClick={() => setAbaModal('totais')}
+                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'totais' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+                onClick={() => setAbaDetalhe('totais')}
               >
                 Totais fiscais
               </button>
               <button
                 type="button"
-                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaModal === 'itens' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-                onClick={() => setAbaModal('itens')}
+                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'itens' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+                onClick={() => setAbaDetalhe('itens')}
               >
                 Itens
               </button>
               <button
                 type="button"
-                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaModal === 'eventos' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-                onClick={() => setAbaModal('eventos')}
+                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'eventos' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+                onClick={() => setAbaDetalhe('eventos')}
               >
                 Eventos da NF-e
               </button>
               <button
                 type="button"
-                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaModal === 'tecnico' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-                onClick={() => setAbaModal('tecnico')}
+                className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'tecnico' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+                onClick={() => setAbaDetalhe('tecnico')}
               >
                 Dados técnicos / XML
               </button>
             </div>
 
-            {abaModal === 'resumo' && (
+            {abaDetalhe === 'resumo' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 <div>
                   <span className="text-muted-foreground">Chave</span>
@@ -913,7 +914,7 @@ const NFeHistoricaImportada = () => {
               </div>
             )}
 
-            {abaModal === 'totais' && (
+            {abaDetalhe === 'totais' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="erp-card p-3">
                   <div className="text-xs text-muted-foreground">Valor dos produtos</div>
@@ -958,7 +959,7 @@ const NFeHistoricaImportada = () => {
               </div>
             )}
 
-            {abaModal === 'itens' && (
+            {abaDetalhe === 'itens' && (
               <div className="space-y-3">
                 <span className="text-muted-foreground font-medium">Itens ({detalhe.itens?.length ?? 0})</span>
                 <div className="erp-card overflow-x-auto">
@@ -1005,7 +1006,7 @@ const NFeHistoricaImportada = () => {
               </div>
             )}
 
-            {abaModal === 'eventos' && (
+            {abaDetalhe === 'eventos' && (
               <div className="space-y-3">
                 <span className="text-muted-foreground font-medium">
                   Eventos da NF-e ({detalhe.eventos?.length ?? 0})
@@ -1052,7 +1053,7 @@ const NFeHistoricaImportada = () => {
               </div>
             )}
 
-            {abaModal === 'tecnico' && (
+            {abaDetalhe === 'tecnico' && (
               <div className="space-y-3">
                 <details className="erp-card p-3">
                   <summary className="cursor-pointer font-medium">totais_json</summary>
@@ -1110,7 +1111,8 @@ const NFeHistoricaImportada = () => {
             )}
           </div>
         )}
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 };

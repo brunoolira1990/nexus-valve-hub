@@ -8,7 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import {
   CorridaSplitEditor,
   criarSplitsIniciais,
@@ -627,9 +627,9 @@ export function CorridaEquivalenciaBloco({
   onSaveSplits,
   onSaveEquivalencias,
 }: CorridaEquivalenciaBlocoProps) {
-  const [modalSplitAberto, setModalSplitAberto] = useState(false);
+  const [secaoSplitAberta, setSecaoSplitAberta] = useState(false);
   const [draftSplits, setDraftSplits] = useState<CorridaSplitConferencia[]>([]);
-  const [modalEquivAberto, setModalEquivAberto] = useState(false);
+  const [secaoEquivAberta, setSecaoEquivAberta] = useState(false);
   const [draftEquivalencias, setDraftEquivalencias] = useState<EquivalenciaEntradaConferencia[]>([]);
   const [modoManualAvancado, setModoManualAvancado] = useState(false);
   // Spec E V4.11 — Conversor Universal Bidirecional (NF ↔ Fator ↔ Estoque)
@@ -664,16 +664,16 @@ export function CorridaEquivalenciaBloco({
 
   // Mantém drafts sincronizados se o item mudar com o modal fechado
   useEffect(() => {
-    if (!modalSplitAberto) {
+    if (!secaoSplitAberta) {
       setDraftSplits(item.corridas_split ?? []);
     }
-  }, [item.corridas_split, modalSplitAberto]);
+  }, [item.corridas_split, secaoSplitAberta]);
 
   useEffect(() => {
-    if (!modalEquivAberto) {
+    if (!secaoEquivAberta) {
       setDraftEquivalencias(item.equivalencias ?? []);
     }
-  }, [item.equivalencias, modalEquivAberto]);
+  }, [item.equivalencias, secaoEquivAberta]);
 
   if (item.status === 'IGNORADO') {
     return (
@@ -684,16 +684,16 @@ export function CorridaEquivalenciaBloco({
     );
   }
 
-  const abrirModalSplit = () => {
+  const abrirSecaoSplit = () => {
     if (usaSplit) {
       setDraftSplits((item.corridas_split ?? []).map((s) => ({ ...s })));
     } else {
       setDraftSplits(criarSplitsIniciais(qtyAlvo));
     }
-    setModalSplitAberto(true);
+    setSecaoSplitAberta(true);
   };
 
-  const abrirModalEquiv = () => {
+  const abrirSecaoEquiv = () => {
     if (usaEquiv) {
       setDraftEquivalencias((item.equivalencias ?? []).map((e) => ({ ...e })));
     } else {
@@ -732,7 +732,7 @@ export function CorridaEquivalenciaBloco({
     setEditandoEstoqueManual(false);
     setConvOrigemFator(sugestao.origem);
     setModoManualAvancado(false);
-    setModalEquivAberto(true);
+    setSecaoEquivAberta(true);
   };
 
   const convQtdNfInputNum = parseQtyNum(convQtdNf);
@@ -939,7 +939,7 @@ export function CorridaEquivalenciaBloco({
             data-testid={`resumo-split-inline-${item.id}`}
             className="flex items-center gap-1.5 rounded-md border border-dashed border-border bg-muted/30 px-2.5 h-8 text-xs text-muted-foreground flex-1 min-w-[11rem]"
           >
-            <Scissors className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Scissors className="h-3.5 w-3.5 shrink-0 text-success-soft-foreground " />
             <span className="truncate">
               Entrada fracionada em {numDivisoes} {numDivisoes === 1 ? 'corrida' : 'corridas'}
             </span>
@@ -981,8 +981,8 @@ export function CorridaEquivalenciaBloco({
                     : `${numDivisoes} ${numDivisoes === 1 ? 'divisão registrada' : 'divisões registradas'} para este item`
                 }
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${pendencias.divisaoInconsistente
-                    ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
-                    : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    ? 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground   '
+                    : 'border-success/40 bg-success-soft text-success-soft-foreground   '
                   }`}
               >
                 {pendencias.divisaoInconsistente ? (
@@ -998,7 +998,7 @@ export function CorridaEquivalenciaBloco({
                 type="button"
                 data-testid={`btn-editar-divisoes-${item.id}`}
                 title="Abrir tabela das corridas/lotes vinculados para revisão ou edição"
-                onClick={abrirModalSplit}
+                onClick={abrirSecaoSplit}
                 className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors"
               >
                 <Scissors className="h-3.5 w-3.5 shrink-0" />
@@ -1011,7 +1011,7 @@ export function CorridaEquivalenciaBloco({
               data-testid={`btn-dividir-corrida-${item.id}`}
               disabled={disabled}
               title="Quebre esta entrada em múltiplas corridas/lotes específicos"
-              onClick={abrirModalSplit}
+              onClick={abrirSecaoSplit}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Scissors className="h-3.5 w-3.5 shrink-0" />
@@ -1029,7 +1029,7 @@ export function CorridaEquivalenciaBloco({
                     ? `Composição confirmada: ${resumoEquiv}`
                     : 'Composição física / equivalência cadastrada'
                 }
-                className="inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+                className="inline-flex items-center gap-1 rounded-full border border-info/40 bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-soft-foreground "
               >
                 <Check className="h-3 w-3 shrink-0" />
                 <span>Composição OK</span>
@@ -1041,7 +1041,7 @@ export function CorridaEquivalenciaBloco({
                 type="button"
                 data-testid={`btn-ver-equivalencia-${item.id}`}
                 title="Visualizar ou editar a composição física / equivalência deste item"
-                onClick={abrirModalEquiv}
+                onClick={abrirSecaoEquiv}
                 className="erp-btn-outline inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium"
               >
                 <Puzzle className="h-3.5 w-3.5 shrink-0" />
@@ -1058,14 +1058,14 @@ export function CorridaEquivalenciaBloco({
                   ? 'Pendência obrigatória: definir composição física (ex: metros, barras, peso) para este item'
                   : 'Definir composição física (ex: metros, barras, peso) para este item'
               }
-              onClick={abrirModalEquiv}
+              onClick={abrirSecaoEquiv}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${pendencias.equivalenciaObrigatoriaFaltando
-                  ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100/80 dark:border-amber-700 dark:bg-amber-950/45 dark:text-amber-100'
+                  ? 'border-warning/60 bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft   '
                   : 'border-border bg-background text-foreground hover:bg-muted'
                 }`}
             >
               {pendencias.equivalenciaObrigatoriaFaltando ? (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning-soft-foreground " />
               ) : (
                 <Puzzle className="h-3.5 w-3.5 shrink-0" />
               )}
@@ -1073,7 +1073,7 @@ export function CorridaEquivalenciaBloco({
               {pendencias.equivalenciaObrigatoriaFaltando ? (
                 <span
                   data-testid={`badge-equivalencia-pendente-${item.id}`}
-                  className="rounded bg-amber-200/80 px-1 py-0.2 text-[9px] font-semibold uppercase text-amber-950 dark:bg-amber-900 dark:text-amber-100"
+                  className="rounded bg-warning-soft px-1 py-0.2 text-[9px] font-semibold uppercase text-warning-soft-foreground "
                 >
                   Pendente
                 </span>
@@ -1083,68 +1083,10 @@ export function CorridaEquivalenciaBloco({
         </div>
       </div>
 
-      {/* Modal 1: Divisões por Corrida / Lote */}
-      <Modal
-        isOpen={modalSplitAberto}
-        onClose={() => setModalSplitAberto(false)}
-        title="Divisões de Corrida / Lote"
-        subtitle={`${item.dados_nf?.codigo_fornecedor || 'Item'} · ${item.dados_nf?.descricao_fornecedor || '—'} · Alvo: ${qtyAlvo.toFixed(3)} ${unidadeEstoque}`}
-        badge={
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${somaDraftOk
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-                : 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
-              }`}
-          >
-            {draftSplits.length} {draftSplits.length === 1 ? 'corrida' : 'corridas'}
-          </span>
-        }
-        size="lg"
-        stacked
-        footer={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <div>
-              {!disabled && usaSplit ? (
-                <button
-                  type="button"
-                  data-testid={`btn-limpar-divisoes-${item.id}`}
-                  className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5 text-destructive border-destructive/40 hover:bg-destructive/10"
-                  onClick={() => {
-                    onSaveSplits([]);
-                    setModalSplitAberto(false);
-                  }}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Usar corrida única</span>
-                </button>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="erp-btn-outline erp-btn-sm"
-                onClick={() => setModalSplitAberto(false)}
-              >
-                Fechar
-              </button>
-              {!disabled ? (
-                <button
-                  type="button"
-                  data-testid={`btn-salvar-divisoes-${item.id}`}
-                  className="erp-btn-primary erp-btn-sm"
-                  onClick={() => {
-                    onSaveSplits(draftSplits);
-                    setModalSplitAberto(false);
-                  }}
-                >
-                  Salvar divisões
-                </button>
-              ) : null}
-            </div>
-          </div>
-        }
-      >
-        <div className="space-y-4" data-testid={`modal-divisoes-body-${item.id}`}>
+      {/* Seção 1: Divisões por Corrida / Lote */}
+      {secaoSplitAberta ? (
+      <DedicatedSection title="Divisões de Corrida / Lote" description={`${item.dados_nf?.codigo_fornecedor || 'Item'} · ${item.dados_nf?.descricao_fornecedor || '—'} · Alvo: ${qtyAlvo.toFixed(3)} ${unidadeEstoque} · ${draftSplits.length} ${draftSplits.length === 1 ? 'corrida' : 'corridas'}${somaDraftOk ? '' : ' (soma diverge do alvo)'}`} onClose={() => setSecaoSplitAberta(false)}>
+        <div className="space-y-4" data-testid={`secao-divisoes-body-${item.id}`}>
           {/* Tabela resumo das corridas vinculadas (Qtd, Custo Estimado, Validade/Status) */}
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full border-collapse text-xs">
@@ -1187,31 +1129,20 @@ export function CorridaEquivalenciaBloco({
             onChange={setDraftSplits}
           />
         </div>
-      </Modal>
-
-      {/* Modal 2: Equivalência / Composição Física */}
-      <Modal
-        isOpen={modalEquivAberto}
-        onClose={() => setModalEquivAberto(false)}
-        title={modoComp ? 'Composição Física do Item' : 'Equivalência de Entrada'}
-        subtitle={`${item.dados_nf?.codigo_fornecedor || 'Item'} · ${item.dados_nf?.descricao_fornecedor || '—'} · NF: ${Number(item.quantidade_nf || 0).toFixed(3)} ${item.unidade_nf}`}
-        size="lg"
-        stacked
-        footer={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <div className="border-t border-border pt-3">{<div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div>
-              {!disabled && usaEquiv ? (
+              {!disabled && usaSplit ? (
                 <button
                   type="button"
-                  data-testid={`btn-remover-equivalencia-${item.id}`}
+                  data-testid={`btn-limpar-divisoes-${item.id}`}
                   className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5 text-destructive border-destructive/40 hover:bg-destructive/10"
                   onClick={() => {
-                    onSaveEquivalencias([]);
-                    setModalEquivAberto(false);
+                    onSaveSplits([]);
+                    setSecaoSplitAberta(false);
                   }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>{modoComp ? 'Remover composição' : 'Remover equivalência'}</span>
+                  <span>Usar corrida única</span>
                 </button>
               ) : null}
             </div>
@@ -1219,41 +1150,32 @@ export function CorridaEquivalenciaBloco({
               <button
                 type="button"
                 className="erp-btn-outline erp-btn-sm"
-                onClick={() => setModalEquivAberto(false)}
+                onClick={() => setSecaoSplitAberta(false)}
               >
                 Fechar
               </button>
               {!disabled ? (
                 <button
                   type="button"
-                  data-testid={`btn-salvar-equivalencia-${item.id}`}
-                  disabled={!modoManualAvancado && !podeAplicarConversao}
-                  className="erp-btn-primary erp-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  data-testid={`btn-salvar-divisoes-${item.id}`}
+                  className="erp-btn-primary erp-btn-sm"
                   onClick={() => {
-                    if (modoManualAvancado) {
-                      onSaveEquivalencias(draftEquivalencias);
-                      setModalEquivAberto(false);
-                      return;
-                    }
-                    const linhas = gerarEquivalenciaDaConversao();
-                    if (!linhas) return;
-                    setDraftEquivalencias(linhas);
-                    onSaveEquivalencias(linhas);
-                    setModalEquivAberto(false);
+                    onSaveSplits(draftSplits);
+                    setSecaoSplitAberta(false);
                   }}
                 >
-                  {modoManualAvancado
-                    ? modoComp
-                      ? 'Salvar composição manual'
-                      : 'Salvar equivalência manual'
-                    : 'Aplicar e Salvar Equivalência'}
+                  Salvar divisões
                 </button>
               ) : null}
             </div>
-          </div>
-        }
-      >
-        <div className="space-y-3" data-testid={`modal-equivalencia-body-${item.id}`}>
+          </div>}</div>
+      </DedicatedSection>
+      ) : null}
+
+      {/* Seção 2: Equivalência / Composição Física */}
+      {secaoEquivAberta ? (
+      <DedicatedSection title={modoComp ? 'Composição Física do Item' : 'Equivalência de Entrada'} description={`${item.dados_nf?.codigo_fornecedor || 'Item'} · ${item.dados_nf?.descricao_fornecedor || '—'} · NF: ${Number(item.quantidade_nf || 0).toFixed(3)} ${item.unidade_nf}`} onClose={() => setSecaoEquivAberta(false)}>
+        <div className="space-y-3" data-testid={`secao-equivalencia-body-${item.id}`}>
           {/* Spec E — V4.12: Conversor Universal Bidirecional com grid 3 colunas alinhado e barra de ajuda full-width */}
           <section
             data-testid={`secao-conversor-unidade-${item.id}`}
@@ -1268,7 +1190,7 @@ export function CorridaEquivalenciaBloco({
                 {convOrigemFator ? (
                   <span
                     data-testid={`conv-badge-produto-${item.id}`}
-                    className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+                    className="inline-flex items-center rounded-full border border-info/40 bg-info-soft px-2 py-0.5 text-[10px] font-medium text-info-soft-foreground "
                     title={convOrigemFator}
                   >
                     {convOrigemFator === 'Igualdade direta (1:1)'
@@ -1334,7 +1256,7 @@ export function CorridaEquivalenciaBloco({
               {modoDivergeDoPadrao ? (
                 <div
                   data-testid={`conv-hint-operacao-usual-${item.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-amber-700 dark:text-amber-300"
+                  className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-warning-soft-foreground "
                 >
                   <span>
                     Para {convUnidadeNf} → {convUnidadeEstoque} o usual é{' '}
@@ -1370,7 +1292,7 @@ export function CorridaEquivalenciaBloco({
                   {convCampoDerivado === 'nf' && calcBidirecional.valido ? (
                     <span
                       data-testid={`conv-badge-nf-calculado-${item.id}`}
-                      className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                      className="shrink-0 rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info-soft-foreground "
                     >
                       calculado
                     </span>
@@ -1384,7 +1306,7 @@ export function CorridaEquivalenciaBloco({
                     step="any"
                     min="0"
                     className={`erp-input h-8 text-xs font-mono flex-1 min-w-0 ${convCampoDerivado === 'nf' && calcBidirecional.valido
-                        ? 'border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20'
+                        ? 'border-info/40 bg-info-soft  '
                         : ''
                       }`}
                     placeholder="—"
@@ -1432,7 +1354,7 @@ export function CorridaEquivalenciaBloco({
                     step="any"
                     min="0"
                     className={`erp-input h-8 text-xs font-mono flex-1 min-w-0 ${convCampoDerivado === 'fator' && calcBidirecional.valido
-                        ? 'border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20'
+                        ? 'border-info/40 bg-info-soft  '
                         : ''
                       }`}
                     placeholder="—"
@@ -1443,7 +1365,7 @@ export function CorridaEquivalenciaBloco({
                   {convCampoDerivado === 'fator' && calcBidirecional.valido && calcBidirecional.fatorFormatado ? (
                     <span
                       data-testid={`conv-badge-fator-calculado-${item.id}`}
-                      className="shrink-0 inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-1 text-[10px] font-mono font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200 whitespace-nowrap"
+                      className="shrink-0 inline-flex items-center rounded-md border border-info/40 bg-info-soft px-1.5 py-1 text-[10px] font-mono font-medium text-info-soft-foreground whitespace-nowrap"
                     >
                       {calcBidirecional.fatorFormatado}{' '}
                       {convOperacao === 'multiplicar'
@@ -1489,8 +1411,8 @@ export function CorridaEquivalenciaBloco({
                       className={`flex items-center justify-between h-8 rounded-md border px-2.5 text-xs font-mono font-semibold flex-1 min-w-0 text-left transition-colors ${!calcBidirecional.valido || qtdEstoqueEfetivaConv == null
                           ? 'border-border bg-muted/40 text-muted-foreground hover:border-primary/40'
                           : fracaoProibida || fatorNaoFechaExato
-                            ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200'
-                            : 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100/70 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                            ? 'border-warning/60 bg-warning-soft text-warning-soft-foreground   '
+                            : 'border-success/40 bg-success-soft text-success-soft-foreground hover:bg-success-soft   '
                         }`}
                     >
                       <span className="truncate">
@@ -1508,7 +1430,7 @@ export function CorridaEquivalenciaBloco({
                       min="0"
                       autoFocus={editandoEstoqueManual}
                       className={`erp-input h-8 text-xs font-mono flex-1 min-w-0 ${fracaoProibida || fatorNaoFechaExato
-                          ? 'border-amber-400 bg-amber-50/50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200'
+                          ? 'border-warning/60 bg-warning-soft text-warning-soft-foreground   '
                           : ''
                         }`}
                       placeholder="—"
@@ -1548,7 +1470,7 @@ export function CorridaEquivalenciaBloco({
             {convCampoDerivado === 'estoque' && convFator !== '' && calcBidirecional.erro ? (
               <div
                 data-testid={`conv-erro-fator-${item.id}`}
-                className="rounded-md border border-red-300 bg-red-50/80 px-3 py-1.5 text-xs text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+                className="rounded-md border border-destructive/40 bg-destructive-soft px-3 py-1.5 text-xs text-destructive-soft-foreground "
               >
                 {calcBidirecional.erro}
               </div>
@@ -1558,10 +1480,10 @@ export function CorridaEquivalenciaBloco({
             {fatorNaoFechaExato && qtdEstoqueEfetivaConv != null ? (
               <div
                 data-testid={`conv-alerta-fator-dizima-${item.id}`}
-                className="rounded-md border border-amber-300/90 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 space-y-1.5"
+                className="rounded-md border border-warning/90 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground space-y-1.5"
               >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning-soft-foreground " />
                   <span>
                     <strong>Divisão não exata:</strong>{' '}
                     <span className="font-mono">
@@ -1593,9 +1515,9 @@ export function CorridaEquivalenciaBloco({
               }) ? (
               <div
                 data-testid={`conv-alerta-sanidade-${item.id}`}
-                className="rounded-md border border-amber-300/90 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 flex items-start gap-2"
+                className="rounded-md border border-warning/90 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground flex items-start gap-2"
               >
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning-soft-foreground " />
                 <span>
                   Verifique o fator de conversão. O resultado parece desproporcional.
                 </span>
@@ -1606,10 +1528,10 @@ export function CorridaEquivalenciaBloco({
             {fracaoProibida && qtdEstoqueEfetivaConv != null ? (
               <div
                 data-testid={`conv-alerta-fracionario-${item.id}`}
-                className="rounded-md border border-amber-300/90 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 space-y-1.5"
+                className="rounded-md border border-warning/90 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground space-y-1.5"
               >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning-soft-foreground " />
                   <span>
                     <strong>{convUnidadeEstoque} exige quantidade inteira:</strong> o cálculo resultou em{' '}
                     <span className="font-mono font-semibold">
@@ -1708,7 +1630,61 @@ export function CorridaEquivalenciaBloco({
             </div>
           ) : null}
         </div>
-      </Modal>
+        <div className="border-t border-border pt-3">{<div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div>
+              {!disabled && usaEquiv ? (
+                <button
+                  type="button"
+                  data-testid={`btn-remover-equivalencia-${item.id}`}
+                  className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5 text-destructive border-destructive/40 hover:bg-destructive/10"
+                  onClick={() => {
+                    onSaveEquivalencias([]);
+                    setSecaoEquivAberta(false);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{modoComp ? 'Remover composição' : 'Remover equivalência'}</span>
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="erp-btn-outline erp-btn-sm"
+                onClick={() => setSecaoEquivAberta(false)}
+              >
+                Fechar
+              </button>
+              {!disabled ? (
+                <button
+                  type="button"
+                  data-testid={`btn-salvar-equivalencia-${item.id}`}
+                  disabled={!modoManualAvancado && !podeAplicarConversao}
+                  className="erp-btn-primary erp-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={() => {
+                    if (modoManualAvancado) {
+                      onSaveEquivalencias(draftEquivalencias);
+                      setSecaoEquivAberta(false);
+                      return;
+                    }
+                    const linhas = gerarEquivalenciaDaConversao();
+                    if (!linhas) return;
+                    setDraftEquivalencias(linhas);
+                    onSaveEquivalencias(linhas);
+                    setSecaoEquivAberta(false);
+                  }}
+                >
+                  {modoManualAvancado
+                    ? modoComp
+                      ? 'Salvar composição manual'
+                      : 'Salvar equivalência manual'
+                    : 'Aplicar e Salvar Equivalência'}
+                </button>
+              ) : null}
+            </div>
+          </div>}</div>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 }

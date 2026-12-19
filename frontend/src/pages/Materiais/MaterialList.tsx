@@ -1,27 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { materiaisService } from '@/services/api/materiais';
-import { apiErrorMessage } from '@/services/api/config';
 import type { Material, MaterialCategoria } from '@/types/material';
 import { MATERIAL_CATEGORIA_LABELS, MATERIAL_CATEGORIA_OPTIONS } from '@/types/material';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState, LoadingState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /** Mapa de cores por categoria para os badges. */
 const CATEGORIA_BADGE: Record<MaterialCategoria, string> = {
-  ACO_CARBONO:   'bg-amber-100 text-amber-800 border-amber-200',
-  ACO_INOX:      'bg-sky-100 text-sky-800 border-sky-200',
-  FERRO_FUNDIDO: 'bg-zinc-100 text-zinc-700 border-zinc-200',
-  ACO_LIGA:      'bg-purple-100 text-purple-800 border-purple-200',
-  NAO_FERROSO:   'bg-emerald-100 text-emerald-800 border-emerald-200',
-  POLIMERO:      'bg-rose-100 text-rose-800 border-rose-200',
-  OUTRO:         'bg-slate-100 text-slate-600 border-slate-200',
+  ACO_CARBONO: 'bg-warning-soft text-warning-soft-foreground border-warning/30',
+  ACO_INOX: 'bg-info-soft text-info-soft-foreground border-info/30',
+  FERRO_FUNDIDO: 'bg-muted text-muted-foreground border-border',
+  ACO_LIGA: 'bg-preparation-soft text-preparation-soft-foreground border-preparation/30',
+  NAO_FERROSO: 'bg-success-soft text-success-soft-foreground border-success/30',
+  POLIMERO: 'bg-destructive-soft text-destructive-soft-foreground border-destructive/30',
+  OUTRO: 'bg-muted text-muted-foreground border-border',
 };
 
 const TODAS_CATEGORIAS = '__all__';
@@ -64,29 +61,25 @@ const MaterialList = () => {
     setFilter('ativo', v === TODOS_STATUS ? '' : v);
   };
 
-  const handleDelete = async (id: number, nome: string) => {
-    if (!confirm(`Excluir o material "${nome}"?\nEsta ação não pode ser desfeita.`)) return;
-    try {
-      await materiaisService.delete(id);
-      void reload();
-    } catch (e) {
-      alert(apiErrorMessage(e, { fallback: 'Não foi possível excluir o material.' }));
-    }
-  };
 
   return (
-    <div>
-      <PageHeader
-        title="Materiais"
-        description="Catálogo de materiais de engenharia (aços, polímeros, não-ferrosos…)."
-        onAdd={() => navigate('/materiais/novo')}
-        addLabel="Novo material"
-        searchValue={search}
-        onSearch={setSearch}
-        searchPlaceholder="Buscar por nome, código ou alias…"
-      />
-
-      {/* Filtro de categoria */}
+    <ListPageShell
+      title="Materiais"
+      description="Catálogo de materiais de engenharia (aços, polímeros, não-ferrosos…)."
+      onAdd={() => navigate('/materiais/novo')}
+      addLabel="Novo material"
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Buscar por nome, código ou alias…"
+      loading={loading}
+      error={error}
+      onRetry={() => void reload()}
+      empty={!loading && !error && items.length === 0}
+      emptyTitle="Nenhum material encontrado"
+      emptyActionLabel="Novo material"
+      onEmptyAction={() => navigate('/materiais/novo')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={
       <div className="px-0 pb-3 flex gap-3 flex-wrap">
         <div className="w-56">
           <Select
@@ -124,12 +117,9 @@ const MaterialList = () => {
         </div>
       </div>
 
-      <DataTableShell>
-        {error ? <ErrorState onRetry={() => void reload()} /> : null}
-        {loading ? <LoadingState /> : null}
-
-        {!loading && !error ? (
-          <DataTable>
+      }
+    >
+      <DataTable>
             <thead>
               <tr>
                 <th>Código</th>
@@ -144,19 +134,8 @@ const MaterialList = () => {
                 <th className="w-24">Ações</th>
               </tr>
             </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={10}>
-                    <EmptyState
-                      message="Nenhum material encontrado."
-                      actionLabel="Novo material"
-                      onAction={() => navigate('/materiais/novo')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((m) => (
+        <tbody>
+          {items.map((m) => (
                   <tr key={m.id}>
                     <td className="font-mono text-xs">{m.codigo}</td>
                     <td className="font-medium">{m.nome}</td>
@@ -196,6 +175,7 @@ const MaterialList = () => {
                       <div className="flex gap-1">
                         <button
                           type="button"
+                          aria-label={`Editar material ${m.nome}`}
                           title="Editar"
                           onClick={() => navigate(`/materiais/${m.id}/editar`)}
                           className="erp-btn-ghost erp-btn-sm"
@@ -204,8 +184,9 @@ const MaterialList = () => {
                         </button>
                         <button
                           type="button"
+                          aria-label={`Excluir material ${m.nome}`}
                           title="Excluir"
-                          onClick={() => handleDelete(m.id, m.nome)}
+                          onClick={() => navigate(`/materiais/${m.id}/excluir`)}
                           className="erp-btn-ghost erp-btn-sm text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -213,24 +194,10 @@ const MaterialList = () => {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </DataTable>
-        ) : null}
-
-        {!loading && !error && count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-      </DataTableShell>
-    </div>
+          ))}
+        </tbody>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { FilterBar } from '@/components/list/FilterBar';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { RepresentadaSearchSelect } from '@/components/representacao/RepresentacaoEntitySelects';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { apiErrorMessage } from '@/services/api/config';
 import { contratosRepresentacaoService } from '@/services/api/representacao';
 import type { ContratoRepresentacao, EmpresaRepresentada } from '@/types/representacao';
 
@@ -44,28 +39,23 @@ const ContratosListPage = () => {
     fetchPage: contratosRepresentacaoService.listPaginated,
   });
 
-  const handleDelete = async (c: ContratoRepresentacao) => {
-    if (!confirm(`Excluir o contrato "${c.numero}"?`)) return;
-    try {
-      await contratosRepresentacaoService.delete(c.id);
-      toast.success('Contrato excluído.');
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e));
-    }
-  };
-
   return (
-    <div>
-      <PageHeader
-        title="Contratos e Regras de Representação"
-        description="Contratos versionados por vigência, tomador explícito de NFS-e e regras parametrizáveis de comissão."
-        onAdd={() => navigate('/representacao/contratos/novo')}
-        addLabel="Novo contrato"
-        searchValue={search}
-        onSearch={setSearch}
-      />
-
+    <ListPageShell
+      title="Contratos e Regras de Representação"
+      description="Contratos versionados por vigência, tomador explícito de NFS-e e regras parametrizáveis de comissão."
+      onAdd={() => navigate('/representacao/contratos/novo')}
+      addLabel="Novo contrato"
+      searchValue={search}
+      onSearch={setSearch}
+      loading={loading}
+      error={error ? 'Não foi possível carregar os contratos.' : null}
+      onRetry={() => void reload()}
+      empty={!loading && items.length === 0}
+      emptyTitle="Nenhum contrato de representação cadastrado."
+      emptyActionLabel="Novo contrato"
+      onEmptyAction={() => navigate('/representacao/contratos/novo')}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={(
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-end">
         <div>
           <span className="text-xs font-medium text-muted-foreground">Filtrar por Empresa Representada</span>
@@ -98,12 +88,8 @@ const ContratosListPage = () => {
           />
         </div>
       </div>
-
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={6} cols={7} /> : null}
-
-      {!loading && !error ? (
-        <DataTableShell>
+      )}
+    >
           <DataTable>
             <thead>
               <tr>
@@ -117,18 +103,7 @@ const ContratosListPage = () => {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <EmptyState
-                      message="Nenhum contrato de representação cadastrado."
-                      actionLabel="Novo contrato"
-                      onAction={() => navigate('/representacao/contratos/novo')}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                items.map((c) => (
+              {items.map((c) => (
                   <tr key={c.id}>
                     <td className="font-mono text-xs font-medium">{c.numero}</td>
                     <td className="font-medium">{c.titulo}</td>
@@ -150,37 +125,26 @@ const ContratosListPage = () => {
                           onClick={() => navigate(`/representacao/contratos/${c.id}`)}
                           className="erp-btn-ghost erp-btn-sm"
                           title="Abrir contrato"
+                          aria-label={`Abrir contrato ${c.numero}`}
                         >
                           <Eye className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(c)}
+                          onClick={() => navigate(`/representacao/contratos/${c.id}/excluir`, { state: { voltar: '/representacao/contratos' } })}
                           className="erp-btn-ghost erp-btn-sm text-destructive"
                           title="Excluir"
+                          aria-label={`Excluir contrato ${c.numero}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
+              ))}
             </tbody>
-          </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
-    </div>
+      </DataTable>
+    </ListPageShell>
   );
 };
 

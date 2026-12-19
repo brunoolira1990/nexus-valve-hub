@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 interface PageContainerProps {
   children: ReactNode;
   className?: string;
-  /** Largura máxima do conteúdo (default: full dentro do main). */
+  /** Largura do protótipo: 1180px; narrow = formulário 760px. */
   narrow?: boolean;
 }
 
@@ -12,8 +12,8 @@ export function PageContainer({ children, className, narrow }: PageContainerProp
   return (
     <div
       className={cn(
-        'w-full mx-auto space-y-[var(--section-gap)]',
-        narrow ? 'max-w-5xl' : 'max-w-[1600px]',
+        'nexus-workspace w-full mx-auto space-y-[var(--section-gap)]',
+        narrow ? 'max-w-[760px]' : 'max-w-[1180px]',
         className,
       )}
     >

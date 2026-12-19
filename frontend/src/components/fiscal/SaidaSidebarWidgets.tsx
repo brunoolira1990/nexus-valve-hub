@@ -122,20 +122,20 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
     : '';
 
   return (
-    <div className="space-y-3 text-xs" data-testid="saida-sidebar-widgets">
+    <div className="space-y-3.5 text-[14.5px]" data-testid="saida-sidebar-widgets">
       {/* Widget A: DOCUMENTO — somente identidade (sem ambiente e sem Situação SEFAZ) */}
       <section
         data-testid="saida-widget-documento"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
+        className="nexus-side-card"
       >
         <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
-            <FileText className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">
+            <FileText className="h-5 w-5 text-nexus-orange-strong shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-[15px] font-semibold text-nexus-petrol truncate">
               Documento
             </h3>
           </div>
-          <span className="rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200 px-2 py-0.5 text-[10px] font-semibold shrink-0">
+          <span className="rounded-full bg-info-soft text-info-soft-foreground px-2 py-0.5 text-[12.5px] font-semibold shrink-0">
             Saída
           </span>
         </div>
@@ -153,18 +153,18 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
             </div>
           )}
           <div className="min-w-0 flex-1 flex items-baseline justify-between gap-2">
-            <p className="text-xs font-mono font-bold tabular-nums leading-tight text-foreground truncate" title={numeroExibicao}>
+            <p className="text-[14.5px] font-mono font-bold tabular-nums leading-tight text-foreground truncate" title={numeroExibicao}>
               {numeroExibicao}
             </p>
-            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+            <span className="text-[13.5px] font-mono text-muted-foreground shrink-0">
               Série {serieExibicao}
             </span>
           </div>
         </div>
 
-        <dl className="space-y-1.5 text-xs">
+        <dl className="space-y-2.5">
           <div className="flex items-start justify-between gap-2.5">
-            <dt className="text-muted-foreground shrink-0">Emitente</dt>
+            <dt className="text-[13.5px] font-semibold text-muted-foreground shrink-0">Emitente</dt>
             <dd
               data-testid="sidebar-emitente-valor"
               title={emitenteNome}
@@ -174,7 +174,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2.5">
-            <dt className="text-muted-foreground shrink-0">Emissão</dt>
+            <dt className="text-[13.5px] font-semibold text-muted-foreground shrink-0">Emissão</dt>
             <dd className="text-right tabular-nums text-foreground">
               <span className="font-mono font-semibold">{String(nfe.data || '—')}</span>
               <span className="text-muted-foreground mx-1">·</span>
@@ -184,7 +184,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
             </dd>
           </div>
           <div className="flex items-start justify-between gap-2.5">
-            <dt className="text-muted-foreground shrink-0">Natureza</dt>
+            <dt className="text-[13.5px] font-semibold text-muted-foreground shrink-0">Natureza</dt>
             <dd className="font-medium text-foreground text-right leading-snug break-words line-clamp-2 min-w-0" title={String(nfe.natureza_operacao || '')}>
               {String(nfe.natureza_operacao || 'Venda de mercadoria')}
             </dd>
@@ -192,15 +192,15 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           {protocolo ? (
             <div
               data-testid="sidebar-sefaz-protocolo"
-              className="rounded-md border border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px]"
+              className="rounded-lg border border-success/80 bg-success-soft px-2.5 py-1.5 text-[12.5px]"
             >
-              <p className="font-mono font-bold tabular-nums text-emerald-900 dark:text-emerald-200 truncate">
+              <p className="font-mono font-bold tabular-nums text-success-soft-foreground truncate">
                 nProt: {protocolo}
               </p>
             </div>
           ) : null}
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="text-muted-foreground shrink-0">Origem</dt>
+            <dt className="text-[13.5px] font-semibold text-muted-foreground shrink-0">Origem</dt>
             <dd className="text-right truncate min-w-0">
               {pedidoVendaId ? (
                 <a
@@ -218,7 +218,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           </div>
           {pedidoClienteNumero ? (
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-muted-foreground shrink-0">Pedido cliente</dt>
+              <dt className="text-[13.5px] font-semibold text-muted-foreground shrink-0">Pedido cliente</dt>
               <dd
                 data-testid="sidebar-pedido-cliente-valor"
                 title={pedidoClienteNumero}
@@ -235,7 +235,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
             <span
               data-testid="badge-origem-travada"
               aria-label="Campos comerciais bloqueados pela origem comercial"
-              className="inline-flex items-center gap-1 rounded-full bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200 px-2 py-0.5 text-[10px] font-medium"
+              className="inline-flex items-center gap-1 rounded-full bg-destructive-soft text-destructive-soft-foreground px-2 py-0.5 text-[12.5px] font-medium"
             >
               <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
               Campos comerciais bloqueados
@@ -247,19 +247,19 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget B: CLIENTE / DESTINATÁRIO (read-only) */}
       <section
         data-testid="saida-widget-destinatario"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
+        className="nexus-side-card"
       >
         <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
-            <User className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground leading-tight break-words">
+            <User className="h-5 w-5 text-nexus-orange-strong shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-[15px] font-semibold text-nexus-petrol leading-tight break-words">
               Destinatário
             </h3>
           </div>
           {difalAplicavel ? (
             <span
               data-testid="badge-difal-aplicavel"
-              className="rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300/70 px-2 py-0.5 text-[10px] font-semibold shrink-0"
+              className="rounded-full bg-warning-soft text-warning-soft-foreground border border-warning/70 px-2 py-0.5 text-[12.5px] font-semibold shrink-0"
             >
               DIFAL Aplicável
             </span>
@@ -269,16 +269,16 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground leading-snug break-words line-clamp-2" title={String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}>
+              <p className="text-[14.5px] font-bold text-foreground leading-snug break-words line-clamp-2" title={String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}>
                 {String(nfe.cliente_nome || nfe.fornecedor_nome || '—')}
               </p>
               {clienteCnpj ? (
-                <p className="mt-0.5 text-[11px] font-mono text-muted-foreground tabular-nums">
+                <p className="mt-0.5 text-[13.5px] font-mono text-muted-foreground tabular-nums">
                   {clienteCnpj}
                 </p>
               ) : null}
             </div>
-            <span className="inline-flex items-center gap-1 rounded bg-muted/60 px-2 py-0.5 text-[11px] font-mono font-bold text-foreground shrink-0" title="Rota fiscal">
+            <span className="inline-flex items-center gap-1 rounded bg-muted/60 px-2 py-0.5 text-[13.5px] font-mono font-bold text-foreground shrink-0" title="Rota fiscal">
               <span>{difal?.uf_origem || '—'}</span>
               <ArrowRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
               <span>{difal?.uf_destinatario || '—'}</span>
@@ -286,7 +286,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           </div>
 
           {localEntregaResumo ? (
-            <div className="text-[11px] leading-relaxed min-w-0">
+            <div className="text-[13.5px] leading-relaxed min-w-0">
               <span className="text-muted-foreground">Entrega: </span>
               <span className="text-foreground break-words" title={localEntregaResumo}>
                 {localEntregaResumo}
@@ -295,7 +295,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           ) : null}
 
           {difal && difalEntregaDivergente ? (
-            <p className="text-[10px] text-muted-foreground leading-tight">
+            <p className="text-[12.5px] text-muted-foreground leading-tight">
               Entrega UF {difal.uf_entrega}:{' '}
               <span className="font-semibold text-foreground">
                 {difal.endereco_entrada_fisica_confirmado ? 'Entrada física confirmada' : 'Pendente confirmação'}
@@ -308,12 +308,12 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget C: PEDIDO DE VENDA (read-only) */}
       <section
         data-testid="saida-widget-pedido"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
+        className="nexus-side-card"
       >
         <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
-            <ShoppingBag className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">
+            <ShoppingBag className="h-5 w-5 text-nexus-orange-strong shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-[15px] font-semibold text-nexus-petrol truncate">
               Pedido de Venda
             </h3>
           </div>
@@ -322,7 +322,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
               href={`/pedidos-venda/${pedidoVendaId}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline shrink-0"
+              className="inline-flex items-center gap-1 text-[13.5px] font-medium text-primary hover:underline shrink-0"
               title="Ver Pedido Original"
             >
               <span className="font-mono font-semibold">{pedidoVendaNumero || `PV #${pedidoVendaId}`}</span>
@@ -335,22 +335,22 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
           <div>
             {conf.itens.length > 0 ? (
               <div className="overflow-x-auto rounded border border-border/60">
-                <table className="w-full text-[11px]">
+                <table className="w-full text-[13.5px]">
                   <thead className="bg-muted/50 text-muted-foreground">
                     <tr>
-                      <th className="text-left px-2 py-0.5 font-medium">SKU</th>
-                      <th className="text-right px-2 py-0.5 font-medium">Qtd</th>
-                      <th className="text-right px-2 py-0.5 font-medium">Total</th>
+                      <th className="text-left px-2.5 py-2 font-semibold">SKU</th>
+                      <th className="text-right px-2.5 py-2 font-semibold">Qtd</th>
+                      <th className="text-right px-2.5 py-2 font-semibold">Total</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/50 font-mono tabular-nums">
                     {conf.itens.slice(0, 3).map((raw, idx) => (
                       <tr key={Number(raw.item_id ?? idx)}>
-                        <td className="px-2 py-0.5 truncate max-w-[90px]">
+                        <td className="px-2.5 py-2 truncate max-w-[110px]">
                           {String(raw.produto_codigo || `#${raw.item_id ?? idx + 1}`)}
                         </td>
-                        <td className="px-2 py-0.5 text-right">{String(raw.quantidade ?? '0')}</td>
-                        <td className="px-2 py-0.5 text-right">
+                        <td className="px-2.5 py-2 text-right">{String(raw.quantidade ?? '0')}</td>
+                        <td className="px-2.5 py-2 text-right">
                           {formatMoneyBRL((raw.valor_total as number | string) || 0)}
                         </td>
                       </tr>
@@ -359,7 +359,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
                 </table>
               </div>
             ) : (
-              <p className="text-[11px] text-muted-foreground tabular-nums">
+              <p className="text-[13.5px] text-muted-foreground tabular-nums">
                 {conf.itens.length} itens vinculados
               </p>
             )}
@@ -367,7 +367,7 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
         ) : (
           <div className="flex items-center gap-2 py-0.5 text-muted-foreground">
             <PackageOpen className="h-4 w-4 text-muted-foreground/60 shrink-0" aria-hidden="true" />
-            <span className="text-[11px]">Emissão avulsa · Sem pedido associado</span>
+            <span className="text-[13.5px]">Emissão avulsa · Sem pedido associado</span>
           </div>
         )}
       </section>
@@ -375,19 +375,19 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
       {/* Widget D: SITUAÇÃO FISCAL AGREGADA (resumo read-only, sem botões) */}
       <section
         data-testid="saida-widget-fiscal"
-        className="rounded-lg bg-card border border-border/80 shadow-xs px-3.5 py-3"
+        className="nexus-side-card"
       >
         <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border/60">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Calculator className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-foreground truncate">
+            <Calculator className="h-5 w-5 text-nexus-orange-strong shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-[15px] font-semibold text-nexus-petrol truncate">
               Situação Fiscal
             </h3>
           </div>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 ${
+            className={`rounded-full px-2 py-0.5 text-[12.5px] font-semibold shrink-0 ${
               itensComReforma > 0
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                ? 'bg-success-soft text-success-soft-foreground  '
                 : 'bg-muted text-muted-foreground'
             }`}
           >
@@ -400,41 +400,41 @@ export function SaidaSidebarWidgets({ conf }: SaidaSidebarWidgetsProps) {
         </div>
 
         <div className="grid grid-cols-2 gap-1.5">
-          <div className="rounded border border-border/60 bg-muted/40 px-2 py-1 text-center leading-none">
-            <span className="block text-[11px] font-bold font-mono tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/60 bg-white px-2.5 py-3 text-center">
+            <span className="block text-[14.5px] font-bold font-mono tabular-nums text-foreground">
               {formatMoneyBRL(totaisFiscais.valor_icms || 0)}
             </span>
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">ICMS</span>
+            <span className="text-[12.5px] uppercase tracking-wide text-muted-foreground">ICMS</span>
           </div>
-          <div className="rounded border border-border/60 bg-muted/40 px-2 py-1 text-center leading-none">
-            <span className="block text-[11px] font-bold font-mono tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/60 bg-white px-2.5 py-3 text-center">
+            <span className="block text-[14.5px] font-bold font-mono tabular-nums text-foreground">
               {formatMoneyBRL(totaisFiscais.valor_ipi || 0)}
             </span>
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">IPI</span>
+            <span className="text-[12.5px] uppercase tracking-wide text-muted-foreground">IPI</span>
           </div>
-          <div className="rounded border border-border/60 bg-muted/40 px-2 py-1 text-center leading-none">
-            <span className="block text-[11px] font-bold font-mono tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/60 bg-white px-2.5 py-3 text-center">
+            <span className="block text-[14.5px] font-bold font-mono tabular-nums text-foreground">
               {formatMoneyBRL(
                 Number(totaisFiscais.valor_pis || 0) + Number(totaisFiscais.valor_cofins || 0),
               )}
             </span>
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">PIS / COFINS</span>
+            <span className="text-[12.5px] uppercase tracking-wide text-muted-foreground">PIS / COFINS</span>
           </div>
-          <div className="rounded border border-border/60 bg-muted/40 px-2 py-1 text-center leading-none">
-            <span className="block text-[11px] font-bold font-mono tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/60 bg-white px-2.5 py-3 text-center">
+            <span className="block text-[14.5px] font-bold font-mono tabular-nums text-foreground">
               {formatMoneyBRL(conf.reforma_tributaria?.totais?.total_ibs_cbs || 0)}
             </span>
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">IBS / CBS</span>
+            <span className="text-[12.5px] uppercase tracking-wide text-muted-foreground">IBS / CBS</span>
           </div>
         </div>
 
         {itensProblematicos.length > 0 ? (
-          <p className="mt-1.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+          <p className="mt-1.5 text-[12.5px] font-semibold text-warning-soft-foreground flex items-center gap-1">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             {itensProblematicos.length} item(ns) divergente(s) ou sem regra
           </p>
         ) : (
-          <p className="mt-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+          <p className="mt-1.5 text-[12.5px] text-success-soft-foreground flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
             Alinhado à RegraFiscalSaida vigente
           </p>

@@ -8,7 +8,6 @@ import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { PaginationControls } from '@/components/list/PaginationControls';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { apiErrorMessage } from '@/services/api/config';
 import {
   crmService,
   type CrmLead,
@@ -50,15 +49,7 @@ const CRMLeads = () => {
     navigate(`/crm/leads/${lead.id}#historico`);
   };
 
-  const remove = async (lead: CrmLead) => {
-    if (!confirm(`Excluir o lead "${lead.nome}"?`)) return;
-    try {
-      await crmService.leads.delete(lead.id);
-      void reload();
-    } catch (err) {
-      alert(apiErrorMessage(err));
-    }
-  };
+  const remove = (lead: CrmLead) => navigate(`/crm/leads/${lead.id}/excluir`);
 
   return (
     <div>
@@ -151,7 +142,7 @@ const CRMLeads = () => {
                         <button type="button" onClick={() => openEdit(lead)} className="erp-btn-ghost erp-btn-sm" title="Editar">
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button type="button" onClick={() => void remove(lead)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
+                        <button type="button" onClick={() => remove(lead)} className="erp-btn-ghost erp-btn-sm text-destructive" title="Excluir">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>

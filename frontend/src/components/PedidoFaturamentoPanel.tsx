@@ -24,7 +24,11 @@ import {
   tituloResumoNfePedido,
 } from '@/lib/pedidoVendaModalUi';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { MotivoAcaoDestrutivaModal } from '@/components/comercial/MotivoAcaoDestrutivaModal';
+import { SecaoMotivoAcaoDestrutiva } from '@/components/comercial/SecaoMotivoAcaoDestrutiva';
+import {
+  InlineConfirmationSection,
+  type InlineConfirmation,
+} from '@/components/pattern/InlineConfirmationSection';
 import { toast } from 'sonner';
 
 const MSG_ETAPA =
@@ -48,7 +52,8 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
   const [error, setError] = useState<string | null>(null);
   const [observacao, setObservacao] = useState('');
   const [qtyFat, setQtyFat] = useState<Record<number, string>>({});
-  const [estornoModal, setEstornoModal] = useState<{ faturamentoId: number; label: string } | null>(null);
+  const [estornoSecao, setEstornoSecao] = useState<{ faturamentoId: number; label: string } | null>(null);
+  const [confirmacao, setConfirmacao] = useState<InlineConfirmation | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,7 +104,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
     setError(null);
     try {
       const r = await pedidosVendaService.criarFaturamento(pedidoId, { observacao, itens });
-      alert(r.mensagens?.join('\n') || MSG_ETAPA);
+      toast.success(r.mensagens?.join('\n') || MSG_ETAPA);
       setObservacao('');
       await load();
       onAtualizado?.();
@@ -111,12 +116,11 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
   };
 
   const confirmar = async (faturamentoId: number) => {
-    if (!confirm('Confirmar este faturamento? As quantidades faturadas do pedido serão atualizadas.')) return;
     setLoading(true);
     setError(null);
     try {
       const r = await pedidosVendaService.confirmarFaturamento(pedidoId, faturamentoId);
-      alert(r.mensagens?.join('\n') || 'Faturamento confirmado.');
+      toast.success(r.mensagens?.join('\n') || 'Faturamento confirmado.');
       await load();
       onAtualizado?.();
     } catch (e) {
@@ -127,7 +131,6 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
   };
 
   const gerarNfe = async (faturamentoId: number) => {
-    if (!confirm(MSG_GERAR_NFE)) return;
     setLoading(true);
     setError(null);
     try {
@@ -135,12 +138,19 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
         observacao: observacao || undefined,
       });
       const msg = r.mensagens?.join('\n') || MSG_GERAR_NFE;
-      alert(msg);
+      toast.success(
+        msg,
+        r.nfe_saida_id
+          ? {
+              action: {
+                label: 'Abrir NF-e Saída',
+                onClick: () => navigate(`/nfe-saida?nfe=${r.nfe_saida_id}`),
+              },
+            }
+          : undefined,
+      );
       await load();
       onAtualizado?.();
-      if (r.nfe_saida_id && confirm('Deseja abrir a NF-e Saída agora?')) {
-        navigate(`/nfe-saida?nfe=${r.nfe_saida_id}`);
-      }
     } catch (e) {
       setError(apiErrorMessage(e, { fallback: 'Não foi possível gerar a NF-e Saída.' }));
     } finally {
@@ -149,12 +159,11 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
   };
 
   const cancelarRascunho = async (faturamentoId: number) => {
-    if (!confirm('Cancelar este rascunho de faturamento?')) return;
     setLoading(true);
     setError(null);
     try {
       const r = await pedidosVendaService.cancelarFaturamento(pedidoId, faturamentoId);
-      alert(r.mensagens?.join('\n') || 'Rascunho cancelado.');
+      toast.success(r.mensagens?.join('\n') || 'Rascunho cancelado.');
       await load();
       onAtualizado?.();
     } catch (e) {
@@ -192,7 +201,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
     setError(null);
     try {
       const r = await pedidosVendaService.repararVinculoNfeFaturamento(pedidoId, faturamentoId);
-      alert(r.mensagens?.join('\n') || 'Vínculo reparado.');
+      toast.success(r.mensagens?.join('\n') || 'Vínculo reparado.');
       await load();
       onAtualizado?.();
     } catch (e) {
@@ -250,12 +259,12 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
       <p className="text-xs text-muted-foreground">{MSG_ETAPA}</p>
       {totalmenteFaturado ? <StatusBadge status="faturado" /> : null}
       {alertaSemAtendimento ? (
-        <p className="text-xs text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 w-full">
+        <p className="text-xs text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2 w-full">
           {MSG_ALERTA_FATURAMENTO_SEM_ATENDIMENTO}
         </p>
       ) : null}
       {!resumo.pode_faturar && resumo.motivo_bloqueio ? (
-        <p className="text-xs text-amber-800 dark:text-amber-200">{resumo.motivo_bloqueio}</p>
+        <p className="text-xs text-warning-soft-foreground ">{resumo.motivo_bloqueio}</p>
       ) : null}
       {!resumo.pode_faturar &&
       faturamentosNfe.some((f) => f.status === 'PRONTO_PARA_NFE' && !f.nfe_saida_id) ? (
@@ -265,11 +274,29 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
         </p>
       ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {resumo.faturamentos_rascunho.length > 0 ? (
+        <div className="rounded-md border border-warning/50 bg-warning-soft px-3 py-2 space-y-1 w-full">
+          <p className="text-xs font-medium text-warning-soft-foreground">
+            Existe faturamento em rascunho aguardando confirmação: as quantidades dele já estão
+            reservadas e não ficam disponíveis para um novo faturamento.
+          </p>
+          <p className="text-xs text-warning-soft-foreground">
+            {resumo.faturamentos_rascunho
+              .map((f) => `Rascunho #${f.faturamento_id} (${f.itens_count} item(ns))`)
+              .join(' • ')}{' '}
+            — confirme ou cancele na seção de rascunhos abaixo para liberar as quantidades.
+          </p>
+        </div>
+      ) : null}
+      <InlineConfirmationSection
+        confirmation={confirmacao}
+        onCancel={() => setConfirmacao(null)}
+      />
       {resumo.inconsistencias?.length ? (
-        <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 space-y-2">
-          <p className="text-xs font-medium text-amber-900 dark:text-amber-100">Inconsistências detectadas</p>
+        <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 space-y-2">
+          <p className="text-xs font-medium text-warning-soft-foreground ">Inconsistências detectadas</p>
           {resumo.inconsistencias.map((inc, idx) => (
-            <p key={`${inc.codigo}-${idx}`} className="text-xs text-amber-800 dark:text-amber-200">
+            <p key={`${inc.codigo}-${idx}`} className="text-xs text-warning-soft-foreground ">
               {inc.mensagem}
             </p>
           ))}
@@ -299,7 +326,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
               className="erp-btn-outline erp-btn-sm text-destructive border-destructive/50 inline-flex items-center gap-1"
               disabled={loading}
               onClick={() =>
-                setEstornoModal({
+                setEstornoSecao({
                   faturamentoId: linhaEstorno.faturamento_id,
                   label: linhaFaturamentoNfeAmigavel(linhaEstorno),
                 })
@@ -391,7 +418,17 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                               ? 'O total salvo do pedido está desatualizado; a NF-e usará os itens do faturamento.'
                               : undefined
                         }
-                        onClick={() => void gerarNfe(f.faturamento_id)}
+                        onClick={() =>
+                          setConfirmacao({
+                            title: 'Gerar NF-e Saída em rascunho',
+                            message: MSG_GERAR_NFE,
+                            confirmLabel: 'Gerar NF-e rascunho',
+                            onConfirm: () => {
+                              setConfirmacao(null);
+                              void gerarNfe(f.faturamento_id);
+                            },
+                          })
+                        }
                       >
                         {f.pode_gerar_nova_nfe ? 'Emitir nova NF-e' : 'Gerar NF-e rascunho'}
                       </button>
@@ -404,7 +441,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                           className="erp-btn-outline erp-btn-sm text-destructive border-destructive/40"
                           disabled={loading}
                           onClick={() =>
-                            setEstornoModal({
+                            setEstornoSecao({
                               faturamentoId: f.faturamento_id,
                               label: linhaFaturamentoNfeAmigavel(f),
                             })
@@ -418,7 +455,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                     </>
                   ) : f.status === 'GERADO_NFE' && !f.nfe_saida_id ? (
                     <>
-                      <span className="text-xs text-amber-800 dark:text-amber-200">
+                      <span className="text-xs text-warning-soft-foreground ">
                         {getFaturamentoStatusLabel(f.status)}
                       </span>
                       <button
@@ -435,7 +472,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                           className="erp-btn-outline erp-btn-sm text-destructive border-destructive/40"
                           disabled={loading}
                           onClick={() =>
-                            setEstornoModal({
+                            setEstornoSecao({
                               faturamentoId: f.faturamento_id,
                               label: linhaFaturamentoNfeAmigavel(f),
                             })
@@ -475,7 +512,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                               className="erp-btn-outline erp-btn-sm text-destructive border-destructive/40"
                               disabled={loading}
                               onClick={() =>
-                                setEstornoModal({
+                                setEstornoSecao({
                                   faturamentoId: f.faturamento_id,
                                   label: linhaFaturamentoNfeAmigavel(f),
                                 })
@@ -484,7 +521,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                               Estornar faturamento
                             </button>
                           ) : (
-                            <span className="text-xs text-amber-800 dark:text-amber-200">
+                            <span className="text-xs text-warning-soft-foreground ">
                               {f.motivo_bloqueio_estorno ||
                                 'NF-e autorizada — use fluxo fiscal de cancelamento.'}
                             </span>
@@ -497,7 +534,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                   )}
                 </div>
                 {inconsistencia ? (
-                  <p className="text-xs text-amber-800 dark:text-amber-200">{inconsistencia}</p>
+                  <p className="text-xs text-warning-soft-foreground ">{inconsistencia}</p>
                 ) : null}
                 {nfeCancelada && f.nfe_motivo_cancelamento ? (
                   <p className="text-xs text-muted-foreground">
@@ -548,8 +585,10 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
       </div>
 
       {resumo.faturamentos_rascunho.length > 0 ? (
-        <div className="rounded border border-border p-3 space-y-2">
-          <p className="text-xs font-medium">Rascunhos de faturamento</p>
+        <div className="rounded-md border border-warning/50 bg-warning-soft/60 p-3 space-y-2">
+          <p className="text-xs font-medium text-warning-soft-foreground">
+            Rascunhos de faturamento — quantidades reservadas até confirmar ou cancelar
+          </p>
           {resumo.faturamentos_rascunho.map((f) => (
             <div key={f.faturamento_id} className="flex flex-wrap gap-2 items-center text-sm">
               <span>
@@ -560,7 +599,18 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                 type="button"
                 className="erp-btn-primary erp-btn-sm"
                 disabled={loading}
-                onClick={() => void confirmar(f.faturamento_id)}
+                onClick={() =>
+                        setConfirmacao({
+                          title: 'Confirmar faturamento',
+                          message:
+                            'As quantidades faturadas do pedido serão atualizadas com este faturamento.',
+                          confirmLabel: 'Confirmar faturamento',
+                          onConfirm: () => {
+                            setConfirmacao(null);
+                            void confirmar(f.faturamento_id);
+                          },
+                        })
+                      }
               >
                 Confirmar faturamento
               </button>
@@ -568,7 +618,18 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
                 type="button"
                 className="erp-btn-outline erp-btn-sm"
                 disabled={loading}
-                onClick={() => void cancelarRascunho(f.faturamento_id)}
+                onClick={() =>
+                        setConfirmacao({
+                          title: 'Cancelar rascunho de faturamento',
+                          message: 'Este rascunho de faturamento é cancelado e as quantidades voltam a ficar disponíveis.',
+                          confirmLabel: 'Cancelar rascunho',
+                          destructive: true,
+                          onConfirm: () => {
+                            setConfirmacao(null);
+                            void cancelarRascunho(f.faturamento_id);
+                          },
+                        })
+                      }
               >
                 Cancelar rascunho
               </button>
@@ -653,27 +714,27 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
           </div>
         </>
       ) : null}
-      <MotivoAcaoDestrutivaModal
-        open={estornoModal != null}
+      <SecaoMotivoAcaoDestrutiva
+        open={estornoSecao != null}
         onOpenChange={(open) => {
-          if (!open) setEstornoModal(null);
+          if (!open) setEstornoSecao(null);
         }}
         title="Estornar faturamento"
         description="Este faturamento ainda não possui NF-e autorizada. O estorno é interno e reverte as quantidades faturadas do pedido."
         avisoSefaz="Nenhum evento será enviado à SEFAZ."
         detalhes={
-          estornoModal ? (
+          estornoSecao ? (
             <p className="text-sm text-muted-foreground">
-              Faturamento: <strong>{estornoModal.label}</strong>
+              Faturamento: <strong>{estornoSecao.label}</strong>
             </p>
           ) : null
         }
         confirmLabel="Estornar faturamento e reabrir pedido"
         loading={loading}
         onConfirm={async (motivo) => {
-          if (!estornoModal) return;
-          await estornarFaturamento(estornoModal.faturamentoId, motivo);
-          setEstornoModal(null);
+          if (!estornoSecao) return;
+          await estornarFaturamento(estornoSecao.faturamentoId, motivo);
+          setEstornoSecao(null);
         }}
       />
     </div>

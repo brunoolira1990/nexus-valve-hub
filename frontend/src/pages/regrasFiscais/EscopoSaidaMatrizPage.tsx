@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Calculator, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import {
-  AuditoriaReformaDrawer,
+  AuditoriaReformaSecao,
   type AuditoriaReformaAlvo,
-} from '@/components/fiscal/reforma2027/AuditoriaReformaDrawer';
+} from '@/components/fiscal/reforma2027/AuditoriaReformaSecao';
 import {
   badgeClassStatusConfiguracaoSaida,
   labelDestinatario,
@@ -41,6 +42,7 @@ const EscopoSaidaMatrizPage = () => {
     'TODOS',
   );
   const [auditoriaAlvo, setAuditoriaAlvo] = useState<AuditoriaReformaAlvo | null>(null);
+  const [excluirPendente, setExcluirPendente] = useState<{ id: number; label: string } | null>(null);
 
   const carregar = useCallback(async () => {
     if (!Number.isFinite(cenarioNum) || !Number.isFinite(escopoNum)) {
@@ -72,9 +74,10 @@ const EscopoSaidaMatrizPage = () => {
     void carregar();
   }, [carregar]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Excluir configuração fiscal de saída?')) return;
-    await regrasFiscaisSaidaService.delete(id);
+  const executarExclusao = async () => {
+    if (!excluirPendente) return;
+    await regrasFiscaisSaidaService.delete(excluirPendente.id);
+    setExcluirPendente(null);
     void carregar();
   };
 
@@ -141,6 +144,17 @@ const EscopoSaidaMatrizPage = () => {
         }
       />
 
+
+      <InlineConfirmationSection
+        confirmation={excluirPendente ? {
+          title: 'Excluir configuração fiscal de saída',
+          message: <>{excluirPendente.label} — a configuração sai da matriz deste escopo.</>,
+          confirmLabel: 'Excluir configuração',
+          destructive: true,
+          onConfirm: () => void executarExclusao(),
+        } : null}
+        onCancel={() => setExcluirPendente(null)}
+      />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="kpis-matriz-escopo">
         <div className="erp-card p-3">
           <p className="text-[11px] text-muted-foreground">Regras no escopo</p>
@@ -148,7 +162,7 @@ const EscopoSaidaMatrizPage = () => {
         </div>
         <div className="erp-card p-3">
           <p className="text-[11px] text-muted-foreground">Configuradas</p>
-          <p className="mt-1 text-xl font-semibold font-mono text-emerald-700 dark:text-emerald-400">
+          <p className="mt-1 text-xl font-semibold font-mono text-success-soft-foreground ">
             {metricas.completas}
           </p>
         </div>
@@ -158,7 +172,7 @@ const EscopoSaidaMatrizPage = () => {
         </div>
         <div className="erp-card p-3">
           <p className="text-[11px] text-muted-foreground">UFs sem cobertura</p>
-          <p className="mt-1 text-xl font-semibold font-mono text-amber-700 dark:text-amber-400">
+          <p className="mt-1 text-xl font-semibold font-mono text-warning-soft-foreground ">
             {metricas.ufsPendentes}
           </p>
         </div>
@@ -335,7 +349,7 @@ const EscopoSaidaMatrizPage = () => {
                             type="button"
                             className="erp-btn-ghost erp-btn-sm text-destructive"
                             title="Excluir regra"
-                            onClick={() => void handleDelete(cfg.id)}
+                            onClick={() => setExcluirPendente({ id: cfg.id, label: `Configuração de saída CFOP ${cfg.cfop_venda || '—'} · ${cfg.uf_origem || '*'} → ${cfg.uf_destino || '*'}` })}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -350,7 +364,7 @@ const EscopoSaidaMatrizPage = () => {
         </div>
       ) : null}
 
-      <AuditoriaReformaDrawer alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
+      <AuditoriaReformaSecao alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
     </div>
   );
 };

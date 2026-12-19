@@ -47,7 +47,7 @@ export function NFeEntradaFinanceiroAcoes({
     return (
       <div className={`space-y-2 ${className}`}>
         {flags.nfe_entrada_cancelada_com_financeiro ? (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+          <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2">
             Esta NF-e Entrada possui contas a pagar vinculadas. A NF-e de origem foi cancelada — revise os títulos
             financeiros.
           </p>
@@ -64,7 +64,7 @@ export function NFeEntradaFinanceiroAcoes({
     return (
       <div className={`space-y-2 ${className}`}>
         {flags.possui_pendencias_operacionais ? (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+          <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-md px-3 py-2">
             {formatarAvisoPendenciasOperacionaisNfeEntrada(flags.aviso_pendencias_operacionais)}
           </p>
         ) : (
@@ -113,7 +113,7 @@ export function NFeEntradaFinanceiroAcoes({
         </p>
       ) : null}
       {flags.pedido_aviso?.length > 0 ? (
-        <p className="text-xs text-amber-700 mt-1">
+        <p className="text-xs text-warning-soft-foreground mt-1">
           {flags.pedido_aviso.map((m, i) => (
             <span key={i} className="erp-badge-warning text-[9px] mr-1">
               {m}

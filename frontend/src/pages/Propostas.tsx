@@ -1,14 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, ExternalLink, FileDown, MoreVertical, Pencil, ShoppingCart, Trash2 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { PageHeader } from '@/components/PageHeader';
+import { Download, ExternalLink, FileDown, Pencil, ShoppingCart, Trash2 } from 'lucide-react';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { propostasService } from '@/services/api/comercial';
 import type { Proposta } from '@/types';
 import {
@@ -25,12 +18,9 @@ import { formatDateBr } from '@/lib/dateBr';
 import { formatMoneyBr } from '@/lib/numberFormat';
 import { apiErrorMessage } from '@/services/api/config';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
 import { FilterBar } from '@/components/list/FilterBar';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { toast } from 'sonner';
 
 const MSG_SALVE_ANTES_PDF =
@@ -59,10 +49,8 @@ const Propostas = () => {
     fetchPage: propostasService.listPaginated,
     initialFilters: statusUrl ? { status: statusUrl } : {},
   });
-  const load = reloadList;
-
   const abrirPedidoPorId = useCallback((pedidoId: number) => {
-    navigate(`/pedidos-venda?pedido=${pedidoId}`);
+    navigate(`/pedidos-venda/${pedidoId}`);
   }, [navigate]);
 
   const abrirPedidoDaProposta = useCallback(
@@ -81,59 +69,15 @@ const Propostas = () => {
     navigate(`/propostas/${e.id}`);
   }, [navigate]);
 
-  const handleDelete = useCallback(async (id: number) => {
-    const nid = Number(id);
-    if (!Number.isFinite(nid) || nid <= 0) {
-      toast.error('Proposta inválida para exclusão. Recarregue a lista.');
-      return;
-    }
-    if (confirm('Excluir?')) {
-      await propostasService.delete(nid);
-      void load();
-    }
-  }, [load]);
-
-  const [convertendoId, setConvertendoId] = useState<number | null>(null);
-  const [converterErro, setConverterErro] = useState<string | null>(null);
-
-  const converterEmPedido = useCallback(async (proposta: Proposta) => {
-    const id = Number(proposta?.id);
-    if (!Number.isFinite(id) || id <= 0) {
-      setConverterErro('Proposta inválida para conversão. Recarregue a lista.');
-      return;
-    }
-    // Proposta cancelada/perdida/rejeitada só pode ser convertida após recuperação,
-    // que acontece na tela de detalhe — não há POST válido a fazer aqui.
-    if (propostaRequerRecuperacao(proposta)) {
-      navigate(`/propostas/${proposta.id}`);
-      return;
-    }
-    setConverterErro(null);
-    setConvertendoId(id);
-    try {
-      const r = await propostasService.convertToPedido(id);
-      toast.success(
-        r.ja_existia
-          ? `Proposta já convertida no pedido de venda ${r.numero}.`
-          : `Pedido de venda ${r.numero} criado com ${r.itens_criados} item(ns).`,
-      );
-      await load();
-    } catch (e) {
-      setConverterErro(apiErrorMessage(e, { fallback: 'Não foi possível converter a proposta em pedido de venda.' }));
-    } finally {
-      setConvertendoId(null);
-    }
-  }, [load, navigate]);
-
   const handleVisualizarPdf = useCallback(async (proposta: Proposta) => {
     const id = Number(proposta?.id);
     if (!Number.isFinite(id) || id <= 0) {
-      alert(MSG_SALVE_ANTES_PDF);
+      toast.error(MSG_SALVE_ANTES_PDF);
       return;
     }
     const previewTab = window.open('about:blank', '_blank');
     if (!previewTab) {
-      alert('Não foi possível abrir uma nova aba (pop-up bloqueado). Permita pop-ups e tente novamente.');
+      toast.error('Não foi possível abrir uma nova aba (pop-up bloqueado). Permita pop-ups e tente novamente.');
       return;
     }
     try {
@@ -147,7 +91,7 @@ const Propostas = () => {
   const handleBaixarPdf = useCallback(async (proposta: Proposta) => {
     const id = Number(proposta?.id);
     if (!Number.isFinite(id) || id <= 0) {
-      alert(MSG_SALVE_ANTES_PDF);
+      toast.error(MSG_SALVE_ANTES_PDF);
       return;
     }
     try {
@@ -158,16 +102,23 @@ const Propostas = () => {
   }, []);
 
   return (
-    <div>
-      <PageHeader
-        title="Propostas"
-        description="Gestão de propostas comerciais e acompanhamento até conversão em pedido."
-        onAdd={openNew}
-        addLabel="Nova Proposta"
-        searchValue={search}
-        onSearch={setSearch}
-        searchPlaceholder="Digite parte do número da proposta."
-      />
+    <ListPageShell
+      title="Propostas"
+      description="Gestão de propostas comerciais e acompanhamento até conversão em pedido."
+      onAdd={openNew}
+      addLabel="Nova Proposta"
+      searchValue={search}
+      onSearch={setSearch}
+      searchPlaceholder="Digite parte do número da proposta."
+      loading={loadingList}
+      error={loadError ? 'Não foi possível carregar as propostas.' : null}
+      onRetry={() => void reloadList()}
+      empty={!loadingList && items.length === 0}
+      emptyTitle="Nenhuma proposta encontrada para os filtros atuais."
+      emptyActionLabel="Nova proposta"
+      onEmptyAction={openNew}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={(
       <FilterBar
         filters={[
           {
@@ -186,33 +137,12 @@ const Propostas = () => {
         ]}
         onChange={setFilter}
       />
-      {converterErro ? (
-        <div
-          role="alert"
-          className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {converterErro}
-        </div>
-      ) : null}
-      {loadError ? <ErrorState onRetry={() => void reloadList()} /> : null}
-      {loadingList ? <TableSkeleton rows={6} cols={8} /> : null}
-      {!loadingList && !loadError ? (
-        <DataTableShell>
+      )}
+    >
         <DataTable mobileMode="cards">
           <thead><tr><th>Número</th><th>Cliente</th><th>Data</th><th>Validade</th><th>Vendedor</th><th>Status</th><th>Valor Total</th><th className="w-36 text-right">Ações</th></tr></thead>
           <tbody>
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={8}>
-                  <EmptyState
-                    message="Nenhuma proposta encontrada para os filtros atuais."
-                    actionLabel="Nova proposta"
-                    onAction={openNew}
-                  />
-                </td>
-              </tr>
-            ) : (
-            items.map(e => {
+            {items.map(e => {
               const statusUi = statusPropostaUi(e);
               const temPedido = propostaTemPedidoGerado(e);
               const podeGerar = propostaPodeGerarPedido(e);
@@ -229,78 +159,75 @@ const Propostas = () => {
                         onClick={() => abrirPedidoDaProposta(e)}
                         className="erp-btn-ghost erp-btn-sm"
                         title="Abrir pedido de venda"
+                        aria-label={`Abrir pedido de venda da proposta ${e.numero}`}
                       >
                         <ExternalLink className="h-4 w-4" />
                       </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => void converterEmPedido(e)}
+                        onClick={() =>
+                          propostaRequerRecuperacao(e)
+                            ? navigate(`/propostas/${e.id}`)
+                            : navigate(`/propostas/${e.id}/converter-pedido`, {
+                                state: { voltar: '/propostas' },
+                              })
+                        }
                         className="erp-btn-ghost erp-btn-sm"
-                        disabled={convertendoId === e.id}
                         title={podeGerar ? 'Gerar pedido de venda' : 'Converter em pedido'}
+                        aria-label={`${podeGerar ? 'Gerar pedido de venda' : 'Converter em pedido'} da proposta ${e.numero}`}
                       >
                         <ShoppingCart className="h-4 w-4" />
                       </button>
                     )}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Ações da proposta">
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem className="cursor-pointer" onSelect={() => openEdit(e)}>
-                          <span className="flex items-center gap-2">
-                            <Pencil className="h-4 w-4" />
-                            Editar
-                          </span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleVisualizarPdf(e)}>
-                          <span className="flex items-center gap-2">
-                            <FileDown className="h-4 w-4" />
-                            Visualizar PDF
-                          </span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer" onSelect={() => void handleBaixarPdf(e)}>
-                          <span className="flex items-center gap-2">
-                            <Download className="h-4 w-4" />
-                            Baixar PDF
-                          </span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="cursor-pointer text-destructive focus:text-destructive"
-                          onSelect={() => void handleDelete(e.id)}
-                        >
-                          <span className="flex items-center gap-2">
-                            <Trash2 className="h-4 w-4" />
-                            Excluir
-                          </span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(e)}
+                      className="erp-btn-ghost erp-btn-sm"
+                      title="Editar"
+                      aria-label={`Editar proposta ${e.numero}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleVisualizarPdf(e)}
+                      className="erp-btn-ghost erp-btn-sm"
+                      title="Visualizar PDF"
+                      aria-label={`Visualizar PDF da proposta ${e.numero}`}
+                    >
+                      <FileDown className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBaixarPdf(e)}
+                      className="erp-btn-ghost erp-btn-sm"
+                      title="Baixar PDF"
+                      aria-label={`Baixar PDF da proposta ${e.numero}`}
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(`/propostas/${e.id}/excluir`, {
+                          state: { voltar: '/propostas' },
+                        })
+                      }
+                      className="erp-btn-ghost erp-btn-sm text-destructive"
+                      title="Excluir"
+                      aria-label={`Excluir proposta ${e.numero}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </td>
               </tr>
             );
-            })
-            )}
+            })}
           </tbody>
         </DataTable>
-          {count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-        </DataTableShell>
-      ) : null}
-    </div>
+    </ListPageShell>
   );
 };
 

@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import { toast } from 'sonner';
 
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { nfeEntradaConferenciaService } from '@/services/api/nfeEntradaConferencia';
 import { apiErrorMessage } from '@/services/api/config';
 import type { ResultadoAplicacaoEstoque } from '@/types';
@@ -18,7 +19,7 @@ import type { ResultadoAplicacaoEstoque } from '@/types';
  * Burro no sentido do padrão: ZERO `acoes.*` e ZERO `dados.itens`. A FASE 0 mediu que o
  * updateItem por item pertence à TABELA (PR 11), não a este bloco, então o wrapper não
  * recebe a lista de itens — recebe apenas o `dataEntrada` (escalar que o payload de aplicar
- * lê de `dados`) e o `busy` (que os botões do overlay usam para `disabled`, igual quando
+ * lê de `dados`) e o `busy` (que os botões da seção usam para `disabled`, igual quando
  * o JSX vivia no painel).
  *
  * Os quatro callbacks cobrem exatamente as linhas do disco que mutavam estado compartilhado,
@@ -41,12 +42,12 @@ export type EstoqueEntradaBlocoProps = {
   onBusyChange: (busy: boolean) => void;
   /**
    * Guard do gatilho. `false` = o painel já registrou o erro ("informe a data de entrada")
-   * e o modal NÃO abre — preserva a ordem do disco, onde a validação vem antes do setOpen.
+   * e a seção NÃO abre — preserva a ordem do disco, onde a validação vem antes do setOpen.
    */
   onValidarAbrir: () => boolean;
   /** Salvar silencioso + `acoes.setDados(saved)`; lança para o catch do bloco. */
   onSalvarSilencioso: () => Promise<void>;
-  /** Mutação de store do sucesso, antes do fechamento do modal. */
+  /** Mutação de store do sucesso, antes do fechamento da seção. */
   onAplicado: (res: ResultadoAplicacaoEstoque) => Promise<void>;
   /** `notifyUpdated()` do painel, depois dos toasts da baixa. */
   onConcluido: () => void;
@@ -129,17 +130,23 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
       }
     };
 
-    return open && preview ? (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-        <div className="erp-card max-w-3xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4">
-          <h2 className="text-lg font-semibold">Aplicar estoque físico</h2>
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-3">
+    if (!open) return null;
+    return (
+      <DedicatedSection
+        title="Aplicar estoque físico"
+        closeLabel="Voltar para a conferência"
+        onClose={fechar}
+        testId="estoque-entrada-secao"
+        className="mt-4"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded p-3">
             Esta ação incrementa o estoque físico em EstoqueCorrida e não deve ser executada duas vezes.
           </p>
           {erro ? (
-            <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2">{erro}</p>
+            <p className="text-sm text-destructive-soft-foreground bg-destructive-soft border border-destructive/40 rounded p-2">{erro}</p>
           ) : null}
-          {preview.itens_aplicados.length > 0 ? (
+          {preview && preview.itens_aplicados.length > 0 ? (
             <div>
               <h3 className="text-sm font-medium mb-2">Itens que serão aplicados ({preview.itens_aplicados.length})</h3>
               <ul className="text-xs space-y-1 max-h-40 overflow-y-auto border rounded p-2">
@@ -159,7 +166,7 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
               </ul>
             </div>
           ) : null}
-          {preview.itens_ignorados.length > 0 ? (
+          {preview && preview.itens_ignorados.length > 0 ? (
             <div>
               <h3 className="text-sm font-medium mb-2 text-muted-foreground">Não movimentam estoque</h3>
               <ul className="text-xs space-y-1 max-h-32 overflow-y-auto">
@@ -171,8 +178,8 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
               </ul>
             </div>
           ) : null}
-          {preview.alertas.length > 0 ? (
-            <div className="text-sm text-amber-800">
+          {preview && preview.alertas.length > 0 ? (
+            <div className="text-sm text-warning-soft-foreground">
               <h3 className="font-medium mb-1">Alertas</h3>
               <ul className="list-disc pl-5 text-xs">
                 {preview.alertas.map((a, i) => (
@@ -189,8 +196,8 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
               </label>
             </div>
           ) : null}
-          {preview.pendencias.length > 0 ? (
-            <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3">
+          {preview && preview.pendencias.length > 0 ? (
+            <div className="text-sm text-destructive-soft-foreground bg-destructive-soft border border-destructive/40 rounded p-3">
               <h3 className="font-medium mb-1">Pendências bloqueantes</h3>
               <ul className="list-disc pl-5 text-xs">
                 {preview.pendencias.map((pend, i) => (
@@ -220,10 +227,11 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
             </button>
             <button
               type="button"
-              className="erp-btn-primary w-full sm:w-auto justify-center bg-emerald-700 hover:bg-emerald-800"
+              className="erp-btn-primary w-full sm:w-auto justify-center bg-success hover:bg-success/90"
               onClick={() => void confirmar()}
               disabled={
                 busy ||
+                !preview ||
                 preview.pendencias.length > 0 ||
                 (preview.alertas.length > 0 && !confirmarAlertas)
               }
@@ -232,7 +240,7 @@ export const EstoqueEntradaBloco = forwardRef<EstoqueEntradaBlocoHandle, Estoque
             </button>
           </div>
         </div>
-      </div>
-    ) : null;
+      </DedicatedSection>
+    );
   },
 );

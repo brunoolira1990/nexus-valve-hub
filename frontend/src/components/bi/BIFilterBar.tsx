@@ -12,12 +12,14 @@ import type { Empresa } from '@/types';
 import type { DashboardBIFilters } from '@/hooks/useDashboardBI';
 
 const PERIODO_OPCOES = [
+  { value: 'mes_atual', label: 'Mês atual' },
+  { value: 'ultimos_30_dias', label: 'Últimos 30 dias' },
+  { value: 'ultimos_90_dias', label: 'Últimos 90 dias' },
+  { value: 'ano_atual', label: 'Ano atual' },
+  { value: 'personalizado', label: 'Personalizado' },
   { value: 'hoje', label: 'Hoje' },
   { value: 'ultimos_7_dias', label: 'Últimos 7 dias' },
-  { value: 'ultimos_30_dias', label: 'Últimos 30 dias' },
-  { value: 'mes_atual', label: 'Mês atual' },
   { value: 'mes_anterior', label: 'Mês anterior' },
-  { value: 'ano_atual', label: 'Ano atual' },
 ] as const;
 
 type BIFilterBarProps = {
@@ -67,6 +69,25 @@ export function BIFilterBar({ filters, onApply, onClear, showEmpresa = true }: B
           ))}
         </SelectContent>
       </Select>
+      {draft.periodo === 'personalizado' ? (
+        <>
+          <input
+            type="date"
+            aria-label="Data inicial"
+            value={draft.data_inicio || ''}
+            onChange={(e) => setDraft((f) => ({ ...f, data_inicio: e.target.value || undefined }))}
+            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+          />
+          <span className="text-xs text-muted-foreground">a</span>
+          <input
+            type="date"
+            aria-label="Data final"
+            value={draft.data_fim || ''}
+            onChange={(e) => setDraft((f) => ({ ...f, data_fim: e.target.value || undefined }))}
+            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+          />
+        </>
+      ) : null}
       {showEmpresa ? (
         <Select
           value={draft.empresa_id || '__all__'}
@@ -90,15 +111,25 @@ export function BIFilterBar({ filters, onApply, onClear, showEmpresa = true }: B
       ) : null}
       <button
         type="button"
-        onClick={() => onApply(draft)}
-        className="h-9 shrink-0 rounded-md bg-nexus-blue px-3 text-sm font-medium text-white transition-colors hover:bg-nexus-blue-strong"
+        disabled={
+          draft.periodo === 'personalizado' &&
+          (!draft.data_inicio || !draft.data_fim || draft.data_inicio > draft.data_fim)
+        }
+        onClick={() =>
+          onApply(
+            draft.periodo === 'personalizado'
+              ? draft
+              : { ...draft, data_inicio: undefined, data_fim: undefined },
+          )
+        }
+        className="h-9 shrink-0 rounded-md bg-nexus-blue px-3 text-sm font-medium text-white transition-colors hover:bg-nexus-blue-strong disabled:cursor-not-allowed disabled:opacity-50"
       >
         Aplicar
       </button>
       <button
         type="button"
         onClick={onClear}
-        className="h-9 shrink-0 rounded-md px-3 text-sm text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+        className="h-9 shrink-0 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         Limpar
       </button>

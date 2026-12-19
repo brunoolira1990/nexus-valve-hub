@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
-import { EmptyState, ErrorState } from '@/components/list/ListStates';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
+import { ArrowLeft } from 'lucide-react';
+import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { RelatorioFiltrosPanel } from '@/components/financeiro/relatorios/RelatorioFiltrosPanel';
 import { RelatorioMetricCards, type RelatorioCardItem } from '@/components/financeiro/relatorios/RelatorioMetricCards';
 import { formatMoneyBRL } from '@/lib/money';
@@ -12,6 +12,7 @@ import { useRelatorioFinanceiro } from '@/hooks/useRelatorioFinanceiro';
 import { EMPTY_STATE_RELATORIO } from '@/lib/relatorioFinanceiro';
 import { financeiroService, type RelatorioCategorias } from '@/services/api/financeiro';
 
+/** Relatório de referência do padrão: ReportShell + grade analítica declarada. */
 export default function RelatorioCategoriasPage() {
   const fetcher = useCallback((q: Record<string, string>) => {
     const periodo = q.periodo || q.periodo_baixa || 'mes';
@@ -49,88 +50,90 @@ export default function RelatorioCategoriasPage() {
     : [];
 
   return (
-    <div>
-      <PageHeader
-        title="Receitas e despesas por categoria"
-        description="Composição de receitas e despesas por classificação financeira (não é DRE contábil)."
-        actions={
-          <div className="flex flex-wrap gap-2 items-center">
-            <RelatorioPdfActions endpoint="categorias" filtros={filtros} className="flex gap-2 mb-0" />
-            <Link to="/financeiro/relatorios" className="erp-btn-outline erp-btn-sm">
-              Voltar aos relatórios
-            </Link>
-          </div>
-        }
-      />
-
-      <RelatorioFiltrosPanel
-        modo="CATEGORIAS"
-        filtros={filtros}
-        onChange={aplicarFiltros}
-        categorias={categorias}
-        centros={centros}
-        contas={contas}
-      />
-
-      {data?.aviso_historico ? <RelatorioAvisoHistorico mensagem={data.aviso_historico} /> : null}
-
-      {loading ? <TableSkeleton rows={6} /> : null}
-      {!loading && error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
-      {!loading && !error && data ? (
+    <ReportShell
+      title="Receitas e despesas por categoria"
+      description="Composição de receitas e despesas por classificação financeira (não é DRE contábil)."
+      exportActions={
+        <RelatorioPdfActions endpoint="categorias" filtros={filtros} className="flex gap-2" />
+      }
+      actions={
+        <Link to="/financeiro/relatorios" className="erp-btn-outline erp-btn-sm">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Voltar aos relatórios
+        </Link>
+      }
+      filters={
+        <RelatorioFiltrosPanel
+          modo="CATEGORIAS"
+          filtros={filtros}
+          onChange={aplicarFiltros}
+          categorias={categorias}
+          centros={centros}
+          contas={contas}
+        />
+      }
+      summary={
         <>
-          <RelatorioMetricCards cards={cards} />
-          {data.linhas.length > 0 ? (
-            <div className="erp-card overflow-x-auto">
-              <p className="text-xs text-muted-foreground p-3 pb-0">
-                Original: soma dos títulos filtrados. Em aberto: saldo pendente. Baixado: recebido/pago no
-                período. Total: valor considerado no relatório conforme filtros.
-              </p>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="p-3 font-medium">Categoria</th>
-                    <th className="p-3 font-medium">Tipo</th>
-                    <th className="p-3 font-medium text-right">Qtd.</th>
-                    <th className="p-3 font-medium text-right" title="Soma dos valores originais dos títulos filtrados">
-                      Original
-                    </th>
-                    <th className="p-3 font-medium text-right" title="Saldo ainda pendente (não quitado/cancelado)">
-                      Em aberto
-                    </th>
-                    <th className="p-3 font-medium text-right" title="Valor recebido ou pago no período">
-                      Baixado
-                    </th>
-                    <th className="p-3 font-medium text-right" title="Valor considerado no relatório conforme filtros">
-                      Total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.linhas.map((ln, i) => (
-                    <tr key={`${ln.categoria_nome}-${ln.tipo}-${i}`} className="border-b border-border/50">
-                      <td className="p-3">{ln.categoria_nome}</td>
-                      <td className="p-3">{ln.tipo}</td>
-                      <td className="p-3 text-right">{ln.quantidade}</td>
-                      <td className="p-3 text-right tabular-nums">
-                        {formatMoneyBRL(ln.valor_original)}
-                      </td>
-                      <td className="p-3 text-right tabular-nums">{formatMoneyBRL(ln.em_aberto)}</td>
-                      <td className="p-3 text-right tabular-nums">
-                        {formatMoneyBRL(ln.baixado_periodo ?? ln.baixado)}
-                      </td>
-                      <td className="p-3 text-right tabular-nums font-medium">
-                        {formatMoneyBRL(ln.total_considerado ?? ln.total)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <EmptyState message={EMPTY_STATE_RELATORIO.categorias} />
-          )}
+          {data?.aviso_historico ? (
+            <RelatorioAvisoHistorico mensagem={data.aviso_historico} />
+          ) : null}
+          {data && data.linhas.length > 0 ? <RelatorioMetricCards cards={cards} /> : null}
         </>
+      }
+      loading={loading}
+      error={error}
+      empty={Boolean(data && data.linhas.length === 0)}
+      emptyMessage={EMPTY_STATE_RELATORIO.categorias}
+      onRetry={() => void reload()}
+    >
+      {data && data.linhas.length > 0 ? (
+        <DataTableShell>
+          <p className="px-4 pt-3 text-xs text-muted-foreground">
+            Original: soma dos títulos filtrados. Em aberto: saldo pendente. Baixado:
+            recebido/pago no período. Total: valor considerado no relatório conforme filtros.
+          </p>
+          <DataTable mobileMode="scroll">
+            <thead>
+              <tr>
+                <th>Categoria</th>
+                <th>Tipo</th>
+                <th className="text-right">Qtd.</th>
+                <th className="text-right" title="Soma dos valores originais dos títulos filtrados">
+                  Original
+                </th>
+                <th className="text-right" title="Saldo ainda pendente (não quitado/cancelado)">
+                  Em aberto
+                </th>
+                <th className="text-right" title="Valor recebido ou pago no período">
+                  Baixado
+                </th>
+                <th className="text-right" title="Valor considerado no relatório conforme filtros">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.linhas.map((linha, index) => (
+                <tr key={`${linha.categoria_nome}-${linha.tipo}-${index}`}>
+                  <td>{linha.categoria_nome}</td>
+                  <td>{linha.tipo}</td>
+                  <td className="text-right tabular-nums">{linha.quantidade}</td>
+                  <td className="text-right tabular-nums">
+                    {formatMoneyBRL(linha.valor_original)}
+                  </td>
+                  <td className="text-right tabular-nums">{formatMoneyBRL(linha.em_aberto)}</td>
+                  <td className="text-right tabular-nums">
+                    {formatMoneyBRL(linha.baixado_periodo ?? linha.baixado)}
+                  </td>
+                  <td className="text-right font-medium tabular-nums">
+                    {formatMoneyBRL(linha.total_considerado ?? linha.total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </DataTableShell>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

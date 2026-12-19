@@ -18,6 +18,12 @@ from apps.financeiro.filtragem import (
     resolver_periodo,
 )
 from apps.financeiro.models import BaixaFinanceira, TituloFinanceiro
+from apps.financeiro.services.rateio import (
+    fatia_corresponde_classificacao,
+    fatias_rateio,
+    prefetch_rateios,
+    prefetch_rateios_titulo,
+)
 from apps.financeiro.serializers import _titulo_origem_exibicao, status_label
 from apps.financeiro.status import CENTAVO, calcular_status_titulo
 from apps.financeiro.vencimento_exibicao import vencimento_exibicao_titulo
@@ -68,7 +74,7 @@ def _qs_base(tipo: str) -> QuerySet:
         'categoria',
         'centro_custo',
         'conta_financeira_prevista',
-    )
+    ).prefetch_related(prefetch_rateios())
 
 
 AVISO_HISTORICO = (
@@ -91,6 +97,22 @@ def _filtrar(qs: QuerySet, params, tipo: str) -> QuerySet:
 
 def _filtrar_sem_exibicao(qs: QuerySet, params) -> QuerySet:
     return aplicar_filtros_titulo(qs, params)
+
+
+def _fatias_filtradas_relatorio(titulo, valor, params):
+    kwargs = {}
+    if params.get('categoria'):
+        kwargs['categoria_id'] = int(params['categoria'])
+    if params.get('centro_custo'):
+        kwargs['centro_custo_id'] = int(params['centro_custo'])
+    return [
+        f for f in fatias_rateio(titulo, valor)
+        if fatia_corresponde_classificacao(f, **kwargs)
+    ]
+
+
+def _soma_fatias_filtradas(titulo, valor, params) -> Decimal:
+    return sum((f['valor'] for f in _fatias_filtradas_relatorio(titulo, valor, params)), Decimal('0'))
 
 
 def _incluir_resumo_contraparte(row: dict, params) -> bool:
@@ -134,6 +156,8 @@ def _linha_titulo(titulo: TituloFinanceiro, *, modo: str, hoje: date) -> dict[st
     origem_cancelada = titulo_origem_nfe_cancelada(titulo) or titulo_origem_nfe_entrada_cancelada(titulo)
     pode_baixar = not titulo.cancelado and (titulo.valor_aberto or Decimal('0')) > CENTAVO
     ven = vencimento_exibicao_titulo(titulo, hoje=hoje)
+    fatias_original = fatias_rateio(titulo, titulo.valor_original)
+    aberto_por_ordem = {f['ordem']: f['valor'] for f in fatias_rateio(titulo, titulo.valor_aberto)}
 
     return {
         'id': titulo.id,
@@ -164,6 +188,19 @@ def _linha_titulo(titulo: TituloFinanceiro, *, modo: str, hoje: date) -> dict[st
         'pode_baixar': pode_baixar,
         'cliente_id': titulo.cliente_id,
         'fornecedor_id': titulo.fornecedor_id,
+        'possui_rateio': bool(list(titulo.rateios.all())),
+        'rateios': [
+            {
+                'categoria_id': fatia['categoria_id'],
+                'categoria_nome': fatia['categoria_nome'],
+                'centro_custo_id': fatia['centro_custo_id'],
+                'centro_custo_nome': fatia['centro_custo_nome'],
+                'percentual': str(fatia['percentual']),
+                'valor_original': _dec_str(fatia['valor']),
+                'saldo': _dec_str(aberto_por_ordem.get(fatia['ordem'], Decimal('0'))),
+            }
+            for fatia in fatias_original
+        ],
     }
 
 
@@ -184,21 +221,48 @@ def _cards_cr_cp(qs_listagem: QuerySet, tipo: str, params, hoje: date) -> dict[s
         data_baixa__gte=periodo_ini,
         data_baixa__lte=periodo_fim,
     )
-    recebido_pago = baixas.aggregate(t=Sum('valor'))['t'] or Decimal('0')
+    tem_filtro_classificacao = bool(params.get('categoria') or params.get('centro_custo'))
+    if tem_filtro_classificacao:
+        def _metrica_fatias(qs):
+            total = Decimal('0')
+            quantidade = 0
+            for titulo in qs:
+                valor = _soma_fatias_filtradas(titulo, titulo.valor_aberto, params)
+                if valor > CENTAVO:
+                    total += valor
+                    quantidade += 1
+            return {'valor': _dec_str(total), 'quantidade': quantidade}
+        total_aberto = _metrica_fatias(qs_ativas)
+        total_vencido = _metrica_fatias(vencido_qs)
+        total_parcial = _metrica_fatias(parcial_qs)
+        baixas = baixas.select_related('titulo', 'titulo__categoria', 'titulo__centro_custo').prefetch_related(prefetch_rateios_titulo())
+        recebido_pago = Decimal('0')
+        titulos_baixados: set[int] = set()
+        for baixa in baixas:
+            valor = _soma_fatias_filtradas(baixa.titulo, baixa.valor, params)
+            if valor > CENTAVO:
+                recebido_pago += valor
+                titulos_baixados.add(baixa.titulo_id)
+        qtd_baixados = len(titulos_baixados)
+    else:
+        total_aberto = _metrica_valor_qs(qs_ativas)
+        total_vencido = _metrica_valor_qs(vencido_qs)
+        total_parcial = _metrica_valor_qs(parcial_qs, 'valor_aberto')
+        recebido_pago = baixas.aggregate(t=Sum('valor'))['t'] or Decimal('0')
+        qtd_baixados = baixas.values('titulo_id').distinct().count()
     tributos = Decimal('0')
     if tipo == TituloFinanceiro.Tipo.PAGAR:
         trib_qs = qs_ativas.filter(tipo_lancamento=TituloFinanceiro.TipoLancamentoPagar.TRIBUTO_IMPOSTO)
-        tributos = trib_qs.aggregate(t=Sum('valor_aberto'))['t'] or Decimal('0')
-
+        if tem_filtro_classificacao:
+            tributos = sum((_soma_fatias_filtradas(t, t.valor_aberto, params) for t in trib_qs), Decimal('0'))
+        else:
+            tributos = trib_qs.aggregate(t=Sum('valor_aberto'))['t'] or Decimal('0')
     label_periodo = 'recebido_periodo' if tipo == TituloFinanceiro.Tipo.RECEBER else 'pago_periodo'
     return {
-        'total_aberto': _metrica_valor_qs(qs_ativas),
-        'total_vencido': _metrica_valor_qs(vencido_qs),
-        label_periodo: {
-            'valor': _dec_str(recebido_pago),
-            'quantidade': baixas.values('titulo_id').distinct().count(),
-        },
-        'total_parcial': _metrica_valor_qs(parcial_qs, 'valor_aberto'),
+        'total_aberto': total_aberto,
+        'total_vencido': total_vencido,
+        label_periodo: {'valor': _dec_str(recebido_pago), 'quantidade': qtd_baixados},
+        'total_parcial': total_parcial,
         'total_tributos': {'valor': _dec_str(tributos), 'quantidade': 0},
         'quantidade_titulos': qs_listagem.count(),
     }
@@ -209,6 +273,18 @@ def _agrupar_linhas(linhas: list[dict], agrupamento: str, modo: str) -> list[dic
         return []
     buckets: dict[str, dict] = {}
     for ln in linhas:
+        if agrupamento == 'categoria' and ln.get('possui_rateio'):
+            categorias_vistas: set[str] = set()
+            for fatia in ln.get('rateios') or []:
+                key = fatia.get('categoria_nome') or 'sem_categoria'
+                if key not in buckets:
+                    buckets[key] = {'chave': key, 'titulo': key, 'quantidade': 0, 'valor_original': Decimal('0'), 'saldo': Decimal('0')}
+                if key not in categorias_vistas:
+                    buckets[key]['quantidade'] += 1
+                    categorias_vistas.add(key)
+                buckets[key]['valor_original'] += Decimal(fatia['valor_original'])
+                buckets[key]['saldo'] += Decimal(fatia['saldo'])
+            continue
         if agrupamento == 'cliente':
             key = str(ln.get('cliente_id') or 'sem_cliente')
             label = ln.get('cliente_nome') or 'Sem cliente'
@@ -313,9 +389,14 @@ def relatorio_fluxo_previsto(params) -> dict[str, Any]:
         ),
     )
     if params.get('categoria'):
-        qs = qs.filter(categoria_id=int(params['categoria']))
+        cat_id = int(params['categoria'])
+        from django.db.models import Q as _Q
+        qs = qs.filter(_Q(rateios__categoria_id=cat_id) | _Q(rateios__categoria__isnull=True, categoria_id=cat_id)).distinct()
     if params.get('centro_custo'):
-        qs = qs.filter(centro_custo_id=int(params['centro_custo']))
+        cc_id = int(params['centro_custo'])
+        from django.db.models import Q as _Q
+        qs = qs.filter(_Q(rateios__centro_custo_id=cc_id) | _Q(rateios__centro_custo__isnull=True, centro_custo_id=cc_id)).distinct()
+    qs = qs.select_related('categoria', 'centro_custo').prefetch_related(prefetch_rateios())
     conta = params.get('conta_financeira_prevista') or params.get('conta_prevista')
     if conta:
         qs = qs.filter(conta_financeira_prevista_id=int(conta))
@@ -326,13 +407,15 @@ def relatorio_fluxo_previsto(params) -> dict[str, Any]:
     total_receber = Decimal('0')
     total_pagar = Decimal('0')
 
-    for titulo in qs.iterator():
+    for titulo in qs:
         dv = titulo.data_vencimento
         if dv < ini:
             dv = ini
         if dv > fim:
             continue
-        val = titulo.valor_aberto or Decimal('0')
+        val = _soma_fatias_filtradas(titulo, titulo.valor_aberto, params)
+        if val <= CENTAVO:
+            continue
         if titulo.tipo == TituloFinanceiro.Tipo.RECEBER:
             por_dia[dv]['receber'] += val
             total_receber += val
@@ -417,43 +500,62 @@ def relatorio_categorias(params) -> dict[str, Any]:
         qs = _filtra_status(_qs_base(tipo_titulo))
         qs = aplicar_filtros_titulo(qs, params)
         qs = aplicar_filtros_exibicao_relatorio(qs, params, tipo=tipo_titulo)
-
-        rows = qs.values('categoria_id', 'categoria__nome').annotate(
-            qtd=Count('id'),
-            aberto=Sum('valor_aberto'),
-            original=Sum('valor_original'),
-        )
-        for row in rows:
-            nome = row['categoria__nome'] or 'Sem categoria'
-            if not row['categoria_id']:
-                sem_classificacao['receitas' if tipo_titulo == TituloFinanceiro.Tipo.RECEBER else 'despesas'] += (
-                    row['qtd'] or 0
-                )
-            baixado_periodo = BaixaFinanceira.objects.filter(
+        agregados: dict[int | None, dict[str, Any]] = {}
+        def _agg(categoria_id, categoria_nome):
+            row = agregados.get(categoria_id)
+            if row is None:
+                row = {
+                    'categoria_id': categoria_id,
+                    'categoria_nome': categoria_nome or 'Sem categoria',
+                    'titulos': set(),
+                    'original': Decimal('0'),
+                    'aberto': Decimal('0'),
+                    'baixado_periodo': Decimal('0'),
+                }
+                agregados[categoria_id] = row
+            return row
+        for titulo in qs:
+            aberto_por_ordem = {f['ordem']: f['valor'] for f in _fatias_filtradas_relatorio(titulo, titulo.valor_aberto, params)}
+            for fatia in _fatias_filtradas_relatorio(titulo, titulo.valor_original, params):
+                row = _agg(fatia['categoria_id'], fatia['categoria_nome'])
+                row['titulos'].add(titulo.id)
+                row['original'] += fatia['valor']
+                row['aberto'] += aberto_por_ordem.get(fatia['ordem'], Decimal('0'))
+        baixas_periodo = (
+            BaixaFinanceira.objects.filter(
                 titulo__tipo=tipo_titulo,
-                titulo__categoria_id=row['categoria_id'],
                 estornada=False,
                 data_baixa__gte=periodo_ini,
                 data_baixa__lte=periodo_fim,
-            ).aggregate(t=Sum('valor'))['t'] or Decimal('0')
-            em_aberto = row['aberto'] or Decimal('0')
-            original = row['original'] or Decimal('0')
+            )
+            .select_related('titulo', 'titulo__categoria', 'titulo__centro_custo')
+            .prefetch_related(prefetch_rateios_titulo())
+        )
+        for baixa in baixas_periodo:
+            for fatia in _fatias_filtradas_relatorio(baixa.titulo, baixa.valor, params):
+                row = _agg(fatia['categoria_id'], fatia['categoria_nome'])
+                row['baixado_periodo'] += fatia['valor']
+        for row in sorted(agregados.values(), key=lambda r: r['categoria_nome']):
+            if not row['categoria_id']:
+                sem_classificacao['receitas' if tipo_titulo == TituloFinanceiro.Tipo.RECEBER else 'despesas'] += len(row['titulos'])
+            em_aberto = row['aberto']
+            original = row['original']
+            baixado_periodo = row['baixado_periodo']
             total_considerado = em_aberto + baixado_periodo
             if not param_flag(params, 'incluir_sem_saldo') and total_considerado <= CENTAVO:
                 continue
-            item = {
+            destino.append({
                 'categoria_id': row['categoria_id'],
-                'categoria_nome': nome,
+                'categoria_nome': row['categoria_nome'],
                 'tipo': tipo_label,
-                'quantidade': row['qtd'] or 0,
+                'quantidade': len(row['titulos']),
                 'valor_original': _dec_str(original),
                 'em_aberto': _dec_str(em_aberto),
                 'baixado_periodo': _dec_str(baixado_periodo),
                 'total_considerado': _dec_str(total_considerado),
                 'baixado': _dec_str(baixado_periodo),
                 'total': _dec_str(total_considerado),
-            }
-            destino.append(item)
+            })
 
     total_rec = sum(Decimal(x['total_considerado']) for x in receitas)
     total_desp = sum(Decimal(x['total_considerado']) for x in despesas)
@@ -539,7 +641,7 @@ def relatorio_clientes(params) -> dict[str, Any]:
         }
 
     resumo_map: dict[int, dict] = {}
-    for titulo in qs.iterator():
+    for titulo in qs:
         cid = titulo.cliente_id or 0
         if cid not in resumo_map:
             nome = titulo.cliente.razao_social if titulo.cliente_id else 'Sem cliente'
@@ -641,7 +743,7 @@ def relatorio_fornecedores(params) -> dict[str, Any]:
         }
 
     resumo_map: dict[int, dict] = {}
-    for titulo in qs.iterator():
+    for titulo in qs:
         fid = titulo.fornecedor_id or 0
         if fid not in resumo_map:
             nome = titulo.fornecedor.razao_social if titulo.fornecedor_id else (titulo.descricao or 'Sem fornecedor')

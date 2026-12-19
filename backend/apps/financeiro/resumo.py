@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.financeiro.filtragem import filtro_origem_fiscal_cancelada_q, resolver_periodo
 from apps.financeiro.models import BaixaFinanceira, CreditoFinanceiro, TituloFinanceiro
+from apps.financeiro.services.rateio import fatias_rateio, prefetch_rateios
 from apps.financeiro.status import CENTAVO
 
 _STATUS_FECHADO = frozenset(
@@ -116,7 +117,7 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
         categoria__isnull=True,
         cancelado=False,
         valor_aberto__gt=CENTAVO,
-    ).exclude(status__in=_STATUS_FECHADO).count()
+    ).exclude(status__in=_STATUS_FECHADO).exclude(rateios__categoria__isnull=False).distinct().count()
     if sem_cat:
         alertas.append(
             {
@@ -187,35 +188,41 @@ def _resumo_por_conta(hoje: date) -> list[dict[str, Any]]:
 def _resumo_por_categoria(periodo_ini: date, periodo_fim: date) -> dict[str, list[dict[str, Any]]]:
     receitas: list[dict[str, Any]] = []
     despesas: list[dict[str, Any]] = []
-
     for tipo_titulo, destino in (
         (TituloFinanceiro.Tipo.RECEBER, receitas),
         (TituloFinanceiro.Tipo.PAGAR, despesas),
     ):
-        qs = TituloFinanceiro.objects.filter(
-            tipo=tipo_titulo,
-            cancelado=False,
-            data_emissao__gte=periodo_ini,
-            data_emissao__lte=periodo_fim,
-        ).exclude(status=TituloFinanceiro.Status.CANCELADO)
-        rows = (
-            qs.values('categoria_id', 'categoria__nome')
-            .annotate(total=Sum('valor_original'))
-            .order_by('-total')
-        )
-        for row in rows[:12]:
-            nome = row['categoria__nome'] or 'Sem categoria'
-            total = row['total'] or Decimal('0')
-            if total <= CENTAVO:
-                continue
-            destino.append(
-                {
-                    'categoria_id': row['categoria_id'],
-                    'categoria_nome': nome,
-                    'valor': str(total.quantize(Decimal('0.01'))),
-                },
+        qs = (
+            TituloFinanceiro.objects.filter(
+                tipo=tipo_titulo,
+                cancelado=False,
+                data_emissao__gte=periodo_ini,
+                data_emissao__lte=periodo_fim,
             )
-
+            .exclude(status=TituloFinanceiro.Status.CANCELADO)
+            .select_related('categoria', 'centro_custo')
+            .prefetch_related(prefetch_rateios())
+        )
+        agregados: dict[int | None, dict[str, Any]] = {}
+        for titulo in qs:
+            for fatia in fatias_rateio(titulo, titulo.valor_original):
+                row = agregados.setdefault(
+                    fatia['categoria_id'],
+                    {
+                        'categoria_id': fatia['categoria_id'],
+                        'categoria_nome': fatia['categoria_nome'] or 'Sem categoria',
+                        'total': Decimal('0'),
+                    },
+                )
+                row['total'] += fatia['valor']
+        for row in sorted(agregados.values(), key=lambda r: -r['total'])[:12]:
+            if row['total'] <= CENTAVO:
+                continue
+            destino.append({
+                'categoria_id': row['categoria_id'],
+                'categoria_nome': row['categoria_nome'],
+                'valor': str(row['total'].quantize(Decimal('0.01'))),
+            })
     return {'receitas': receitas, 'despesas': despesas}
 
 

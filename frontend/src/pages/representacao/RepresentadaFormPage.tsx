@@ -4,6 +4,10 @@ import { Info, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
+import {
+  InlineConfirmationSection,
+  type InlineConfirmation,
+} from '@/components/pattern/InlineConfirmationSection';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
 import {
   ClienteRepresentacaoSelect,
@@ -163,6 +167,7 @@ const RepresentadaFormPage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [auditReloadKey, setAuditReloadKey] = useState(0);
+  const [confirmacao, setConfirmacao] = useState<InlineConfirmation | null>(null);
 
   const [novaFilial, setNovaFilial] = useState({
     identificacao: '',
@@ -337,7 +342,7 @@ const RepresentadaFormPage = () => {
   };
 
   const handleDeleteFilial = async (filialId: number) => {
-    if (!representadaId || !confirm('Remover filial autorizada?')) return;
+    if (!representadaId) return;
     try {
       await filiaisRepresentadaService.delete(filialId);
       toast.success('Filial removida.');
@@ -385,7 +390,7 @@ const RepresentadaFormPage = () => {
   };
 
   const handleDeleteContato = async (contatoId: number) => {
-    if (!representadaId || !confirm('Remover contato?')) return;
+    if (!representadaId) return;
     try {
       await contatosRepresentadaService.delete(contatoId);
       toast.success('Contato removido.');
@@ -443,11 +448,18 @@ const RepresentadaFormPage = () => {
         </div>
       ) : null}
 
+      <div className="mb-4">
+        <InlineConfirmationSection
+          confirmation={confirmacao}
+          onCancel={() => setConfirmacao(null)}
+        />
+      </div>
+
       {loading ? (
         <p className="text-muted-foreground">Carregando…</p>
       ) : (
         <Tabs defaultValue="cadastro" className="space-y-4">
-          <TabsList>
+          <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden whitespace-nowrap">
             <TabsTrigger value="cadastro">Cadastro</TabsTrigger>
             <TabsTrigger value="filiais" disabled={!representadaId}>
               Filiais Autorizadas ({filiais.length})
@@ -475,7 +487,7 @@ const RepresentadaFormPage = () => {
                   onRefreshSelected={() => void handleRefreshFornecedor()}
                 />
                 {avisoPreenchidoFornecedor ? (
-                  <div className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                  <div className="flex items-start gap-2 rounded-md border border-info/40 bg-info-soft px-3 py-2 text-xs text-info-soft-foreground">
                     <Info className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{avisoPreenchidoFornecedor}</span>
                   </div>
@@ -772,9 +784,21 @@ const RepresentadaFormPage = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => void handleDeleteFilial(f.id)}
+                        onClick={() =>
+                          setConfirmacao({
+                            title: 'Remover filial autorizada',
+                            message: `A filial ${f.razao_social} (CNPJ ${f.cnpj}) deixa de ser filial autorizada desta representada. XMLs já custodiados não são alterados.`,
+                            confirmLabel: 'Remover filial autorizada',
+                            destructive: true,
+                            onConfirm: () => {
+                              setConfirmacao(null);
+                              void handleDeleteFilial(f.id);
+                            },
+                          })
+                        }
                         className="erp-btn-ghost erp-btn-sm text-destructive"
                         title="Remover filial"
+                        aria-label={`Remover filial ${f.razao_social}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -862,9 +886,21 @@ const RepresentadaFormPage = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => void handleDeleteContato(c.id)}
+                        onClick={() =>
+                          setConfirmacao({
+                            title: 'Remover contato',
+                            message: `O contato ${c.nome} é removido desta representada.`,
+                            confirmLabel: 'Remover contato',
+                            destructive: true,
+                            onConfirm: () => {
+                              setConfirmacao(null);
+                              void handleDeleteContato(c.id);
+                            },
+                          })
+                        }
                         className="erp-btn-ghost erp-btn-sm text-destructive"
                         title="Remover contato"
+                        aria-label={`Remover contato ${c.nome}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

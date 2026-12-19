@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
@@ -11,13 +10,13 @@ interface SearchInputProps {
 export function SearchInput({ value, onChange, placeholder = 'Buscar…', className }: SearchInputProps) {
   return (
     <div className={cn('relative w-full sm:w-56', className)}>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="erp-input pl-9 w-full min-w-0"
+        aria-label={placeholder}
+        className="h-11 w-full min-w-0 rounded-[10px] border border-border bg-card px-3.5 outline-none placeholder:text-muted-foreground focus:border-nexus-orange"
       />
     </div>
   );
@@ -25,6 +24,10 @@ export function SearchInput({ value, onChange, placeholder = 'Buscar…', classN
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn('erp-input', props.className)} />;
+}
+
+export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input type="password" {...props} className={cn('erp-input', props.className)} />;
 }
 
 export function NumberInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -48,7 +51,7 @@ export function TextareaInput(props: React.TextareaHTMLAttributes<HTMLTextAreaEl
     <textarea
       {...props}
       className={cn(
-        'flex min-h-[80px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex min-h-[80px] w-full rounded-[10px] border border-input bg-card px-[13px] py-2.5 text-sm placeholder:text-muted-foreground focus-visible:border-nexus-orange focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-nexus-orange/20 disabled:cursor-not-allowed disabled:opacity-50',
         props.className,
       )}
     />

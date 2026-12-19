@@ -37,6 +37,12 @@ export const RELATORIOS_HUB = [
     descricao: 'Pagamentos e despesas agrupados por fornecedor.',
     path: '/financeiro/relatorios/fornecedores',
   },
+  {
+    id: 'conciliacao',
+    titulo: 'Conciliação bancária',
+    descricao: 'Importação de extrato OFX/CSV, conferência contra baixas, pendências e pontes.',
+    path: '/financeiro/conciliacao',
+  },
 ] as const;
 
 export type RelatorioFiltrosExtras = {

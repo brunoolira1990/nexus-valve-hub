@@ -16,7 +16,7 @@ export function ConsultaCnpjSugestoesPanel<TCampo extends string>({
 
   return (
     <div
-      className="md:col-span-2 rounded-md border border-sky-500/30 bg-sky-500/5 px-3 py-3 text-sm space-y-3"
+      className="md:col-span-2 rounded-md border border-info/30 bg-info-soft px-3 py-3 text-sm space-y-3"
       data-testid="consulta-cnpj-sugestoes"
     >
       <div className="space-y-1">

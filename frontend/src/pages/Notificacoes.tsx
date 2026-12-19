@@ -1,10 +1,7 @@
-import { Archive, Check, ExternalLink, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Archive, ArrowLeft, Bell, BellRing, Check, ExternalLink, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
-import { NexusCard } from '@/components/nexus/NexusCard';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
-import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { PaginationControls } from '@/components/list/PaginationControls';
@@ -37,7 +34,7 @@ const priorities = [
 
 const priorityClass: Record<string, string> = {
   CRITICA: 'bg-destructive/10 text-destructive',
-  ALTA: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  ALTA: 'bg-warning-soft text-warning-soft-foreground',
   NORMAL: 'bg-primary/10 text-primary',
   BAIXA: 'bg-muted text-muted-foreground',
 };
@@ -58,6 +55,21 @@ const Notificacoes = () => {
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+  const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported'>('unsupported');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setDesktopPermission(window.Notification.permission);
+    }
+  }, []);
+
+  const requestDesktopPermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setDesktopPermission('unsupported');
+      return;
+    }
+    setDesktopPermission(await window.Notification.requestPermission());
+  };
   const {
     items,
     count,
@@ -116,129 +128,119 @@ const Notificacoes = () => {
 
   return (
     <div>
+      <Link to="/apps" className="nexus-back-btn">
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Voltar para o início
+      </Link>
       <PageHeader
         title="Notificações"
-        description="Acompanhe pendências, eventos e ações importantes dos módulos do ERP."
-        searchValue={search}
-        onSearch={setSearch}
+        description="Página própria — sem painel deslizando por cima da tela."
+        actions={
+          <button type="button" className="erp-btn-outline" onClick={() => void markAllRead()} disabled={markingAll}>
+            <Check className="h-4 w-4" /> {markingAll ? 'Marcando...' : 'Marcar todas como lidas'}
+          </button>
+        }
       />
 
-      <NexusCard className="mb-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <select
-              className="erp-select h-9 w-full text-sm sm:w-auto sm:min-w-[10rem]"
-              value={filters.modulo || ''}
-              onChange={(event) => setFilter('modulo', event.target.value)}
-              aria-label="Filtrar por módulo"
-            >
-              <option value="">Todos os módulos</option>
-              {modules.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <select
-              className="erp-select h-9 w-full text-sm sm:w-auto sm:min-w-[10rem]"
-              value={filters.prioridade || ''}
-              onChange={(event) => setFilter('prioridade', event.target.value)}
-              aria-label="Filtrar por prioridade"
-            >
-              <option value="">Todas as prioridades</option>
-              {priorities.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <select
-              className="erp-select h-9 w-full text-sm sm:w-auto sm:min-w-[10rem]"
-              value={filters.lida || ''}
-              onChange={(event) => setFilter('lida', event.target.value)}
-              aria-label="Filtrar por leitura"
-            >
-              <option value="">Todas</option>
-              <option value="false">Não lidas</option>
-              <option value="true">Lidas</option>
-            </select>
-            <label className="inline-flex h-9 items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={filters.incluir_arquivadas === 'true'}
-                onChange={(event) => setFilter('incluir_arquivadas', event.target.checked ? 'true' : '')}
-              />
-              Incluir arquivadas
-            </label>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="erp-btn-secondary erp-btn-sm" onClick={() => void reload()} title="Atualizar">
-              <RefreshCw className="h-4 w-4" /> Atualizar
-            </button>
-            <button type="button" className="erp-btn-primary erp-btn-sm" onClick={() => void markAllRead()} disabled={markingAll}>
-              <Check className="h-4 w-4" /> {markingAll ? 'Marcando...' : 'Marcar todas como lidas'}
-            </button>
-          </div>
-        </div>
-      </NexusCard>
+      <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar notificação..."
+          aria-label="Buscar notificação"
+          className="h-11 min-w-0 flex-1 basis-60 rounded-[10px] border border-border bg-card px-3.5 outline-none placeholder:text-muted-foreground focus:border-nexus-orange"
+        />
+        <select
+          className="h-10 rounded-full border border-border bg-card px-3.5 text-[13.5px] font-semibold text-muted-foreground"
+          value={filters.modulo || ''}
+          onChange={(event) => setFilter('modulo', event.target.value)}
+          aria-label="Filtrar por módulo"
+        >
+          <option value="">Todos os módulos</option>
+          {modules.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <select
+          className="h-10 rounded-full border border-border bg-card px-3.5 text-[13.5px] font-semibold text-muted-foreground"
+          value={filters.prioridade || ''}
+          onChange={(event) => setFilter('prioridade', event.target.value)}
+          aria-label="Filtrar por prioridade"
+        >
+          <option value="">Todas as prioridades</option>
+          {priorities.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <select
+          className="h-10 rounded-full border border-border bg-card px-3.5 text-[13.5px] font-semibold text-muted-foreground"
+          value={filters.lida || ''}
+          onChange={(event) => setFilter('lida', event.target.value)}
+          aria-label="Filtrar por leitura"
+        >
+          <option value="">Todas</option>
+          <option value="false">Não lidas</option>
+          <option value="true">Lidas</option>
+        </select>
+        <label className="inline-flex h-10 items-center gap-2 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={filters.incluir_arquivadas === 'true'}
+            onChange={(event) => setFilter('incluir_arquivadas', event.target.checked ? 'true' : '')}
+          />
+          Incluir arquivadas
+        </label>
+        {desktopPermission === 'default' ? (
+          <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => void requestDesktopPermission()}>
+            <BellRing className="h-4 w-4" /> Ativar alertas no PC
+          </button>
+        ) : desktopPermission === 'denied' ? (
+          <span className="inline-flex items-center text-xs text-muted-foreground">Alertas do PC bloqueados no navegador</span>
+        ) : null}
+        <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => void reload()} title="Atualizar">
+          <RefreshCw className="h-4 w-4" /> Atualizar
+        </button>
+      </div>
 
-      {actionError ? <p className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p> : null}
+      {actionError ? <p className="mb-4 rounded-[10px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive">{actionError}</p> : null}
       {error ? <ErrorState onRetry={() => void reload()} /> : null}
       {loading ? <TableSkeleton rows={7} cols={6} /> : null}
       {!loading && !error ? (
-        <DataTableShell>
-          <DataTable mobileMode="cards">
-            <thead>
-              <tr>
-                <th>Notificação</th>
-                <th>Módulo</th>
-                <th>Prioridade</th>
-                <th>Data</th>
-                <th>Status</th>
-                <th className="w-28">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={6}>
-                    <EmptyState message="Nenhuma notificação encontrada para os filtros selecionados." />
-                  </td>
-                </tr>
-              ) : items.map((item) => (
-                <tr key={item.id} className={item.lida ? '' : 'bg-primary/[0.025]'}>
-                  <td>
-                    <button type="button" className="max-w-[34rem] text-left" onClick={() => void openNotification(item)}>
-                      <div className="font-medium text-foreground hover:text-primary">{item.titulo}</div>
-                      <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.mensagem}</div>
-                    </button>
-                  </td>
-                  <td>
-                    <div className="font-medium">{item.modulo_label}</div>
-                    <div className="text-xs text-muted-foreground">{item.tipo_label}</div>
-                  </td>
-                  <td>
-                    <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${priorityClass[item.prioridade] || priorityClass.NORMAL}`}>
-                      {item.prioridade_label}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap text-sm">{formatDateTime(item.criado_em)}</td>
-                  <td><StatusBadge status={item.lida ? 'LIDA' : 'NAO_LIDA'} /></td>
-                  <td>
-                    <div className="flex gap-1">
-                      {!item.lida ? (
-                        <button type="button" className="erp-btn-ghost erp-btn-sm" title="Marcar como lida" onClick={() => void markRead(item)}>
-                          <Check className="h-4 w-4" />
-                        </button>
-                      ) : null}
-                      {!item.arquivada ? (
-                        <button type="button" className="erp-btn-ghost erp-btn-sm" title="Arquivar" onClick={() => void archive(item)}>
-                          <Archive className="h-4 w-4" />
-                        </button>
-                      ) : null}
-                      {item.url_destino ? (
-                        <button type="button" className="erp-btn-ghost erp-btn-sm" title="Abrir" onClick={() => void openNotification(item)}>
-                          <ExternalLink className="h-4 w-4" />
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
+        <div className="nexus-card overflow-hidden">
+          {items.length === 0 ? (
+            <EmptyState message="Nenhuma notificação encontrada para os filtros selecionados." />
+          ) : items.map((item) => (
+            <div key={item.id} className={`nexus-list-item ${item.lida ? '' : 'unread'}`}>
+              <span className="ic"><Bell className="h-5 w-5" aria-hidden /></span>
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void openNotification(item)}>
+                <b className="block text-[14.5px]">{item.titulo}</b>
+                <span className="mt-0.5 block text-[13px] leading-[1.5] text-muted-foreground">{item.mensagem}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {item.modulo_label} · {item.tipo_label}
+                  <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${priorityClass[item.prioridade] || priorityClass.NORMAL}`}>
+                    {item.prioridade_label}
+                  </span>
+                  {item.lida ? 'Lida' : 'Não lida'}
+                </span>
+              </button>
+              <time className="ml-auto whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(item.criado_em)}</time>
+              {!item.lida ? <span className="mt-1.5 h-[9px] w-[9px] shrink-0 rounded-full bg-nexus-orange" aria-hidden /> : null}
+              <div className="flex shrink-0 gap-1">
+                {!item.lida ? (
+                  <button type="button" className="erp-btn-ghost erp-btn-sm" title="Marcar como lida" onClick={() => void markRead(item)}>
+                    <Check className="h-4 w-4" />
+                  </button>
+                ) : null}
+                {!item.arquivada ? (
+                  <button type="button" className="erp-btn-ghost erp-btn-sm" title="Arquivar" onClick={() => void archive(item)}>
+                    <Archive className="h-4 w-4" />
+                  </button>
+                ) : null}
+                {item.url_destino ? (
+                  <button type="button" className="erp-btn-ghost erp-btn-sm" title="Abrir" onClick={() => void openNotification(item)}>
+                    <ExternalLink className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ))}
           {count > 0 ? (
             <PaginationControls
               page={page}
@@ -249,7 +251,7 @@ const Notificacoes = () => {
               onPageSizeChange={setPageSize}
             />
           ) : null}
-        </DataTableShell>
+        </div>
       ) : null}
     </div>
   );

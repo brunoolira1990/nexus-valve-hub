@@ -21,6 +21,12 @@ from django.utils import timezone
 from apps.financeiro.constants import TipoMovimentoFinanceiro
 from apps.financeiro.filtragem import _parse_date, param_flag, resolver_periodo
 from apps.financeiro.models import BaixaFinanceira, CategoriaFinanceira, TituloFinanceiro
+from apps.financeiro.services.rateio import (
+    fatia_corresponde_classificacao,
+    fatias_rateio,
+    prefetch_rateios,
+    prefetch_rateios_titulo,
+)
 from apps.financeiro.status import CENTAVO
 
 ZERO = Decimal('0.00')
@@ -166,15 +172,23 @@ def _aplicar_filtros_comuns_titulo(qs: QuerySet, params, *, prefixo: str = '') -
     cc_raw = (params.get('centro_custo') or params.get('centro_custo_id') or '').strip()
     if cc_raw:
         if cc_raw.upper() in SEM_CENTRO_TOKENS:
-            qs = qs.filter(**{f'{p}centro_custo__isnull': True})
+            qs = qs.filter(
+                Q(**{f'{p}rateios__centro_custo__isnull': True, f'{p}centro_custo__isnull': True})
+            ).distinct()
         else:
             cc_id = _parse_int(cc_raw)
             if cc_id is not None:
-                qs = qs.filter(**{f'{p}centro_custo_id': cc_id})
+                qs = qs.filter(
+                    Q(**{f'{p}rateios__centro_custo_id': cc_id})
+                    | Q(**{f'{p}rateios__centro_custo__isnull': True, f'{p}centro_custo_id': cc_id})
+                ).distinct()
 
     cat_id = _parse_int(params.get('categoria') or params.get('categoria_id'))
     if cat_id is not None:
-        qs = qs.filter(**{f'{p}categoria_id': cat_id})
+        qs = qs.filter(
+            Q(**{f'{p}rateios__categoria_id': cat_id})
+            | Q(**{f'{p}rateios__categoria__isnull': True, f'{p}categoria_id': cat_id})
+        ).distinct()
 
     cli_id = _parse_int(params.get('cliente') or params.get('cliente_id'))
     if cli_id is not None:
@@ -188,14 +202,45 @@ def _aplicar_filtros_comuns_titulo(qs: QuerySet, params, *, prefixo: str = '') -
     if grupo_dre:
         if grupo_dre in SEM_CLASSIFICACAO_TOKENS:
             qs = qs.filter(
-                Q(**{f'{p}categoria__isnull': True})
-                | Q(**{f'{p}categoria__grupo_dre__isnull': True})
-                | Q(**{f'{p}categoria__grupo_dre': ''}),
-            )
+                Q(**{f'{p}rateios__categoria__isnull': True, f'{p}categoria__isnull': True})
+                | Q(**{f'{p}rateios__categoria__grupo_dre__isnull': True})
+                | Q(**{f'{p}rateios__categoria__grupo_dre': ''})
+                | Q(
+                    **{
+                        f'{p}rateios__categoria__isnull': True,
+                        f'{p}categoria__grupo_dre__isnull': True,
+                    }
+                )
+                | Q(**{f'{p}rateios__categoria__isnull': True, f'{p}categoria__grupo_dre': ''}),
+            ).distinct()
         else:
-            qs = qs.filter(**{f'{p}categoria__grupo_dre': grupo_dre})
+            qs = qs.filter(
+                Q(**{f'{p}rateios__categoria__grupo_dre': grupo_dre})
+                | Q(
+                    **{
+                        f'{p}rateios__categoria__isnull': True,
+                        f'{p}categoria__grupo_dre': grupo_dre,
+                    }
+                )
+            ).distinct()
 
     return qs
+
+
+def _fatias_filtradas(titulo, valor, params) -> list[dict[str, Any]]:
+    """Fatias do título que correspondem aos filtros de classificação."""
+    cc_raw = (params.get('centro_custo') or params.get('centro_custo_id') or '').strip()
+    kwargs: dict[str, Any] = {
+        'categoria_id': _parse_int(params.get('categoria') or params.get('categoria_id')),
+        'grupo_dre': (params.get('grupo_dre') or '').strip().upper() or None,
+    }
+    if cc_raw:
+        kwargs['centro_custo_id'] = None if cc_raw.upper() in SEM_CENTRO_TOKENS else _parse_int(cc_raw)
+    return [
+        fatia
+        for fatia in fatias_rateio(titulo, valor)
+        if fatia_corresponde_classificacao(fatia, **kwargs)
+    ]
 
 
 def _inicializar_acumulador_aging(
@@ -348,6 +393,7 @@ def relatorio_aging_cr_cp(params) -> dict[str, Any]:
         )
         .exclude(status=TituloFinanceiro.Status.CANCELADO)
         .select_related('cliente', 'fornecedor', 'categoria', 'centro_custo')
+        .prefetch_related(prefetch_rateios())
         .only(
             'id',
             'tipo',
@@ -391,7 +437,12 @@ def relatorio_aging_cr_cp(params) -> dict[str, Any]:
     titulos_abertos_raw: list[dict[str, Any]] = []
 
     for t in qs_abertos:
-        valor_aberto = _dec(t.valor_aberto)
+        fatias_aberto = _fatias_filtradas(t, t.valor_aberto, params)
+        if not fatias_aberto:
+            continue
+        valor_aberto = _dec(sum((f['valor'] for f in fatias_aberto), ZERO))
+        fatias_original = _fatias_filtradas(t, t.valor_original, params)
+        valor_original_filtrado = _dec(sum((f['valor'] for f in fatias_original), ZERO))
         dias_atraso = (data_base - t.data_vencimento).days
         seg = _segmento_titulo(t.origem_tipo)
 
@@ -447,7 +498,20 @@ def relatorio_aging_cr_cp(params) -> dict[str, Any]:
         else:
             cp_row['total_a_vencer'] += valor_aberto
 
-        grupo_dre = t.categoria.grupo_dre if (t.categoria_id and t.categoria) else None
+        grupos_fatias = {f['grupo_dre'] for f in fatias_aberto}
+        grupo_dre = grupos_fatias.pop() if len(grupos_fatias) == 1 else None
+        categorias_fatias = {f['categoria_nome'] for f in fatias_aberto if f['categoria_nome']}
+        categoria_nome = (
+            categorias_fatias.pop()
+            if len(categorias_fatias) == 1
+            else ('Rateado' if categorias_fatias else None)
+        )
+        centros_fatias = {
+            (f['centro_custo_id'], f['centro_custo_nome']) for f in fatias_aberto
+        }
+        centro_id_detalhe, centro_nome_detalhe = (
+            next(iter(centros_fatias)) if len(centros_fatias) == 1 else (None, 'Rateado')
+        )
         titulos_abertos_raw.append({
             'id': t.id,
             'tipo': t.tipo,
@@ -463,14 +527,14 @@ def relatorio_aging_cr_cp(params) -> dict[str, Any]:
             'vencido': dias_atraso > 0,
             'faixa_codigo': faixa_codigo,
             'faixa_label': faixa_label,
-            'valor_original': _dec_str(t.valor_original),
+            'valor_original': _dec_str(valor_original_filtrado),
             'valor_aberto': _dec_str(valor_aberto),
             'valor_aberto_num': valor_aberto,
-            'categoria_nome': t.categoria.nome if (t.categoria_id and t.categoria) else None,
+            'categoria_nome': categoria_nome,
             'grupo_dre': grupo_dre,
             'grupo_dre_label': GRUPO_DRE_LABELS.get(grupo_dre) if grupo_dre else None,
-            'centro_custo_id': t.centro_custo_id,
-            'centro_custo_nome': t.centro_custo.nome if (t.centro_custo_id and t.centro_custo) else None,
+            'centro_custo_id': centro_id_detalhe,
+            'centro_custo_nome': centro_nome_detalhe,
         })
 
     titulos_abertos_raw.sort(
@@ -538,14 +602,16 @@ def relatorio_aging_cr_cp(params) -> dict[str, Any]:
     pmp_valor = ZERO
     pmp_qtd = 0
 
-    for b_tipo, b_origem, data_emissao, data_baixa, valor in qs_baixas.values_list(
-        'titulo__tipo',
-        'titulo__origem_tipo',
-        'titulo__data_emissao',
-        'data_baixa',
-        'valor',
-    ):
-        v = _dec(valor)
+    qs_baixas = qs_baixas.select_related('titulo', 'titulo__categoria', 'titulo__centro_custo').prefetch_related(
+        prefetch_rateios_titulo()
+    )
+    for baixa in qs_baixas:
+        b_tipo = baixa.titulo.tipo
+        b_origem = baixa.titulo.origem_tipo
+        data_emissao = baixa.titulo.data_emissao
+        data_baixa = baixa.data_baixa
+        fatias_baixa = _fatias_filtradas(baixa.titulo, baixa.valor, params)
+        v = _dec(sum((f['valor'] for f in fatias_baixa), ZERO))
         if v <= ZERO or not data_emissao or not data_baixa:
             continue
         dias = max((data_baixa - data_emissao).days, 0)
@@ -706,11 +772,10 @@ def relatorio_centros_custo(params) -> dict[str, Any]:
             TituloFinanceiro.objects.filter(cancelado=False)
             .exclude(status=TituloFinanceiro.Status.CANCELADO)
             .select_related('centro_custo', 'categoria', 'cliente', 'fornecedor')
+            .prefetch_related(prefetch_rateios())
         )
         if tipo_param in ('RECEBER', 'PAGAR'):
             qs_titulos = qs_titulos.filter(tipo=tipo_param)
-        if not incluir_sem_centro:
-            qs_titulos = qs_titulos.filter(centro_custo__isnull=False)
         qs_titulos = _aplicar_filtros_comuns_titulo(qs_titulos, params)
 
         if regime == 'competencia':
@@ -729,87 +794,101 @@ def relatorio_centros_custo(params) -> dict[str, Any]:
                 qs_titulos = qs_titulos.filter(data_vencimento__lte=data_fim)
             qs_titulos = qs_titulos.order_by('data_vencimento', '-id')
 
-        # Query 1: títulos filtrados com select_related
+        # Query 1: títulos filtrados; cada título é expandido nas fatias do rateio.
         for t in qs_titulos:
+            fatias_original = _fatias_filtradas(t, t.valor_original, params)
+            fatias_aberto = _fatias_filtradas(t, t.valor_aberto, params)
+            aberto_por_ordem = {f['ordem']: f['valor'] for f in fatias_aberto}
+            fatias_validas = [
+                f for f in fatias_original if incluir_sem_centro or f['centro_custo_id'] is not None
+            ]
+            if not fatias_validas:
+                continue
             total_itens_vinculados += 1
-            cc_id = t.centro_custo_id
-            cc_nome = t.centro_custo.nome if (cc_id and t.centro_custo) else None
-            g = _obter_grupo(cc_id, cc_nome)
-            valor = _dec(t.valor_original)
-            aberto = _dec(t.valor_aberto)
-            g['qtd_titulos'] += 1
-            grupo_dre = (t.categoria.grupo_dre if (t.categoria_id and t.categoria) else None) or 'SEM_CLASSIFICACAO'
+            centros_titulo: set[int | None] = set()
+            for fatia in fatias_validas:
+                cc_id = fatia['centro_custo_id']
+                cc_nome = fatia['centro_custo_nome']
+                g = _obter_grupo(cc_id, cc_nome)
+                if cc_id not in centros_titulo:
+                    g['qtd_titulos'] += 1
+                    centros_titulo.add(cc_id)
+                valor = _dec(fatia['valor'])
+                aberto = _dec(aberto_por_ordem.get(fatia['ordem'], ZERO))
+                grupo_dre = fatia['grupo_dre'] or 'SEM_CLASSIFICACAO'
+                if t.tipo == TituloFinanceiro.Tipo.RECEBER:
+                    g['receitas'] += valor
+                    g['em_aberto_receber'] += aberto
+                    g['grupos_dre'][grupo_dre]['receitas'] += valor
+                else:
+                    g['despesas'] += valor
+                    g['em_aberto_pagar'] += aberto
+                    g['grupos_dre'][grupo_dre]['despesas'] += valor
+                g['grupos_dre'][grupo_dre]['quantidade'] += 1
 
-            if t.tipo == TituloFinanceiro.Tipo.RECEBER:
-                g['receitas'] += valor
-                g['em_aberto_receber'] += aberto
-                g['grupos_dre'][grupo_dre]['receitas'] += valor
-            else:
-                g['despesas'] += valor
-                g['em_aberto_pagar'] += aberto
-                g['grupos_dre'][grupo_dre]['despesas'] += valor
-            g['grupos_dre'][grupo_dre]['quantidade'] += 1
+                if len(titulos_detalhe) < limite_itens:
+                    data_ref_val = (
+                        (t.competencia or t.data_emissao)
+                        if regime == 'competencia'
+                        else t.data_vencimento
+                    )
+                    titulos_detalhe.append({
+                        'id': t.id,
+                        'tipo': t.tipo,
+                        'numero': (t.numero or '').strip() or '—',
+                        'contraparte_nome': _contraparte_nome(t),
+                        'origem_tipo': t.origem_tipo,
+                        'data_referencia': data_ref_val.isoformat() if data_ref_val else None,
+                        'data_emissao': t.data_emissao.isoformat(),
+                        'data_vencimento': t.data_vencimento.isoformat(),
+                        'competencia': t.competencia.isoformat() if t.competencia else None,
+                        'valor_original': _dec_str(valor),
+                        'valor_aberto': _dec_str(aberto),
+                        'valor_baixado': _dec_str(max(valor - aberto, ZERO)),
+                        'status': t.status,
+                        'categoria_nome': fatia['categoria_nome'],
+                        'grupo_dre': grupo_dre if grupo_dre != 'SEM_CLASSIFICACAO' else None,
+                        'grupo_dre_label': GRUPO_DRE_LABELS.get(grupo_dre) if grupo_dre != 'SEM_CLASSIFICACAO' else None,
+                        'centro_custo_id': cc_id,
+                        'centro_custo_nome': cc_nome or 'Sem centro de custo',
+                        'rateio_percentual': str(fatia['percentual']),
+                    })
 
-            if len(titulos_detalhe) < limite_itens:
-                data_ref_val = (
-                    (t.competencia or t.data_emissao)
-                    if regime == 'competencia'
-                    else t.data_vencimento
-                )
-                titulos_detalhe.append({
-                    'id': t.id,
-                    'tipo': t.tipo,
-                    'numero': (t.numero or '').strip() or '—',
-                    'contraparte_nome': _contraparte_nome(t),
-                    'origem_tipo': t.origem_tipo,
-                    'data_referencia': data_ref_val.isoformat() if data_ref_val else None,
-                    'data_emissao': t.data_emissao.isoformat(),
-                    'data_vencimento': t.data_vencimento.isoformat(),
-                    'competencia': t.competencia.isoformat() if t.competencia else None,
-                    'valor_original': _dec_str(valor),
-                    'valor_aberto': _dec_str(aberto),
-                    'valor_baixado': _dec_str(t.valor_baixado),
-                    'status': t.status,
-                    'categoria_nome': t.categoria.nome if (t.categoria_id and t.categoria) else None,
-                    'grupo_dre': grupo_dre if grupo_dre != 'SEM_CLASSIFICACAO' else None,
-                    'grupo_dre_label': GRUPO_DRE_LABELS.get(grupo_dre) if grupo_dre != 'SEM_CLASSIFICACAO' else None,
-                    'centro_custo_id': cc_id,
-                    'centro_custo_nome': cc_nome or 'Sem centro de custo',
-                })
-
-        # Query 2: agregado de baixas reais no período para enriquecer qtd_baixas e realizado_caixa sem N+1
+        # Query 2: baixas reais no período, expandidas pelas fatias do rateio.
         qs_baixas_agg = (
             BaixaFinanceira.objects.filter(
                 estornada=False,
                 titulo__cancelado=False,
             )
             .exclude(tipo_movimento__in=TipoMovimentoFinanceiro.SEM_MOVIMENTACAO_CAIXA)
+            .select_related('titulo', 'titulo__categoria', 'titulo__centro_custo')
+            .prefetch_related(prefetch_rateios_titulo())
         )
         if tipo_param in ('RECEBER', 'PAGAR'):
             qs_baixas_agg = qs_baixas_agg.filter(titulo__tipo=tipo_param)
-        if not incluir_sem_centro:
-            qs_baixas_agg = qs_baixas_agg.filter(titulo__centro_custo__isnull=False)
         qs_baixas_agg = _aplicar_filtros_comuns_titulo(qs_baixas_agg, params, prefixo='titulo')
         if data_ini:
             qs_baixas_agg = qs_baixas_agg.filter(data_baixa__gte=data_ini)
         if data_fim:
             qs_baixas_agg = qs_baixas_agg.filter(data_baixa__lte=data_fim)
 
-        for row in qs_baixas_agg.values(
-            'titulo__centro_custo_id',
-            'titulo__centro_custo__nome',
-            'titulo__tipo',
-        ).annotate(total=Sum('valor'), qtd=Count('id')):
-            cc_id = row['titulo__centro_custo_id']
-            if cc_id not in grupos:
-                continue
-            g = grupos[cc_id]
-            g['qtd_baixas'] += row['qtd'] or 0
-            val = _dec(row['total'])
-            if row['titulo__tipo'] == TituloFinanceiro.Tipo.RECEBER:
-                g['realizado_receitas'] += val
-            else:
-                g['realizado_despesas'] += val
+        for baixa in qs_baixas_agg:
+            centros_baixa: set[int | None] = set()
+            for fatia in _fatias_filtradas(baixa.titulo, baixa.valor, params):
+                cc_id = fatia['centro_custo_id']
+                if cc_id not in grupos:
+                    continue
+                if not incluir_sem_centro and cc_id is None:
+                    continue
+                g = grupos[cc_id]
+                if cc_id not in centros_baixa:
+                    g['qtd_baixas'] += 1
+                    centros_baixa.add(cc_id)
+                val = _dec(fatia['valor'])
+                if baixa.titulo.tipo == TituloFinanceiro.Tipo.RECEBER:
+                    g['realizado_receitas'] += val
+                else:
+                    g['realizado_despesas'] += val
 
     else:
         # Regime CAIXA — Query 1: baixas reais não estornadas com select_related
@@ -830,53 +909,62 @@ def relatorio_centros_custo(params) -> dict[str, Any]:
         )
         if tipo_param in ('RECEBER', 'PAGAR'):
             qs_baixas = qs_baixas.filter(titulo__tipo=tipo_param)
-        if not incluir_sem_centro:
-            qs_baixas = qs_baixas.filter(titulo__centro_custo__isnull=False)
         qs_baixas = _aplicar_filtros_comuns_titulo(qs_baixas, params, prefixo='titulo')
         if data_ini:
             qs_baixas = qs_baixas.filter(data_baixa__gte=data_ini)
         if data_fim:
             qs_baixas = qs_baixas.filter(data_baixa__lte=data_fim)
-        qs_baixas = qs_baixas.order_by('-data_baixa', '-id')
+        qs_baixas = qs_baixas.prefetch_related(prefetch_rateios_titulo()).order_by('-data_baixa', '-id')
 
         for b in qs_baixas:
-            total_itens_vinculados += 1
             t = b.titulo
-            cc_id = t.centro_custo_id
-            cc_nome = t.centro_custo.nome if (cc_id and t.centro_custo) else None
-            g = _obter_grupo(cc_id, cc_nome)
-            valor = _dec(b.valor)
-            g['qtd_baixas'] += 1
-            g['titulos_ids'].add(t.id)
-            grupo_dre = (t.categoria.grupo_dre if (t.categoria_id and t.categoria) else None) or 'SEM_CLASSIFICACAO'
+            fatias_validas = [
+                f
+                for f in _fatias_filtradas(t, b.valor, params)
+                if incluir_sem_centro or f['centro_custo_id'] is not None
+            ]
+            if not fatias_validas:
+                continue
+            total_itens_vinculados += 1
+            centros_baixa: set[int | None] = set()
+            for fatia in fatias_validas:
+                cc_id = fatia['centro_custo_id']
+                cc_nome = fatia['centro_custo_nome']
+                g = _obter_grupo(cc_id, cc_nome)
+                valor = _dec(fatia['valor'])
+                if cc_id not in centros_baixa:
+                    g['qtd_baixas'] += 1
+                    centros_baixa.add(cc_id)
+                g['titulos_ids'].add(t.id)
+                grupo_dre = fatia['grupo_dre'] or 'SEM_CLASSIFICACAO'
+                if t.tipo == TituloFinanceiro.Tipo.RECEBER:
+                    g['receitas'] += valor
+                    g['realizado_receitas'] += valor
+                    g['grupos_dre'][grupo_dre]['receitas'] += valor
+                else:
+                    g['despesas'] += valor
+                    g['realizado_despesas'] += valor
+                    g['grupos_dre'][grupo_dre]['despesas'] += valor
+                g['grupos_dre'][grupo_dre]['quantidade'] += 1
 
-            if t.tipo == TituloFinanceiro.Tipo.RECEBER:
-                g['receitas'] += valor
-                g['realizado_receitas'] += valor
-                g['grupos_dre'][grupo_dre]['receitas'] += valor
-            else:
-                g['despesas'] += valor
-                g['realizado_despesas'] += valor
-                g['grupos_dre'][grupo_dre]['despesas'] += valor
-            g['grupos_dre'][grupo_dre]['quantidade'] += 1
-
-            if len(baixas_detalhe) < limite_itens:
-                baixas_detalhe.append({
-                    'id': b.id,
-                    'titulo_id': t.id,
-                    'tipo': t.tipo,
-                    'numero_titulo': (t.numero or '').strip() or '—',
-                    'contraparte_nome': _contraparte_nome(t),
-                    'data_baixa': b.data_baixa.isoformat(),
-                    'valor': _dec_str(valor),
-                    'forma_pagamento_codigo': b.forma_pagamento_codigo,
-                    'conta_financeira_nome': b.conta_financeira.nome if b.conta_financeira_id else None,
-                    'categoria_nome': t.categoria.nome if (t.categoria_id and t.categoria) else None,
-                    'grupo_dre': grupo_dre if grupo_dre != 'SEM_CLASSIFICACAO' else None,
-                    'grupo_dre_label': GRUPO_DRE_LABELS.get(grupo_dre) if grupo_dre != 'SEM_CLASSIFICACAO' else None,
-                    'centro_custo_id': cc_id,
-                    'centro_custo_nome': cc_nome or 'Sem centro de custo',
-                })
+                if len(baixas_detalhe) < limite_itens:
+                    baixas_detalhe.append({
+                        'id': b.id,
+                        'titulo_id': t.id,
+                        'tipo': t.tipo,
+                        'numero_titulo': (t.numero or '').strip() or '—',
+                        'contraparte_nome': _contraparte_nome(t),
+                        'data_baixa': b.data_baixa.isoformat(),
+                        'valor': _dec_str(valor),
+                        'forma_pagamento_codigo': b.forma_pagamento_codigo,
+                        'conta_financeira_nome': b.conta_financeira.nome if b.conta_financeira_id else None,
+                        'categoria_nome': fatia['categoria_nome'],
+                        'grupo_dre': grupo_dre if grupo_dre != 'SEM_CLASSIFICACAO' else None,
+                        'grupo_dre_label': GRUPO_DRE_LABELS.get(grupo_dre) if grupo_dre != 'SEM_CLASSIFICACAO' else None,
+                        'centro_custo_id': cc_id,
+                        'centro_custo_nome': cc_nome or 'Sem centro de custo',
+                        'rateio_percentual': str(fatia['percentual']),
+                    })
 
         for g in grupos.values():
             g['qtd_titulos'] = len(g['titulos_ids'])

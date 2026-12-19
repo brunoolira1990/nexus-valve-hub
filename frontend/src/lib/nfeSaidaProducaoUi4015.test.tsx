@@ -193,7 +193,7 @@ describe('NFeSaidaEmissaoProducaoPanel', () => {
     });
   });
 
-  it('modal exige checkbox e texto antes de confirmar', async () => {
+  it('seção dedicada exige checkbox e texto antes de confirmar', async () => {
     renderPanel(
       <NFeSaidaEmissaoProducaoPanel
         nfeId={7}

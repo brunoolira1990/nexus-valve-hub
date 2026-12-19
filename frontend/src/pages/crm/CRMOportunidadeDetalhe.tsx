@@ -578,16 +578,11 @@ const CRMOportunidadeDetalhe = () => {
     }
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!oportunidade) return;
-    if (!confirm(`Excluir a oportunidade "${oportunidade.titulo}"?`)) return;
-    try {
-      await crmService.oportunidades.delete(oportunidade.id);
-      toast.success('Oportunidade excluída.');
-      navigate('/crm/oportunidades');
-    } catch (err) {
-      setFormError(apiErrorMessage(err));
-    }
+    navigate(`/crm/oportunidades/${oportunidade.id}/excluir`, {
+      state: { voltar: `/crm/oportunidades/${oportunidade.id}` },
+    });
   };
 
   if (loading) {
@@ -653,7 +648,7 @@ const CRMOportunidadeDetalhe = () => {
               <button
                 type="button"
                 className="erp-btn-ghost text-destructive inline-flex items-center gap-1.5"
-                onClick={() => void remove()}
+                onClick={remove}
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Excluir</span>
@@ -690,7 +685,7 @@ const CRMOportunidadeDetalhe = () => {
               </span>
               <StatusBadge status={oportunidade.status || 'ABERTA'} />
               {isOportunidadeEstagnada(oportunidade) ? (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                <span className="inline-flex items-center gap-1 rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning-soft-foreground ">
                   <Clock3 className="h-3 w-3" />
                   Estagnada ({calcularDiasSemMovimentacao(oportunidade)}d)
                 </span>
@@ -1184,7 +1179,7 @@ const CRMOportunidadeDetalhe = () => {
                         {st.papel_label || st.papel}
                       </span>
                       {st.principal ? (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                           <Star className="h-2.5 w-2.5" />
                           Principal
                         </span>
@@ -1365,7 +1360,7 @@ const CRMOportunidadeDetalhe = () => {
                           Vencida
                         </span>
                       ) : alerta === 'HOJE' ? (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                           Hoje
                         </span>
                       ) : null}

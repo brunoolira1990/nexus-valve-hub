@@ -125,6 +125,25 @@ def quantidade_disponivel_faturar(item: ItemPedidoVenda) -> Decimal:
     return max(Decimal('0'), pendente - reservado)
 
 
+def rascunhos_que_reservam_item(
+    pedido: PedidoVenda,
+    item_pedido_id: int,
+) -> list[tuple[int, Decimal]]:
+    """Rascunhos de faturamento que reservam o item: [(faturamento_id, quantidade)]."""
+    linhas = (
+        ItemFaturamentoPedidoVenda.objects.filter(
+            faturamento__pedido_id=pedido.pk,
+            faturamento__status=FaturamentoPedidoVenda.Status.RASCUNHO,
+            item_pedido_id=item_pedido_id,
+        )
+        .order_by('faturamento_id')
+        .values('faturamento_id', 'quantidade')
+    )
+    return [
+        (linha['faturamento_id'], _round_qty(_dec(linha['quantidade']))) for linha in linhas
+    ]
+
+
 def _desconto_proporcional(item: ItemPedidoVenda, quantidade: Decimal) -> Decimal:
     pedida = quantidade_pedida_item(item)
     if pedida <= 0:
@@ -604,8 +623,24 @@ def criar_faturamento_pedido(
 
         disponivel = quantidade_disponivel_faturar(item)
         if qtd > disponivel:
+            pendente = quantidade_pendente_item(item)
+            if pendente <= 0:
+                raise ValueError(
+                    f'Item {item_id} já foi totalmente faturado; '
+                    'não há quantidade pendente para faturar.',
+                )
+            rascunhos = rascunhos_que_reservam_item(pedido, item.pk)
+            if rascunhos:
+                detalhes = ', '.join(
+                    f'rascunho nº {fat_id} (quantidade {qtd_res})'
+                    for fat_id, qtd_res in rascunhos
+                )
+                raise ValueError(
+                    f'Item {item_id} já está reservado em faturamento em rascunho: {detalhes}. '
+                    'Confirme ou cancele esse rascunho para liberar a quantidade.',
+                )
             raise ValueError(
-                f'Quantidade {qtd} excede o saldo disponível ({disponivel}) do item {item_id}.',
+                f'Quantidade {qtd} excede a quantidade pendente ({pendente}) do item {item_id}.',
             )
 
         preco, desconto, valor_total = _valor_item_faturamento(item, qtd)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { RelatorioAvisoHistorico } from '@/components/financeiro/relatorios/RelatorioAvisoHistorico';
@@ -36,8 +36,7 @@ export default function RelatorioFornecedoresPage() {
   }, []);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Relatório por fornecedor"
         description="Pagamentos e despesas agrupados por fornecedor."
         actions={
@@ -48,7 +47,8 @@ export default function RelatorioFornecedoresPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <RelatorioFiltrosPanel
         modo="FORNECEDORES"
@@ -115,6 +115,6 @@ export default function RelatorioFornecedoresPage() {
         </>
       ) : null}
 
-    </div>
+    </ReportShell>
   );
 }

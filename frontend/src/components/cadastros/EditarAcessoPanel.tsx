@@ -76,7 +76,7 @@ export function EditarAcessoPanel({ colaborador, onSuccess, onClose }: Props) {
       ) : null}
 
       {emailTecnico ? (
-        <p className="text-sm text-amber-900 dark:text-amber-100 rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 mb-4">
+        <p className="text-sm text-warning-soft-foreground rounded-md border border-warning/40 bg-warning-soft px-3 py-2 mb-4">
           Este e-mail é técnico/local. Para produção, informe um e-mail real.
         </p>
       ) : null}
@@ -147,7 +147,7 @@ export function EditarAcessoPanel({ colaborador, onSuccess, onClose }: Props) {
         ) : null}
 
         {colaborador.email_tecnico ? (
-          <p className="text-xs text-amber-800 dark:text-amber-200 rounded border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-2 py-1.5">
+          <p className="text-xs text-warning-soft-foreground rounded border border-warning/40 bg-warning-soft px-2 py-1.5">
             Este e-mail é técnico/local. Para produção, informe um e-mail real.
           </p>
         ) : null}

@@ -122,7 +122,7 @@ describe('SaidaSidebarWidgets (identidade read-only V4)', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('V7 densidade e Emitente: exibe o nome real cadastrado como valor do campo Emitente e usa cards compactos', () => {
+  it('V7 densidade e Emitente: exibe o nome real cadastrado como valor do campo Emitente e usa side-cards do protótipo', () => {
     const conf = buildConf({
       nfe: {
         id: 103,
@@ -146,8 +146,9 @@ describe('SaidaSidebarWidgets (identidade read-only V4)', () => {
     expect(emitenteValor.tagName).toBe('DD');
     expect(emitenteValor).toHaveTextContent('Emit');
     expect(emitenteValor.parentElement?.textContent).toContain('Emitente');
-    expect(screen.getByTestId('saida-widget-documento').className).toContain('px-3');
-    expect(screen.getByTestId('saida-widget-documento').className).not.toContain('p-4');
+    // Contrato do protótipo: lateral é side-card (padding 20, raio 16),
+    // não cartão compacto denso.
+    expect(screen.getByTestId('saida-widget-documento').className).toContain('nexus-side-card');
   });
 
   it('exibe Pedido do Cliente (OC) no widget Documento quando preenchido e mantém zero botões', () => {

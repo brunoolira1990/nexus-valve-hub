@@ -5,20 +5,50 @@ from __future__ import annotations
 import logging
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db import transaction
+from django.db.models import Count, Q, Sum
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes, renderer_classes
+from rest_framework.decorators import action, api_view, parser_classes, permission_classes, renderer_classes
+from rest_framework.exceptions import MethodNotAllowed
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.financeiro.constants import formas_pagamento_api_payload, tipos_movimento_api_payload
+from apps.auditoria.servico import (
+    registrar_categoria_financeira,
+    registrar_centro_custo,
+    registrar_conta_financeira,
+    snapshot_categoria_financeira,
+    snapshot_centro_custo,
+    snapshot_conta_financeira,
+)
+from apps.financeiro.conciliacao import (
+    ConciliacaoError,
+    _valor_efetivo_baixa,
+    criar_ponte,
+    desvincular_lancamento,
+    ignorar_lancamento,
+    importar_extrato,
+    resumo_conciliacao,
+    sugerir_vinculos,
+    vincular_lancamento,
+)
+from apps.financeiro.constants import (
+    formas_pagamento_api_payload,
+    label_tipo_movimento,
+    tipos_movimento_api_payload,
+)
 from apps.financeiro.models import (
     BaixaFinanceira,
     CategoriaFinanceira,
     CentroCusto,
+    ConciliacaoVinculo,
     ContaFinanceira,
     CreditoFinanceiro,
+    ExtratoBancario,
+    LancamentoExtrato,
     TituloFinanceiro,
 )
 from apps.financeiro.serializers import (
@@ -33,12 +63,22 @@ from apps.financeiro.serializers import (
     ContaFinanceiraSerializer,
     CreditoCreateSerializer,
     CreditoFinanceiroSerializer,
+    ConciliacaoVinculoSerializer,
     CreditoUpdateSerializer,
     EstornoBaixaSerializer,
     ExcluirMotivoSerializer,
+    ExtratoBancarioSerializer,
+    IgnorarLancamentoSerializer,
+    ImportarExtratoSerializer,
+    LancamentoExtratoSerializer,
+    PonteLancamentoSerializer,
+    RateioFinanceiroSerializer,
+    RateiosTituloSerializer,
     ReembolsoCreditoSerializer,
+    SugestaoVinculoSerializer,
     TituloFinanceiroCreateSerializer,
     TituloFinanceiroSerializer,
+    VincularLancamentoSerializer,
 )
 from apps.financeiro.services.baixa import BaixaFinanceiraError, estornar_baixa_financeira, registrar_baixa_financeira
 from apps.financeiro.services.credito import (
@@ -51,8 +91,14 @@ from apps.financeiro.services.credito import (
     reembolsar_credito,
 )
 from apps.financeiro.services.movimento import MovimentoFinanceiroError, registrar_abatimento_devolucao
+from apps.financeiro.services.rateio import (
+    RateioFinanceiroError,
+    prefetch_rateios,
+    recalcular_rateios_para_valor,
+    substituir_rateios,
+)
 from apps.financeiro.dre import pdf_dre_gerencial, relatorio_dre_gerencial
-from apps.financeiro.filtragem import aplicar_filtros_titulo
+from apps.financeiro.filtragem import aplicar_filtros_titulo, resolver_periodo
 from apps.financeiro.fluxo_caixa import (
     anotar_saldos_contas_queryset,
     relatorio_fluxo_caixa_previsto_realizado,
@@ -116,7 +162,35 @@ ORDERING_TITULO_FINANCEIRO = {
 }
 
 
-class ContaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
+class _AuditoriaDestroyFinanceiroMixin:
+    """Exclusão de cadastro financeiro na auditoria central (DELETE)."""
+
+    _auditoria_registrar = None
+    _auditoria_snapshot = None
+    _auditoria_param = ''
+    _auditoria_acao_exclusao = ''
+
+    def perform_destroy(self, instance):
+        usuario = self.request.user if self.request.user.is_authenticated else None
+        with transaction.atomic():
+            self._auditoria_registrar(
+                usuario=usuario,
+                operacao='DELETE',
+                estado_anterior=self._auditoria_snapshot(instance),
+                estado_posterior={},
+                acao=self._auditoria_acao_exclusao,
+                **{self._auditoria_param: instance},
+            )
+            instance.delete()
+
+
+class ContaFinanceiraViewSet(
+    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+):
+    _auditoria_registrar = staticmethod(registrar_conta_financeira)
+    _auditoria_snapshot = staticmethod(snapshot_conta_financeira)
+    _auditoria_param = 'conta'
+    _auditoria_acao_exclusao = 'conta_financeira_excluida'
     queryset = ContaFinanceira.objects.all()
     serializer_class = ContaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
@@ -135,7 +209,13 @@ class ContaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin
         return Response(resumo_saldos_contas(request.query_params))
 
 
-class CategoriaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
+class CategoriaFinanceiraViewSet(
+    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+):
+    _auditoria_registrar = staticmethod(registrar_categoria_financeira)
+    _auditoria_snapshot = staticmethod(snapshot_categoria_financeira)
+    _auditoria_param = 'categoria'
+    _auditoria_acao_exclusao = 'categoria_financeira_excluida'
     queryset = CategoriaFinanceira.objects.select_related('categoria_pai').all()
     serializer_class = CategoriaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
@@ -172,7 +252,13 @@ class CategoriaFinanceiraViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyM
         })
 
 
-class CentroCustoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
+class CentroCustoViewSet(
+    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+):
+    _auditoria_registrar = staticmethod(registrar_centro_custo)
+    _auditoria_snapshot = staticmethod(snapshot_centro_custo)
+    _auditoria_param = 'centro_custo'
+    _auditoria_acao_exclusao = 'centro_custo_excluido'
     queryset = CentroCusto.objects.all()
     serializer_class = CentroCustoSerializer
     pagination_class = NexusPageNumberPagination
@@ -181,12 +267,16 @@ class CentroCustoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, vi
 class TituloFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     serializer_class = TituloFinanceiroSerializer
     pagination_class = NexusPageNumberPagination
-    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+    # PUT só para substituir o rateio (action dedicada); update genérico continua bloqueado abaixo.
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
+    def update(self, request, *args, **kwargs):
+        raise MethodNotAllowed('PUT')
 
     def get_queryset(self):
         qs = TituloFinanceiro.objects.select_related(
             'cliente', 'fornecedor', 'conta_financeira_prevista', 'categoria', 'centro_custo',
-        ).prefetch_related('parcelas', 'baixas', 'baixas__conta_financeira', 'eventos', 'eventos__usuario')
+        ).prefetch_related('parcelas', 'baixas', 'baixas__conta_financeira', 'eventos', 'eventos__usuario', prefetch_rateios())
         tipo = getattr(self, '_tipo_fixo', None) or (self.request.query_params.get('tipo') or '').strip()
         if tipo:
             qs = qs.filter(tipo=tipo)
@@ -246,11 +336,64 @@ class TituloFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewS
                 intervalo_dias=data.get('intervalo_dias', 30),
                 primeiro_vencimento_dias=data.get('primeiro_vencimento_dias', 0),
                 parcelas_custom=data.get('parcelas'),
+                rateios=data.get('rateios') or [],
                 usuario=request.user if request.user.is_authenticated else None,
             )
         except ValueError as exc:
             return _friendly_error(exc)
         return Response(TituloFinanceiroSerializer(titulo, context={'request': request}).data, status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None, *args, **kwargs):
+        titulo = self.get_object()
+        novo_valor = request.data.get('valor_original') if hasattr(request.data, 'get') else None
+        response = super().partial_update(request, pk=pk, *args, **kwargs)
+        if novo_valor not in (None, '') and titulo.rateios.exists():
+            titulo.refresh_from_db()
+            try:
+                recalcular_rateios_para_valor(
+                    titulo,
+                    titulo.valor_original,
+                    usuario=request.user if request.user.is_authenticated else None,
+                )
+            except RateioFinanceiroError as exc:
+                return _friendly_error(exc)
+            return Response(_titulo_detail_data(titulo, request))
+        return response
+
+    @action(detail=True, methods=['get', 'put'], url_path='rateios')
+    def rateios(self, request, pk=None):
+        titulo = self.get_object()
+        if request.method == 'GET':
+            return Response(
+                {
+                    'titulo_id': titulo.id,
+                    'valor_original': str(titulo.valor_original),
+                    'rateios': RateioFinanceiroSerializer(
+                        titulo.rateios.select_related('categoria', 'centro_custo'),
+                        many=True,
+                    ).data,
+                }
+            )
+        ser = RateiosTituloSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            substituir_rateios(
+                titulo,
+                ser.validated_data.get('rateios') or [],
+                usuario=request.user if request.user.is_authenticated else None,
+            )
+        except RateioFinanceiroError as exc:
+            return _friendly_error(exc)
+        titulo.refresh_from_db()
+        return Response(
+            {
+                'titulo': _titulo_detail_data(titulo, request),
+                'rateios': RateioFinanceiroSerializer(
+                    titulo.rateios.select_related('categoria', 'centro_custo'),
+                    many=True,
+                ).data,
+            }
+        )
 
     @action(detail=True, methods=['post'], url_path='baixar')
     def baixar(self, request, pk=None):
@@ -714,6 +857,255 @@ def financeiro_relatorio_dre(request):
 def financeiro_relatorio_dre_pdf(request):
     """Exportação PDF da DRE Gerencial (somente leitura)."""
     return _pdf_financeiro_response(request, pdf_dre_gerencial)
+
+
+# ---------------------------------------------------------------------------
+# Conciliação bancária (Etapa 5, item 1)
+# ---------------------------------------------------------------------------
+
+_PONTUACAO_LABELS = {'EXATA': 'Exata', 'PROVAVEL': 'Provável', 'POSSIVEL': 'Possível'}
+
+
+def _sugestao_payload(sugestao: dict) -> dict:
+    baixa = sugestao['baixa']
+    return {
+        'baixa_id': baixa.pk,
+        'baixa_tipo_movimento': baixa.tipo_movimento,
+        'baixa_tipo_movimento_label': label_tipo_movimento(baixa.tipo_movimento),
+        'baixa_data': baixa.data_baixa,
+        'baixa_valor': str(baixa.valor),
+        'baixa_valor_efetivo': str(_valor_efetivo_baixa(baixa)),
+        'baixa_titulo_id': baixa.titulo_id,
+        'baixa_titulo_descricao': str(baixa.titulo) if baixa.titulo_id else '',
+        'pontuacao': sugestao['pontuacao'],
+        'pontuacao_label': _PONTUACAO_LABELS[sugestao['pontuacao']],
+        'diferenca_dias': sugestao['diferenca_dias'],
+        'base_valor': sugestao['base_valor'],
+        'descricao_relacionada': sugestao['descricao_relacionada'],
+    }
+
+
+def _anotar_extratos_queryset(qs):
+    return qs.annotate(
+        _contagem_total=Count('lancamentos', distinct=True),
+        _contagem_PENDENTE=Count(
+            'lancamentos', filter=Q(lancamentos__status=LancamentoExtrato.Status.PENDENTE), distinct=True
+        ),
+        _contagem_CONCILIADO=Count(
+            'lancamentos', filter=Q(lancamentos__status=LancamentoExtrato.Status.CONCILIADO), distinct=True
+        ),
+        _contagem_IGNORADO=Count(
+            'lancamentos', filter=Q(lancamentos__status=LancamentoExtrato.Status.IGNORADO), distinct=True
+        ),
+        _contagem_PONTE=Count(
+            'lancamentos', filter=Q(lancamentos__status=LancamentoExtrato.Status.PONTE), distinct=True
+        ),
+        _soma_entradas=Sum('lancamentos__valor', filter=Q(lancamentos__valor__gt=0)),
+        _soma_saidas=Sum('lancamentos__valor', filter=Q(lancamentos__valor__lt=0)),
+    )
+
+
+class ConciliacaoExtratoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = ExtratoBancario.objects.select_related('conta_financeira').all()
+    serializer_class = ExtratoBancarioSerializer
+    pagination_class = NexusPageNumberPagination
+
+    def get_queryset(self):
+        qs = ExtratoBancario.objects.select_related('conta_financeira').all()
+        params = self.request.query_params
+        conta_id = (params.get('conta_financeira') or '').strip()
+        if conta_id.isdigit():
+            qs = qs.filter(conta_financeira_id=int(conta_id))
+        status_param = (params.get('status') or '').strip().upper()
+        if status_param:
+            qs = qs.filter(status=status_param)
+        search = (params.get('search') or params.get('q') or '').strip()
+        if search:
+            qs = qs.filter(arquivo_nome__icontains=search)
+        return _anotar_extratos_queryset(qs)
+
+    @action(detail=True, methods=['get'], url_path='lancamentos')
+    def lancamentos(self, request, pk=None):
+        extrato = self.get_object()
+        qs = (
+            LancamentoExtrato.objects
+            .filter(extrato=extrato)
+            .select_related('vinculo__baixa__titulo', 'vinculo__categoria', 'vinculo__centro_custo')
+            .order_by('data', 'pk')
+        )
+        status_param = (request.query_params.get('status') or '').strip().upper()
+        if status_param:
+            qs = qs.filter(status=status_param)
+        search = (request.query_params.get('search') or request.query_params.get('q') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(descricao__icontains=search)
+                | Q(documento__icontains=search)
+                | Q(fitid__icontains=search)
+            )
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            return self.get_paginated_response(LancamentoExtratoSerializer(page, many=True).data)
+        return Response(LancamentoExtratoSerializer(qs, many=True).data)
+
+    @action(detail=True, methods=['get'], url_path='sugestoes')
+    def sugestoes(self, request, pk=None):
+        extrato = self.get_object()
+        lancamento_id = (request.query_params.get('lancamento_id') or '').strip()
+        if lancamento_id.isdigit():
+            lancamentos = LancamentoExtrato.objects.filter(extrato=extrato, pk=int(lancamento_id))
+        else:
+            lancamentos = LancamentoExtrato.objects.filter(
+                extrato=extrato, status=LancamentoExtrato.Status.PENDENTE
+            ).order_by('data', 'pk')[:50]
+        resultado = []
+        for lancamento in lancamentos:
+            sugestoes = sugerir_vinculos(extrato.conta_financeira, lancamento)
+            resultado.append({
+                'lancamento_id': lancamento.pk,
+                'sugestoes': [
+                    SugestaoVinculoSerializer(_sugestao_payload(s)).data for s in sugestoes
+                ],
+            })
+        return Response(resultado)
+
+
+class ConciliacaoLancamentoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = LancamentoExtrato.objects.select_related('extrato', 'vinculo__baixa').all()
+    serializer_class = LancamentoExtratoSerializer
+    pagination_class = NexusPageNumberPagination
+
+    def get_queryset(self):
+        qs = LancamentoExtrato.objects.select_related(
+            'extrato', 'vinculo__baixa__titulo', 'vinculo__categoria', 'vinculo__centro_custo'
+        ).all()
+        params = self.request.query_params
+        extrato_id = (params.get('extrato') or '').strip()
+        if extrato_id.isdigit():
+            qs = qs.filter(extrato_id=int(extrato_id))
+        status_param = (params.get('status') or '').strip().upper()
+        if status_param:
+            qs = qs.filter(status=status_param)
+        search = (params.get('search') or params.get('q') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(descricao__icontains=search)
+                | Q(documento__icontains=search)
+                | Q(fitid__icontains=search)
+            )
+        return qs.order_by('data', 'pk')
+
+    @action(detail=True, methods=['post'], url_path='vincular')
+    def vincular(self, request, pk=None):
+        lancamento = self.get_object()
+        serializer = VincularLancamentoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        baixa = get_object_or_404(BaixaFinanceira, pk=serializer.validated_data['baixa_id'])
+        try:
+            vincular_lancamento(lancamento=lancamento, baixa=baixa, usuario=request.user)
+        except ConciliacaoError as exc:
+            return _friendly_error(exc)
+        lancamento.refresh_from_db()
+        return Response(LancamentoExtratoSerializer(lancamento).data)
+
+    @action(detail=True, methods=['post'], url_path='desvincular')
+    def desvincular(self, request, pk=None):
+        lancamento = self.get_object()
+        try:
+            desvincular_lancamento(lancamento=lancamento, usuario=request.user)
+        except ConciliacaoError as exc:
+            return _friendly_error(exc)
+        lancamento.refresh_from_db()
+        return Response(LancamentoExtratoSerializer(lancamento).data)
+
+    @action(detail=True, methods=['post'], url_path='ignorar')
+    def ignorar(self, request, pk=None):
+        lancamento = self.get_object()
+        serializer = IgnorarLancamentoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            ignorar_lancamento(
+                lancamento=lancamento,
+                motivo=serializer.validated_data['motivo'],
+                usuario=request.user,
+            )
+        except ConciliacaoError as exc:
+            return _friendly_error(exc)
+        lancamento.refresh_from_db()
+        return Response(LancamentoExtratoSerializer(lancamento).data)
+
+    @action(detail=True, methods=['post'], url_path='ponte')
+    def ponte(self, request, pk=None):
+        lancamento = self.get_object()
+        serializer = PonteLancamentoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        dados = serializer.validated_data
+        categoria = None
+        centro_custo = None
+        if dados.get('categoria'):
+            categoria = get_object_or_404(CategoriaFinanceira, pk=dados['categoria'])
+        if dados.get('centro_custo'):
+            centro_custo = get_object_or_404(CentroCusto, pk=dados['centro_custo'])
+        try:
+            criar_ponte(
+                lancamento=lancamento,
+                tipo=dados['tipo'],
+                motivo=dados['motivo'],
+                categoria=categoria,
+                centro_custo=centro_custo,
+                observacoes=dados.get('observacoes', ''),
+                usuario=request.user,
+            )
+        except ConciliacaoError as exc:
+            return _friendly_error(exc)
+        lancamento.refresh_from_db()
+        return Response(LancamentoExtratoSerializer(lancamento).data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def conciliacao_importar_extrato(request):
+    """Importa um extrato OFX/CSV para uma conta financeira."""
+    serializer = ImportarExtratoSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    conta = get_object_or_404(ContaFinanceira, pk=serializer.validated_data['conta_financeira'])
+    arquivo = serializer.validated_data['arquivo']
+    try:
+        extrato, resumo = importar_extrato(
+            conta=conta,
+            arquivo_nome=arquivo.name,
+            conteudo_bytes=arquivo.read(),
+            usuario=request.user,
+        )
+    except ConciliacaoError as exc:
+        return _friendly_error(exc)
+    extrato = _anotar_extratos_queryset(
+        ExtratoBancario.objects.select_related('conta_financeira').filter(pk=extrato.pk)
+    ).first()
+    return Response(
+        {'extrato': ExtratoBancarioSerializer(extrato).data, 'resumo': resumo},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def conciliacao_resumo(request):
+    """Resumo de conciliação de uma conta no período (ERP × extrato)."""
+    conta_id = (request.query_params.get('conta_financeira') or '').strip()
+    if not conta_id.isdigit():
+        return Response(
+            {'mensagem': 'Informe conta_financeira.', 'detail': 'Informe conta_financeira.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    conta = get_object_or_404(ContaFinanceira, pk=int(conta_id))
+    data_inicio, data_fim = resolver_periodo(
+        request.query_params.get('periodo'),
+        data_inicio=request.query_params.get('data_inicio'),
+        data_fim=request.query_params.get('data_fim'),
+    )
+    return Response(resumo_conciliacao(conta=conta, data_inicio=data_inicio, data_fim=data_fim))
 
 
 @api_view(['GET'])

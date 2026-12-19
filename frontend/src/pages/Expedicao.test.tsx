@@ -84,6 +84,9 @@ function renderPage(initialEntry: string) {
         <Route path="/expedicao" element={<Expedicao />} />
         <Route path="/expedicao/nova" element={<LocationProbe />} />
         <Route path="/expedicao/:id" element={<LocationProbe />} />
+        <Route path="/expedicao/:id/status" element={<LocationProbe />} />
+        <Route path="/expedicao/:id/cancelar" element={<LocationProbe />} />
+        <Route path="/expedicao/:id/excluir" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -147,31 +150,18 @@ describe('Expedicao page (Fase 1B.1 + 1B.2)', () => {
     expect(await screen.findByTestId('location-probe')).toHaveTextContent('/expedicao/nova?pedido_venda_id=1');
   });
 
-  it('oculta acoes de status/cancelamento em status terminal e limita transicoes no modal', async () => {
+  it('oculta acoes de status/cancelamento em status terminal e navega para pagina dedicada de status (Lote 3)', async () => {
     renderPage('/expedicao');
 
     expect(await screen.findByText('EXP-20261207-0001')).toBeInTheDocument();
     expect(screen.getByText('EXP-20261207-0002')).toBeInTheDocument();
     expect(screen.getAllByText(/NF-e Ent\. 1234 · CT-e 998/).length).toBeGreaterThanOrEqual(1);
 
-    // Expedição entregue (terminal) não exibe botões Alterar status nem Cancelar
     expect(screen.queryByLabelText('Alterar status da expedição EXP-20261207-0002')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Cancelar expedição EXP-20261207-0002')).not.toBeInTheDocument();
 
-    // Expedição em rascunho abre modal somente com transições permitidas (sem ENTREGUE_CLIENTE)
     fireEvent.click(screen.getByLabelText('Alterar status da expedição EXP-20261207-0001'));
-    const select = (await screen.findByLabelText('Novo status da expedição')) as HTMLSelectElement;
-    const opcoes = Array.from(select.options).map((o) => o.value);
-    expect(opcoes).toEqual(['AGUARDANDO_SEPARACAO', 'MOTORISTA_ENVIADO', 'EM_TRANSITO', 'OCORRENCIA', 'CANCELADO']);
-    expect(opcoes).not.toContain('ENTREGUE_CLIENTE');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
-    await waitFor(() => {
-      expect(expedicaoService.alterarStatus).toHaveBeenCalledWith(41, {
-        status: 'AGUARDANDO_SEPARACAO',
-        ocorrencia_descricao: undefined,
-      });
-    });
+    expect(await screen.findByTestId('location-probe')).toHaveTextContent('/expedicao/41/status');
   });
 
   it('aplica filtros operacionais de motorista, periodo e atraso e exibe badge Em atraso (Fase 1B.5)', async () => {

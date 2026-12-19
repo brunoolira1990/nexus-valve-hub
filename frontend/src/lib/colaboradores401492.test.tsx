@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { CriarUsuarioColaboradorModal } from '@/components/cadastros/CriarUsuarioColaboradorModal';
-import { RedefinirSenhaColaboradorModal } from '@/components/cadastros/RedefinirSenhaColaboradorModal';
+import { CriarUsuarioColaboradorPanel } from '@/components/cadastros/CriarUsuarioColaboradorPanel';
+import { RedefinirSenhaColaboradorPanel } from '@/components/cadastros/RedefinirSenhaColaboradorPanel';
 import type { Colaborador } from '@/types';
 
 vi.mock('@/services/api/colaboradores', () => ({
@@ -28,10 +28,10 @@ const base: Colaborador = {
   pode_criar_usuario: true,
 };
 
-describe('CriarUsuarioColaboradorModal 401492', () => {
+describe('CriarUsuarioColaboradorPanel 401492', () => {
   it('mostra campos Senha e Confirmar senha', () => {
     render(
-      <CriarUsuarioColaboradorModal colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
+      <CriarUsuarioColaboradorPanel colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
     );
     expect(screen.getByText(/^Senha \*$/)).toBeInTheDocument();
     expect(screen.getByText(/^Confirmar senha \*$/)).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('CriarUsuarioColaboradorModal 401492', () => {
 
   it('não menciona convite obrigatório', () => {
     render(
-      <CriarUsuarioColaboradorModal colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
+      <CriarUsuarioColaboradorPanel colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
     );
     expect(screen.queryByText(/convite/i)).not.toBeInTheDocument();
     expect(screen.getByText(/não será exibida novamente após salvar/i)).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('CriarUsuarioColaboradorModal 401492', () => {
 
   it('e-mail inválido mostra erro', async () => {
     render(
-      <CriarUsuarioColaboradorModal
+      <CriarUsuarioColaboradorPanel
         colaborador={{ ...base, email: 'comercial04@' }}
         onClose={() => undefined}
         onSuccess={() => undefined}
@@ -59,7 +59,7 @@ describe('CriarUsuarioColaboradorModal 401492', () => {
 
   it('senhas divergentes mostram erro', async () => {
     render(
-      <CriarUsuarioColaboradorModal colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
+      <CriarUsuarioColaboradorPanel colaborador={base} onClose={() => undefined} onSuccess={() => undefined} />,
     );
     const inputs = screen.getAllByDisplayValue('');
     const passwordInputs = inputs.filter((el) => (el as HTMLInputElement).type === 'password');
@@ -70,10 +70,10 @@ describe('CriarUsuarioColaboradorModal 401492', () => {
   });
 });
 
-describe('RedefinirSenhaColaboradorModal', () => {
+describe('RedefinirSenhaColaboradorPanel', () => {
   it('valida confirmação divergente', async () => {
     render(
-      <RedefinirSenhaColaboradorModal
+      <RedefinirSenhaColaboradorPanel
         colaborador={{ ...base, usuario_id: 2, usuario_login: 'user1', pode_redefinir_senha: true }}
         onClose={() => undefined}
         onSuccess={() => undefined}

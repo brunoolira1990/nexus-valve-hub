@@ -22,7 +22,15 @@ from .serializers import (
     ApuracaoReformaSerializer,
     CriarAjusteManualSerializer,
     CriarRascunhoSerializer,
+    GerarContasPagarSerializer,
     ReabrirSerializer,
+)
+from apps.financeiro.serializers import TituloFinanceiroSerializer
+from apps.financeiro.services.apuracao_fiscal import (
+    ContasPagarApuracaoError,
+    gerar_contas_pagar_apuracao,
+    listar_titulos_gerados_apuracao,
+    previa_contas_pagar,
 )
 from .services.ajustes import adicionar_ajuste, listar_ajustes, remover_ajuste, resumo_ajustes
 from .services.fechamento import (
@@ -321,6 +329,61 @@ class ApuracaoFiscalPersistidaViewSet(
         if ref is None:
             return Response({'detail': 'Reforma ainda não persistida (feche o período).'}, status=status.HTTP_404_NOT_FOUND)
         return Response(ApuracaoReformaSerializer(ref).data)
+
+    @action(detail=True, methods=['get'], url_path='contas-pagar')
+    def contas_pagar(self, request, pk=None):
+        """Títulos a pagar gerados a partir desta apuração + prévia de geração."""
+        apuracao = get_object_or_404(ApuracaoFiscal, pk=pk)
+        titulos = listar_titulos_gerados_apuracao(apuracao)
+        previa = previa_contas_pagar(apuracao)
+        return Response(
+            {
+                'titulos': TituloFinanceiroSerializer(
+                    titulos, many=True, context={'request': request}
+                ).data,
+                'previa': {
+                    **previa,
+                    'saldo_final': float(previa['saldo_final']),
+                    'saldo_icms': float(previa['saldo_icms']),
+                    'ajustes_liquido': float(previa['ajustes_liquido']),
+                    'data_vencimento_prevista': previa['data_vencimento_prevista'].isoformat(),
+                },
+            }
+        )
+
+    @action(detail=True, methods=['post'], url_path='gerar-contas-pagar')
+    def gerar_contas_pagar(self, request, pk=None):
+        """Gera o título a pagar (ICMS) da apuração FECHADA. Idempotente."""
+        ser = GerarContasPagarSerializer(data=request.data or {})
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        try:
+            titulo, criado = gerar_contas_pagar_apuracao(
+                int(pk),
+                usuario=request.user,
+                fornecedor_id=data.get('fornecedor'),
+                categoria_id=data.get('categoria'),
+                centro_custo_id=data.get('centro_custo'),
+                data_vencimento=data.get('data_vencimento'),
+            )
+        except ApuracaoFiscal.DoesNotExist:
+            return Response({'detail': 'Apuração não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
+        except ContasPagarApuracaoError as exc:
+            http_status = (
+                status.HTTP_404_NOT_FOUND
+                if exc.codigo == 'APURACAO_NAO_ENCONTRADA'
+                else status.HTTP_400_BAD_REQUEST
+            )
+            return Response({'detail': exc.message, 'codigo': exc.codigo}, status=http_status)
+        return Response(
+            {
+                'titulo': TituloFinanceiroSerializer(titulo, context={'request': request}).data,
+                'ja_gerado': not criado,
+                'saldo_final': float(titulo.valor_original),
+                'data_vencimento': titulo.data_vencimento.isoformat(),
+            },
+            status=status.HTTP_201_CREATED if criado else status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=['get'], url_path='periodo')
     def periodo(self, request):

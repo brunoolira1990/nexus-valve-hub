@@ -119,6 +119,9 @@ const PedidoRepresentacaoDetalhePage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [auditReloadKey, setAuditReloadKey] = useState(0);
+  const [acaoCiclo, setAcaoCiclo] = useState<'confirmar' | 'cancelar' | 'encerrar' | null>(null);
+  const [numeroRepresentadaAcao, setNumeroRepresentadaAcao] = useState('');
+  const [motivoCancelamento, setMotivoCancelamento] = useState('');
 
   const methods = useForm<PedidoFormValues>({
     defaultValues: {
@@ -318,17 +321,14 @@ const PedidoRepresentacaoDetalhePage = () => {
 
   const handleConfirmar = async () => {
     if (!pedidoId) return;
-    const numRep = window.prompt(
-      'Número do pedido na representada (opcional):',
-      pedido?.numero_pedido_representada || '',
-    );
-    if (numRep === null) return;
+    const numRep = numeroRepresentadaAcao;
     setSaving(true);
     setError(null);
     try {
       await pedidosRepresentacaoService.confirmar(pedidoId, {
         numero_pedido_representada: numRep.trim(),
       });
+      setAcaoCiclo(null);
       toast.success('Pedido confirmado pela representada.');
       setAuditReloadKey((k) => k + 1);
       await carregarPedido(pedidoId);
@@ -341,12 +341,17 @@ const PedidoRepresentacaoDetalhePage = () => {
 
   const handleCancelar = async () => {
     if (!pedidoId) return;
-    const motivo = window.prompt('Informe o motivo obrigatório do cancelamento:');
-    if (!motivo || !motivo.trim()) return;
+    const motivo = motivoCancelamento;
+    if (!motivo.trim()) {
+      toast.error('Informe o motivo obrigatório do cancelamento.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
       await pedidosRepresentacaoService.cancelar(pedidoId, motivo.trim());
+      setAcaoCiclo(null);
+      setMotivoCancelamento('');
       toast.success('Pedido cancelado.');
       setAuditReloadKey((k) => k + 1);
       await carregarPedido(pedidoId);
@@ -358,11 +363,12 @@ const PedidoRepresentacaoDetalhePage = () => {
   };
 
   const handleEncerrar = async () => {
-    if (!pedidoId || !confirm('Encerrar este pedido de representação?')) return;
+    if (!pedidoId) return;
     setSaving(true);
     setError(null);
     try {
       await pedidosRepresentacaoService.encerrar(pedidoId);
+      setAcaoCiclo(null);
       toast.success('Pedido encerrado.');
       setAuditReloadKey((k) => k + 1);
       await carregarPedido(pedidoId);
@@ -804,7 +810,10 @@ const PedidoRepresentacaoDetalhePage = () => {
                     type="button"
                     variant="outline"
                     loading={saving}
-                    onClick={() => void handleConfirmar()}
+                    onClick={() => {
+                      setNumeroRepresentadaAcao(pedido.numero_pedido_representada || '');
+                      setAcaoCiclo('confirmar');
+                    }}
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1" /> Confirmar pedido
                   </NexusButton>
@@ -816,7 +825,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                     type="button"
                     variant="outline"
                     loading={saving}
-                    onClick={() => void handleEncerrar()}
+                    onClick={() => setAcaoCiclo('encerrar')}
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1" /> Encerrar pedido
                   </NexusButton>
@@ -829,12 +838,87 @@ const PedidoRepresentacaoDetalhePage = () => {
                     type="button"
                     variant="destructive"
                     loading={saving}
-                    onClick={() => void handleCancelar()}
+                    onClick={() => setAcaoCiclo('cancelar')}
                   >
                     <XCircle className="h-4 w-4 mr-1" /> Cancelar pedido
                   </NexusButton>
                 ) : null}
               </div>
+              {acaoCiclo ? (
+                <section
+                  aria-label="Confirmar ação do pedido"
+                  className="mt-4 space-y-3 rounded-md border border-warning/50 bg-muted/20 p-4"
+                >
+                  <h3 className="text-sm font-semibold">
+                    {acaoCiclo === 'confirmar'
+                      ? 'Confirmar pedido pela representada'
+                      : acaoCiclo === 'cancelar'
+                        ? 'Cancelar pedido de representação'
+                        : 'Encerrar pedido de representação'}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {acaoCiclo === 'confirmar'
+                      ? 'O pedido passa a confirmado pela empresa representada. Informe o número do pedido na representada, se houver.'
+                      : acaoCiclo === 'cancelar'
+                        ? 'O pedido é cancelado e o motivo fica registrado na timeline. Esta ação não apaga documentos já custodiados.'
+                        : 'O pedido é encerrado e sai do fluxo operacional. Comissões e documentos já registrados não são alterados.'}
+                  </p>
+                  {acaoCiclo === 'confirmar' ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="numero-pedido-representada-acao">
+                        Número do pedido na representada (opcional)
+                      </Label>
+                      <Input
+                        id="numero-pedido-representada-acao"
+                        value={numeroRepresentadaAcao}
+                        onChange={(e) => setNumeroRepresentadaAcao(e.target.value)}
+                      />
+                    </div>
+                  ) : null}
+                  {acaoCiclo === 'cancelar' ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="motivo-cancelamento-pedido-rep">
+                        Motivo do cancelamento *
+                      </Label>
+                      <Textarea
+                        id="motivo-cancelamento-pedido-rep"
+                        value={motivoCancelamento}
+                        onChange={(e) => setMotivoCancelamento(e.target.value)}
+                        placeholder="Descreva o motivo do cancelamento"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-between">
+                    <NexusButton
+                      type="button"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={() => setAcaoCiclo(null)}
+                    >
+                      Voltar
+                    </NexusButton>
+                    <NexusButton
+                      type="button"
+                      variant={acaoCiclo === 'cancelar' ? 'destructive' : 'primary'}
+                      loading={saving}
+                      disabled={acaoCiclo === 'cancelar' && !motivoCancelamento.trim()}
+                      onClick={() =>
+                        void (acaoCiclo === 'confirmar'
+                          ? handleConfirmar()
+                          : acaoCiclo === 'cancelar'
+                            ? handleCancelar()
+                            : handleEncerrar())
+                      }
+                    >
+                      {acaoCiclo === 'confirmar'
+                        ? 'Confirmar pedido'
+                        : acaoCiclo === 'cancelar'
+                          ? 'Cancelar pedido'
+                          : 'Encerrar pedido'}
+                    </NexusButton>
+                  </div>
+                </section>
+              ) : null}
             </NexusCard>
           ) : null}
 

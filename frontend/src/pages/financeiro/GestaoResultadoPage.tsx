@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { apiErrorMessage } from '@/services/api/config';
@@ -117,8 +117,7 @@ export default function GestaoResultadoPage() {
   };
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Gestão de Resultado — DRE Gerencial"
         description="Demonstrativo de Resultado Gerencial (competência e caixa) por Grupo DRE, Centro de Custo, tributos sobre vendas, CMV rastreável e resultado financeiro."
         actions={
@@ -140,7 +139,8 @@ export default function GestaoResultadoPage() {
             </button>
           </div>
         }
-      />
+
+      >
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         <Link
@@ -315,7 +315,7 @@ export default function GestaoResultadoPage() {
               <div
                 className={`text-lg font-semibold tabular-nums mt-1 ${
                   Number(data.cards.resultado_liquido) >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-destructive'
                 }`}
               >
@@ -540,19 +540,19 @@ export default function GestaoResultadoPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
                   <div className="text-muted-foreground">Juros recebidos</div>
-                  <div className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  <div className="font-semibold tabular-nums text-success mt-0.5">
                     {formatMoneyBRL(data.resultado_financeiro_detalhe.juros_recebidos)}
                   </div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Multas recebidas</div>
-                  <div className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  <div className="font-semibold tabular-nums text-success mt-0.5">
                     {formatMoneyBRL(data.resultado_financeiro_detalhe.multas_recebidas)}
                   </div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Descontos obtidos</div>
-                  <div className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  <div className="font-semibold tabular-nums text-success mt-0.5">
                     {formatMoneyBRL(data.resultado_financeiro_detalhe.descontos_obtidos)}
                   </div>
                 </div>
@@ -641,7 +641,7 @@ export default function GestaoResultadoPage() {
                       <td
                         className={`p-3 text-right tabular-nums font-semibold ${
                           Number(m.resultado_liquido) >= 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-success'
                             : 'text-destructive'
                         }`}
                       >
@@ -655,6 +655,6 @@ export default function GestaoResultadoPage() {
           ) : null}
         </div>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

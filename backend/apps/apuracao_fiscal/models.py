@@ -169,6 +169,7 @@ class LogsAuditoriaApuracao(models.Model):
         AJUSTE_ADICIONADO = 'AJUSTE_ADICIONADO', 'Ajuste adicionado'
         AJUSTE_REMOVIDO = 'AJUSTE_REMOVIDO', 'Ajuste removido'
         ATUALIZOU_RASCUNHO = 'ATUALIZOU_RASCUNHO', 'Atualizou rascunho'
+        CONTAS_PAGAR_GERADAS = 'CONTAS_PAGAR_GERADAS', 'Contas a pagar geradas'
 
     apuracao = models.ForeignKey(
         ApuracaoFiscal,

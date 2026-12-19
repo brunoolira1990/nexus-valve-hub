@@ -1,12 +1,10 @@
 import type { FocusEvent } from 'react';
-import { useState } from 'react';
+import { forwardRef, useImperativeHandle, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Modal } from '@/components/Modal';
 import {
   CadastroButton,
-  CadastroFormShell,
   CadastroSection,
   CadastroTabs,
   CheckboxField,
@@ -165,28 +163,24 @@ export function transportadoraToFormValues(t: Partial<Transportadora>): Transpor
   };
 }
 
+export type TransportadoraFormHandle = { salvar: () => void };
+
 type Props = {
   defaultValues: TransportadoraFormInput;
   onSubmit: (payload: Omit<Transportadora, 'id'>) => Promise<void>;
-  onCancel: () => void;
-  saving?: boolean;
 };
 
-export function TransportadoraForm({ defaultValues, onSubmit, onCancel, saving }: Props) {
+export const TransportadoraForm = forwardRef<TransportadoraFormHandle, Props>(function TransportadoraForm(
+  { defaultValues, onSubmit },
+  ref,
+) {
   const [tab, setTab] = useState<string>(TAB_ITEMS[0].id);
-  const [contactOpen, setContactOpen] = useState(false);
   const [cnpjLookupLoading, setCnpjLookupLoading] = useState(false);
   const consultaIe = useConsultaIeSefaz();
   const [cnpjLookupMessage, setCnpjLookupMessage] = useState<string | null>(null);
   const [cnpjSugestoes, setCnpjSugestoes] = useState<CampoSugestaoCnpj<keyof TransportadoraFormInput>[]>([]);
   const [lastLookupCnpj, setLastLookupCnpj] = useState<string | null>(null);
-  const [contactDraft, setContactDraft] = useState({
-    ddd: '',
-    telefone: '',
-    celular: '',
-    email: '',
-    contato: '',
-  });
+
 
   const {
     register,
@@ -205,26 +199,7 @@ export function TransportadoraForm({ defaultValues, onSubmit, onCancel, saving }
     setValue('ie', valor, { shouldDirty: true, shouldValidate: true });
   };
 
-  const openContactModal = () => {
-    const v = getValues();
-    setContactDraft({
-      ddd: v.ddd,
-      telefone: v.telefone,
-      celular: v.celular,
-      email: v.email,
-      contato: v.contato,
-    });
-    setContactOpen(true);
-  };
 
-  const applyContactModal = () => {
-    setValue('ddd', contactDraft.ddd);
-    setValue('telefone', contactDraft.telefone);
-    setValue('celular', contactDraft.celular);
-    setValue('email', contactDraft.email);
-    setValue('contato', contactDraft.contato);
-    setContactOpen(false);
-  };
 
   const runCepLookup = async () => {
     const cep = getValues('cep').replace(/\D/g, '');
@@ -335,7 +310,7 @@ export function TransportadoraForm({ defaultValues, onSubmit, onCancel, saving }
                   ? 'Consultando CNPJ...'
                   : cnpjLookupMessage ?? 'A consulta ocorre automaticamente ao sair do campo.'}
               </span>
-              <CadastroButton type="button" variant="secondary" className="w-full sm:w-auto" onClick={openContactModal}>
+              <CadastroButton type="button" variant="secondary" className="w-full sm:w-auto" onClick={() => setTab('telefones')}>
                 Alterar dados de contato
               </CadastroButton>
             </div>
@@ -444,14 +419,15 @@ export function TransportadoraForm({ defaultValues, onSubmit, onCancel, saving }
     </CadastroSection>
   );
 
+  const submeter = handleSubmit(async (values) => {
+    await onSubmit(toApiPayload(values));
+  });
+
+  useImperativeHandle(ref, () => ({ salvar: () => void submeter() }), [submeter]);
+
   return (
-    <CadastroFormShell title="Transportadora">
-      <form
-        onSubmit={handleSubmit(async (values) => {
-          await onSubmit(toApiPayload(values));
-        })}
-        className="space-y-4"
-      >
+    <div className="nexus-card p-[var(--card-padding)]">
+      <form onSubmit={submeter} className="space-y-4">
         {errors.root?.message && (
           <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {errors.root.message}
@@ -462,57 +438,11 @@ export function TransportadoraForm({ defaultValues, onSubmit, onCancel, saving }
           {panel}
         </CadastroTabs>
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end items-stretch sm:items-center gap-2 pt-4 border-t border-border">
-          <CadastroButton type="button" variant="outline" className="w-full sm:w-auto" onClick={onCancel} disabled={saving}>
-            Cancelar
-          </CadastroButton>
-          <CadastroButton type="submit" className="w-full sm:w-auto" disabled={saving}>
-            {saving ? 'Salvando…' : 'Salvar'}
-          </CadastroButton>
-        </div>
       </form>
 
-      <Modal isOpen={contactOpen} onClose={() => setContactOpen(false)} title="Alterar dados de contato" size="md">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <InputField
-            label="DDD"
-            value={contactDraft.ddd}
-            onChange={(e) => setContactDraft((d) => ({ ...d, ddd: e.target.value }))}
-          />
-          <InputField
-            label="Telefone"
-            value={contactDraft.telefone}
-            onChange={(e) => setContactDraft((d) => ({ ...d, telefone: e.target.value }))}
-          />
-          <InputField
-            label="Celular"
-            value={contactDraft.celular}
-            onChange={(e) => setContactDraft((d) => ({ ...d, celular: e.target.value }))}
-          />
-          <InputField
-            className="md:col-span-2"
-            label="E-mail"
-            type="email"
-            value={contactDraft.email}
-            onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))}
-          />
-          <InputField
-            className="md:col-span-2"
-            label="Nome do contato"
-            operationalUpper
-            value={contactDraft.contato}
-            onChange={(e) => setContactDraft((d) => ({ ...d, contato: e.target.value }))}
-          />
-        </div>
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end items-stretch sm:items-center gap-2 mt-6 pt-4 border-t border-border">
-          <CadastroButton type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setContactOpen(false)}>
-            Fechar
-          </CadastroButton>
-          <CadastroButton type="button" className="w-full sm:w-auto" onClick={applyContactModal}>
-            Aplicar
-          </CadastroButton>
-        </div>
-      </Modal>
-    </CadastroFormShell>
+
+    </div>
   );
-}
+});
+
+TransportadoraForm.displayName = 'TransportadoraForm';

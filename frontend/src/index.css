@@ -5,75 +5,105 @@
 @layer base {
   :root {
   /* Nexus Design System — tokens base (light; dark-ready via class no futuro) */
-    --background: 220 14% 96%;
-    --foreground: 222 47% 11%;
+    --background: 210 29% 97%;
+    --foreground: 214 39% 17%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 214 39% 17%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 45%;
-    --primary-hover: 217 91% 40%;
-    --primary-soft: 217 91% 96%;
+    --popover-foreground: 214 39% 17%;
+    --primary: 27 100% 37%;
+    --primary-hover: 27 100% 31%;
+    --primary-soft: 30 100% 95%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 209 51% 92%;
+    --secondary-foreground: 214 45% 22%;
     --muted: 210 40% 96%;
     --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
+    --accent: 35 60% 96%;
+    --accent-foreground: 214 45% 22%;
+    --destructive: 0 74% 42%;
     --destructive-foreground: 0 0% 100%;
-    --danger: 0 84% 60%;
-    --success: 142 71% 45%;
+    --destructive-soft: 0 93% 94%;
+    --destructive-soft-foreground: 0 74% 42%;
+    --danger: 0 74% 42%;
+    --success: 142 72% 29%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --success-soft: 141 84% 93%;
+    --success-soft-foreground: 142 72% 29%;
+    --warning: 26 90% 37%;
     --warning-foreground: 0 0% 100%;
-    --info: 199 89% 48%;
+    --warning-soft: 48 96% 89%;
+    --warning-soft-foreground: 26 90% 37%;
+    --info: 214 45% 22%;
     --info-foreground: 0 0% 100%;
-    --neutral: 215 16% 65%;
+    --info-soft: 209 51% 92%;
+    --info-soft-foreground: 214 45% 22%;
+    --preparation: 262 83% 58%;
+    --preparation-foreground: 0 0% 100%;
+    --preparation-soft: 258 90% 96%;
+    --preparation-soft-foreground: 262 83% 50%;
+    --neutral: 215 16% 47%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 217 91% 45%;
+    --ring: 30 100% 48%;
     --surface: 0 0% 100%;
-    --surface-muted: 210 40% 98%;
-    --text-primary: 222 47% 11%;
-    --text-secondary: 215 16% 35%;
+    --surface-muted: 210 29% 97%;
+    --text-primary: 214 39% 17%;
+    --text-secondary: 214 39% 28%;
     --text-muted: 215 16% 47%;
-    --radius: 0.5rem;
-    --radius-sm: 0.375rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
-    --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-    --shadow-md: 0 4px 6px -1px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.06);
-    --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+    --radius: 0.625rem;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 1rem;
+    --shadow-sm: 0 1px 3px rgba(31,53,82,.08);
+    --shadow-md: 0 2px 10px rgba(22,40,62,.14), 0 8px 24px rgba(31,53,82,.10);
+    --shadow-card: 0 1px 3px rgba(31,53,82,.08), 0 4px 14px rgba(31,53,82,.05);
     --shadow-modal: 0 20px 25px -5px rgb(15 23 42 / 0.12), 0 8px 10px -6px rgb(15 23 42 / 0.08);
-    --page-padding: 1.5rem;
-    --card-padding: 1.25rem;
-    --section-gap: 1.5rem;
+    --page-padding: 1.125rem;
+    --card-padding: 1.125rem;
+    --section-gap: 1.875rem;
     --form-gap: 1rem;
-    --table-row-py: 0.75rem;
+    --table-row-py: 0.9375rem;
+    /* Contrato visual do Lote 0: componentes oficiais não inventam medidas. */
+    --control-height: 2.75rem;
+    --control-height-sm: 2.5rem;
+    --control-height-lg: 2.875rem;
+    --font-size-page-title: clamp(1.5rem, 3.4vw, 2rem);
+    --font-size-hub-title: clamp(1.625rem, 4vw, 2.25rem);
+    --font-size-section-title: 1.0625rem;
+    --font-size-body: 0.9375rem;
+    --font-size-caption: 0.8125rem;
     /* Identidade Nexus: azul #2D5D8A e laranja #E67E22 (triolos HSL p/ hsl(var())). */
-    --nexus-blue: 209 51% 36%;
-    --nexus-blue-strong: 209 46% 42%;
-    --nexus-orange: 28 80% 52%;
-    --nexus-orange-strong: 24 100% 41%;
+    --nexus-blue: 214 45% 22%;
+    --nexus-blue-strong: 213 48% 16%;
+    --nexus-orange: 30 100% 48%;
+    --nexus-orange-strong: 29 100% 43%;
+    /* Protótipo aprovado (valores exatos) */
+    --petrol: #1F3552; --petrol2: #16283E; --orange: #F57C00; --orange-d: #D96A00;
+    --bg: #F6F8FA; --ink: #1B2A3D; --muted-hex: #64748B; --line: #E2E8F0;
+    --green: #15803D; --green-bg: #DCFCE7; --red: #B91C1C; --red-bg: #FEE2E2;
+    --amber: #B45309; --amber-bg: #FEF3C7; --blue-bg: #E0EBF5;
+    --petrol-soft-text: #B9C9DB; --petrol-placeholder: #A9BED4; --breadcrumb-sep: #B6C2D2;
+    --table-head-bg: #F1F5F9; --row-hover: #FBF6EF;
+    --font-display: 'Archivo', 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'IBM Plex Sans', 'Segoe UI', Roboto, sans-serif;
     --sidebar-bg: var(--nexus-blue);
     --sidebar-fg: 0 0% 100%;
     --sidebar-hover: var(--nexus-blue-strong);
     /* Item ativo em padrão Odoo: fundo levemente mais claro + marcador laranja à esquerda. */
     --sidebar-active: 0 0% 100% / 0.1;
-    --sidebar-muted: 209 45% 85%;
-    --header-bg: 0 0% 100%;
-    --header-fg: 222 47% 11%;
+    --sidebar-muted: 212 32% 79%;
+    --header-bg: 214 45% 22%;
+    --header-fg: 0 0% 100%;
     /* Status semânticos */
     --status-rascunho: 215 16% 47%;
-    --status-conferencia: 199 89% 48%;
-    --status-pronta: 217 91% 45%;
-    --status-autorizada: 142 71% 45%;
-    --status-rejeitada: 0 84% 60%;
-    --status-cancelada: 215 16% 65%;
-    --status-pendente: 38 92% 50%;
-    --status-concluida: 142 71% 45%;
+    --status-conferencia: 214 45% 22%;
+    --status-pronta: 27 100% 37%;
+    --status-autorizada: 142 72% 29%;
+    --status-rejeitada: 0 74% 42%;
+    --status-cancelada: 215 16% 47%;
+    --status-pendente: 26 90% 37%;
+    --status-concluida: 142 72% 29%;
     --status-preparacao: 262 83% 58%;
   }
 }
@@ -92,18 +122,27 @@
   * {
     @apply border-border;
   }
+  h1, h2, h3 { font-family: var(--font-display); }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body);
+    font-size: 15px;
+    color: var(--ink);
   }
 }
 
 @layer components {
   .erp-card {
-    @apply bg-card text-card-foreground rounded-lg border shadow-sm;
+    @apply bg-card text-card-foreground border border-border;
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
   }
   .erp-input {
-    @apply flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply flex w-full border border-input bg-card text-sm placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    height: 46px; border-radius: 10px; padding: 10px 13px;
+  }
+  .erp-input:focus-visible, .erp-select:focus-visible {
+    border-color: var(--orange); box-shadow: 0 0 0 3px rgba(245,124,0,.18);
   }
   /* Remove spinners em inputs numéricos (Chrome / Firefox). */
   .erp-input[type='number']::-webkit-outer-spin-button,
@@ -116,102 +155,146 @@
     appearance: textfield;
   }
   .erp-select {
-    @apply flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+    @apply flex w-full border border-input bg-card text-sm focus-visible:outline-none;
+    height: 46px; border-radius: 10px; padding: 10px 13px;
+  }
+  .erp-input[aria-invalid='true'],
+  .erp-select[aria-invalid='true'] {
+    @apply border-destructive focus-visible:ring-destructive;
   }
   .erp-label {
-    @apply text-sm font-medium leading-none text-foreground;
+    @apply block text-sm font-semibold;
+    color: var(--petrol); margin-bottom: 7px;
   }
   .erp-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 h-10 px-4 py-2;
+    @apply inline-flex items-center justify-center gap-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+    height: 44px; border-radius: 10px; padding: 0 18px;
   }
   .erp-btn-primary {
-    @apply erp-btn bg-primary text-primary-foreground hover:bg-primary/90;
+    @apply erp-btn bg-primary text-primary-foreground;
   }
+  .erp-btn-primary:hover { background: hsl(var(--primary-hover)); }
   .erp-btn-secondary {
-    @apply erp-btn bg-secondary text-secondary-foreground hover:bg-secondary/80;
+    @apply erp-btn text-white;
+    background: var(--petrol);
   }
+  .erp-btn-secondary:hover { background: var(--petrol2); }
   .erp-btn-destructive {
     @apply erp-btn bg-destructive text-destructive-foreground hover:bg-destructive/90;
   }
   .erp-btn-outline {
-    @apply erp-btn border border-input bg-card hover:bg-accent hover:text-accent-foreground;
+    @apply erp-btn border border-border bg-card hover:border-nexus-orange;
+    color: var(--petrol);
   }
   .erp-btn-ghost {
-    @apply erp-btn hover:bg-accent hover:text-accent-foreground;
+    @apply erp-btn hover:bg-accent;
+    color: var(--petrol);
   }
   .erp-btn-sm {
-    @apply h-8 px-3 text-xs;
+    height: 40px; padding: 0 14px; font-size: 13.5px;
   }
   .erp-table {
     @apply w-full text-sm;
   }
-  .erp-table thead {
-    @apply bg-muted;
-  }
+  .erp-table thead { background: var(--table-head-bg); }
   .erp-table th {
-    @apply px-4 py-3 text-left font-medium text-muted-foreground;
+    @apply text-left font-bold uppercase text-muted-foreground;
+    font-size: 11.5px; letter-spacing: .06em; padding: 12px 18px;
   }
   .erp-table td {
-    @apply px-4 py-3 border-b border-border;
+    @apply border-b border-border align-middle;
+    padding: 15px 18px; min-height: 62px;
   }
-  .erp-table tbody tr:hover {
-    @apply bg-muted/50;
-  }
+  .erp-table tbody tr:hover { background: var(--row-hover); }
   .erp-badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center rounded-full text-xs font-bold;
+    padding: 4px 10px;
   }
   .erp-badge-success {
-    @apply erp-badge bg-emerald-100 text-emerald-700;
+    @apply erp-badge bg-success-soft text-success-soft-foreground;
   }
   .erp-badge-warning {
-    @apply erp-badge bg-amber-100 text-amber-700;
+    @apply erp-badge bg-warning-soft text-warning-soft-foreground;
   }
   .erp-badge-info {
-    @apply erp-badge bg-blue-100 text-blue-700;
+    @apply erp-badge bg-info-soft text-info-soft-foreground;
   }
   .erp-badge-danger {
-    @apply erp-badge bg-red-100 text-red-700;
+    @apply erp-badge bg-destructive-soft text-destructive-soft-foreground;
   }
 
   /* Nexus DS — aliases e extensões (erp-* permanece compatível) */
   .nexus-card {
-    @apply bg-card text-card-foreground rounded-lg border border-border;
+    @apply bg-card text-card-foreground border border-border;
+    border-radius: 16px;
     box-shadow: var(--shadow-card);
   }
   .nexus-card-clickable {
     @apply nexus-card transition-shadow duration-200 cursor-pointer;
   }
   .nexus-card-clickable:hover {
+    border-color: var(--orange);
     box-shadow: var(--shadow-md);
   }
   .nexus-table {
     @apply w-full text-sm;
   }
-  .nexus-table thead {
-    @apply bg-muted/80;
-  }
+  .nexus-table thead { background: var(--table-head-bg); }
   .nexus-table th {
-    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground;
+    @apply text-left font-bold uppercase text-muted-foreground;
+    font-size: 11.5px; letter-spacing: .06em; padding: 12px 18px;
   }
   .nexus-table td {
-    @apply px-4 border-b border-border align-middle;
-    padding-top: var(--table-row-py);
-    padding-bottom: var(--table-row-py);
+    @apply border-b border-border align-middle;
+    padding: 15px 18px;
   }
   .nexus-table tbody tr {
     @apply transition-colors duration-150;
   }
-  .nexus-table tbody tr:hover {
-    @apply bg-muted/40;
-  }
+  .nexus-table tbody tr:hover { background: var(--row-hover); }
   .nexus-heading-xl {
-    @apply text-3xl font-bold tracking-tight text-foreground;
+    @apply font-bold tracking-tight;
+    font-family: var(--font-display); color: var(--petrol);
+    font-size: var(--font-size-hub-title); line-height: 1.15;
   }
   .nexus-heading-lg {
-    @apply text-2xl font-bold tracking-tight text-foreground;
+    @apply font-bold tracking-tight;
+    font-family: var(--font-display); color: var(--petrol);
+    font-size: var(--font-size-page-title); line-height: 1.2;
   }
   .nexus-heading-md {
-    @apply text-lg font-semibold text-foreground;
+    @apply font-semibold;
+    font-family: var(--font-display); color: var(--petrol); font-size: 17px;
+  }
+  /* Protótipo: KPI/resumo, chips de filtro, cartão de formulário e detalhe */
+  .nexus-kpi { @apply nexus-card; padding: 18px; }
+  .nexus-kpi-label { @apply text-[13px] font-semibold text-muted-foreground; }
+  .nexus-kpi-value {
+    font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--petrol);
+    font-variant-numeric: tabular-nums; line-height: 1.2;
+  }
+  .nexus-kpi-note { @apply text-[12.5px] text-muted-foreground; }
+  .nexus-chip {
+    @apply inline-flex items-center gap-1.5 border border-border bg-card font-semibold text-muted-foreground transition-colors;
+    height: 40px; border-radius: 999px; padding: 0 16px; font-size: 13.5px;
+  }
+  .nexus-chip:hover { border-color: var(--orange); color: var(--petrol); }
+  .nexus-chip[data-active='true'], .nexus-chip[aria-pressed='true'] {
+    background: var(--petrol); border-color: var(--petrol); color: #fff;
+  }
+  .nexus-form-card { @apply nexus-card w-full; max-width: 760px; padding: 24px; }
+  .nexus-form-actions {
+    @apply flex flex-wrap items-center gap-2.5 border-t border-border;
+    margin-top: 24px; padding-top: 20px;
+  }
+  .nexus-kv { padding: 20px; }
+  .nexus-kv dt { @apply text-[13.5px] font-semibold text-muted-foreground; }
+  .nexus-kv dd { @apply text-[14.5px] font-medium; color: var(--ink); }
+  .nexus-detail-grid { @apply grid gap-3.5; }
+  @media (min-width: 1024px) { .nexus-detail-grid { grid-template-columns: 1.5fr 1fr; } }
+  .nexus-big-value {
+    font-family: var(--font-display); font-size: 30px; font-weight: 700; color: var(--petrol);
+    font-variant-numeric: tabular-nums;
   }
   .nexus-body {
     @apply text-sm text-foreground;
@@ -220,10 +303,11 @@
     @apply text-xs text-foreground;
   }
   .nexus-caption {
-    @apply text-xs text-muted-foreground;
+    @apply text-[12.5px] text-muted-foreground;
   }
   .nexus-label {
-    @apply text-sm font-medium leading-none text-foreground;
+    @apply block text-sm font-semibold;
+    color: var(--petrol); margin-bottom: 7px;
   }
   .nexus-numeric {
     @apply text-sm tabular-nums font-medium;
@@ -343,4 +427,102 @@
   ) td[colspan]::before {
     display: none;
   }
+}
+
+@layer components {
+  /* ===== Anatomia do protótipo aprovado (valores exatos) ===== */
+  .nexus-crumbs { @apply flex flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground; margin-bottom: 14px; }
+  .nexus-crumbs a { @apply font-semibold text-nexus-petrol; padding: 6px 2px; }
+  .nexus-crumbs a:hover { text-decoration: underline; }
+  .nexus-crumbs .sep { color: var(--breadcrumb-sep); }
+  .nexus-crumbs .here { @apply font-semibold; color: var(--ink); }
+  .nexus-back-btn {
+    @apply inline-flex items-center gap-[7px] border border-border bg-card font-semibold text-nexus-petrol;
+    border-radius: 10px; padding: 0 14px; min-height: 40px; margin-bottom: 16px; font-size: 14px;
+  }
+  .nexus-back-btn:hover { border-color: var(--petrol); }
+  .nexus-section-title { @apply flex flex-wrap items-center gap-2.5; margin: 30px 0 14px; }
+  .nexus-section-title h2 { @apply font-display text-[17px] font-semibold text-nexus-petrol; }
+  .nexus-section-title .hint { @apply text-[13px] text-muted-foreground; }
+  .nexus-center-box {
+    @apply mx-auto border border-border bg-card text-center;
+    max-width: 560px; margin-top: 26px; margin-bottom: 26px; border-radius: 18px;
+    box-shadow: var(--shadow-card); padding: 34px 30px;
+  }
+  .nexus-center-box .big-ic { @apply mx-auto grid place-items-center rounded-full; width: 66px; height: 66px; margin-bottom: 16px; }
+  .nexus-center-box h1 { @apply font-display text-[23px] font-bold text-nexus-petrol; }
+  .nexus-warn-box { @apply flex gap-3; background: hsl(var(--warning-soft)); border: 1px solid hsl(var(--warning) / .45); border-radius: 12px; padding: 15px 16px; margin-bottom: 18px; text-align: left; }
+  .nexus-warn-box b { display: block; color: hsl(var(--warning-soft-foreground)); font-size: 14.5px; margin-bottom: 3px; }
+  .nexus-warn-box p, .nexus-warn-box li { color: hsl(var(--warning-soft-foreground)); font-size: 13.5px; line-height: 1.55; }
+  .nexus-summary-box { background: hsl(var(--muted)); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 18px; text-align: left; }
+  .nexus-path-note { background: var(--blue-bg); border-radius: 12px; padding: 14px 16px; font-size: 13.5px; color: var(--petrol); line-height: 1.6; margin-bottom: 20px; }
+  .nexus-list-item {
+    @apply flex w-full items-start gap-3.5 border-b border-border bg-card text-left;
+    padding: 16px 18px; min-height: 66px;
+  }
+  .nexus-list-item:last-child { border-bottom: 0; }
+  .nexus-list-item:hover { background: var(--row-hover); }
+  .nexus-list-item .ic { @apply grid shrink-0 place-items-center text-nexus-petrol; width: 42px; height: 42px; border-radius: 11px; background: var(--blue-bg); }
+  .nexus-list-item.unread .ic { background: hsl(var(--primary-soft)); color: var(--orange-d); }
+  .nexus-fn-card { @apply nexus-card block w-full text-left; padding: 18px; transition: border-color .15s; }
+  .nexus-fn-card:hover { border-color: var(--orange); }
+  .nexus-fn-card .ic { @apply grid place-items-center text-nexus-petrol; width: 44px; height: 44px; border-radius: 12px; background: var(--blue-bg); margin-bottom: 11px; }
+  .nexus-side-card { @apply nexus-card; padding: 20px; }
+  .nexus-side-card h3 { @apply font-display text-[15px] font-semibold text-nexus-petrol; margin-bottom: 12px; }
+  .nexus-kv-grid { display: grid; grid-template-columns: 150px 1fr; gap: 12px 16px; padding: 20px; }
+  .nexus-kv-grid dt { @apply text-[13.5px] font-semibold text-muted-foreground; }
+  .nexus-kv-grid dd { @apply text-[14.5px] font-medium; margin: 0; color: var(--ink); }
+  @media (max-width: 700px) { .nexus-kv-grid { grid-template-columns: 120px 1fr; } }
+}
+
+/* ===== Fidelidade ao protótipo: piso tipográfico global (2026-12-11) =====
+   O protótipo aprovado não usa texto abaixo de 11,5px (cabeçalho de tabela)
+   e o corpo secundário é 12,5–13,5px. As telas antigas acumulavam milhares
+   de text-xs/9–11px (denso/miúdo fora do padrão em todos os módulos).
+   Estas regras ficam FORA de @layer de propósito: CSS sem camada vence as
+   utilities do Tailwind sem precisar editar tela a tela. Só apresentação:
+   nenhuma regra de negócio, cálculo ou fluxo muda. */
+.text-\[9px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.text-xs {
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* Campos/botões encolhidos com h-8/h-9 voltam à altura do protótipo
+   (busca 44px, campo 46px, botão 44px). */
+.erp-input.h-8,
+.erp-input.h-9,
+.erp-select.h-8,
+.erp-select.h-9 {
+  min-height: 44px;
+  font-size: 14px;
+}
+.erp-btn.h-8,
+.erp-btn.h-9,
+.erp-btn-sm.h-8,
+.erp-btn-sm.h-9 {
+  min-height: 40px;
+}
+
+/* Workspaces gigantes (conferências, proposta, CQ/CF, pedidos, apuração…):
+   escopo com a escala do protótipo — corpo 14,5–15px, secundário 13,5px,
+   cartões brancos raio 16. Aplicado na raiz de cada workspace. */
+.nexus-workspace {
+  font-size: 15px;
+  color: var(--ink);
+}
+.nexus-workspace .text-xs {
+  font-size: 13.5px;
+}
+.nexus-workspace .text-sm {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.nexus-workspace .erp-card,
+.nexus-workspace .nexus-card {
+  border-radius: 16px;
 }

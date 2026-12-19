@@ -6,8 +6,8 @@ export type OperationalMessageVariant = 'info' | 'success' | 'warning' | 'error'
 
 const VARIANT_CLASS: Record<OperationalMessageVariant, string> = {
   info: 'border-border bg-muted/30 text-foreground',
-  success: 'border-emerald-600/30 bg-emerald-600/5 text-emerald-900 dark:text-emerald-100',
-  warning: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100',
+  success: 'border-success/30 bg-success-soft text-success-soft-foreground ',
+  warning: 'border-warning/40 bg-warning-soft text-warning-soft-foreground ',
   error: 'border-destructive/40 bg-destructive/5 text-destructive',
 };
 

@@ -60,7 +60,7 @@ export function AtenderVendasPendentesBlock({ itemConferenciaId, onVinculado }: 
   return (
     <div className="mt-2 pt-2 border-t border-border/60 space-y-1">
       <p className="text-[9px] font-medium text-foreground">Atender vendas pendentes</p>
-      <p className="text-[9px] text-amber-700 dark:text-amber-400">
+      <p className="text-[9px] text-warning-soft-foreground ">
         Este vínculo atende o compromisso da venda antecipada, mas ainda não movimenta estoque físico.
       </p>
       {data && (

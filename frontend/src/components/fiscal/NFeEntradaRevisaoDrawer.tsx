@@ -1,13 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertCircle, Check, Loader2, X } from 'lucide-react';
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
+import { AlertCircle, Check, Loader2 } from 'lucide-react';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { formatDateBr } from '@/lib/dateBr';
 import { formatMoneyBRL } from '@/lib/money';
@@ -54,7 +47,7 @@ function RevisaoSecaoItens({ nfe }: { nfe: NFeEntrada }) {
       <RevisaoSecao titulo="Itens">
         <div
           role="status"
-          className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900 flex items-start gap-2"
+          className="rounded-md border border-info/40 bg-info-soft px-3 py-2 text-info-soft-foreground flex items-start gap-2"
         >
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
           <p>Nenhum item encontrado no XML importado.</p>
@@ -148,7 +141,7 @@ function RevisaoSecaoItens({ nfe }: { nfe: NFeEntrada }) {
   );
 }
 
-export function NFeEntradaRevisaoDrawer({ nfeId, open, onClose }: Props) {
+export function NFeEntradaRevisaoSecao({ nfeId, open, onClose }: Props) {
   const [nfe, setNfe] = useState<NFeEntrada | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,27 +164,16 @@ export function NFeEntradaRevisaoDrawer({ nfeId, open, onClose }: Props) {
       .finally(() => setLoading(false));
   }, [open, nfeId]);
 
+  if (!open) return null;
   return (
-    <Drawer open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent className="max-h-[92vh]">
-        <DrawerHeader className="border-b border-border pb-4">
-          <div className="flex items-start justify-between gap-3">
-            <DrawerTitle className="text-left">Revisão da NF-e de entrada</DrawerTitle>
-            <DrawerClose className="rounded-md p-1 hover:bg-muted" aria-label="Fechar">
-              <X className="h-4 w-4" />
-            </DrawerClose>
-          </div>
-          <div
-            role="alert"
-            className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 flex items-start gap-2"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
-            <p>
-              <strong>Revisão somente leitura.</strong> Não altera XML, estoque, financeiro ou finalização da conferência. Esta
-              não é a conferência operacional completa da Base NF-e Entrada Importada.
-            </p>
-          </div>
-        </DrawerHeader>
+    <DedicatedSection title="Revisão da NF-e de entrada" onClose={onClose}>
+        <div role="alert" className="rounded-md border border-warning/50 bg-warning-soft px-3 py-2.5 text-sm flex items-start gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
+          <p>
+            <strong>Revisão somente leitura.</strong> Não altera XML, estoque, financeiro ou finalização da conferência. Esta
+            não é a conferência operacional completa da Base NF-e Entrada Importada.
+          </p>
+        </div>
 
         <div className="overflow-y-auto px-4 py-4 space-y-3 text-sm">
           {loading ? (
@@ -250,12 +232,11 @@ export function NFeEntradaRevisaoDrawer({ nfeId, open, onClose }: Props) {
           ) : null}
         </div>
 
-        <DrawerFooter className="border-t border-border">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={onClose}>
             Fechar revisão
           </button>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+        </div>
+    </DedicatedSection>
   );
 }

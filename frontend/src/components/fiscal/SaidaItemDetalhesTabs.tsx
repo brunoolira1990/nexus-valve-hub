@@ -246,7 +246,7 @@ export function SaidaItemDetalhesTabs({
         role="tablist"
         aria-label="Detalhes do item de saída"
         data-testid={`saida-item-subtabs-${item.item_id}`}
-        className="hidden md:inline-flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5 mb-2 border border-border/50"
+        className="hidden md:flex flex-wrap items-center gap-2 mb-3.5"
       >
         {abas.map((aba) => {
           const ativa = abaAtiva === aba.id;
@@ -259,16 +259,16 @@ export function SaidaItemDetalhesTabs({
               data-testid={`saida-tab-${aba.id}-${item.item_id}`}
               onClick={() => setAbaAtiva(aba.id)}
               className={cn(
-                'h-6 px-2.5 rounded text-[11px] leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'nexus-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 ativa
-                  ? 'bg-background text-foreground font-medium shadow-2xs ring-1 ring-border/70'
-                  : 'text-muted-foreground font-normal hover:text-foreground/85 hover:bg-background/50',
+                  ? 'border-nexus-petrol bg-nexus-petrol text-white'
+                  : '',
               )}
             >
               {aba.label}
               {aba.id === 'tributos' && temDivergencia ? (
                 <span
-                  className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500"
+                  className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-warning"
                   aria-label="Divergência fiscal"
                 />
               ) : null}
@@ -278,10 +278,10 @@ export function SaidaItemDetalhesTabs({
       </div>
 
       {/* Conteúdo unificado com card limpo */}
-      <div className="p-3.5 bg-card rounded-lg border border-border/80">
+      <div className="p-5 bg-card rounded-2xl border border-border">
         {/* TAB 1: RESUMO */}
         {abaAtiva === 'resumo' ? (
-          <div className="space-y-3 text-xs" data-testid={`saida-panel-resumo-${item.item_id}`}>
+          <div className="space-y-3.5" data-testid={`saida-panel-resumo-${item.item_id}`}>
             <div className="rounded-md border border-border/70 bg-muted/20 p-3 space-y-1.5">
               <p className="text-sm font-semibold text-foreground">{item.descricao || '—'}</p>
               {item.complemento_descricao ? (
@@ -381,7 +381,7 @@ export function SaidaItemDetalhesTabs({
 
         {/* TAB 2: TRIBUTOS / CENÁRIO */}
         {abaAtiva === 'tributos' ? (
-          <div className="space-y-3 text-xs" data-testid={`saida-panel-tributos-${item.item_id}`}>
+          <div className="space-y-3.5" data-testid={`saida-panel-tributos-${item.item_id}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs text-muted-foreground">
                 Regra vigente (RegraFiscalSaida):{' '}
@@ -389,12 +389,12 @@ export function SaidaItemDetalhesTabs({
                 {cenarioItem?.cenario_nome ? ` (${cenarioItem.cenario_nome})` : ''}
               </div>
               {temDivergencia ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-soft-foreground ">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                   Divergência detectada
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success-soft-foreground ">
                   <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                   Alinhado à regra vigente
                 </span>
@@ -419,7 +419,7 @@ export function SaidaItemDetalhesTabs({
                       data-divergente={linha.divergente ? 'true' : 'false'}
                       className={cn(
                         'transition-colors',
-                        linha.divergente && 'bg-amber-50 dark:bg-amber-950/20',
+                        linha.divergente && 'bg-warning-soft ',
                       )}
                     >
                       <td className="px-3 py-2 font-medium w-[180px]">{linha.campo}</td>
@@ -427,7 +427,7 @@ export function SaidaItemDetalhesTabs({
                       <td className="px-3 py-2 font-mono tabular-nums w-[180px]">{linha.vigente}</td>
                       <td className="px-3 py-2">
                         {linha.divergente ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-200">
+                          <span className="inline-flex items-center gap-1 font-semibold text-warning-soft-foreground ">
                             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                             Sim
                           </span>
@@ -442,7 +442,7 @@ export function SaidaItemDetalhesTabs({
             </div>
 
             {item.fiscal_alertas?.length ? (
-              <ul className="rounded-md border border-amber-300/70 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 p-2.5 text-xs text-amber-900 dark:text-amber-200 list-disc pl-5 space-y-0.5">
+              <ul className="rounded-md border border-warning/70 bg-warning-soft p-2.5 text-xs text-warning-soft-foreground  list-disc pl-5 space-y-0.5">
                 {item.fiscal_alertas.map((a) => (
                   <li key={a}>{a}</li>
                 ))}
@@ -466,7 +466,7 @@ export function SaidaItemDetalhesTabs({
 
         {/* TAB 3: REFORMA (IBS/CBS/IS) — organizada em fieldsets UB */}
         {abaAtiva === 'reforma' ? (
-          <div className="space-y-3 text-xs" data-testid={`saida-panel-reforma-${item.item_id}`}>
+          <div className="space-y-3.5" data-testid={`saida-panel-reforma-${item.item_id}`}>
             <fieldset className="border border-border rounded-lg p-3 mb-3">
               <legend className="text-xs font-semibold px-1.5 text-foreground">
                 Classificação & Enquadramento (Grupo UB12–UB16)
@@ -484,7 +484,7 @@ export function SaidaItemDetalhesTabs({
                 {temMonofasico ? (
                   <span
                     data-testid={`badge-monofasico-${item.item_id}`}
-                    className="rounded-full bg-purple-100 text-purple-900 dark:bg-purple-950/60 dark:text-purple-200 px-2.5 py-0.5 text-[11px] font-semibold"
+                    className="rounded-full bg-preparation-soft text-preparation-soft-foreground px-2.5 py-0.5 text-[11px] font-semibold"
                   >
                     Monofásico
                   </span>
@@ -492,7 +492,7 @@ export function SaidaItemDetalhesTabs({
                 {temRetencao ? (
                   <span
                     data-testid={`badge-retencao-${item.item_id}`}
-                    className="rounded-full bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200 px-2.5 py-0.5 text-[11px] font-semibold"
+                    className="rounded-full bg-info-soft text-info-soft-foreground px-2.5 py-0.5 text-[11px] font-semibold"
                   >
                     Retenção
                   </span>
@@ -516,7 +516,7 @@ export function SaidaItemDetalhesTabs({
                   {pAliqEfetIbsUf ? (
                     <span
                       data-testid={`paliqefet-ibs-uf-${item.item_id}`}
-                      className="block text-[11px] text-emerald-700 dark:text-emerald-300 font-mono mt-1"
+                      className="block text-[11px] text-success-soft-foreground font-mono mt-1"
                     >
                       gRed → pAliqEfet: {pAliqEfetIbsUf}
                     </span>
@@ -534,7 +534,7 @@ export function SaidaItemDetalhesTabs({
                   {pAliqEfetIbsMun ? (
                     <span
                       data-testid={`paliqefet-ibs-mun-${item.item_id}`}
-                      className="block text-[11px] text-emerald-700 dark:text-emerald-300 font-mono mt-1"
+                      className="block text-[11px] text-success-soft-foreground font-mono mt-1"
                     >
                       gRed → pAliqEfet: {pAliqEfetIbsMun}
                     </span>
@@ -552,7 +552,7 @@ export function SaidaItemDetalhesTabs({
                   {pAliqEfetCbs ? (
                     <span
                       data-testid={`paliqefet-cbs-${item.item_id}`}
-                      className="block text-[11px] text-emerald-700 dark:text-emerald-300 font-mono mt-1"
+                      className="block text-[11px] text-success-soft-foreground font-mono mt-1"
                     >
                       gRed → pAliqEfet: {pAliqEfetCbs}
                     </span>
@@ -579,7 +579,7 @@ export function SaidaItemDetalhesTabs({
             </fieldset>
 
             {item.reforma_diagnostico ? (
-              <div className="rounded-md border border-sky-300/70 bg-sky-50/80 dark:border-sky-900 dark:bg-sky-950/40 p-2.5 text-xs text-sky-900 dark:text-sky-200">
+              <div className="rounded-md border border-info/70 bg-info-soft p-2.5 text-xs text-info-soft-foreground ">
                 <strong>Diagnóstico:</strong> {item.reforma_diagnostico}
               </div>
             ) : null}
@@ -588,10 +588,10 @@ export function SaidaItemDetalhesTabs({
 
         {/* TAB 4: COMPLEMENTOS */}
         {abaAtiva === 'complementos' ? (
-          <div className="space-y-3 text-xs" data-testid={`saida-panel-complementos-${item.item_id}`}>
+          <div className="space-y-3.5" data-testid={`saida-panel-complementos-${item.item_id}`}>
             {origemComercialTravada ? (
               <div
-                className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30 px-3 py-2 text-xs text-red-900 dark:text-red-200"
+                className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2 text-xs text-destructive-soft-foreground "
                 title="Bloqueio de integridade comercial (nfe_saida_bloqueio.py)"
               >
                 <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -641,7 +641,7 @@ export function SaidaItemDetalhesTabs({
                   <span
                     role="alert"
                     data-testid={`saida-aviso-xped-item-${item.item_id}`}
-                    className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300"
+                    className="flex items-center gap-1 text-[10px] text-warning-soft-foreground "
                   >
                     <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     XML &lt;xPed&gt; usa até 15 caracteres (valor integral mantido na NF-e).
@@ -711,7 +711,7 @@ export function SaidaItemDetalhesTabs({
 
         {/* TAB 5: TÉCNICOS (modo técnico ativo) */}
         {abaAtiva === 'tecnicos' && modoTecnico ? (
-          <div className="space-y-3 text-xs" data-testid={`saida-panel-tecnicos-${item.item_id}`}>
+          <div className="space-y-3.5" data-testid={`saida-panel-tecnicos-${item.item_id}`}>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="rounded-md border border-border/70 bg-muted/30 p-2">
                 <span className="text-[10px] uppercase text-muted-foreground block">Item ID</span>

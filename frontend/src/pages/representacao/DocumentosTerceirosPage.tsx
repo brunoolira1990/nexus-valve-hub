@@ -644,12 +644,12 @@ export default function DocumentosTerceirosPage() {
                   </div>
 
                   {(docSelecionado.validacoes_json?.divergencias?.length ?? 0) > 0 && (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50/70 p-4 space-y-2 text-sm">
-                      <div className="flex items-center gap-2 font-semibold text-amber-900">
+                    <div className="rounded-lg border border-warning/40 bg-warning-soft p-4 space-y-2 text-sm">
+                      <div className="flex items-center gap-2 font-semibold text-warning-soft-foreground">
                         <AlertTriangle className="h-4 w-4" />
                         Divergências Contextuais Identificadas
                       </div>
-                      <ul className="list-disc pl-5 space-y-1 text-amber-900/90">
+                      <ul className="list-disc pl-5 space-y-1 text-warning-soft-foreground">
                         {docSelecionado.validacoes_json?.divergencias?.map((d, i) => (
                           <li key={`${d.codigo}-${i}`}>
                             <span className="font-medium">{d.codigo}:</span> {d.mensagem}
@@ -773,7 +773,7 @@ export default function DocumentosTerceirosPage() {
                     </div>
 
                     {!docSelecionado.apto_para_vinculacao && (
-                      <p className="text-xs text-amber-700">
+                      <p className="text-xs text-warning-soft-foreground">
                         Este documento está pendente de autorização de exceção. Autorize a exceção
                         na aba Resumo antes de vincular pedidos.
                       </p>

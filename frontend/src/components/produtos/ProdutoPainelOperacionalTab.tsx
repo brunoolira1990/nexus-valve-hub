@@ -355,7 +355,7 @@ export function ProdutoPainelOperacionalTab({ produtoId, active = true }: Props)
 
   return (
     <Tabs value={painelSecao} onValueChange={setPainelSecao} className="w-full">
-      <TabsList className="flex flex-wrap h-auto gap-1 mb-4 w-full justify-start">
+      <TabsList className="flex flex-nowrap h-auto gap-1 mb-4 w-full justify-start overflow-x-auto overflow-y-hidden whitespace-nowrap">
         <TabsTrigger value="resumo">Resumo</TabsTrigger>
         <TabsTrigger value="compras">Compras</TabsTrigger>
         <TabsTrigger value="vendas">Vendas</TabsTrigger>

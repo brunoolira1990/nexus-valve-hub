@@ -12,16 +12,15 @@ import {
   FileText,
   Copy,
   Eye,
-  MoreHorizontal,
   RefreshCw,
 } from 'lucide-react';
 import { UnitPriceDisplay, UnitPriceInput } from '@/components/comercial/fields';
-import { NFeSaidaDetalheDrawer } from '@/components/fiscal/NFeSaidaDetalheDrawer';
-import { NFeChecklistHomologacaoModal } from '@/components/fiscal/NFeChecklistHomologacaoModal';
-import { NFeConsultaSefazModal } from '@/components/fiscal/NFeConsultaSefazModal';
+import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
+import { NFeConsultaSefazSecao } from '@/components/fiscal/NFeConsultaSefazSecao';
 import { NFeSaidaEfeitosPanel } from '@/components/fiscal/NFeSaidaEfeitosPanel';
-import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { toast } from 'sonner';
 import { PopupBlockedError } from '@/lib/downloadBlobFile';
 import { apiErrorMessage } from '@/services/api/config';
 import {
@@ -52,19 +51,11 @@ import {
   LABEL_SINCRONIZAR_SEFAZ,
   podeSincronizarSefazLinha,
 } from '@/lib/nfeSaidaAcoesMatriz';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { transportadorasService } from '@/services/api/transportadoras';
 import type { NFeSaida, NFeSaidaListItem, ItemNFe, Transportadora } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { PaginationControls } from '@/components/list/PaginationControls';
 import { FilterBar } from '@/components/list/FilterBar';
-import { EmptyState, ErrorState, LoadingState } from '@/components/list/ListStates';
+import { EmptyState } from '@/components/list/ListStates';
 import { NFE_SAIDA_FILTRO_A_PRAZO_SEM_CR } from '@/lib/nfeSaidaListFilters';
 import {formatMoneyBRL} from '@/lib/numberFields';
 
@@ -184,12 +175,10 @@ const NFeSaida = () => {
     fetchPage: nfeSaidasService.listPaginated,
     initialFilters: statusEmissaoUrl ? { status_emissao: statusEmissaoUrl } : {},
   });
-  const [detalheNfeId, setDetalheNfeId] = useState<number | null>(null);
-  const [detalheOpen, setDetalheOpen] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [checklistNfeId, setChecklistNfeId] = useState<number | null>(null);
   const [sincronizarNfeId, setSincronizarNfeId] = useState<number | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [formSecaoOpen, setFormSecaoOpen] = useState(false);
   const [editing, setEditing] = useState<NFeSaida | null>(null);
   const [form, setForm] = useState<NFeSaidaFormState>(buildFormFromNfe(null));
   const [itens, setItens] = useState<ItemNFe[]>([]);
@@ -198,7 +187,7 @@ const NFeSaida = () => {
   const [validacao, setValidacao] = useState<ValidacaoNFeSaidaResponse | null>(null);
   const [validacaoLoading, setValidacaoLoading] = useState(false);
   const [validacaoError, setValidacaoError] = useState<string | null>(null);
-  const [xmlModalOpen, setXmlModalOpen] = useState(false);
+  const [xmlSecaoOpen, setXmlSecaoOpen] = useState(false);
   const [xmlPreview, setXmlPreview] = useState<NFeSaidaPreviewXmlResponse | null>(null);
   const [xmlLoading, setXmlLoading] = useState(false);
   const [danfeLoading, setDanfeLoading] = useState(false);
@@ -212,9 +201,9 @@ const NFeSaida = () => {
   }, [statusEmissaoUrl, setFilter]);
 
   useEffect(() => {
-    if (!modalOpen) return;
+    if (!formSecaoOpen) return;
     void transportadorasService.getAll().then(setTransportadoras).catch(() => setTransportadoras([]));
-  }, [modalOpen]);
+  }, [formSecaoOpen]);
 
   const nfeDeepLink = searchParams.get('nfe');
   useEffect(() => {
@@ -259,15 +248,14 @@ const NFeSaida = () => {
     setSaveError(null);
     setForm(buildFormFromNfe(null));
     setItens([]);
-    setModalOpen(true);
+    setFormSecaoOpen(true);
   };
   const openConferencia = (id: number) => {
     navigate(`/nfe-saida/${id}/conferencia`);
   };
 
   const openDetalhe = (id: number) => {
-    setDetalheNfeId(id);
-    setDetalheOpen(true);
+    navigate(`/nfe-saida/${id}`);
   };
 
   const openChecklist = (id: number) => {
@@ -292,10 +280,10 @@ const NFeSaida = () => {
       await nfeSaidasService.visualizarDanfePreview(row.id);
     } catch (err) {
       if (err instanceof PopupBlockedError) {
-        alert(err.message);
+        toast.error(err.message);
         return;
       }
-      alert(apiErrorMessage(err, { fallback: 'Não foi possível visualizar o DANFE.' }));
+      toast.error(apiErrorMessage(err, { fallback: 'Não foi possível visualizar o DANFE.' }));
     } finally {
       setDanfeLoading(false);
     }
@@ -323,7 +311,7 @@ const NFeSaida = () => {
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      alert(apiErrorMessage(err, { fallback: 'Não foi possível baixar o XML.' }));
+      toast.error(apiErrorMessage(err, { fallback: 'Não foi possível baixar o XML.' }));
     }
   };
 
@@ -348,7 +336,7 @@ const NFeSaida = () => {
     try {
       const data = await nfeSaidasService.previewXml(editing.id);
       setXmlPreview(data);
-      setXmlModalOpen(true);
+      setXmlSecaoOpen(true);
       if (data.status_prontidao === 'COM_PENDENCIAS') {
         setPreviewError('Prévia gerada com pendências. Corrija antes da emissão definitiva.');
       }
@@ -384,7 +372,6 @@ const NFeSaida = () => {
       setPreviewError('Não foi possível copiar o XML para a área de transferência.');
     }
   };
-  const handleDelete = async (id: number) => { if (confirm('Excluir?')) { await nfeSaidasService.delete(id); void load(); } };
   const handleSave = async () => {
     if (nfeSalvarFormularioBloqueado(form.status)) {
       setSaveError(
@@ -427,7 +414,7 @@ const NFeSaida = () => {
       setTitulosGerados(saved.titulos_receber ?? []);
       setEmitida(true);
       setTimeout(() => {
-        setModalOpen(false);
+        setFormSecaoOpen(false);
         load();
       }, 2000);
     } catch (err) {
@@ -442,17 +429,30 @@ const NFeSaida = () => {
     !nfeSalvarFormularioBloqueado(form.status) &&
     (complementosEditaveis || itensEditaveis || !editing);
 
+  const secaoAberta = formSecaoOpen || xmlSecaoOpen || checklistOpen || sincronizarNfeId !== null;
   return (
     <div>
-      <PageHeader
-        title="NF-e Saída"
-        description="Emissão e gestão de NF-e de saída. Notas em homologação são teste, sem valor fiscal e fora da apuração."
+      {!secaoAberta ? (
+      <ListPageShell
+        title="NF-e de saída"
+        description="Notas emitidas e o status de cada uma na SEFAZ. Toque numa nota para abrir a página dela. Notas em homologação são teste, sem valor fiscal e fora da apuração."
         onAdd={openNew}
         addLabel="Nova NF-e"
         searchValue={search}
         onSearch={setSearch}
-        searchPlaceholder="Digite parte do número da NF-e, PV ou pedido do cliente."
-      />
+        searchPlaceholder="Buscar por número ou cliente..."
+        loading={listLoading}
+        error={listError ? 'Não foi possível carregar as NF-e de saída.' : null}
+        onRetry={() => void load()}
+        pagination={{
+          page,
+          pageSize,
+          count,
+          totalPages,
+          onPageChange: setPage,
+          onPageSizeChange: setPageSize,
+        }}
+        filters={
       <FilterBar
         filters={[
           {
@@ -509,26 +509,26 @@ const NFeSaida = () => {
         ]}
         onChange={setFilter}
       />
-      {listError ? <ErrorState onRetry={() => void load()} /> : null}
-      <div className="erp-card overflow-x-auto">
-        {listLoading ? <LoadingState /> : null}
-        {!listLoading && !listError ? (
+        }
+      >
+        <div className="overflow-x-auto">
         <table className="erp-table" data-mobile-table-mode="cards">
           <thead>
             <tr>
-              <th>NF-e</th>
+              <th>Número</th>
               <th>Cliente</th>
               <th>Emissão</th>
-              <th>Fiscal</th>
+              <th className="text-right">Valor</th>
+              <th>Status SEFAZ</th>
               <th>Atendimento</th>
-              <th>Valor</th>
               <th className="w-36">Ações</th>
+              <th aria-label="Abrir" />
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={8}>
                   <EmptyState message="Nenhuma NF-e encontrada." />
                 </td>
               </tr>
@@ -540,15 +540,18 @@ const NFeSaida = () => {
                 const titulo = formatNfeTituloListagem(e);
                 const subtitulo = formatNfeSubtituloListagem(e);
                 return (
-                  <tr key={e.id}>
-                    <td className="font-medium max-w-[16rem]">
+                  <tr key={e.id} className="cursor-pointer" onClick={() => openDetalhe(e.id)}>
+                    <td className="max-w-[16rem] font-bold tabular-nums text-nexus-petrol">
                       <div title={e.numero !== titulo ? e.numero : undefined}>{titulo}</div>
+                    </td>
+                    <td className="max-w-[260px]">
+                      <b className="block truncate text-[14.5px]">{e.cliente_nome}</b>
                       {subtitulo ? (
-                        <p className="text-xs text-muted-foreground font-normal mt-0.5">{subtitulo}</p>
+                        <span className="block truncate text-[12.5px] text-muted-foreground">{subtitulo}</span>
                       ) : null}
                     </td>
-                    <td>{e.cliente_nome}</td>
-                    <td className="whitespace-nowrap">{formatDateBr(e.data)}</td>
+                    <td className="whitespace-nowrap text-[13.5px] tabular-nums text-muted-foreground">{formatDateBr(e.data)}</td>
+                    <td className="whitespace-nowrap text-right font-bold tabular-nums text-success">{formatNfeValorListagem(e.valor_total)}</td>
                     <td>
                       <div className="flex flex-col gap-0.5 items-start max-w-[14rem]">
                         {fiscal.hasData ? (
@@ -584,8 +587,7 @@ const NFeSaida = () => {
                         ) : null}
                       </div>
                     </td>
-                    <td className="whitespace-nowrap">{formatNfeValorListagem(e.valor_total)}</td>
-                    <td>
+                    <td onClick={(event) => event.stopPropagation()}>
                       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-1">
                         <button
                           type="button"
@@ -681,53 +683,41 @@ const NFeSaida = () => {
                         >
                           <FileCode className="h-4 w-4" />
                         </button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              className="erp-btn-ghost erp-btn-sm p-1"
-                              title="Mais ações"
-                              aria-label="Mais ações"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem className="cursor-pointer" onSelect={() => openConferencia(e.id)}>
-                              <Pencil className="h-3.5 w-3.5 mr-2" />
-                              Abrir Conferência
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="cursor-pointer text-destructive focus:text-destructive"
-                              onSelect={() => void handleDelete(e.id)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-2" />
-                              Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {isNfeRascunho(e.status) ? (
+                          <button
+                            type="button"
+                            className="erp-btn-ghost erp-btn-sm text-xs text-destructive"
+                            title="Excluir rascunho"
+                            aria-label={`Excluir rascunho ${titulo}`}
+                            onClick={() =>
+                              navigate(`/nfe-saida/${e.id}/excluir`, {
+                                state: { voltar: '/nfe-saida' },
+                              })
+                            }
+                          >
+                            <Trash2 className="h-3.5 w-3.5 mr-0.5" />
+                            Excluir rascunho
+                          </button>
+                        ) : null}
                       </div>
                     </td>
+                    <td className="text-muted-foreground/50">›</td>
                   </tr>
                 );
               })
             )}
           </tbody>
         </table>
-        ) : null}
-        {!listLoading && !listError && count > 0 ? (
-          <PaginationControls
-            page={page}
-            pageSize={pageSize}
-            count={count}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        ) : null}
-      </div>
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar NF-e Saída' : 'Nova NF-e Saída'} size="xl">
+        </div>
+      </ListPageShell>
+      ) : null}
+      {formSecaoOpen ? (
+        <DedicatedSection
+          title={editing ? 'Editar NF-e' : 'Emitir NF-e'}
+          description="Todos os campos da emissão numa página só, organizados por seção."
+          closeLabel="Voltar para NF-e de saída"
+          onClose={() => setFormSecaoOpen(false)}
+        >
         {emitida ? (
           <div className="text-center py-8">
             <CheckCircle className="h-16 w-16 text-success mx-auto mb-4" />
@@ -805,13 +795,13 @@ const NFeSaida = () => {
                 <option value="ANTECIPADO">Antecipado — cria pendência sem baixar estoque</option>
               </select>
               {form.modo_atendimento_estoque === 'ANTECIPADO' && (
-                <p className="text-sm text-amber-700 dark:text-amber-400 mt-2">
+                <p className="text-sm text-warning-soft-foreground mt-2">
                   Neste modo, a NF será registrada sem baixa física de estoque. Será criado atendimento pendente.
                 </p>
               )}
             </div>
             {origemComercial ? (
-              <p className="text-sm text-amber-800 dark:text-amber-200 mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+              <p className="text-sm text-warning-soft-foreground mb-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
                 Itens herdados do faturamento. Para corrigir produtos, quantidades ou valores, cancele/estorne a NF-e e
                 gere novo faturamento.
               </p>
@@ -1060,7 +1050,7 @@ const NFeSaida = () => {
                   </p>
                 </div>
                 {previewError ? (
-                  <p className="text-sm text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                  <p className="text-sm text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
                     {previewError}
                   </p>
                 ) : null}
@@ -1087,7 +1077,7 @@ const NFeSaida = () => {
                       </p>
                     ))}
                     {validacao.status_prontidao === 'PRONTA' ? (
-                      <p className="text-sm text-emerald-800 dark:text-emerald-200 rounded-md bg-emerald-600/10 px-3 py-2">
+                      <p className="text-sm text-success-soft-foreground rounded-md bg-success-soft px-3 py-2">
                         Esta NF-e rascunho não possui pendências bloqueantes. A transmissão será implementada em
                         etapa posterior.
                       </p>
@@ -1106,7 +1096,7 @@ const NFeSaida = () => {
                           <div
                             key={bloco}
                             className={`rounded-md border p-3 ${
-                              bloco === 'pendencias' ? 'border-destructive/30 bg-destructive/5' : 'border-amber-500/30 bg-amber-500/5'
+                              bloco === 'pendencias' ? 'border-destructive/30 bg-destructive/5' : 'border-warning/30 bg-warning-soft'
                             }`}
                           >
                             <h4 className="text-xs font-semibold uppercase tracking-wide mb-2">{titulo}</h4>
@@ -1185,7 +1175,7 @@ const NFeSaida = () => {
               </p>
             ) : null}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-6 pt-4 border-t border-border">
-              <button onClick={() => setModalOpen(false)} className="erp-btn-outline">Cancelar</button>
+              <button onClick={() => setFormSecaoOpen(false)} className="erp-btn-outline">Voltar</button>
               {podeSalvarRascunho ? (
                 <button
                   type="button"
@@ -1199,15 +1189,12 @@ const NFeSaida = () => {
             </div>
           </>
         )}
-      </Modal>
+        </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={xmlModalOpen}
-        onClose={() => setXmlModalOpen(false)}
-        title="Prévia XML — NF-e Saída"
-        size="xl"
-      >
-        <p className="text-sm text-amber-800 dark:text-amber-200 mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+      {xmlSecaoOpen ? (
+        <DedicatedSection title="Prévia XML — NF-e de saída" closeLabel="Voltar para NF-e de saída" onClose={() => setXmlSecaoOpen(false)}>
+        <p className="text-sm text-warning-soft-foreground mb-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
           XML de prévia, sem autorização SEFAZ. Rascunho não autorizado. Não transmitir / sem protocolo.
         </p>
         {xmlPreview?.recomendacoes_aplicadas?.length ? (
@@ -1224,9 +1211,10 @@ const NFeSaida = () => {
         <pre className="max-h-[28rem] overflow-auto text-xs bg-muted/30 border border-border rounded-md p-3 whitespace-pre-wrap break-all">
           {xmlPreview?.xml ?? ''}
         </pre>
-      </Modal>
+        </DedicatedSection>
+      ) : null}
 
-      <NFeChecklistHomologacaoModal
+      <NFeChecklistHomologacaoSecao
         open={checklistOpen}
         onClose={() => {
           setChecklistOpen(false);
@@ -1235,25 +1223,13 @@ const NFeSaida = () => {
         nfeSaidaId={checklistNfeId}
       />
 
-      <NFeConsultaSefazModal
+      <NFeConsultaSefazSecao
         open={sincronizarNfeId !== null}
         nfeId={sincronizarNfeId}
         onClose={() => setSincronizarNfeId(null)}
         onConsultaConcluida={() => void load()}
       />
 
-      <NFeSaidaDetalheDrawer
-        nfeId={detalheNfeId}
-        open={detalheOpen}
-        onClose={() => {
-          setDetalheOpen(false);
-          setDetalheNfeId(null);
-        }}
-        onOpenConferencia={(nfe) => {
-          setDetalheOpen(false);
-          openConferencia(nfe.id);
-        }}
-      />
     </div>
   );
 };

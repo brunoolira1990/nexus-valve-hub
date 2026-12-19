@@ -13,7 +13,8 @@ import {
   VigenciaStatusBadge,
   formatarJanelaVigencia,
 } from '@/pages/regrasFiscais/VigenciaStatusBadge';
-import type { AuditoriaReformaAlvo } from '@/components/fiscal/reforma2027/AuditoriaReformaDrawer';
+import type { AuditoriaReformaAlvo } from '@/components/fiscal/reforma2027/AuditoriaReformaSecao';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 
 type Props = {
   regraSaidaId: number | null;
@@ -39,6 +40,7 @@ export function RegraSaidaReforma2027Section({
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
+  const [excluirPendente, setExcluirPendente] = useState<{ id: number; label: string } | null>(null);
 
   const [mostrarForm, setMostrarForm] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -179,10 +181,11 @@ export function RegraSaidaReforma2027Section({
     }
   };
 
-  const handleExcluirVinculo = async (id: number) => {
-    if (!confirm('Excluir este vínculo estruturado da Reforma 2027+?')) return;
+  const executarExclusao = async () => {
+    if (!excluirPendente) return;
     try {
-      await reforma2027Service.excluirRegraReforma(id);
+      await reforma2027Service.excluirRegraReforma(excluirPendente.id);
+      setExcluirPendente(null);
       await carregar();
     } catch (e) {
       setErro(apiErrorMessage(e, { fallback: 'Não foi possível excluir o vínculo.' }));
@@ -232,6 +235,17 @@ export function RegraSaidaReforma2027Section({
         </div>
       </div>
 
+
+      <InlineConfirmationSection
+        confirmation={excluirPendente ? {
+          title: 'Excluir vínculo da Reforma 2027+',
+          message: <>{excluirPendente.label} — o vínculo estruturado deixa de valer para esta regra.</>,
+          confirmLabel: 'Excluir vínculo',
+          destructive: true,
+          onConfirm: () => void executarExclusao(),
+        } : null}
+        onCancel={() => setExcluirPendente(null)}
+      />
       {!regraSaidaId ? (
         <p className="text-xs text-muted-foreground">
           Salve esta regra fiscal de saída primeiro para vincular parâmetros estruturados de CST,
@@ -245,7 +259,7 @@ export function RegraSaidaReforma2027Section({
         </p>
       ) : null}
       {sucesso ? (
-        <p className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
+        <p className="rounded border border-success/40 bg-success-soft px-3 py-2 text-xs text-success-soft-foreground ">
           {sucesso}
         </p>
       ) : null}
@@ -559,7 +573,7 @@ export function RegraSaidaReforma2027Section({
                           type="button"
                           className="erp-btn-ghost erp-btn-sm text-destructive"
                           title="Excluir vínculo 2027+"
-                          onClick={() => void handleExcluirVinculo(r.id)}
+                          onClick={() => setExcluirPendente({ id: r.id, label: `Vínculo Reforma 2027+ #${r.id}` })}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

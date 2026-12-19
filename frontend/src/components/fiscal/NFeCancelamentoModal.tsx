@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { formatMoneyBRL } from '@/lib/money';
@@ -34,7 +34,7 @@ function CampoResumo({ label, value, mono }: { label: string; value: string; mon
   );
 }
 
-export function NFeCancelamentoModal({
+function NFeCancelamentoConteudo({
   open,
   nfeId,
   onClose,
@@ -165,13 +165,7 @@ export function NFeCancelamentoModal({
     ) : null;
 
   return (
-    <Modal
-      isOpen={open}
-      onClose={onClose}
-      title="Cancelar NF-e"
-      size="lg"
-      footer={footer}
-    >
+    <div className="space-y-4">
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -181,26 +175,26 @@ export function NFeCancelamentoModal({
 
       {dados && etapa === 'formulario' ? (
         <div className="space-y-4">
-          <div className="rounded-md border border-border bg-muted/20 p-3">
+          <div className="nexus-summary-box !mb-0">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Ambiente</p>
             <p className="text-sm font-semibold">{dados.ambiente_label}</p>
           </div>
 
           {dados.alerta_producao ? (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive flex gap-2">
+            <div className="nexus-warn-box !mb-0">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{dados.alerta_producao}</span>
             </div>
           ) : null}
 
           {dados.alerta_financeiro ? (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100 flex gap-2">
+            <div className="nexus-warn-box !mb-0">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{dados.alerta_financeiro}</span>
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border p-3">
+          <div className="nexus-summary-box !mb-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <CampoResumo label="NF-e" value={dados.nfe.numero_nfe} />
             <CampoResumo label="Série" value={dados.nfe.serie_nfe} />
             <CampoResumo label={endpointBase === 'nf-entradas' ? 'Fornecedor' : 'Cliente'} value={endpointBase === 'nf-entradas' ? dados.nfe.fornecedor_nome || '' : dados.nfe.cliente_nome} />
@@ -210,7 +204,7 @@ export function NFeCancelamentoModal({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="justificativa-cancelamento">
+            <label className="erp-label" htmlFor="justificativa-cancelamento">
               Justificativa do cancelamento <span className="text-destructive">*</span>
             </label>
             <Textarea
@@ -221,7 +215,7 @@ export function NFeCancelamentoModal({
               placeholder={`Mínimo ${TAMANHO_MINIMO_JUSTIFICATIVA} caracteres (regra SEFAZ).`}
               disabled={!dados.pode_cancelar}
             />
-            <p className="text-xs text-muted-foreground">{justificativa.trim().length} caracteres</p>
+            <p className={`mt-1.5 text-right text-[12.5px] tabular-nums ${justificativa.trim().length >= TAMANHO_MINIMO_JUSTIFICATIVA ? 'font-semibold text-success' : 'text-muted-foreground'}`}>{justificativa.trim().length} / {TAMANHO_MINIMO_JUSTIFICATIVA} caracteres mínimos</p>
           </div>
 
           {erro ? <p className="text-sm text-destructive">{erro}</p> : null}
@@ -234,13 +228,13 @@ export function NFeCancelamentoModal({
             Confirme o cancelamento da NF-e <strong>{dados.nfe.numero_nfe}</strong> série{' '}
             <strong>{dados.nfe.serie_nfe}</strong> em <strong>{dados.ambiente_label}</strong>.
           </p>
-          <div className="rounded-md border p-3 text-sm bg-muted/20">
+          <div className="nexus-summary-box !mb-0">
             <p className="text-xs text-muted-foreground mb-1">Justificativa</p>
             <p>{justificativa.trim()}</p>
           </div>
 
           {dados.exige_confirmacao_producao ? (
-            <div className="space-y-3 rounded-md border border-destructive/30 p-3">
+            <div className="nexus-warn-box !mb-0 flex-col">
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -283,7 +277,7 @@ export function NFeCancelamentoModal({
 
       {etapa === 'resultado' && resultado ? (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+          <div className="flex items-center gap-2 text-success-soft-foreground ">
             <CheckCircle2 className="h-5 w-5" />
             <p className="font-medium">Cancelamento registrado na SEFAZ</p>
           </div>
@@ -303,6 +297,23 @@ export function NFeCancelamentoModal({
           <p className="text-sm text-destructive">{erro}</p>
         </div>
       ) : null}
-    </Modal>
+      {footer ? <div className="border-t border-border pt-3">{footer}</div> : null}
+    </div>
   );
 }
+
+/**
+ * Cancelamento de NF-e de saída em seção dedicada (Lote 6B), preservando
+ * justificativa mínima de 15 caracteres, ciência e digitação CANCELAR
+ * em produção. Entrada própria usa a mesma seção (Lote 6C); wrapper Modal removido.
+ */
+export function NFeCancelamentoSecao(props: Props) {
+  if (!props.open) return null;
+  return (
+    <DedicatedSection title="Cancelar NF-e" description="Página de confirmação dedicada — confira o resumo e informe a justificativa antes de transmitir." closeLabel="Voltar para a nota" onClose={props.onClose}>
+      <NFeCancelamentoConteudo {...props} />
+    </DedicatedSection>
+  );
+}
+
+

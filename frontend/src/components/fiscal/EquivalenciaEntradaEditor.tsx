@@ -411,15 +411,15 @@ export function EquivalenciaEntradaEditor({
         </div>
       ) : null}
       {alvoErro ? (
-        <div className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded px-2 py-1">
+        <div className="text-[11px] text-destructive-soft-foreground bg-destructive-soft border border-destructive/40 rounded px-2 py-1">
           {alvoErro}
         </div>
       ) : (
         <div
           className={`text-[11px] rounded px-2 py-1 border ${
             somaOk
-              ? 'text-green-800 bg-green-50 border-green-200'
-              : 'text-red-800 bg-red-50 border-red-200'
+              ? 'text-success-soft-foreground bg-success-soft border-success/40'
+              : 'text-destructive-soft-foreground bg-destructive-soft border-destructive/40'
           }`}
         >
           {modoPecaKg ? (
@@ -487,7 +487,7 @@ export function EquivalenciaEntradaEditor({
                 />
                 <span
                   className={`text-[10px] text-center ${
-                    pesoRealKgLinha(row) > 0 ? 'text-green-700' : 'text-muted-foreground'
+                    pesoRealKgLinha(row) > 0 ? 'text-success-soft-foreground' : 'text-muted-foreground'
                   }`}
                 >
                   {pesoRealKgLinha(row) > 0 ? 'OK' : '—'}

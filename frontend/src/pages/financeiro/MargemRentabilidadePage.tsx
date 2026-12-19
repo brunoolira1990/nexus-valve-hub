@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { apiErrorMessage } from '@/services/api/config';
@@ -83,7 +83,7 @@ function TabelaAgrupamentoMargem({
                 ln.desvio_margem_pp === null
                   ? 'text-muted-foreground'
                   : Number(ln.desvio_margem_pp) >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-destructive'
               }`}
             >
@@ -138,8 +138,7 @@ export default function MargemRentabilidadePage() {
   }, [carregar]);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Margem & Rentabilidade — Realizada × Prevista"
         description="Confronto entre margem prevista na Proposta/Pedido de Venda e margem realizada na NF-e de Saída com custo rastreável (entrada conferida da corrida + frete rateado de CT-e)."
         actions={
@@ -156,7 +155,8 @@ export default function MargemRentabilidadePage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <div className="erp-card p-4 mb-5 flex flex-wrap items-end gap-4">
         <div className="min-w-[180px]">
@@ -264,7 +264,7 @@ export default function MargemRentabilidadePage() {
                   data.cards.desvio_margem_pp === null
                     ? 'text-muted-foreground'
                     : Number(data.cards.desvio_margem_pp) >= 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-success'
                       : 'text-destructive'
                 }`}
               >
@@ -298,7 +298,7 @@ export default function MargemRentabilidadePage() {
                     className={`rounded-md border p-3 ${
                       f.disponivel
                         ? 'border-border bg-background'
-                        : 'border-amber-500/40 bg-amber-500/10'
+                        : 'border-warning/40 bg-warning-soft'
                     }`}
                   >
                     <div className="font-medium text-foreground">{f.label}</div>
@@ -391,7 +391,7 @@ export default function MargemRentabilidadePage() {
                               ) : null}
                             </div>
                           ) : (
-                            <span className="inline-flex rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                            <span className="inline-flex rounded bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
                               Custo indisponível
                             </span>
                           )}
@@ -412,7 +412,7 @@ export default function MargemRentabilidadePage() {
                             it.desvio_margem_pp === null
                               ? 'text-muted-foreground'
                               : Number(it.desvio_margem_pp) >= 0
-                                ? 'text-emerald-700 dark:text-emerald-400'
+                                ? 'text-success'
                                 : 'text-destructive'
                           }`}
                         >
@@ -437,6 +437,6 @@ export default function MargemRentabilidadePage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

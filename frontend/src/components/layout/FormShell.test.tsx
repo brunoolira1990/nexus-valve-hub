@@ -32,31 +32,30 @@ describe('FormShell (Sprint 3.13)', () => {
     expect(screen.getByRole('heading', { name: '0007 — VÁLVULA DE ESFERA' })).toBeInTheDocument();
     expect(screen.getByText('corpo do formulário')).toBeInTheDocument();
     expect(screen.getByTestId('form-shell-header')).toBeInTheDocument();
-    // O rail renderiza no aside lg+ e dentro do drawer mobile (fechado por padrão).
-    expect(screen.getAllByText('Chatter em breve (Sprint 3.14)').length).toBeGreaterThanOrEqual(1);
+    // Rail único: coluna em lg+, seção no fluxo abaixo do formulário no mobile.
+    expect(screen.getAllByText('Chatter em breve (Sprint 3.14)')).toHaveLength(1);
     expect(screen.getByTestId('form-shell-rail')).toBeInTheDocument();
   });
 
-  it('no mobile o rail some do fluxo e vira drawer pelo botão flutuante', () => {
+  it('no mobile o rail fica no fluxo da página, sem gaveta nem overlay', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     renderShell(
       <FormShell titulo="Teste" rail={<div>Chatter em breve (Sprint 3.14)</div>}>
         <div>form</div>
       </FormShell>,
     );
 
-    // Regra do shell: o aside do rail é hidden abaixo de lg; quem aparece no mobile é o toggle.
-    expect(screen.getByTestId('form-shell-rail').className).toContain('hidden');
-    expect(screen.getByTestId('form-shell-rail').className).toContain('lg:block');
+    const rail = screen.getByTestId('form-shell-rail');
+    expect(rail.className).not.toContain('hidden');
+    expect(rail).toHaveTextContent('Chatter em breve (Sprint 3.14)');
     expect(screen.queryByTestId('form-shell-rail-drawer')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
 
+    // O botão Painel só rola até a seção do rail; nada abre por cima da página.
     fireEvent.click(screen.getByTestId('form-shell-rail-toggle'));
-
-    const drawer = screen.getByTestId('form-shell-rail-drawer');
-    expect(drawer).toBeInTheDocument();
-    expect(drawer).toHaveTextContent('Chatter em breve (Sprint 3.14)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar painel' }));
-    expect(screen.queryByTestId('form-shell-rail-drawer')).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('somenteLeitura esconde as ações de escrita mas mantém o Voltar', () => {
@@ -106,7 +105,7 @@ describe('FormShell (Sprint 3.13)', () => {
     expect(salvar).toHaveBeenCalledTimes(1);
   });
 
-  it('sem ação principal não há rodapé e o botão Painel sobe para não colidir', () => {
+  it('sem ação principal não há rodapé e o botão Painel fica no fluxo', () => {
     renderShell(
       <FormShell titulo="Teste" rail={<div>rail</div>}>
         <div>form</div>
@@ -114,7 +113,7 @@ describe('FormShell (Sprint 3.13)', () => {
     );
 
     expect(screen.queryByTestId('form-shell-rodape-mobile')).toBeNull();
-    expect(screen.getByTestId('form-shell-rail-toggle').className).toContain('bottom-24');
+    expect(screen.getByTestId('form-shell-rail-toggle').className).not.toContain('fixed');
   });
 
   it('somenteLeitura esconde também o rodapé mobile', () => {

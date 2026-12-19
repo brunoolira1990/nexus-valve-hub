@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import { apiErrorMessage } from '@/services/api/config';
@@ -83,8 +83,7 @@ export default function RelatorioFluxoCaixaPage() {
   }, [carregar]);
 
   return (
-    <div>
-      <PageHeader
+      <ReportShell
         title="Fluxo de Caixa Previsto × Realizado"
         description="Reconciliação de entradas e saídas efetivadas (baixas reais) com o saldo em aberto previsto, partindo do saldo das contas financeiras."
         actions={
@@ -104,7 +103,8 @@ export default function RelatorioFluxoCaixaPage() {
             </Link>
           </div>
         }
-      />
+
+      >
 
       <div className="erp-card p-4 mb-5 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
@@ -250,7 +250,7 @@ export default function RelatorioFluxoCaixaPage() {
               <div
                 className={`text-lg font-semibold tabular-nums mt-1 ${
                   Number(data.cards.saldo_realizado_periodo) >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-destructive'
                 }`}
               >
@@ -286,7 +286,7 @@ export default function RelatorioFluxoCaixaPage() {
               <div
                 className={`text-lg font-semibold tabular-nums mt-1 ${
                   Number(data.cards.saldo_final_projetado) >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-destructive'
                 }`}
               >
@@ -299,7 +299,7 @@ export default function RelatorioFluxoCaixaPage() {
           </div>
 
           {data.cards.vencidos_anteriores.quantidade > 0 ? (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-foreground flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-xs text-foreground flex flex-wrap items-center justify-between gap-2">
               <span>
                 <strong>Vencidos anteriores ao período:</strong>{' '}
                 {data.cards.vencidos_anteriores.quantidade} título(s) em aberto (CR{' '}
@@ -360,10 +360,10 @@ export default function RelatorioFluxoCaixaPage() {
                       <td className="p-3 text-right tabular-nums">
                         {formatMoneyBRL(c.saldo_inicial_periodo)}
                       </td>
-                      <td className="p-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <td className="p-3 text-right tabular-nums text-success">
                         {formatMoneyBRL(c.entradas_realizadas)}
                       </td>
-                      <td className="p-3 text-right tabular-nums text-rose-700 dark:text-rose-400">
+                      <td className="p-3 text-right tabular-nums text-destructive">
                         {formatMoneyBRL(c.saidas_realizadas)}
                       </td>
                       <td className="p-3 text-right tabular-nums font-medium">
@@ -404,10 +404,10 @@ export default function RelatorioFluxoCaixaPage() {
                 {data.linhas.map((ln) => (
                   <tr key={ln.chave} className="border-b border-border/50">
                     <td className="p-3 tabular-nums font-medium">{ln.label}</td>
-                    <td className="p-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <td className="p-3 text-right tabular-nums text-success">
                       {formatMoneyBRL(ln.entradas_realizadas)}
                     </td>
-                    <td className="p-3 text-right tabular-nums text-rose-700 dark:text-rose-400">
+                    <td className="p-3 text-right tabular-nums text-destructive">
                       {formatMoneyBRL(ln.saidas_realizadas)}
                     </td>
                     <td className="p-3 text-right tabular-nums font-medium">
@@ -470,8 +470,8 @@ export default function RelatorioFluxoCaixaPage() {
                           <span
                             className={
                               m.direcao === 'ENTRADA'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-700 dark:text-rose-400'
+                                ? 'text-success'
+                                : 'text-destructive'
                             }
                           >
                             {m.direcao === 'ENTRADA' ? 'Entrada' : 'Saída'}
@@ -512,7 +512,7 @@ export default function RelatorioFluxoCaixaPage() {
                       <td className="p-3 tabular-nums">
                         {t.data_vencimento}
                         {t.vencido_anterior ? (
-                          <span className="ml-1.5 text-[11px] text-amber-600 font-medium">
+                          <span className="ml-1.5 text-[11px] text-warning font-medium">
                             (vencido ant.)
                           </span>
                         ) : null}
@@ -535,6 +535,6 @@ export default function RelatorioFluxoCaixaPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </ReportShell>
   );
 }

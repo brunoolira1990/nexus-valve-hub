@@ -139,3 +139,75 @@ export function entradasAlteracao(registro: RegistroAuditoria): { campo: string;
     .filter(([campo]) => !campo.startsWith('_'))
     .map(([campo, alt]) => ({ campo, alt }));
 }
+
+/** Labels do módulo Auditoria (app_label/model_name de MODELOS_AUDITADOS). */
+const LABELS_MODULOS: Record<string, string> = {
+  cadastros: 'Cadastros',
+  produtos: 'Catálogo',
+  comercial: 'Comercial',
+  fiscal: 'Fiscal',
+  representacao: 'Representação Comercial',
+  regras_fiscais: 'Regras Fiscais',
+  expedicao: 'Expedição',
+  financeiro: 'Financeiro',
+};
+
+const LABELS_ENTIDADES: Record<string, string> = {
+  cliente: 'Cliente',
+  fornecedor: 'Fornecedor',
+  transportadora: 'Transportadora',
+  produto: 'Produto',
+  familiaproduto: 'Família de produto',
+  cotacaofornecedor: 'Cotação de fornecedor',
+  proposta: 'Proposta',
+  pedidovenda: 'Pedido de venda',
+  pedidocompra: 'Pedido de compra',
+  nfesaida: 'NF-e de saída',
+  nfeentrada: 'NF-e de entrada',
+  nfeentradahistoricaimportada: 'NF-e de entrada (base)',
+  nfeentradaconferencia: 'Conferência de entrada',
+  ctehistoricoimportado: 'CT-e (base)',
+  expedicao: 'Expedição',
+  empresarepresentada: 'Empresa representada',
+  contratorepresentacao: 'Contrato de representação',
+  contratorepresentacaoversao: 'Versão do contrato de representação',
+  pedidorepresentacao: 'Pedido de representação',
+  documentofiscalterceiro: 'Documento fiscal de terceiro',
+  eventofiscaldocumentoterceiro: 'Evento fiscal de documento de terceiro',
+  eventocomercialrepresentacao: 'Evento comercial de representação',
+  eventofinanceirooperacaorepresentacao: 'Evento financeiro de representação',
+  lancamentocomissao: 'Lançamento de comissão',
+  fechamentocomissao: 'Fechamento de comissão',
+  parametrotributariorepresentacao: 'Parâmetro tributário de representação',
+  configuracaonfseempresa: 'Configuração NFS-e da empresa',
+  nfsecomissao: 'NFS-e de comissão',
+  contarecebercomissao: 'Conta a receber de comissão',
+  aliquotaicmsuf: 'Alíquota ICMS por UF',
+  catalogocstibscbs: 'Catálogo CST IBS/CBS',
+  catalogoclassificacaotributaria: 'Catálogo de classificação tributária',
+  calendariotransicaoreforma: 'Calendário de transição da reforma',
+  aliquotaibscbsvigencia: 'Vigência de alíquota IBS/CBS',
+  aliquotaimpostoseletivovigencia: 'Vigência de alíquota do imposto seletivo',
+  regrareformatributaria: 'Regra da reforma tributária',
+  regrafiscalsaida: 'Regra fiscal de saída',
+  regrafiscalentrada: 'Regra fiscal de entrada',
+  contafinanceira: 'Conta financeira',
+  categoriafinanceira: 'Categoria financeira',
+  centrocusto: 'Centro de custo',
+  titulofinanceiro: 'Título financeiro',
+  parcelafinanceira: 'Parcela financeira',
+  creditofinanceiro: 'Crédito financeiro',
+  baixafinanceira: 'Baixa financeira',
+  rateiofinanceiro: 'Rateio financeiro',
+  extratobancario: 'Extrato bancário',
+  lancamentoextrato: 'Lançamento de extrato',
+  conciliacaovinculo: 'Vínculo de conciliação',
+};
+
+export function labelModuloAuditoria(appLabel: string): string {
+  return LABELS_MODULOS[appLabel] ?? appLabel.replace(/_/g, ' ');
+}
+
+export function labelEntidadeAuditoria(_appLabel: string, modelName: string): string {
+  return LABELS_ENTIDADES[modelName] ?? modelName.replace(/_/g, ' ');
+}

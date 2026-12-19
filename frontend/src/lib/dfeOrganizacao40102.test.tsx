@@ -148,10 +148,6 @@ vi.mock('@/services/api/fiscal', () => ({
   cteEntradasService: { listPaginated: vi.fn().mockResolvedValue({ count: 0, results: [] }) },
 }));
 
-vi.mock('@/components/Sidebar', () => ({
-  Sidebar: () => <nav data-testid="sidebar" />,
-}));
-
 afterEach(() => {
   cleanup();
 });

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { CadastroButton, InputField, SelectField } from '@/components/ui/cadastro';
+import { NexusButton } from '@/components/nexus';
 import {
   MSG_AUXILIAR_CONTATOS_FISCAIS,
   contatoVazioCliente,
@@ -23,6 +25,7 @@ type Props = {
 };
 
 export function ClienteContatosAdicionaisEditor({ value, onChange, erros = [] }: Props) {
+  const [confirmandoRemocao, setConfirmandoRemocao] = useState<number | null>(null);
   const updateItem = (index: number, patch: Partial<ContatoCliente>) => {
     const next = value.map((item, i) => (i === index ? { ...item, ...patch } : item));
     if (patch.principal) {
@@ -46,12 +49,7 @@ export function ClienteContatosAdicionaisEditor({ value, onChange, erros = [] }:
 
   const removeItem = (index: number) => {
     const removed = value[index];
-    if (removed?.id != null) {
-      const ok = window.confirm(
-        'Remover este contato do cadastro? Esta ação será aplicada ao salvar o cliente.',
-      );
-      if (!ok) return;
-    }
+    setConfirmandoRemocao(null);
     const next = value.filter((_, i) => i !== index);
     if (next.length && removed?.principal) {
       const idx = next.findIndex((item) => item.tipo === removed.tipo);
@@ -98,10 +96,34 @@ export function ClienteContatosAdicionaisEditor({ value, onChange, erros = [] }:
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">Contato {index + 1}</span>
-              <CadastroButton className="w-full sm:w-auto" type="button" variant="outline" onClick={() => removeItem(index)}>
+              <CadastroButton
+                className="w-full sm:w-auto"
+                type="button"
+                variant="outline"
+                onClick={() => (item.id != null ? setConfirmandoRemocao(index) : removeItem(index))}
+              >
                 Remover
               </CadastroButton>
             </div>
+            {confirmandoRemocao === index ? (
+              <div
+                className="rounded-md border border-destructive/40 bg-destructive/5 p-3 space-y-3"
+                role="alert"
+              >
+                <p className="text-sm">
+                  Remover o contato <strong>{item.nome || item.email || `Contato ${index + 1}`}</strong> do
+                  cadastro? Esta ação será aplicada ao salvar o cliente.
+                </p>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <NexusButton type="button" variant="outline" onClick={() => setConfirmandoRemocao(null)}>
+                    Voltar
+                  </NexusButton>
+                  <NexusButton type="button" variant="destructive" onClick={() => removeItem(index)}>
+                    Remover contato
+                  </NexusButton>
+                </div>
+              </div>
+            ) : null}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <SelectField
                 label="Tipo"

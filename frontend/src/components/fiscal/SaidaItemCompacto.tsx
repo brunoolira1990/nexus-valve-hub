@@ -80,20 +80,20 @@ export function SaidaItemCompacto({
   const situacaoBadge = semRegra
     ? {
         label: 'Sem regra',
-        className: 'bg-red-100 text-red-800 border-red-300/80 dark:bg-red-950/60 dark:text-red-200 dark:border-red-900',
+        className: 'bg-destructive-soft text-destructive-soft-foreground border-destructive/80   ',
         alerta: true,
       }
     : divergente
       ? {
           label: 'Divergente',
           className:
-            'bg-amber-100 text-amber-900 border-amber-300/80 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800',
+            'bg-warning-soft text-warning-soft-foreground border-warning/80   ',
           alerta: true,
         }
       : {
           label: 'Alinhado',
           className:
-            'bg-emerald-100 text-emerald-800 border-emerald-300/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-900',
+            'bg-success-soft text-success-soft-foreground border-success/80   ',
           alerta: false,
         };
 
@@ -103,7 +103,7 @@ export function SaidaItemCompacto({
       className={cn(
         'border-b border-border last:border-b-0 transition-colors duration-150',
         zebraIndex % 2 === 1 ? 'bg-muted/30' : 'bg-transparent',
-        (divergente || semRegra) && 'bg-amber-50/40 dark:bg-amber-950/15',
+        (divergente || semRegra) && 'bg-warning-soft ',
       )}
     >
       <div
@@ -118,7 +118,7 @@ export function SaidaItemCompacto({
           }
         }}
         className={cn(
-          'relative w-full py-2.5 pr-4 flex flex-col md:flex-row md:items-center gap-2 md:gap-3 hover:bg-accent/50 transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          'relative w-full min-h-[62px] py-[15px] pr-[18px] flex flex-col md:flex-row md:items-center gap-2 md:gap-3 hover:bg-accent/50 transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           origemComercialTravada ? 'pl-8' : 'pl-3',
         )}
       >
@@ -126,7 +126,7 @@ export function SaidaItemCompacto({
           <span
             title="Item herdado do Pedido de Venda — campos comerciais bloqueados"
             aria-label="Item com campos comerciais bloqueados"
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 opacity-60 text-red-700 dark:text-red-300"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 opacity-60 text-destructive-soft-foreground "
             data-testid={`saida-item-lock-${item.item_id}`}
           >
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -147,12 +147,12 @@ export function SaidaItemCompacto({
 
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {item.produto_codigo ? (
-              <span className="font-mono text-xs font-semibold text-primary shrink-0">
+              <span className="font-mono text-[13.5px] font-semibold text-nexus-petrol shrink-0">
                 {item.produto_codigo}
               </span>
             ) : null}
             <span
-              className="font-medium text-xs sm:text-sm text-foreground line-clamp-1"
+              className="text-[14.5px] font-semibold text-foreground line-clamp-1"
               title={item.descricao}
             >
               {item.descricao || `Item #${item.item_id}`}
@@ -165,20 +165,20 @@ export function SaidaItemCompacto({
           data-testid={`saida-item-badges-${item.item_id}`}
           className="flex flex-wrap items-center md:justify-end gap-1.5 pl-6 md:pl-0 shrink-0 md:w-[240px] lg:w-[270px]"
         >
-          <span className="rounded-md px-1.5 py-0.5 text-[10px] font-mono bg-secondary text-secondary-foreground">
+          <span className="rounded-md px-2 py-1 text-[12.5px] font-mono bg-secondary text-secondary-foreground">
             CFOP {item.cfop || '—'}
           </span>
-          <span className="rounded-md px-1.5 py-0.5 text-[10px] font-mono bg-secondary text-secondary-foreground">
+          <span className="rounded-md px-2 py-1 text-[12.5px] font-mono bg-secondary text-secondary-foreground">
             CST {cstIcms}
           </span>
           {cClassTrib ? (
-            <span className="rounded-md px-1.5 py-0.5 text-[10px] font-mono bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200">
+            <span className="rounded-md px-2 py-1 text-[12.5px] font-mono bg-info-soft text-info-soft-foreground ">
               UB14 {cClassTrib}
             </span>
           ) : null}
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[12.5px] font-semibold',
               situacaoBadge.className,
             )}
           >
@@ -194,7 +194,7 @@ export function SaidaItemCompacto({
         {/* Colunas numéricas compactas (cards empilhados no mobile, alinhadas à direita no desktop) */}
         <div className="grid grid-cols-3 md:flex md:items-center gap-2 md:gap-3 pl-6 md:pl-0 text-left md:text-right shrink-0">
           <div className="md:w-20">
-            <span className="block text-[10px] uppercase tracking-wide text-muted-foreground md:hidden">
+            <span className="block text-[12.5px] uppercase tracking-wide text-muted-foreground md:hidden">
               Qtd
             </span>
             <span className="text-xs font-mono tabular-nums font-medium text-foreground">
@@ -202,7 +202,7 @@ export function SaidaItemCompacto({
             </span>
           </div>
           <div className="md:w-24">
-            <span className="block text-[10px] uppercase tracking-wide text-muted-foreground md:hidden">
+            <span className="block text-[12.5px] uppercase tracking-wide text-muted-foreground md:hidden">
               Vlr Unit
             </span>
             <span className="text-xs font-mono tabular-nums font-medium text-muted-foreground">
@@ -210,7 +210,7 @@ export function SaidaItemCompacto({
             </span>
           </div>
           <div className="md:w-24 text-right">
-            <span className="block text-[10px] uppercase tracking-wide text-muted-foreground md:hidden">
+            <span className="block text-[12.5px] uppercase tracking-wide text-muted-foreground md:hidden">
               Total
             </span>
             <span className="text-sm font-mono tabular-nums font-bold text-foreground">

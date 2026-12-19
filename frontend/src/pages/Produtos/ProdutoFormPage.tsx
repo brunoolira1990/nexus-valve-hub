@@ -266,7 +266,7 @@ const ProdutoFormPage = () => {
         onValueChange={(v) => setAbaAtiva(v as ProdutoFichaTab)}
         className="w-full"
       >
-        <TabsList className="flex flex-wrap gap-1 w-full justify-start">
+        <TabsList className="flex flex-nowrap gap-1 w-full justify-start overflow-x-auto overflow-y-hidden whitespace-nowrap">
           <TabsTrigger value="configuracao">Configuração do Produto</TabsTrigger>
           {isEdit && (
             <>

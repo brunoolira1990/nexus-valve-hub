@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import FinanceiroCadastros from '@/pages/financeiro/FinanceiroCadastros';
+
+vi.mock('@/services/api/auditoria', () => ({
+  auditoriaService: {
+    historicoObjeto: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
+  },
+}));
 import {
   labelNomeContaFinanceira,
   PLACEHOLDER_BANCO_CONTA_FINANCEIRA,
@@ -79,7 +85,7 @@ describe('financeiroUi 4.0.14.1.2 — labels conta tipo Banco', () => {
   });
 });
 
-describe('FinanceiroCadastros 4.0.14.1.2 — modal labels', () => {
+describe('FinanceiroCadastros 4.0.14.1.2 — página dedicada labels', () => {
   beforeEach(() => {
     listContas.mockResolvedValue({ results: [] });
     listCategorias.mockResolvedValue({ results: [] });
@@ -88,8 +94,19 @@ describe('FinanceiroCadastros 4.0.14.1.2 — modal labels', () => {
 
   it('Tipo Banco mostra Descrição / Apelido e placeholder de instituição', async () => {
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     await waitFor(() => expect(listContas).toHaveBeenCalled());
@@ -103,8 +120,19 @@ describe('FinanceiroCadastros 4.0.14.1.2 — modal labels', () => {
 
   it('Tipo Caixa mostra Nome da conta/caixa e oculta campos bancários', async () => {
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     await waitFor(() => expect(listContas).toHaveBeenCalled());
@@ -129,8 +157,19 @@ describe('FinanceiroCadastros 4.0.14.1.2 — modal labels', () => {
       ],
     });
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByText('Conta principal')).toBeInTheDocument();

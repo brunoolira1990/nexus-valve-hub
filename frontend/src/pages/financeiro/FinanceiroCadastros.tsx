@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FormField } from '@/components/nexus/FormField';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FinanceiroHistoricoAuditoria } from '@/components/financeiro/FinanceiroHistoricoAuditoria';
+import { FormShell } from '@/components/layout/FormShell';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { apiErrorMessage } from '@/services/api/config';
 import {
   financeiroService,
@@ -29,14 +33,23 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'centros', label: 'Centros de custo' },
 ];
 
-const FinanceiroCadastros = () => {
-  const [tab, setTab] = useState<Tab>('contas');
+type CadastroProps = { cadastro?: Tab; acao?: 'nova' | 'editar' | 'excluir' };
+
+const FinanceiroCadastros = ({ cadastro, acao }: CadastroProps) => {
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const abaParam = searchParams.get('aba');
+  const tabInicial: Tab = cadastro ?? (abaParam === 'categorias' || abaParam === 'centros' ? abaParam : 'contas');
+  const [tab, setTab] = useState<Tab>(tabInicial);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [contas, setContas] = useState<ContaFinanceira[]>([]);
   const [categorias, setCategorias] = useState<CategoriaFinanceira[]>([]);
   const [centros, setCentros] = useState<CentroCusto[]>([]);
   const reload = useCallback(async () => {
     setLoading(true);
+    setErro(null);
     try {
       const [c, cat, cc] = await Promise.all([
         financeiroService.listContas({ limit: 200 }),
@@ -47,7 +60,7 @@ const FinanceiroCadastros = () => {
       setCategorias(cat.results ?? []);
       setCentros(cc.results ?? []);
     } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível carregar os cadastros financeiros.' }));
+      setErro(apiErrorMessage(e, { fallback: 'Não foi possível carregar os cadastros financeiros.' }));
       setContas([]);
       setCategorias([]);
       setCentros([]);
@@ -60,58 +73,78 @@ const FinanceiroCadastros = () => {
     void reload();
   }, [reload]);
 
+  const registroId = id ? Number(id) : undefined;
+  const voltarLista = () => navigate(`/financeiro/cadastros?aba=${tab}`);
+  const aposSalvar = () => {
+    if (acao) voltarLista();
+    else void reload();
+  };
   return (
-    <div>
-      <PageHeader
-        title="Cadastros financeiros"
-        description="Contas, categorias e centros de custo — base para baixas e títulos."
-      />
-
-      <div className="flex flex-wrap gap-2 mb-4">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`erp-btn-sm ${tab === t.id ? 'erp-btn-primary' : 'erp-btn-outline'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {loading ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
-
-      {tab === 'contas' && !loading ? <CadastroContasTable items={contas} onReload={reload} /> : null}
+    <ListPageShell
+      title="Cadastros financeiros"
+      description="Contas, categorias e centros de custo — base para baixas e títulos."
+      filters={
+        <div className="flex flex-wrap gap-2 mb-4">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setTab(t.id);
+                if (acao) navigate(`/financeiro/cadastros?aba=${t.id}`);
+              }}
+              className={`erp-btn-sm ${tab === t.id ? 'erp-btn-primary' : 'erp-btn-outline'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      }
+      loading={loading}
+      error={erro}
+      onRetry={() => void reload()}
+    >
+      {tab === 'contas' && !loading ? (
+        <CadastroContasTable key={`contas-${acao ?? 'lista'}-${registroId ?? ''}`} items={contas} onReload={aposSalvar} acao={acao} registroId={registroId} onVoltar={voltarLista} />
+      ) : null}
       {tab === 'categorias' && !loading ? (
-        <CadastroCategoriasTable items={categorias} onReload={reload} />
+        <CadastroCategoriasTable key={`categorias-${acao ?? 'lista'}-${registroId ?? ''}`} items={categorias} onReload={aposSalvar} acao={acao} registroId={registroId} onVoltar={voltarLista} />
       ) : null}
       {tab === 'centros' && !loading ? (
-        <CadastroCentrosCustoTable items={centros} onReload={reload} />
+        <CadastroCentrosCustoTable key={`centros-${acao ?? 'lista'}-${registroId ?? ''}`} items={centros} onReload={aposSalvar} acao={acao} registroId={registroId} onVoltar={voltarLista} />
       ) : null}
-    </div>
+    </ListPageShell>
   );
 };
 
 function CadastroContasTable({
   items,
   onReload,
+  acao,
+  registroId,
+  onVoltar,
 }: {
   items: ContaFinanceira[];
   onReload: () => void;
+  acao?: 'nova' | 'editar' | 'excluir';
+  registroId?: number;
+  onVoltar: () => void;
 }) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<ContaFinanceira | null>(null);
+  const navigate = useNavigate();
+  const registroInicial = registroId ? items.find((c) => c.id === registroId) ?? null : null;
+  const [formOpen, setFormOpen] = useState(acao === 'nova' || acao === 'editar');
+  const [editing, setEditing] = useState<ContaFinanceira | null>(acao === 'editar' ? registroInicial : null);
+  const [confirmandoExcluir, setConfirmandoExcluir] = useState<ContaFinanceira | null>(acao === 'excluir' ? registroInicial : null);
   const [form, setForm] = useState({
-    nome: '',
-    tipo: 'CAIXA',
-    banco: '',
-    agencia: '',
-    conta: '',
-    saldo_inicial: '',
-    data_saldo_inicial: '',
-    ativo: true,
-    observacoes: '',
+    nome: registroInicial?.nome ?? '',
+    tipo: registroInicial?.tipo ?? 'CAIXA',
+    banco: registroInicial?.banco || '',
+    agencia: registroInicial?.agencia || '',
+    conta: registroInicial?.conta || '',
+    saldo_inicial: registroInicial?.saldo_inicial ?? '',
+    data_saldo_inicial: registroInicial?.data_saldo_inicial || '',
+    ativo: registroInicial?.ativo ?? true,
+    observacoes: registroInicial?.observacoes || '',
   });
 
   const openNew = () => {
@@ -127,7 +160,7 @@ function CadastroContasTable({
       ativo: true,
       observacoes: '',
     });
-    setModalOpen(true);
+    navigate('/financeiro/cadastros/contas/nova');
   };
   const openEdit = (c: ContaFinanceira) => {
     setEditing(c);
@@ -142,7 +175,7 @@ function CadastroContasTable({
       ativo: c.ativo,
       observacoes: c.observacoes || '',
     });
-    setModalOpen(true);
+    navigate(`/financeiro/cadastros/contas/${c.id}/editar`);
   };
 
   const salvar = async () => {
@@ -171,7 +204,7 @@ function CadastroContasTable({
       if (editing) await financeiroService.updateConta(editing.id, payload);
       else await financeiroService.createConta(payload);
       toast.success('Conta salva.');
-      setModalOpen(false);
+      setFormOpen(false);
       onReload();
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -179,10 +212,10 @@ function CadastroContasTable({
   };
 
   const excluir = async (id: number) => {
-    if (!confirm('Excluir esta conta?')) return;
     try {
       await financeiroService.deleteConta(id);
       toast.success('Conta removida.');
+      setConfirmandoExcluir(null);
       onReload();
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -247,7 +280,7 @@ function CadastroContasTable({
                     type="button"
                     aria-label={`Excluir conta ${c.nome}`}
                     className="erp-btn-ghost erp-btn-sm text-destructive w-full sm:w-auto"
-                    onClick={() => void excluir(c.id)}
+                    onClick={() => navigate(`/financeiro/cadastros/contas/${c.id}/excluir`)}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -257,29 +290,29 @@ function CadastroContasTable({
           ))}
         </tbody>
       </table>
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar conta' : 'Nova conta'} size="md">
+      {confirmandoExcluir ? (
+        <InlineConfirmationSection
+          confirmation={{ title: 'Excluir conta?', message: <>A conta <strong>{confirmandoExcluir.nome}</strong> será excluída. Registros vinculados podem bloquear a exclusão.</>, confirmLabel: 'Excluir conta', destructive: true, onConfirm: () => void excluir(confirmandoExcluir.id) }}
+          onCancel={() => { setConfirmandoExcluir(null); onVoltar(); }}
+        />
+      ) : null}
+      {formOpen ? (<FormShell titulo={editing ? 'Editar conta' : 'Nova conta'} onVoltar={onVoltar}><div className="nexus-card space-y-4 p-[var(--card-padding)]">
         <div className="space-y-3">
-          <div>
-            <label htmlFor="conta-tipo" className="erp-label">Tipo</label>
-            <select id="conta-tipo" className="erp-select mt-1 w-full" value={form.tipo} onChange={(e) => setForm((p) => ({ ...p, tipo: e.target.value }))}>
+          <FormField label="Tipo" htmlFor="conta-tipo"><select id="conta-tipo" className="erp-select mt-1 w-full" value={form.tipo} onChange={(e) => setForm((p) => ({ ...p, tipo: e.target.value }))}>
               <option value="CAIXA">Caixa</option>
               <option value="BANCO">Banco</option>
               <option value="CARTEIRA">Carteira</option>
               <option value="OUTRO">Outro</option>
-            </select>
-          </div>
+            </select></FormField>
           {contaFinanceiraTipoBanco(form.tipo) ? (
             <>
-              <div>
-                <label htmlFor="conta-banco" className="erp-label">Banco</label>
-                <input
+              <FormField label="Banco" htmlFor="conta-banco"><input
                   id="conta-banco"
                   className="erp-input mt-1 w-full"
                   value={form.banco}
                   onChange={(e) => setForm((p) => ({ ...p, banco: e.target.value }))}
                   placeholder={PLACEHOLDER_BANCO_CONTA_FINANCEIRA}
-                />
-              </div>
+                /></FormField>
               <div>
                 <label htmlFor="conta-nome" className="erp-label">{labelNomeContaFinanceira(form.tipo)}</label>
                 <input
@@ -291,26 +324,20 @@ function CadastroContasTable({
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="conta-agencia" className="erp-label">Agência</label>
-                  <input
+                <FormField label="Agência" htmlFor="conta-agencia"><input
                     id="conta-agencia"
                     className="erp-input mt-1 w-full"
                     value={form.agencia}
                     onChange={(e) => setForm((p) => ({ ...p, agencia: e.target.value }))}
                     placeholder="Opcional"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="conta-conta" className="erp-label">Conta</label>
-                  <input
+                  /></FormField>
+                <FormField label="Conta" htmlFor="conta-conta"><input
                     id="conta-conta"
                     className="erp-input mt-1 w-full"
                     value={form.conta}
                     onChange={(e) => setForm((p) => ({ ...p, conta: e.target.value }))}
                     placeholder="Opcional"
-                  />
-                </div>
+                  /></FormField>
               </div>
             </>
           ) : (
@@ -326,67 +353,61 @@ function CadastroContasTable({
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="conta-saldo-inicial" className="erp-label">Saldo inicial (opcional)</label>
-              <input
+            <FormField label="Saldo inicial (opcional)" htmlFor="conta-saldo-inicial"><input
                 id="conta-saldo-inicial"
                 className="erp-input mt-1 w-full"
                 inputMode="decimal"
                 value={form.saldo_inicial}
                 onChange={(e) => setForm((p) => ({ ...p, saldo_inicial: e.target.value }))}
                 placeholder="Ex.: 15000.00"
-              />
-            </div>
-            <div>
-              <label htmlFor="conta-data-saldo-inicial" className="erp-label">Data do saldo inicial</label>
-              <input
+              /></FormField>
+            <FormField label="Data do saldo inicial" htmlFor="conta-data-saldo-inicial"><input
                 id="conta-data-saldo-inicial"
                 type="date"
                 className="erp-input mt-1 w-full"
                 value={form.data_saldo_inicial}
                 onChange={(e) => setForm((p) => ({ ...p, data_saldo_inicial: e.target.value }))}
-              />
-            </div>
+              /></FormField>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo} onChange={(e) => setForm((p) => ({ ...p, ativo: e.target.checked }))} />
             Ativo
           </label>
-          <div>
-            <label htmlFor="conta-observacoes" className="erp-label">Observações</label>
-            <textarea
+          <FormField label="Observações" htmlFor="conta-observacoes"><textarea
               id="conta-observacoes"
               className="erp-input mt-1 w-full min-h-[72px]"
               value={form.observacoes}
               onChange={(e) => setForm((p) => ({ ...p, observacoes: e.target.value }))}
               placeholder="Opcional"
-            />
-          </div>
+            /></FormField>
           <div className="flex flex-col sm:flex-row justify-end gap-2">
-            <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={() => setModalOpen(false)}>
-              Cancelar
+            <button type="button" className="erp-btn-outline w-full sm:w-auto" onClick={onVoltar}>
+              Voltar
             </button>
             <button type="button" className="erp-btn-primary w-full sm:w-auto" onClick={() => void salvar()}>
               Salvar
             </button>
           </div>
         </div>
-      </Modal>
+      {editing ? <FinanceiroHistoricoAuditoria modelo="contafinanceira" objetoId={editing.id} /> : null}</div></FormShell>) : null}
     </div>
   );
 }
 
-function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinanceira[]; onReload: () => void }) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<CategoriaFinanceira | null>(null);
+function CadastroCategoriasTable({ items, onReload, acao, registroId, onVoltar }: { items: CategoriaFinanceira[]; onReload: () => void; acao?: 'nova' | 'editar' | 'excluir'; registroId?: number; onVoltar: () => void }) {
+  const navigate = useNavigate();
+  const registroInicial = registroId ? items.find((c) => c.id === registroId) ?? null : null;
+  const [formOpen, setFormOpen] = useState(acao === 'nova' || acao === 'editar');
+  const [editing, setEditing] = useState<CategoriaFinanceira | null>(acao === 'editar' ? registroInicial : null);
+  const [confirmandoExcluir, setConfirmandoExcluir] = useState<CategoriaFinanceira | null>(acao === 'excluir' ? registroInicial : null);
   const [filtroGrupoDre, setFiltroGrupoDre] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [form, setForm] = useState({
-    nome: '',
-    tipo: 'AMBOS',
-    grupo_dre: '',
-    ativo: true,
-    observacoes: '',
+    nome: registroInicial?.nome ?? '',
+    tipo: registroInicial?.tipo ?? 'AMBOS',
+    grupo_dre: registroInicial?.grupo_dre || '',
+    ativo: registroInicial?.ativo ?? true,
+    observacoes: registroInicial?.observacoes || '',
   });
 
   const filtradas = useMemo(() => {
@@ -417,7 +438,18 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
       if (editing) await financeiroService.updateCategoria(editing.id, payload);
       else await financeiroService.createCategoria(payload);
       toast.success('Categoria salva.');
-      setModalOpen(false);
+      setFormOpen(false);
+      onReload();
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    }
+  };
+
+  const excluir = async (id: number) => {
+    try {
+      await financeiroService.deleteCategoria(id);
+      toast.success('Categoria removida.');
+      setConfirmandoExcluir(null);
       onReload();
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -436,9 +468,7 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
         <button
           type="button"
           onClick={() => {
-            setEditing(null);
-            setForm({ nome: '', tipo: 'AMBOS', grupo_dre: '', ativo: true, observacoes: '' });
-            setModalOpen(true);
+            navigate('/financeiro/cadastros/categorias/nova');
           }}
           className="erp-btn-primary erp-btn-sm w-full sm:w-auto"
         >
@@ -523,15 +553,7 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
                     aria-label={`Editar categoria ${c.nome}`}
                     className="erp-btn-ghost erp-btn-sm w-full sm:w-auto"
                     onClick={() => {
-                      setEditing(c);
-                      setForm({
-                        nome: c.nome,
-                        tipo: c.tipo,
-                        grupo_dre: c.grupo_dre || '',
-                        ativo: c.ativo,
-                        observacoes: c.observacoes || '',
-                      });
-                      setModalOpen(true);
+                      navigate(`/financeiro/cadastros/categorias/${c.id}/editar`);
                     }}
                   >
                     <Pencil className="h-3 w-3" />
@@ -549,20 +571,21 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
           ) : null}
         </tbody>
       </table>
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar categoria' : 'Nova categoria'} size="sm">
+      {confirmandoExcluir ? (
+        <InlineConfirmationSection
+          confirmation={{ title: 'Excluir categoria?', message: <>A categoria <strong>{confirmandoExcluir.nome}</strong> será excluída. Registros vinculados podem bloquear a exclusão.</>, confirmLabel: 'Excluir categoria', destructive: true, onConfirm: () => void excluir(confirmandoExcluir.id) }}
+          onCancel={() => { setConfirmandoExcluir(null); onVoltar(); }}
+        />
+      ) : null}
+      {formOpen ? (<FormShell titulo={editing ? 'Editar categoria' : 'Nova categoria'} onVoltar={onVoltar}><div className="nexus-card space-y-4 p-[var(--card-padding)]">
         <div className="space-y-3">
-          <div>
-            <label htmlFor="categoria-nome" className="erp-label">Nome</label>
-            <input
+          <FormField label="Nome" htmlFor="categoria-nome"><input
               id="categoria-nome"
               className="erp-input mt-1 w-full"
               value={form.nome}
               onChange={(e) => setForm((p) => ({ ...p, nome: e.target.value }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="categoria-tipo" className="erp-label">Tipo</label>
-            <select
+            /></FormField>
+          <FormField label="Tipo" htmlFor="categoria-tipo"><select
               id="categoria-tipo"
               className="erp-select mt-1 w-full"
               value={form.tipo}
@@ -571,11 +594,8 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
               <option value="RECEITA">Receita</option>
               <option value="DESPESA">Despesa</option>
               <option value="AMBOS">Ambos</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="categoria-grupo-dre" className="erp-label">Grupo DRE (opcional)</label>
-            <select
+            </select></FormField>
+          <FormField label="Grupo DRE (opcional)" htmlFor="categoria-grupo-dre"><select
               id="categoria-grupo-dre"
               className="erp-select mt-1 w-full"
               value={form.grupo_dre}
@@ -587,8 +607,7 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
                   {g.label}
                 </option>
               ))}
-            </select>
-          </div>
+            </select></FormField>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -601,22 +620,36 @@ function CadastroCategoriasTable({ items, onReload }: { items: CategoriaFinancei
             Salvar
           </button>
         </div>
-      </Modal>
+      {editing ? <FinanceiroHistoricoAuditoria modelo="categoriafinanceira" objetoId={editing.id} /> : null}</div></FormShell>) : null}
     </div>
   );
 }
 
-function CadastroCentrosCustoTable({ items, onReload }: { items: CentroCusto[]; onReload: () => void }) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<CentroCusto | null>(null);
-  const [form, setForm] = useState({ nome: '', ativo: true, observacoes: '' });
+function CadastroCentrosCustoTable({ items, onReload, acao, registroId, onVoltar }: { items: CentroCusto[]; onReload: () => void; acao?: 'nova' | 'editar' | 'excluir'; registroId?: number; onVoltar: () => void }) {
+  const navigate = useNavigate();
+  const registroInicial = registroId ? items.find((c) => c.id === registroId) ?? null : null;
+  const [formOpen, setFormOpen] = useState(acao === 'nova' || acao === 'editar');
+  const [editing, setEditing] = useState<CentroCusto | null>(acao === 'editar' ? registroInicial : null);
+  const [confirmandoExcluir, setConfirmandoExcluir] = useState<CentroCusto | null>(acao === 'excluir' ? registroInicial : null);
+  const [form, setForm] = useState({ nome: registroInicial?.nome ?? '', ativo: registroInicial?.ativo ?? true, observacoes: registroInicial?.observacoes || '' });
 
   const salvar = async () => {
     try {
       if (editing) await financeiroService.updateCentroCusto(editing.id, form);
       else await financeiroService.createCentroCusto(form);
       toast.success('Centro de custo salvo.');
-      setModalOpen(false);
+      setFormOpen(false);
+      onReload();
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    }
+  };
+
+  const excluir = async (id: number) => {
+    try {
+      await financeiroService.deleteCentroCusto(id);
+      toast.success('Centro de custo removido.');
+      setConfirmandoExcluir(null);
       onReload();
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -630,9 +663,7 @@ function CadastroCentrosCustoTable({ items, onReload }: { items: CentroCusto[]; 
         <button
           type="button"
           onClick={() => {
-            setEditing(null);
-            setForm({ nome: '', ativo: true, observacoes: '' });
-            setModalOpen(true);
+            navigate('/financeiro/cadastros/centros/nova');
           }}
           className="erp-btn-primary erp-btn-sm w-full sm:w-auto"
         >
@@ -657,9 +688,7 @@ function CadastroCentrosCustoTable({ items, onReload }: { items: CentroCusto[]; 
                   type="button"
                   className="erp-btn-ghost erp-btn-sm w-full sm:w-auto"
                   onClick={() => {
-                    setEditing(c);
-                    setForm({ nome: c.nome, ativo: c.ativo, observacoes: c.observacoes || '' });
-                    setModalOpen(true);
+                    navigate(`/financeiro/cadastros/centros/${c.id}/editar`);
                   }}
                 >
                   <Pencil className="h-3 w-3" />
@@ -669,12 +698,15 @@ function CadastroCentrosCustoTable({ items, onReload }: { items: CentroCusto[]; 
           ))}
         </tbody>
       </table>
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Editar centro' : 'Novo centro'} size="sm">
+      {confirmandoExcluir ? (
+        <InlineConfirmationSection
+          confirmation={{ title: 'Excluir centro de custo?', message: <>O centro de custo <strong>{confirmandoExcluir.nome}</strong> será excluído. Registros vinculados podem bloquear a exclusão.</>, confirmLabel: 'Excluir centro de custo', destructive: true, onConfirm: () => void excluir(confirmandoExcluir.id) }}
+          onCancel={() => { setConfirmandoExcluir(null); onVoltar(); }}
+        />
+      ) : null}
+      {formOpen ? (<FormShell titulo={editing ? 'Editar centro' : 'Novo centro'} onVoltar={onVoltar}><div className="nexus-card space-y-4 p-[var(--card-padding)]">
         <div className="space-y-3">
-          <div>
-            <label className="erp-label">Nome</label>
-            <input className="erp-input mt-1 w-full" value={form.nome} onChange={(e) => setForm((p) => ({ ...p, nome: e.target.value }))} />
-          </div>
+          <FormField label="Nome"><input className="erp-input mt-1 w-full" value={form.nome} onChange={(e) => setForm((p) => ({ ...p, nome: e.target.value }))} /></FormField>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo} onChange={(e) => setForm((p) => ({ ...p, ativo: e.target.checked }))} />
             Ativo
@@ -683,7 +715,7 @@ function CadastroCentrosCustoTable({ items, onReload }: { items: CentroCusto[]; 
             Salvar
           </button>
         </div>
-      </Modal>
+      {editing ? <FinanceiroHistoricoAuditoria modelo="centrocusto" objetoId={editing.id} /> : null}</div></FormShell>) : null}
     </div>
   );
 }

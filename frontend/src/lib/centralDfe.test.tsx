@@ -65,7 +65,7 @@ const { docPendente, paginatedWithData, manifestacaoStub } = vi.hoisted(() => {
       setDetalhe: vi.fn(),
       manifestRow: null,
       setManifestRow: vi.fn(),
-      manifestModalKey: 0,
+      manifestSecaoKey: 0,
       abrirModalManifestacao: vi.fn(),
       confirmBaixar: null,
       setConfirmBaixar: vi.fn(),
@@ -121,12 +121,12 @@ vi.mock('@/hooks/useManifestacaoDestinatario', () => ({
   useManifestacaoDestinatario: vi.fn(() => manifestacaoStub),
 }));
 
-vi.mock('@/components/fiscal/CTeHistoricoDetalheModal', () => ({
-  CTeHistoricoDetalheModal: () => null,
+vi.mock('@/components/fiscal/CTeHistoricoDetalheSecao', () => ({
+  CTeHistoricoDetalheSecao: () => null,
 }));
 
-vi.mock('@/components/fiscal/ManifestacaoDestinatarioModals', () => ({
-  ManifestacaoDestinatarioModals: () => null,
+vi.mock('@/components/fiscal/ManifestacaoDestinatarioSecoes', () => ({
+  ManifestacaoDestinatarioSecoes: () => null,
 }));
 
 vi.mock('@/services/api/centralDfe', () => ({
@@ -265,7 +265,7 @@ describe('CentralDfe', () => {
     expect(linha).toBeTruthy();
     linha?.click();
     await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByText('Iniciar conferência')).toBeInTheDocument();
     });
   });

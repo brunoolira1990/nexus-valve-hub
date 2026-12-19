@@ -23,7 +23,7 @@ export function NFeReformaTributariaResumo({ payload, reformaEntrada }: Props) {
             {payload.config.incluir_danfe ? 'ativo' : 'desligado'}
           </p>
           {payload.alerta_homologacao ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5">
+            <p className="text-xs text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-2 py-1.5">
               {payload.alerta_homologacao}
             </p>
           ) : null}
@@ -108,14 +108,14 @@ export function NFeReformaTributariaResumo({ payload, reformaEntrada }: Props) {
             Critério: {reformaEntrada.credito_estimado.motivo}
           </p>
           {reformaEntrada.divergencias_reforma.length > 0 ? (
-            <ul className="space-y-0.5 text-[11px] text-red-700 dark:text-red-400">
+            <ul className="space-y-0.5 text-[11px] text-destructive-soft-foreground ">
               {reformaEntrada.divergencias_reforma.map((d, idx) => (
                 <li key={idx}>• {d.mensagem}</li>
               ))}
             </ul>
           ) : null}
           {reformaEntrada.alertas.length > 0 ? (
-            <ul className="space-y-0.5 text-[11px] text-amber-700 dark:text-amber-400">
+            <ul className="space-y-0.5 text-[11px] text-warning-soft-foreground ">
               {reformaEntrada.alertas.map((a, idx) => (
                 <li key={idx}>• {a}</li>
               ))}

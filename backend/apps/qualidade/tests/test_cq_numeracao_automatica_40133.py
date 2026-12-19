@@ -80,7 +80,7 @@ class CQNumeracaoSerializerTests(TestCase):
         self.assertTrue(ser.is_valid(), ser.errors)
         obj = ser.save()
         self.assertRegex(obj.numero, rf'^CQ-{self.hoje.strftime("%Y%m%d")}-\d{{4}}$')
-        self.assertEqual(obj.numero_formatado, obj.numero)
+        self.assertEqual(obj.numero_formatado, f'{obj.numero}/A')
 
     def test_edicao_preserva_numero(self):
         cert = CertificadoQualidade.objects.create(

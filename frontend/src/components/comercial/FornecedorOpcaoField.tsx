@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
-import { Modal } from '@/components/Modal';
 import { formatCnpjDisplay, isValidCnpj, normalizeCnpj } from '@/lib/cnpj';
 import { formatCnpj } from '@/lib/masks';
 import { consultaCep, consultaCnpj } from '@/services/api/consulta';
@@ -193,22 +192,12 @@ export function FornecedorOpcaoField({
         + Cadastrar novo fornecedor
       </button>
 
-      <Modal
-        isOpen={quickOpen}
-        onClose={() => !quickSaving && setQuickOpen(false)}
-        title="Cadastrar fornecedor"
-        size="md"
-        footer={
-          <>
-            <button type="button" className="erp-btn-outline" onClick={() => setQuickOpen(false)} disabled={quickSaving}>
-              Cancelar
-            </button>
-            <button type="button" className="erp-btn-primary" onClick={() => void salvarQuick()} disabled={quickSaving}>
-              {quickSaving ? 'Salvando…' : 'Salvar e usar'}
-            </button>
-          </>
-        }
-      >
+      {quickOpen ? (
+        <section
+          aria-label="Cadastrar fornecedor"
+          className="mt-2 space-y-3 rounded-md border border-border bg-card p-4"
+        >
+          <h3 className="text-sm font-semibold">Cadastrar fornecedor</h3>
         <div className="space-y-3">
           {quickError ? <p className="text-sm text-destructive">{quickError}</p> : null}
           <div className="flex flex-wrap items-end gap-2">
@@ -359,7 +348,16 @@ export function FornecedorOpcaoField({
             />
           </div>
         </div>
-      </Modal>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-between">
+            <button type="button" className="erp-btn-outline" onClick={() => setQuickOpen(false)} disabled={quickSaving}>
+              Voltar
+            </button>
+            <button type="button" className="erp-btn-primary" onClick={() => void salvarQuick()} disabled={quickSaving}>
+              {quickSaving ? 'Salvando…' : 'Salvar fornecedor e usar'}
+            </button>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

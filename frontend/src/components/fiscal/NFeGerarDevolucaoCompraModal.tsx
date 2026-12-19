@@ -3,6 +3,7 @@ import type {
   ItemConferenciaNFeEntrada,
   ResultadoGerarSaidaDevolucaoCompra,
 } from '@/types';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { nfeEntradaConferenciaService } from '@/services/api/nfeEntradaConferencia';
 
 type Motivo = 'NAO_CONFORME' | 'DEFEITO' | 'ERRO_PEDIDO' | 'AVARIA_TRANSPORTE' | 'OUTRO';
@@ -28,7 +29,7 @@ interface ItemSelecionado {
   quantidade: string;
 }
 
-export function NFeGerarDevolucaoCompraModal({
+export function NFeGerarDevolucaoCompraSecao({
   open,
   nfeHistoricaId,
   itensConferencia,
@@ -104,21 +105,9 @@ export function NFeGerarDevolucaoCompraModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="nexus-card w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-base font-semibold">Gerar devolução ao fornecedor</h2>
-          <button
-            type="button"
-            className="erp-btn-outline erp-btn-sm"
-            onClick={onClose}
-            disabled={enviando}
-          >
-            Fechar
-          </button>
-        </div>
+    <DedicatedSection title="Gerar devolução ao fornecedor" onClose={onClose}>
 
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+        <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded p-2">
           Será criado um <strong>rascunho</strong> de NF-e de Saída. Nada é transmitido à SEFAZ.
         </p>
 
@@ -217,7 +206,10 @@ export function NFeGerarDevolucaoCompraModal({
             {enviando ? 'Gerando...' : 'Gerar rascunho'}
           </button>
         </div>
-      </div>
-    </div>
+    </DedicatedSection>
   );
 }
+
+/** Alias p/ wrapper protegido DevolucaoEntradaBloco (não editar); sem overlay. */
+export const NFeGerarDevolucaoCompraModal = NFeGerarDevolucaoCompraSecao;
+

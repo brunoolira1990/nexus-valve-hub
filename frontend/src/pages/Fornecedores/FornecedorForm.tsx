@@ -3,10 +3,8 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Modal } from '@/components/Modal';
 import {
   CadastroButton,
-  CadastroFormShell,
   CadastroSection,
   CadastroTabs,
   CheckboxField,
@@ -187,20 +185,12 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
   ref,
 ) {
   const [tab, setTab] = useState<string>(TAB_ITEMS[0].id);
-  const [contactOpen, setContactOpen] = useState(false);
   const [cnpjLookupLoading, setCnpjLookupLoading] = useState(false);
   const consultaIe = useConsultaIeSefaz();
   const [cnpjLookupMessage, setCnpjLookupMessage] = useState<string | null>(null);
   const [cnpjSugestoes, setCnpjSugestoes] = useState<CampoSugestaoCnpj<keyof FornecedorFormInput>[]>([]);
   const [lastLookupCnpj, setLastLookupCnpj] = useState<string | null>(null);
-  const [contactDraft, setContactDraft] = useState({
-    ddd: '',
-    telefone: '',
-    telefone_alternativo: '',
-    celular: '',
-    email: '',
-    contato_responsavel: '',
-  });
+
 
   const {
     register,
@@ -219,28 +209,7 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
     setValue('ie', valor, { shouldDirty: true, shouldValidate: true });
   };
 
-  const openContactModal = () => {
-    const v = getValues();
-    setContactDraft({
-      ddd: v.ddd,
-      telefone: v.telefone,
-      telefone_alternativo: v.telefone_alternativo,
-      celular: v.celular,
-      email: v.email,
-      contato_responsavel: v.contato_responsavel,
-    });
-    setContactOpen(true);
-  };
 
-  const applyContactModal = () => {
-    setValue('ddd', contactDraft.ddd);
-    setValue('telefone', contactDraft.telefone);
-    setValue('telefone_alternativo', contactDraft.telefone_alternativo);
-    setValue('celular', contactDraft.celular);
-    setValue('email', contactDraft.email);
-    setValue('contato_responsavel', contactDraft.contato_responsavel);
-    setContactOpen(false);
-  };
 
   const runCepLookup = async () => {
     const cep = getValues('cep').replace(/\D/g, '');
@@ -360,7 +329,7 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
                   ? 'Consultando CNPJ...'
                   : cnpjLookupMessage ?? 'A consulta ocorre automaticamente ao sair do campo.'}
               </span>
-              <CadastroButton className="w-full sm:w-auto" type="button" variant="secondary" onClick={openContactModal}>
+              <CadastroButton className="w-full sm:w-auto" type="button" variant="secondary" onClick={() => setTab('telefones')}>
                 Alterar dados de contato
               </CadastroButton>
             </div>
@@ -504,7 +473,7 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
   useImperativeHandle(ref, () => ({ salvar: () => void submeter() }), [submeter]);
 
   return (
-    <CadastroFormShell title="Fornecedor">
+    <div className="nexus-card p-[var(--card-padding)]">
       <form onSubmit={submeter} className="space-y-4">
         {errors.root?.message && (
           <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -517,53 +486,8 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
         </CadastroTabs>
       </form>
 
-      <Modal isOpen={contactOpen} onClose={() => setContactOpen(false)} title="Alterar dados de contato" size="md">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <InputField
-            label="DDD"
-            value={contactDraft.ddd}
-            onChange={(e) => setContactDraft((d) => ({ ...d, ddd: e.target.value }))}
-          />
-          <InputField
-            label="Telefone"
-            value={contactDraft.telefone}
-            onChange={(e) => setContactDraft((d) => ({ ...d, telefone: e.target.value }))}
-          />
-          <InputField
-            label="Telefone alternativo"
-            value={contactDraft.telefone_alternativo}
-            onChange={(e) => setContactDraft((d) => ({ ...d, telefone_alternativo: e.target.value }))}
-          />
-          <InputField
-            label="Celular"
-            value={contactDraft.celular}
-            onChange={(e) => setContactDraft((d) => ({ ...d, celular: e.target.value }))}
-          />
-          <InputField
-            className="md:col-span-2"
-            label="E-mail"
-            type="email"
-            value={contactDraft.email}
-            onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))}
-          />
-          <InputField
-            className="md:col-span-2"
-            label="Nome do contato"
-            operationalUpper
-            value={contactDraft.contato_responsavel}
-            onChange={(e) => setContactDraft((d) => ({ ...d, contato_responsavel: e.target.value }))}
-          />
-        </div>
-        <div className="flex flex-col items-stretch gap-2 mt-6 pt-4 border-t border-border sm:flex-row sm:justify-end">
-          <CadastroButton className="w-full sm:w-auto" type="button" variant="outline" onClick={() => setContactOpen(false)}>
-            Fechar
-          </CadastroButton>
-          <CadastroButton className="w-full sm:w-auto" type="button" onClick={applyContactModal}>
-            Aplicar
-          </CadastroButton>
-        </div>
-      </Modal>
-    </CadastroFormShell>
+
+    </div>
   );
 });
 

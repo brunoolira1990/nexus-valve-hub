@@ -18,15 +18,25 @@ from apps.fiscal.models import (
     AtendimentoEstoque,
     CTeHistoricoImportado,
     EstoqueCorrida,
+    ItemNFeEntradaConferencia,
+    ItemNFeSaida,
     NFeEntrada,
     NFeSaida,
     NFeSefazStatusConsulta,
+)
+from apps.fiscal.snapshot_fiscal_helpers import (
+    _dec as _snap_dec,
+    get_cofins_snapshot,
+    get_difal_snapshot,
+    get_icms_snapshot,
+    get_ipi_snapshot,
+    get_pis_snapshot,
 )
 from apps.fiscal.nfe_saida_apresentacao import montar_apresentacao_nfe_saida
 from apps.produtos.models import Produto, q_produto_sem_ncm_efetivo
 from apps.qualidade.models import CertificadoQualidade
 
-from nexus_erp.dashboard_filters import DashboardFilters, periodo_dict
+from nexus_erp.dashboard_filters import DashboardFilters, periodo_anterior, periodo_dict
 from nexus_erp.dashboard_operacional_resumo import (
     resumo_pendencias_produto_estoque,
     resumo_pendencias_qualidade,
@@ -56,8 +66,8 @@ def _kpi(kid: str, titulo: str, valor, formato: str = 'numero', link: str | None
     }
 
 
-def _chart(cid: str, titulo: str, tipo: str, dados: list[dict]) -> dict:
-    return {'id': cid, 'titulo': titulo, 'tipo': tipo, 'dados': dados}
+def _chart(cid: str, titulo: str, tipo: str, dados: list[dict], link: str | None = None) -> dict:
+    return {'id': cid, 'titulo': titulo, 'tipo': tipo, 'dados': dados, 'link': link}
 
 
 def _ranking(rid: str, titulo: str, itens: list[dict]) -> dict:
@@ -127,18 +137,58 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
     valor_aberto = _dec(pv_aberto_qs.aggregate(t=Sum('valor_total'))['t'])
 
     propostas_abertas = prop_qs.filter(
-        Q(status__icontains='ABERT') | Q(status__icontains='PEND'),
+        Q(status__icontains='ABERT') | Q(status__icontains='PEND') | Q(status__icontains='REABERT'),
     ).exclude(status__icontains='CANCEL').count()
     propostas_convertidas = prop_qs.filter(status__icontains='CONVERT').count()
 
+    # Indicadores do período (base da comparação com o período anterior).
+    pedidos_periodo = pv_periodo.exclude(status__icontains='CANCEL').count()
+    valor_pedidos_periodo = _dec(
+        pv_periodo.exclude(status__icontains='CANCEL').aggregate(t=Sum('valor_total'))['t']
+    )
+    ticket_medio = (
+        (_dec(valor_faturado) / faturados).quantize(Decimal('0.01'))
+        if faturados
+        else Decimal('0.00')
+    )
+    prop_periodo = _filtro_periodo_data(prop_qs, f)
+    propostas_periodo = prop_periodo.count()
+    propostas_ganhas = prop_periodo.filter(
+        Q(status__icontains='CONVERT') | Q(status__icontains='APROVAD'),
+    ).count()
+    propostas_perdidas = prop_periodo.filter(
+        Q(status__icontains='PERDID')
+        | Q(status__icontains='REJEITAD')
+        | Q(status__icontains='CANCELAD'),
+    ).count()
+    decididas = propostas_ganhas + propostas_perdidas
+    taxa_conversao = (
+        (Decimal(propostas_ganhas) * Decimal('100') / decididas).quantize(Decimal('0.1'))
+        if decididas
+        else Decimal('0.0')
+    )
+
     out['kpis'] = [
-        _kpi('pedidos_abertos', 'Pedidos abertos', abertos, link='/pedidos-venda?status=aberto'),
-        _kpi('pedidos_parciais', 'Parcialmente faturados', parciais, link='/pedidos-venda?status=parcialmente_faturado'),
-        _kpi('pedidos_faturados', 'Faturados no período', faturados),
+        _kpi('valor_faturado', 'Vendas faturadas no período', str(_dec(valor_faturado)), 'moeda', '/pedidos-venda?status=FATURADO'),
+        _kpi('ticket_medio', 'Ticket médio (faturado)', str(ticket_medio), 'moeda', '/pedidos-venda?status=FATURADO', subtitulo=f'{faturados} pedido(s) faturado(s)'),
+        _kpi('pedidos_periodo', 'Pedidos no período', pedidos_periodo, link='/pedidos-venda', subtitulo=f'Valor dos pedidos: {valor_pedidos_periodo}'),
+        _kpi('pedidos_faturados', 'Faturados no período', faturados, link='/pedidos-venda?status=FATURADO'),
         _kpi('valor_aberto', 'Valor a faturar', str(valor_aberto), 'moeda', '/pedidos-venda?status=aberto'),
-        _kpi('valor_faturado', 'Faturado no período', str(_dec(valor_faturado)), 'moeda'),
-        _kpi('propostas_abertas', 'Propostas abertas', propostas_abertas, link='/propostas?status=aberta'),
-        _kpi('propostas_convertidas', 'Propostas convertidas', propostas_convertidas),
+        _kpi('pedidos_abertos', 'Pedidos abertos', abertos, link='/pedidos-venda?status=aberto'),
+        _kpi('pedidos_parciais', 'Parcialmente faturados', parciais, link='/pedidos-venda?status=PARCIAL'),
+        _kpi('propostas_periodo', 'Propostas no período', propostas_periodo, link='/propostas'),
+        _kpi('propostas_abertas', 'Propostas abertas', propostas_abertas, link='/propostas?status=PENDENTE'),
+        _kpi('propostas_ganhas', 'Propostas ganhas no período', propostas_ganhas, link='/propostas?status=CONVERTIDA'),
+        _kpi('propostas_perdidas', 'Propostas perdidas no período', propostas_perdidas, link='/propostas?status=Rejeitada'),
+        _kpi(
+            'taxa_conversao',
+            'Conversão de propostas',
+            str(taxa_conversao),
+            'percentual',
+            '/propostas?status=CONVERTIDA',
+            subtitulo=f'{propostas_ganhas} ganha(s) de {decididas} decidida(s)' if decididas else 'Sem propostas decididas no período',
+        ),
+        _kpi('propostas_convertidas', 'Propostas convertidas (total)', propostas_convertidas, link='/propostas?status=CONVERTIDA'),
     ]
     # Herói nomeado no payload: o card da home fatia 4 KPIs e, sem isto,
     # dependeria do fallback do frontend para saber qual número destacar.
@@ -155,6 +205,7 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
             'Pedidos por status',
             'bar',
             [{'label': (r['status'] or '—'), 'valor': r['total']} for r in status_rows],
+            link='/pedidos-venda',
         ),
     )
 
@@ -171,6 +222,7 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
             'Evolução de pedidos',
             'line',
             [{'label': (r['mes'].strftime('%m/%Y') if r['mes'] else '—'), 'valor': r['total']} for r in evolucao],
+            link='/pedidos-venda',
         ),
     )
 
@@ -185,6 +237,43 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
             'Propostas por status',
             'donut',
             [{'label': (r['status'] or '—'), 'valor': r['total']} for r in prop_status],
+            link='/propostas',
+        ),
+    )
+
+    vendas_mes = (
+        pv_periodo.filter(status__icontains='FATURADO')
+        .annotate(mes=TruncMonth('data'))
+        .values('mes')
+        .annotate(total=Sum('valor_total'))
+        .order_by('mes')
+    )
+    out['graficos'].append(
+        _chart(
+            'vendas_valor_periodo',
+            'Vendas faturadas por mês (R$)',
+            'bar',
+            [
+                {
+                    'label': (r['mes'].strftime('%m/%Y') if r['mes'] else '—'),
+                    'valor': float(_dec(r['total'])),
+                }
+                for r in vendas_mes
+            ],
+            link='/pedidos-venda?status=FATURADO',
+        ),
+    )
+    out['graficos'].append(
+        _chart(
+            'propostas_funil_periodo',
+            'Propostas do período — ganhas x perdidas',
+            'donut',
+            [
+                {'label': 'Ganhas', 'valor': propostas_ganhas, 'link': '/propostas?status=CONVERTIDA'},
+                {'label': 'Perdidas', 'valor': propostas_perdidas, 'link': '/propostas?status=Rejeitada'},
+                {'label': 'Abertas (foto atual)', 'valor': propostas_abertas, 'link': '/propostas?status=PENDENTE'},
+            ],
+            link='/propostas',
         ),
     )
 
@@ -283,7 +372,7 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
                 'info',
                 'Parcialmente faturados',
                 f'{parciais} pedido(s) parcialmente faturado(s).',
-                '/pedidos-venda?status=parcialmente_faturado',
+                '/pedidos-venda?status=PARCIAL',
             ),
         )
     vencidas = prop_qs.filter(validade__lt=timezone.localdate()).exclude(status__icontains='CONVERT').count()
@@ -318,6 +407,41 @@ def _hero_kpi_id_fiscal(
     return 'nfe_auth_homolog'
 
 
+def _impostos_nfe_periodo(nf_qs, f: DashboardFilters) -> dict[str, Decimal]:
+    """Tributos das NF-e autorizadas em produção no período (snapshot fiscal).
+
+    Mesma fonte da DRE Gerencial (snapshot do item); sem snapshot, o item
+    contribui zero — nenhum valor é estimado.
+    """
+    totais = {
+        'icms': Decimal('0'),
+        'difal': Decimal('0'),
+        'ipi': Decimal('0'),
+        'pis': Decimal('0'),
+        'cofins': Decimal('0'),
+    }
+    itens = ItemNFeSaida.objects.filter(
+        nf__in=nf_qs.filter(
+            status_emissao_sefaz=NFeSaida.StatusEmissaoSefaz.AUTORIZADA_PRODUCAO,
+            data__gte=f.data_inicio,
+            data__lte=f.data_fim,
+        ).values('pk'),
+    ).only('snapshot_fiscal')
+    for item in itens.iterator(chunk_size=500):
+        snap = item.snapshot_fiscal if isinstance(item.snapshot_fiscal, dict) else {}
+        icms_s = get_icms_snapshot(snap)
+        difal_s = get_difal_snapshot(snap)
+        totais['icms'] += (
+            _snap_dec(icms_s.get('valor')) + _snap_dec(icms_s.get('fcp')) + _snap_dec(icms_s.get('valor_icms_st'))
+        )
+        totais['difal'] += _snap_dec(difal_s.get('v_icms_uf_dest')) + _snap_dec(difal_s.get('v_fcp_uf_dest'))
+        totais['ipi'] += _snap_dec(get_ipi_snapshot(snap).get('valor'))
+        totais['pis'] += _snap_dec(get_pis_snapshot(snap).get('valor'))
+        totais['cofins'] += _snap_dec(get_cofins_snapshot(snap).get('valor'))
+    totais['total'] = sum(totais.values(), Decimal('0'))
+    return totais
+
+
 def montar_bi_fiscal(f: DashboardFilters) -> dict:
     out = _base_bi('fiscal', f)
     nf_qs = _filtro_empresa_nfe(NFeSaida.objects.select_related('cliente'), f)
@@ -347,6 +471,22 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
 
     dfe = resumo_central_dfe_dashboard(f.empresa_id)
 
+    nf_periodo_qs = _filtro_periodo_data(nf_qs, f)
+    emitidas_periodo = nf_periodo_qs.exclude(status__icontains='RASCUNHO').count()
+    auth_prod_periodo_qs = nf_periodo_qs.filter(
+        status_emissao_sefaz=NFeSaida.StatusEmissaoSefaz.AUTORIZADA_PRODUCAO,
+    )
+    auth_prod_periodo = auth_prod_periodo_qs.count()
+    valor_auth_periodo = _dec(auth_prod_periodo_qs.aggregate(t=Sum('valor_total'))['t'])
+    rej_periodo = nf_periodo_qs.filter(
+        status_emissao_sefaz__in=(
+            NFeSaida.StatusEmissaoSefaz.REJEITADA_PRODUCAO,
+            NFeSaida.StatusEmissaoSefaz.REJEITADA_HOMOLOGACAO,
+        ),
+    ).count()
+    pendentes_emissao = rascunhos + prontas + enviada_prod + erro
+    impostos = _impostos_nfe_periodo(nf_qs, f)
+
     out['hero_kpi_id'] = _hero_kpi_id_fiscal(
         auth_prod=auth_prod,
         rej_prod=rej_prod,
@@ -355,6 +495,12 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
         rej_homolog=rej_homolog,
     )
     out['kpis'] = [
+        _kpi('nfe_emitidas_periodo', 'NF-e emitidas no período', emitidas_periodo, link='/nfe-saida'),
+        _kpi('nfe_autorizadas_periodo', 'Autorizadas produção no período', auth_prod_periodo, link='/nfe-saida?status_emissao=autorizada_producao'),
+        _kpi('nfe_valor_autorizado_periodo', 'Valor autorizado no período', str(valor_auth_periodo), 'moeda', '/nfe-saida?status_emissao=autorizada_producao'),
+        _kpi('nfe_rejeitadas_periodo', 'Rejeitadas no período', rej_periodo, link='/nfe-saida?status_emissao=rejeitada_producao'),
+        _kpi('nfe_pendentes_emissao', 'Pendentes de emissão', pendentes_emissao, link='/nfe-saida', subtitulo=f'{rascunhos} rascunho(s) · {prontas} pronta(s) · {enviada_prod} enviada(s) · {erro} erro(s)'),
+        _kpi('impostos_periodo', 'Impostos NF-e produção no período', str(impostos['total'].quantize(Decimal('0.01'))), 'moeda', '/nfe-saida?status_emissao=autorizada_producao', subtitulo='ICMS/DIFAL/IPI/PIS/COFINS do snapshot fiscal'),
         _kpi('nfe_auth_prod', 'Autorizadas produção', auth_prod, link='/nfe-saida?status_emissao=autorizada_producao'),
         _kpi('nfe_rej_prod', 'Rejeitadas produção', rej_prod, link='/nfe-saida?status_emissao=rejeitada_producao'),
         _kpi('nfe_enviada_prod', 'Enviadas produção', enviada_prod, link='/nfe-saida?status_emissao=enviada_producao'),
@@ -363,7 +509,7 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
         _kpi('nfe_rascunhos', 'Rascunhos', rascunhos, link='/nfe-saida?status=rascunho'),
         _kpi('nfe_prontas', 'Prontas para emissão', prontas, link='/nfe-saida'),
         _kpi('nfe_erro_tx', 'Erro transmissão', erro, link='/nfe-saida?status_emissao=erro_transmissao'),
-        _kpi('nfe_canceladas', 'Canceladas', canceladas),
+        _kpi('nfe_canceladas', 'Canceladas', canceladas, link='/nfe-saida?status=CANCELADA'),
         _kpi('dfe_pendentes_entrada', 'DF-e pendentes de entrada', dfe['pendentes_entrada'], link='/central-dfe'),
         _kpi(
             'dfe_aguardando_manifestacao',
@@ -391,14 +537,14 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
         {'label': 'Erro transmissão', 'valor': erro},
         {'label': 'Cancelada', 'valor': canceladas},
     ]
-    out['graficos'].append(_chart('nfe_saida_homologacao', 'NF-e saída — homologação', 'bar', status_chart_homolog))
+    out['graficos'].append(_chart('nfe_saida_homologacao', 'NF-e saída — homologação', 'bar', status_chart_homolog, link='/nfe-saida'))
 
     status_chart_prod = [
         {'label': 'Auth. produção', 'valor': auth_prod},
         {'label': 'Rej. produção', 'valor': rej_prod},
         {'label': 'Enviada produção', 'valor': enviada_prod},
     ]
-    out['graficos'].append(_chart('nfe_saida_producao', 'NF-e saída — produção', 'bar', status_chart_prod))
+    out['graficos'].append(_chart('nfe_saida_producao', 'NF-e saída — produção', 'bar', status_chart_prod, link='/nfe-saida?status_emissao=autorizada_producao'))
 
     dfe_chart = [
         {'label': 'Pend. entrada', 'valor': dfe['pendentes_entrada']},
@@ -406,7 +552,25 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
         {'label': 'XML pendente', 'valor': dfe['xml_pendente']},
         {'label': 'CT-e pendente', 'valor': dfe['cte_pendentes']},
     ]
-    out['graficos'].append(_chart('dfe_recebidos_alertas', 'DF-e recebidos — fila', 'donut', dfe_chart))
+    out['graficos'].append(_chart('dfe_recebidos_alertas', 'DF-e recebidos — fila', 'donut', dfe_chart, link='/central-dfe'))
+    out['graficos'].append(
+        _chart(
+            'impostos_por_tipo',
+            'Impostos do período por tipo (R$)',
+            'donut',
+            [
+                {'label': rotulo, 'valor': float(impostos[chave])}
+                for chave, rotulo in (
+                    ('icms', 'ICMS'),
+                    ('difal', 'DIFAL'),
+                    ('ipi', 'IPI'),
+                    ('pis', 'PIS'),
+                    ('cofins', 'COFINS'),
+                )
+            ],
+            link='/nfe-saida?status_emissao=autorizada_producao',
+        ),
+    )
 
     nf_periodo = _filtro_periodo_data(nf_qs, f)
     evolucao = (
@@ -594,6 +758,37 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
     negativo = sum(1 for saldo in saldo_map.values() if saldo < Decimal('0'))
 
     atend_pendentes = AtendimentoEstoque.objects.filter(status='PENDENTE').count()
+
+    # Valor em estoque: saldo (EstoqueCorrida) x preco_custo/preco_venda do produto.
+    valor_estoque_custo = Decimal('0')
+    valor_estoque_venda = Decimal('0')
+    produtos_com_saldo = [pid for pid, saldo in saldo_map.items() if saldo > 0]
+    precos = {
+        row['id']: row
+        for row in Produto.objects.filter(id__in=produtos_com_saldo).values(
+            'id', 'codigo_completo', 'descricao', 'preco_custo', 'preco_venda',
+        )
+    }
+    valor_por_produto: list[tuple[Decimal, dict]] = []
+    for pid in produtos_com_saldo:
+        row = precos.get(pid)
+        if not row:
+            continue
+        saldo = saldo_map[pid]
+        custo = saldo * _dec(row['preco_custo'])
+        valor_estoque_custo += custo
+        valor_estoque_venda += saldo * _dec(row['preco_venda'])
+        valor_por_produto.append((custo, row))
+    valor_por_produto.sort(key=lambda x: -x[0])
+
+    entradas_periodo = ItemNFeEntradaConferencia.objects.filter(
+        estoque_aplicado_em__date__gte=f.data_inicio,
+        estoque_aplicado_em__date__lte=f.data_fim,
+    ).count()
+    saidas_periodo = AtendimentoEstoque.objects.filter(
+        estoque_aplicado_em__date__gte=f.data_inicio,
+        estoque_aplicado_em__date__lte=f.data_fim,
+    ).count()
     sem_corrida_com_saldo = operacional['sem_corrida_com_saldo']
     produtos_sem_corrida = operacional['produtos_sem_corrida']
     sem_ncm_com_saldo = operacional['sem_ncm_com_saldo']
@@ -607,6 +802,9 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
         out['hero_kpi_id'] = 'estoque_baixo'
 
     out['kpis'] = [
+        _kpi('valor_estoque_custo', 'Valor em estoque (custo)', str(valor_estoque_custo.quantize(Decimal('0.01'))), 'moeda', '/estoque', subtitulo='Saldo x preço de custo do produto'),
+        _kpi('valor_estoque_venda', 'Valor em estoque (venda)', str(valor_estoque_venda.quantize(Decimal('0.01'))), 'moeda', '/estoque', subtitulo='Saldo x preço de venda do produto'),
+        _kpi('movimentacoes_periodo', 'Movimentações no período', entradas_periodo + saidas_periodo, link='/estoque/kardex', subtitulo=f'{entradas_periodo} entrada(s) · {saidas_periodo} saída(s) aplicadas'),
         _kpi('produtos_cadastrados', 'Produtos cadastrados', total_produtos, link='/produtos'),
         _kpi('produtos_com_saldo', 'Com saldo em estoque', operacional['produtos_com_saldo'], link='/estoque'),
         _kpi('produtos_sem_corrida', 'Sem corrida cadastrada', produtos_sem_corrida, link='/produtos'),
@@ -639,7 +837,21 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
         {'label': 'Sem NCM', 'valor': sem_ncm},
         {'label': 'Saldo negativo', 'valor': negativo},
     ]
-    out['graficos'].append(_chart('alertas_estoque', 'Alertas por tipo', 'donut', alertas_tipos))
+    out['graficos'].append(_chart('alertas_estoque', 'Alertas por tipo', 'donut', alertas_tipos, link='/estoque?filtro=baixo_estoque'))
+    out['rankings'].append(
+        _ranking(
+            'maior_valor_estoque',
+            'Maior valor em estoque (custo)',
+            [
+                {
+                    'label': row['codigo_completo'] or row['descricao'],
+                    'valor': str(custo.quantize(Decimal('0.01'))),
+                    'link': f"/produtos?produto={row['id']}",
+                }
+                for custo, row in valor_por_produto[:RANKING_LIMIT]
+            ],
+        ),
+    )
 
     menores = []
     for p in Produto.objects.order_by('descricao')[:200]:
@@ -662,6 +874,46 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
             ],
         ),
     )
+
+    movimentacoes: list[dict] = []
+    for item in (
+        ItemNFeEntradaConferencia.objects.filter(estoque_aplicado_em__isnull=False)
+        .select_related('produto')
+        .order_by('-estoque_aplicado_em')[:ULTIMOS_LIMIT]
+    ):
+        movimentacoes.append(
+            {
+                'tipo': 'movimentacao_entrada',
+                'titulo': item.produto.codigo_completo if item.produto_id else '—',
+                'subtitulo': 'Entrada de estoque aplicada',
+                'valor': str(_dec(item.quantidade_estoque_aplicada)),
+                'status': 'ENTRADA',
+                'data': item.estoque_aplicado_em.date().isoformat(),
+                'link': '/estoque/kardex',
+                '_ordem': item.estoque_aplicado_em.isoformat(),
+            },
+        )
+    for att in (
+        AtendimentoEstoque.objects.filter(estoque_aplicado_em__isnull=False)
+        .select_related('produto', 'nf_saida')
+        .order_by('-estoque_aplicado_em')[:ULTIMOS_LIMIT]
+    ):
+        movimentacoes.append(
+            {
+                'tipo': 'movimentacao_saida',
+                'titulo': att.produto.codigo_completo if att.produto_id else '—',
+                'subtitulo': f"Saída de estoque · NF-e {att.nf_saida.numero}" if att.nf_saida_id else 'Saída de estoque aplicada',
+                'valor': str(_dec(att.quantidade_atendida or att.quantidade_comprometida)),
+                'status': 'SAIDA',
+                'data': att.estoque_aplicado_em.date().isoformat(),
+                'link': '/estoque/kardex',
+                '_ordem': att.estoque_aplicado_em.isoformat(),
+            },
+        )
+    movimentacoes.sort(key=lambda m: m['_ordem'], reverse=True)
+    for mov in movimentacoes[:ULTIMOS_LIMIT]:
+        mov.pop('_ordem', None)
+        out['ultimos'].append(mov)
 
     for att in AtendimentoEstoque.objects.select_related('produto', 'nf_saida').order_by('-criado_em')[:ULTIMOS_LIMIT]:
         out['ultimos'].append(
@@ -1182,6 +1434,55 @@ _ALERTA_FIN_TITULOS = {
 }
 
 
+def _fluxo_previsto_periodo(f: DashboardFilters) -> dict[str, Decimal]:
+    """Entradas/saídas previstas: títulos em aberto vencendo no período."""
+    from apps.financeiro.models import TituloFinanceiro
+    from apps.financeiro.status import CENTAVO
+
+    fechados = (
+        TituloFinanceiro.Status.RECEBIDO,
+        TituloFinanceiro.Status.PAGO,
+        TituloFinanceiro.Status.CANCELADO,
+    )
+    base = (
+        TituloFinanceiro.objects.filter(
+            cancelado=False,
+            valor_aberto__gt=CENTAVO,
+            data_vencimento__gte=f.data_inicio,
+            data_vencimento__lte=f.data_fim,
+        )
+        .exclude(status__in=fechados)
+    )
+    entradas = _dec(
+        base.filter(tipo=TituloFinanceiro.Tipo.RECEBER).aggregate(t=Sum('valor_aberto'))['t']
+    )
+    saidas = _dec(
+        base.filter(tipo=TituloFinanceiro.Tipo.PAGAR).aggregate(t=Sum('valor_aberto'))['t']
+    )
+    return {'entradas': entradas, 'saidas': saidas, 'saldo': entradas - saidas}
+
+
+def _dre_resumido_periodo(f: DashboardFilters) -> dict[str, str] | None:
+    """DRE resumido do período via motor da Gestão de Resultado (leitura)."""
+    from apps.financeiro.dre import relatorio_dre_gerencial
+
+    dre = relatorio_dre_gerencial(
+        {
+            'data_inicio': f.data_inicio.isoformat(),
+            'data_fim': f.data_fim.isoformat(),
+        },
+    )
+    linhas = {linha.get('codigo'): linha for linha in dre.get('linhas', [])}
+    receita_liquida = linhas.get('RECEITA_LIQUIDA', {}).get('valor')
+    resultado = linhas.get('RESULTADO_LIQUIDO', {}).get('valor')
+    if receita_liquida is None and resultado is None:
+        return None
+    return {
+        'receita_liquida': str(receita_liquida or '0.00'),
+        'resultado_liquido': str(resultado or '0.00'),
+    }
+
+
 def montar_bi_financeiro(f: DashboardFilters) -> dict:
     from apps.financeiro.resumo import montar_resumo_financeiro
 
@@ -1194,6 +1495,9 @@ def montar_bi_financeiro(f: DashboardFilters) -> dict:
     pag = resumo['pagar']
     saldo = resumo['saldo_previsto']['em_aberto']
     periodo_curto = f.label if f.periodo != 'mes_atual' else 'no período'
+
+    fluxo = _fluxo_previsto_periodo(f)
+    dre = _dre_resumido_periodo(f)
 
     out = _base_bi('financeiro', f)
     out['em_preparacao'] = False
@@ -1245,7 +1549,66 @@ def montar_bi_financeiro(f: DashboardFilters) -> dict:
             'moeda',
             '/financeiro/contas-pagar?status=pago',
         ),
+        _kpi(
+            'fluxo_entradas_previstas',
+            'Entradas previstas no período',
+            str(fluxo['entradas'].quantize(Decimal('0.01'))),
+            'moeda',
+            '/financeiro/relatorios/fluxo-previsto',
+            subtitulo='Títulos a receber vencendo no período',
+        ),
+        _kpi(
+            'fluxo_saidas_previstas',
+            'Saídas previstas no período',
+            str(fluxo['saidas'].quantize(Decimal('0.01'))),
+            'moeda',
+            '/financeiro/relatorios/fluxo-previsto',
+            subtitulo='Títulos a pagar vencendo no período',
+        ),
+        _kpi(
+            'fluxo_saldo_previsto_periodo',
+            'Saldo do fluxo previsto no período',
+            str(fluxo['saldo'].quantize(Decimal('0.01'))),
+            'moeda',
+            '/financeiro/relatorios/fluxo-previsto',
+            subtitulo='Entradas previstas − saídas previstas',
+        ),
     ]
+    if dre is not None:
+        out['kpis'].extend(
+            [
+                _kpi(
+                    'dre_receita_liquida',
+                    'DRE — Receita líquida no período',
+                    dre['receita_liquida'],
+                    'moeda',
+                    '/gestao-resultado',
+                    subtitulo='Gestão de Resultado (competência)',
+                ),
+                _kpi(
+                    'dre_resultado_liquido',
+                    'DRE — Resultado líquido no período',
+                    dre['resultado_liquido'],
+                    'moeda',
+                    '/gestao-resultado',
+                    subtitulo='Gestão de Resultado (competência)',
+                ),
+            ],
+        )
+    out['graficos'].append(
+        _chart(
+            'fluxo_previsto_periodo',
+            'Fluxo previsto no período (R$)',
+            'bar',
+            [
+                {'label': 'Entradas previstas', 'valor': float(fluxo['entradas']), 'link': '/financeiro/contas-receber?saldo_aberto=1'},
+                {'label': 'Saídas previstas', 'valor': float(fluxo['saidas']), 'link': '/financeiro/contas-pagar?saldo_aberto=1'},
+                {'label': 'Recebido no período', 'valor': float(_dec(rec['recebido_periodo']['valor'])), 'link': '/financeiro/contas-receber?status=recebido'},
+                {'label': 'Pago no período', 'valor': float(_dec(pag['pago_periodo']['valor'])), 'link': '/financeiro/contas-pagar?status=pago'},
+            ],
+            link='/financeiro/relatorios/fluxo-previsto',
+        ),
+    )
     out['links'] = [
         {
             'id': 'visao_financeiro',
@@ -1264,6 +1627,12 @@ def montar_bi_financeiro(f: DashboardFilters) -> dict:
             'titulo': 'Contas a Pagar',
             'descricao': 'Títulos em aberto, vencidos e pagamentos.',
             'link': '/financeiro/contas-pagar',
+        },
+        {
+            'id': 'gestao_resultado',
+            'titulo': 'Gestão de Resultado (DRE)',
+            'descricao': 'DRE gerencial, margem e resultado por período.',
+            'link': '/gestao-resultado',
         },
         {
             'id': 'creditos',
@@ -1303,6 +1672,61 @@ MODULO_BUILDERS = {
     'qualidade': montar_bi_qualidade,
     'financeiro': montar_bi_financeiro,
 }
+
+
+# KPIs de período que fazem sentido comparar com a janela anterior de mesma
+# duração. KPIs de foto (aberto, saldo, cadastro) ficam fora de propósito:
+# comparar foto com foto daria variação falsa.
+KPI_COMPARAVEIS = frozenset(
+    {
+        'valor_faturado',
+        'ticket_medio',
+        'pedidos_periodo',
+        'pedidos_faturados',
+        'propostas_periodo',
+        'propostas_ganhas',
+        'propostas_perdidas',
+        'taxa_conversao',
+        'nfe_emitidas_periodo',
+        'nfe_autorizadas_periodo',
+        'nfe_valor_autorizado_periodo',
+        'nfe_rejeitadas_periodo',
+        'impostos_periodo',
+        'movimentacoes_periodo',
+        'recebido_periodo',
+        'pago_periodo',
+        'fluxo_entradas_previstas',
+        'fluxo_saidas_previstas',
+        'fluxo_saldo_previsto_periodo',
+        'dre_receita_liquida',
+        'dre_resultado_liquido',
+    },
+)
+
+
+def com_comparacao_periodo_anterior(modulo: str, f: DashboardFilters) -> dict:
+    """Painel do módulo + variação % dos KPIs de período vs janela anterior."""
+    builder = MODULO_BUILDERS[modulo]
+    atual = builder(f)
+    anterior_f = periodo_anterior(f)
+    anterior = builder(anterior_f)
+    valores_anteriores = {k['id']: k['valor'] for k in anterior.get('kpis', [])}
+    for kpi in atual.get('kpis', []):
+        if kpi['id'] not in KPI_COMPARAVEIS or kpi['id'] not in valores_anteriores:
+            continue
+        valor_atual = _dec(kpi['valor'])
+        valor_anterior = _dec(valores_anteriores[kpi['id']])
+        kpi['valor_anterior'] = str(valor_anterior)
+        if valor_anterior == 0:
+            # Sem base: variação % seria infinita; o front mostra "sem base".
+            kpi['variacao_pct'] = None
+        else:
+            variacao = (valor_atual - valor_anterior) * Decimal('100') / abs(valor_anterior)
+            kpi['variacao_pct'] = str(variacao.quantize(Decimal('0.1')))
+    atual['periodo_anterior'] = periodo_dict(anterior_f)
+    return atual
+
+
 
 MODULO_TITULOS = {
     'comercial': 'Comercial',

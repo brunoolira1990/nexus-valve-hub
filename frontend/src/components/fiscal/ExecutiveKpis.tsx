@@ -48,7 +48,7 @@ export function ExecutiveKpis({
           <div
             data-testid="exec-kpi-progress-bar"
             className={`h-full rounded-full transition-all duration-300 ${
-              temPendenteDecisao ? 'bg-amber-500 animate-pulse' : 'bg-emerald-600'
+              temPendenteDecisao ? 'bg-warning animate-pulse' : 'bg-success'
             }`}
             style={{ width: `${Math.max(pct, temPendenteDecisao ? 10 : 0)}%` }}
           />
@@ -61,7 +61,7 @@ export function ExecutiveKpis({
         title={totalAlertas > 0 ? alertasFiscais.join('\n') : 'Sem alertas fiscais'}
         className={`rounded-md border px-2.5 py-1 flex items-center justify-between gap-1.5 min-w-0 ${
           totalAlertas > 0
-            ? 'border-red-300 bg-red-50/70 dark:border-red-900 dark:bg-red-950/35'
+            ? 'border-destructive/40 bg-destructive-soft  '
             : 'border-border/70 bg-muted/20'
         }`}
       >
@@ -69,7 +69,7 @@ export function ExecutiveKpis({
         <span
           className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
             totalAlertas > 0
-              ? 'bg-red-600 text-white'
+              ? 'bg-destructive text-white'
               : 'bg-muted text-foreground'
           }`}
         >
@@ -88,8 +88,8 @@ export function ExecutiveKpis({
         <span
           className={`inline-flex items-center gap-1 text-[10px] font-semibold whitespace-nowrap ${
             desbloqueado
-              ? 'text-emerald-700 dark:text-emerald-300'
-              : 'text-amber-800 dark:text-amber-300'
+              ? 'text-success-soft-foreground '
+              : 'text-warning-soft-foreground '
           }`}
         >
           {desbloqueado ? <Unlock className="h-3 w-3" /> : <Lock className="h-3 w-3" />}

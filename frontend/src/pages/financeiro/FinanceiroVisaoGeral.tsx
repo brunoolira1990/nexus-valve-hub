@@ -3,10 +3,17 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowDownCircle,
+  ArrowRight,
   ArrowUpCircle,
   Calendar,
+  BarChart3,
   Coins,
+  FileText,
+  List,
+  Plus,
+  RefreshCw,
   Scale,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
@@ -43,34 +50,29 @@ function ResumoCard({
   to?: string;
   acao?: string;
 }) {
-  const toneClass =
-    tone === 'receber'
-      ? 'border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/20'
-      : tone === 'pagar'
-        ? 'border-rose-200 bg-rose-50/80 dark:bg-rose-950/20'
-        : tone === 'alerta'
-          ? 'border-amber-200 bg-amber-50/80 dark:bg-amber-950/20'
-          : 'border-border bg-card';
+  const valueClass =
+    tone === 'alerta' ? 'text-destructive' : tone === 'receber' ? 'text-success' : 'text-nexus-petrol';
   const inner = (
-    <div className={`erp-card p-4 border ${toneClass} h-full flex flex-col`}>
-      <div className="flex items-start justify-between gap-2 flex-1">
-        <div>
-          <p className="text-sm text-muted-foreground">{titulo}</p>
-          <p className="text-2xl font-bold mt-1 tabular-nums">{formatMoneyBRL(metrica.valor)}</p>
-          {metrica.quantidade > 0 ? (
-            <p className="text-xs text-muted-foreground mt-1">{metrica.quantidade} título(s)</p>
-          ) : null}
-        </div>
-        <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
+    <div className="nexus-kpi h-full">
+      <div className="nexus-kpi-label flex items-center justify-between gap-2">
+        <span>{titulo}</span>
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </div>
+      <div className={`nexus-kpi-value mt-2 ${valueClass}`}>{formatMoneyBRL(metrica.valor)}</div>
+      {metrica.quantidade > 0 ? (
+        <p className="nexus-kpi-note mt-[5px]">{metrica.quantidade} título(s)</p>
+      ) : null}
       {acao && to ? (
-        <span className="text-xs text-primary mt-3 inline-block">{acao} →</span>
+        <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-nexus-orange-strong">
+          {acao}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </span>
       ) : null}
     </div>
   );
   if (to) {
     return (
-      <Link to={to} className="block hover:opacity-95 transition-opacity">
+      <Link to={to} className="block transition hover:-translate-y-0.5">
         {inner}
       </Link>
     );
@@ -141,15 +143,21 @@ const FinanceiroVisaoGeral = () => {
     <div>
       <PageHeader
         title="Financeiro"
-        description="Acompanhe recebimentos, pagamentos, vencimentos e alertas."
+        description="Títulos, conciliação, relatórios e resultado — pelas abas no topo."
+        actions={
+          <Link to="/financeiro/contas-pagar/nova" className="erp-btn-primary shrink-0">
+            <Plus className="h-4 w-4" aria-hidden />
+            Novo título
+          </Link>
+        }
       />
 
-      <div className="flex flex-wrap items-center gap-3 mb-6">
+      <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
         <label className="text-sm flex flex-col sm:flex-row sm:items-center gap-2">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           Período
           <select
-            className="erp-input erp-input-sm w-full sm:w-auto"
+            className="h-10 rounded-full border border-border bg-card px-3.5 text-[13.5px] font-semibold text-muted-foreground"
             value={periodo}
             onChange={(e) => setPeriodo(e.target.value as Periodo)}
           >
@@ -176,12 +184,47 @@ const FinanceiroVisaoGeral = () => {
           ))}
         </div>
       ) : resumo ? (
+        <div>
+          <div className="mb-2 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            <ResumoCard titulo="A receber vencido" metrica={resumo.receber.vencido} icon={AlertTriangle} tone="alerta" to={linkListagem('receber', { vencimento: 'vencidos' })} acao="Ver vencidos" />
+            <ResumoCard titulo="A pagar vencido" metrica={resumo.pagar.vencido} icon={AlertTriangle} tone="alerta" to={linkListagem('pagar', { vencimento: 'vencidos' })} acao="Ver vencidos" />
+            <ResumoCard titulo="Saldo previsto em aberto" metrica={{ valor: resumo.saldo_previsto.em_aberto, quantidade: 0 }} icon={Scale} tone="receber" />
+          </div>
+
+          <div className="nexus-section-title">
+            <h2>Funções do Financeiro</h2>
+            <span className="hint">as mesmas das abas no topo</span>
+          </div>
+          <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              { label: 'Títulos', desc: 'Contas a pagar e a receber, com busca e filtros.', to: '/financeiro/contas-receber', icon: List },
+              { label: 'Conciliação bancária', desc: 'Importar extrato e vincular aos títulos.', to: '/financeiro/conciliacao', icon: RefreshCw },
+              { label: 'Relatórios', desc: 'Fluxo de caixa, aging e demonstrativos.', to: '/financeiro/relatorios', icon: BarChart3 },
+              { label: 'Gestão de Resultado', desc: 'DRE e margem, respeitando o rateio.', to: '/gestao-resultado', icon: TrendingUp },
+              { label: 'Novo título', desc: 'Lançar uma conta a pagar ou receber.', to: '/financeiro/contas-pagar/nova', icon: FileText },
+              { label: 'Cadastros financeiros', desc: 'Contas, categorias e centros de custo.', to: '/financeiro/cadastros', icon: Scale },
+            ].map((fn) => (
+              <Link key={fn.to + fn.label} to={fn.to} className="nexus-fn-card group">
+                <span className="ic"><fn.icon className="h-[22px] w-[22px]" aria-hidden /></span>
+                <b className="block text-[15.5px] text-nexus-petrol">{fn.label}</b>
+                <span className="mt-1 block text-[13px] leading-[1.5] text-muted-foreground">{fn.desc}</span>
+                <span className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-nexus-orange-strong">
+                  Abrir
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <div className="nexus-section-title">
+            <h2>Resumo do período</h2>
+          </div>
         <div className="space-y-8">
           <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
+            <h2 className="mb-3 font-display text-[17px] font-semibold text-nexus-petrol">
               Contas a Receber
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               <ResumoCard
                 titulo="A receber hoje"
                 metrica={resumo.receber.hoje}
@@ -224,10 +267,10 @@ const FinanceiroVisaoGeral = () => {
           </section>
 
           <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
+            <h2 className="mb-3 font-display text-[17px] font-semibold text-nexus-petrol">
               Contas a Pagar
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               <ResumoCard
                 titulo="A pagar hoje"
                 metrica={resumo.pagar.hoje}
@@ -291,9 +334,9 @@ const FinanceiroVisaoGeral = () => {
           </section>
 
           {resumo.alertas.length > 0 ? (
-            <section className="erp-card p-4">
-              <h2 className="font-semibold mb-3 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <section className="nexus-card p-5">
+              <h2 className="mb-3 flex items-center gap-2 font-display text-[15px] font-semibold text-nexus-petrol">
+                <AlertTriangle className="h-4 w-4 text-warning" />
                 Alertas
               </h2>
               <ul className="space-y-2">
@@ -331,8 +374,8 @@ const FinanceiroVisaoGeral = () => {
           ) : null}
 
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="erp-card p-4">
-              <h2 className="font-semibold mb-3 flex items-center gap-2">
+            <div className="nexus-card p-5">
+              <h2 className="mb-3 flex items-center gap-2 font-display text-[15px] font-semibold text-nexus-petrol">
                 <Coins className="h-4 w-4" />
                 Créditos disponíveis
               </h2>
@@ -360,8 +403,8 @@ const FinanceiroVisaoGeral = () => {
               </Link>
             </div>
 
-            <div className="erp-card p-4">
-              <h2 className="font-semibold mb-3">Acesso rápido</h2>
+            <div className="nexus-card p-5">
+              <h2 className="mb-3 font-display text-[15px] font-semibold text-nexus-petrol">Acesso rápido</h2>
               <div className="flex flex-col sm:flex-row flex-wrap gap-2">
                 <Link to="/financeiro/contas-receber" className="erp-btn-outline erp-btn-sm w-full sm:w-auto">
                   Contas a Receber
@@ -377,8 +420,8 @@ const FinanceiroVisaoGeral = () => {
           </section>
 
           {resumo.por_conta.length > 0 ? (
-            <section className="erp-card p-4">
-              <h2 className="font-semibold mb-3">Resumo por conta / caixa prevista</h2>
+            <section className="nexus-card p-5">
+              <h2 className="mb-3 font-display text-[15px] font-semibold text-nexus-petrol">Resumo por conta / caixa prevista</h2>
               <div className="overflow-x-auto">
                 <table className="erp-table text-sm w-full" data-mobile-table-mode="cards">
                   <thead>
@@ -406,8 +449,8 @@ const FinanceiroVisaoGeral = () => {
 
           {(resumo.por_categoria.receitas.length > 0 || resumo.por_categoria.despesas.length > 0) ? (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="erp-card p-4">
-                <h2 className="font-semibold mb-3">Receitas por categoria</h2>
+              <div className="nexus-card p-5">
+                <h2 className="mb-3 font-display text-[15px] font-semibold text-nexus-petrol">Receitas por categoria</h2>
                 {resumo.por_categoria.receitas.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sem dados no período.</p>
                 ) : (
@@ -421,8 +464,8 @@ const FinanceiroVisaoGeral = () => {
                   </ul>
                 )}
               </div>
-              <div className="erp-card p-4">
-                <h2 className="font-semibold mb-3">Despesas por categoria</h2>
+              <div className="nexus-card p-5">
+                <h2 className="mb-3 font-display text-[15px] font-semibold text-nexus-petrol">Despesas por categoria</h2>
                 {resumo.por_categoria.despesas.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sem dados no período.</p>
                 ) : (
@@ -438,6 +481,7 @@ const FinanceiroVisaoGeral = () => {
               </div>
             </section>
           ) : null}
+        </div>
         </div>
       ) : (
         <EmptyState message="Não foi possível carregar o resumo financeiro." onAction={carregar} actionLabel="Tentar novamente" />

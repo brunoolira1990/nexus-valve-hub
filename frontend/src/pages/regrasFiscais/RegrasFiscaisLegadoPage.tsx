@@ -49,7 +49,7 @@ const RegrasFiscaisLegadoPage = () => {
       />
 
       <div
-        className="flex items-start gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
+        className="flex items-start gap-2 rounded border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground "
         data-testid="banner-transicao-legado"
       >
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />

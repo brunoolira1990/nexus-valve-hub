@@ -1,13 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   badgeClassStatusFiscalEntrada,
@@ -376,7 +369,7 @@ type PendenteFiscal = {
   temOverride: boolean;
 };
 
-export function FiscalAdjustmentModal({
+export function FiscalAdjustmentSecao({
   open,
   itemId,
   numeroItem,
@@ -570,16 +563,9 @@ export function FiscalAdjustmentModal({
 
   const motivoSalvo = preview?.motivo_ajuste_fiscal || '';
 
+  if (!open) return null;
   return (
-    <Dialog open={open} onOpenChange={(value) => (value ? onOpenChange(true) : fechar())}>
-      <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Ajuste Fiscal — Item {numeroItem}</DialogTitle>
-          <DialogDescription>
-            Altera a classificação fiscal usada na regra de entrada. O ajuste é auditado e passa a
-            prevalecer sobre o XML do fornecedor.
-          </DialogDescription>
-        </DialogHeader>
+    <DedicatedSection title={`Ajuste Fiscal — Item ${numeroItem}`} description="Altera a classificação fiscal usada na regra de entrada. O ajuste é auditado e passa a prevalecer sobre o XML do fornecedor." onClose={fechar}>
 
         <div className="space-y-4 text-sm">
           {preview ? (
@@ -644,7 +630,7 @@ export function FiscalAdjustmentModal({
 
           {preview ? (
             <Tabs value={aba} onValueChange={(value) => setAba(value as GrupoId)}>
-              <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
+              <TabsList className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap">
                 {GRUPOS.map((grupo) => {
                   const quantidade = grupo.linhas.filter((l) => pendentesPorChave.has(l.chave)).length;
                   return (
@@ -798,7 +784,7 @@ export function FiscalAdjustmentModal({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <div className="flex flex-wrap gap-2 sm:justify-between border-t border-border pt-3">
           <div className="min-w-0 text-xs">
             {pendentes.length > 0 ? (
               <>
@@ -840,9 +826,8 @@ export function FiscalAdjustmentModal({
               {aplicando ? 'Aplicando…' : 'Aplicar Ajuste'}
             </button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+    </DedicatedSection>
   );
 }
 
@@ -853,7 +838,7 @@ type HistoricoProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-export function FiscalHistoricoModal({ open, itemId, numeroItem, onOpenChange }: HistoricoProps) {
+export function FiscalHistoricoSecao({ open, itemId, numeroItem, onOpenChange }: HistoricoProps) {
   const [dados, setDados] = useState<HistoricoAjustesFiscaisItem | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
@@ -883,15 +868,9 @@ export function FiscalHistoricoModal({ open, itemId, numeroItem, onOpenChange }:
     };
   }, [open, itemId]);
 
+  if (!open) return null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Histórico de ajustes fiscais — Item {numeroItem}</DialogTitle>
-          <DialogDescription>
-            Trilha de auditoria das alterações manuais de classificação fiscal deste item.
-          </DialogDescription>
-        </DialogHeader>
+    <DedicatedSection title={`Histórico de ajustes fiscais — Item ${numeroItem}`} description="Trilha de auditoria das alterações manuais de classificação fiscal deste item." onClose={() => onOpenChange(false)}>
 
         <div className="space-y-3 text-sm">
           {carregando ? <p className="text-muted-foreground">Carregando histórico…</p> : null}
@@ -935,12 +914,14 @@ export function FiscalHistoricoModal({ open, itemId, numeroItem, onOpenChange }:
           ) : null}
         </div>
 
-        <DialogFooter>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           <button type="button" className="erp-btn-outline" onClick={() => onOpenChange(false)}>
             Fechar
           </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+    </DedicatedSection>
   );
 }
+
+/** Alias p/ painel protegido NFeEntradaConferenciaPanel (não editar); sem overlay. */
+export const FiscalHistoricoModal = FiscalHistoricoSecao;

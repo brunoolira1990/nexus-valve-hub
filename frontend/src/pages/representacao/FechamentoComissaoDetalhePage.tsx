@@ -18,6 +18,10 @@ import {
 import { toast } from 'sonner';
 import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { PageHeader } from '@/components/PageHeader';
+import {
+  InlineConfirmationSection,
+  type InlineConfirmation,
+} from '@/components/pattern/InlineConfirmationSection';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +47,7 @@ export default function FechamentoComissaoDetalhePage() {
   const [itemMemoria, setItemMemoria] = useState<FechamentoComissaoItem | null>(null);
   const [motivoAcao, setMotivoAcao] = useState('');
   const [auditKey, setAuditKey] = useState(0);
+  const [confirmacao, setConfirmacao] = useState<InlineConfirmation | null>(null);
 
   const carregar = useCallback(async () => {
     if (!fechamentoId) return;
@@ -107,6 +112,49 @@ export default function FechamentoComissaoDetalhePage() {
     } finally {
       setProcessando(false);
     }
+  };
+
+  const pedirConfirmacaoTransicao = (
+    acao: 'contestar' | 'fechar' | 'reabrir' | 'cancelar',
+  ) => {
+    if (['contestar', 'reabrir', 'cancelar'].includes(acao) && !motivoAcao.trim()) {
+      toast.error('Informe um motivo obrigatório no campo de justificativa antes de prosseguir.');
+      return;
+    }
+    const textos = {
+      contestar: {
+        title: 'Contestar fechamento',
+        message: 'A contestação é registrada com o motivo informado e o fechamento volta para conferência.',
+        confirmLabel: 'Contestar fechamento',
+        destructive: false,
+      },
+      fechar: {
+        title: 'Fechar fechamento (congelar snapshot)',
+        message:
+          'O fechamento é encerrado com snapshot imutável congelado. Alterações futuras em contratos não recalculam este demonstrativo.',
+        confirmLabel: 'Fechar fechamento',
+        destructive: false,
+      },
+      reabrir: {
+        title: 'Reabrir fechamento controladamente',
+        message: 'O fechamento congelado é reaberto como nova versão, com o motivo registrado em auditoria.',
+        confirmLabel: 'Reabrir fechamento',
+        destructive: true,
+      },
+      cancelar: {
+        title: 'Cancelar fechamento',
+        message: 'O fechamento é cancelado e os lançamentos de comissão são liberados para um novo fechamento.',
+        confirmLabel: 'Cancelar fechamento',
+        destructive: true,
+      },
+    } as const;
+    setConfirmacao({
+      ...textos[acao],
+      onConfirm: () => {
+        setConfirmacao(null);
+        void executarTransicao(acao);
+      },
+    });
   };
 
   const handleExportar = async (formato: 'pdf' | 'xlsx') => {
@@ -191,7 +239,7 @@ export default function FechamentoComissaoDetalhePage() {
         </NexusCard>
         <NexusCard className="p-3">
           <div className="text-xs text-muted-foreground">Créditos</div>
-          <div className="text-base font-semibold text-emerald-700">
+          <div className="text-base font-semibold text-success-soft-foreground">
             {formatCurrency(fechamento.total_creditos)}
           </div>
         </NexusCard>
@@ -306,7 +354,7 @@ export default function FechamentoComissaoDetalhePage() {
                 <NexusButton
                   variant="warning"
                   disabled={processando}
-                  onClick={() => executarTransicao('contestar')}
+                  onClick={() => pedirConfirmacaoTransicao('contestar')}
                 >
                   <AlertTriangle className="mr-1.5 h-4 w-4" />
                   Contestar
@@ -314,7 +362,7 @@ export default function FechamentoComissaoDetalhePage() {
                 <NexusButton
                   variant="success"
                   disabled={processando}
-                  onClick={() => executarTransicao('fechar')}
+                  onClick={() => pedirConfirmacaoTransicao('fechar')}
                 >
                   <Lock className="mr-1.5 h-4 w-4" />
                   Fechar (Congelar Snapshot)
@@ -325,7 +373,7 @@ export default function FechamentoComissaoDetalhePage() {
               <NexusButton
                 variant="warning"
                 disabled={processando}
-                onClick={() => executarTransicao('reabrir')}
+                onClick={() => pedirConfirmacaoTransicao('reabrir')}
               >
                 <RotateCcw className="mr-1.5 h-4 w-4" />
                 Reabrir Controladamente
@@ -335,7 +383,7 @@ export default function FechamentoComissaoDetalhePage() {
               <NexusButton
                 variant="destructive"
                 disabled={processando}
-                onClick={() => executarTransicao('cancelar')}
+                onClick={() => pedirConfirmacaoTransicao('cancelar')}
               >
                 <XCircle className="mr-1.5 h-4 w-4" />
                 Cancelar Fechamento
@@ -344,6 +392,11 @@ export default function FechamentoComissaoDetalhePage() {
           </div>
         </div>
       </NexusCard>
+
+      <InlineConfirmationSection
+        confirmation={confirmacao}
+        onCancel={() => setConfirmacao(null)}
+      />
 
       {/* Abas de Detalhamento */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">
@@ -413,7 +466,7 @@ export default function FechamentoComissaoDetalhePage() {
                       </td>
                       <td className="py-2.5 pr-3 text-right">{it.aliquota_snapshot}%</td>
                       <td className="py-2.5 pr-3 text-right font-semibold">
-                        <span className={it.sinal < 0 ? 'text-destructive' : 'text-emerald-700'}>
+                        <span className={it.sinal < 0 ? 'text-destructive' : 'text-success-soft-foreground'}>
                           {formatCurrency(it.valor_comissao_snapshot)}
                         </span>
                       </td>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { History, Loader2, RefreshCw, Scale, ShieldAlert } from 'lucide-react';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import {
   nfeSaidasService,
@@ -19,10 +19,10 @@ type Props = {
   nfeSaidaId: number;
   nfeNumero?: string;
   nfeStatus?: string;
-  /** Carrega política/eventos ao montar (ex.: modal NF-e aberto). */
+  /** Carrega política/eventos ao montar (ex.: seção da NF-e aberta). */
   autoLoad?: boolean;
   compact?: boolean;
-  /** Layout simplificado na aba Histórico do modal de conferência. */
+  /** Layout simplificado na aba Histórico do conferência. */
   conferenciaLayout?: boolean;
   /** V4: modo read-only na aba Histórico (omite botões de mutação que vivem na aba SEFAZ). */
   somenteLeitura?: boolean;
@@ -44,8 +44,8 @@ export function NFeSaidaEfeitosPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [authSecaoOpen, setAuthSecaoOpen] = useState(false);
+  const [cancelSecaoOpen, setCancelSecaoOpen] = useState(false);
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
 
   const carregar = useCallback(async () => {
@@ -86,7 +86,7 @@ export function NFeSaidaEfeitosPanel({
         nfeSaidaId,
         'Simulação interna dos efeitos da autorização.',
       );
-      setAuthModalOpen(false);
+      setAuthSecaoOpen(false);
       await carregar();
       await onNfeAtualizada?.();
     } catch (err) {
@@ -106,7 +106,7 @@ export function NFeSaidaEfeitosPanel({
     setError(null);
     try {
       await nfeSaidasService.cancelarInterno(nfeSaidaId, motivo);
-      setCancelModalOpen(false);
+      setCancelSecaoOpen(false);
       setMotivoCancelamento('');
       await carregar();
       await onNfeAtualizada?.();
@@ -153,7 +153,7 @@ export function NFeSaidaEfeitosPanel({
         </button>
       )}
 
-      <p className="text-xs text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+      <p className="text-xs text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
         {conferenciaLayout
           ? 'Simulação interna — sem SEFAZ, protocolo, estoque ou financeiro real.'
           : 'Simulação operacional pré-SEFAZ. Não transmite para a SEFAZ, não gera protocolo, não movimenta estoque nem financeiro nesta fase.'}
@@ -228,7 +228,7 @@ export function NFeSaidaEfeitosPanel({
           </p>
 
           {efeitos.alertas?.length ? (
-            <ul className="text-xs text-amber-800 dark:text-amber-200 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 list-disc pl-5">
+            <ul className="text-xs text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2 list-disc pl-5">
               {efeitos.alertas.map((a) => (
                 <li key={a}>{a}</li>
               ))}
@@ -240,9 +240,9 @@ export function NFeSaidaEfeitosPanel({
               {efeitos.pode_aplicar_autorizacao ? (
                 <button
                   type="button"
-                  className="erp-btn-outline erp-btn-sm border-amber-500/50 text-amber-900 dark:text-amber-100"
+                  className="erp-btn-outline erp-btn-sm border-warning/50 text-warning-soft-foreground "
                   disabled={actionLoading}
-                  onClick={() => setAuthModalOpen(true)}
+                  onClick={() => setAuthSecaoOpen(true)}
                 >
                   Aplicar autorização interna
                 </button>
@@ -252,7 +252,7 @@ export function NFeSaidaEfeitosPanel({
                   type="button"
                   className="erp-btn-outline erp-btn-sm border-destructive/40 text-destructive"
                   disabled={actionLoading}
-                  onClick={() => setCancelModalOpen(true)}
+                  onClick={() => setCancelSecaoOpen(true)}
                 >
                   Cancelar interno
                 </button>
@@ -271,8 +271,8 @@ export function NFeSaidaEfeitosPanel({
               if (!cceVigente) return null;
               const seq = cceVigente.resumo?.sequencia_evento ?? cceVigente.resumo?.n_seq_evento;
               return (
-                <div className="mb-3 rounded-md border border-emerald-600/40 bg-emerald-600/5 p-2 text-xs">
-                  <p className="font-medium text-emerald-800 dark:text-emerald-200 flex flex-wrap items-center gap-1.5">
+                <div className="mb-3 rounded-md border border-success/40 bg-success-soft p-2 text-xs">
+                  <p className="font-medium text-success-soft-foreground flex flex-wrap items-center gap-1.5">
                     CC-e vigente
                     <span className="erp-badge-success text-[10px]">Autorizada</span>
                     {seq ? <span className="text-muted-foreground font-normal">· Seq. {String(seq)}</span> : null}
@@ -318,14 +318,13 @@ export function NFeSaidaEfeitosPanel({
         </>
       ) : null}
 
-      <Modal
-        isOpen={authModalOpen}
-        onClose={() => !actionLoading && setAuthModalOpen(false)}
+      {authSecaoOpen ? (
+      <DedicatedSection
         title="Autorização interna (simulação)"
-        size="md"
+        onClose={() => !actionLoading && setAuthSecaoOpen(false)}
       >
         <div className="space-y-3 text-sm">
-          <p className="flex gap-2 text-amber-800 dark:text-amber-200">
+          <p className="flex gap-2 text-warning-soft-foreground ">
             <ShieldAlert className="h-5 w-5 shrink-0" />
             Esta ação simula internamente os efeitos de uma autorização. Ela não transmite para a SEFAZ e não gera
             protocolo fiscal.
@@ -335,7 +334,7 @@ export function NFeSaidaEfeitosPanel({
               type="button"
               className="erp-btn-outline"
               disabled={actionLoading}
-              onClick={() => setAuthModalOpen(false)}
+              onClick={() => setAuthSecaoOpen(false)}
             >
               Voltar
             </button>
@@ -349,16 +348,16 @@ export function NFeSaidaEfeitosPanel({
             </button>
           </div>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
 
-      <Modal
-        isOpen={cancelModalOpen}
-        onClose={() => !actionLoading && setCancelModalOpen(false)}
+      {cancelSecaoOpen ? (
+      <DedicatedSection
         title="Cancelamento interno (simulação)"
-        size="md"
+        onClose={() => !actionLoading && setCancelSecaoOpen(false)}
       >
         <div className="space-y-3 text-sm">
-          <p className="text-amber-800 dark:text-amber-200">
+          <p className="text-warning-soft-foreground ">
             Esta ação cancela internamente a NF-e e estorna o faturamento vinculado no pedido. Não cancela na SEFAZ.
           </p>
           <div>
@@ -375,7 +374,7 @@ export function NFeSaidaEfeitosPanel({
               type="button"
               className="erp-btn-outline"
               disabled={actionLoading}
-              onClick={() => setCancelModalOpen(false)}
+              onClick={() => setCancelSecaoOpen(false)}
             >
               Voltar
             </button>
@@ -389,7 +388,8 @@ export function NFeSaidaEfeitosPanel({
             </button>
           </div>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 }

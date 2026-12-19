@@ -27,7 +27,7 @@ describe('StatusDerivadoBadge (Spec E — Polimento V3)', () => {
     expect(el).toHaveTextContent('Pendente: Falta Produto');
     expect(el).toHaveAttribute('title', 'Vincule o produto interno');
     expect(el).toHaveAttribute('data-bloqueante', 'true');
-    expect(el.className).toContain('bg-red-50');
+    expect(el.className).toContain('bg-destructive-soft');
   });
 
   it('cenário 2: produto vinculado + decisão fiscal pendente -> Badge Âmbar "Pendente: Decisão Fiscal" (bloqueante)', () => {
@@ -44,7 +44,7 @@ describe('StatusDerivadoBadge (Spec E — Polimento V3)', () => {
     const el = screen.getByTestId('badge-sem-fiscal');
     expect(el).toHaveTextContent('Pendente: Decisão Fiscal');
     expect(el).toHaveAttribute('data-bloqueante', 'true');
-    expect(el.className).toContain('bg-amber-50');
+    expect(el.className).toContain('bg-warning-soft');
   });
 
   it('cenário 3: pedido vinculado com qtd recebida < qtd pedido -> Badge Azul "Parcialmente Recebido"', () => {
@@ -64,7 +64,7 @@ describe('StatusDerivadoBadge (Spec E — Polimento V3)', () => {
     const el = screen.getByTestId('badge-parcial');
     expect(el).toHaveTextContent('Parcialmente Recebido');
     expect(el).toHaveAttribute('data-bloqueante', 'false');
-    expect(el.className).toContain('bg-blue-50');
+    expect(el.className).toContain('bg-info-soft');
   });
 
   it('cenário 4: tudo ok (produto vinculado + decisão confirmada) -> Badge Verde "Apto para Estoque"', () => {
@@ -84,7 +84,7 @@ describe('StatusDerivadoBadge (Spec E — Polimento V3)', () => {
     const el = screen.getByTestId('badge-apto');
     expect(el).toHaveTextContent('Apto para Estoque');
     expect(el).toHaveAttribute('data-bloqueante', 'false');
-    expect(el.className).toContain('bg-emerald-50');
+    expect(el.className).toContain('bg-success-soft');
   });
 
   it('resumirStatusDerivados consolida contagem e texto para Sidebar/Stepper', () => {

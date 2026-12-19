@@ -142,8 +142,7 @@ describe('ClienteContatosAdicionaisEditor', () => {
     expect(value[0].id).toBe(9);
   });
 
-  it('confirma antes de remover contato persistido', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('confirma em seção dedicada antes de remover contato persistido', () => {
     const onChange = vi.fn();
     render(
       <ClienteContatosAdicionaisEditor
@@ -152,8 +151,13 @@ describe('ClienteContatosAdicionaisEditor', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
-    expect(confirmSpy).toHaveBeenCalled();
+    // Nada é removido até confirmar na seção dedicada (sem janela nativa).
     expect(onChange).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
+    expect(screen.getByRole('button', { name: 'Remover contato' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover contato' }));
+    expect(onChange).toHaveBeenCalledWith([]);
   });
 });

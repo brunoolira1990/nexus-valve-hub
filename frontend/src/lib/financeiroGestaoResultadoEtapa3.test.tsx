@@ -3,8 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import GestaoResultadoPage from '@/pages/financeiro/GestaoResultadoPage';
 import { financeiroService } from '@/services/api/financeiro';
-import { SIDEBAR_MENU_ITEMS } from '@/config/sidebarMenuConfig';
-import { resolveActiveSidebarSection } from '@/lib/sidebarNav';
+import { resolveNavigation } from '@/config/navigation';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -18,10 +17,9 @@ describe('Financeiro Gestão de Resultado — Etapa 3 (DRE Gerencial)', () => {
     vi.restoreAllMocks();
   });
 
-  it('resolve /gestao-resultado na seção Gestão de Resultado do menu lateral', () => {
-    expect(resolveActiveSidebarSection('/gestao-resultado', SIDEBAR_MENU_ITEMS)).toBe(
-      'Gestão de Resultado',
-    );
+  it('resolve /gestao-resultado na seção Gestão de Resultado no contrato de navegação', () => {
+    expect(resolveNavigation('/gestao-resultado').module?.label).toBe('Financeiro');
+    expect(resolveNavigation('/gestao-resultado').tab?.label).toBe('Gestão de Resultado');
   });
 
   it('GestaoResultadoPage renderiza DRE, abre drill-down, alterna regime e dispara PDF', async () => {

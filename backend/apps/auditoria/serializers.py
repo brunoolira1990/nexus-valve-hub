@@ -197,6 +197,29 @@ class RegistroAuditoriaSerializer(serializers.ModelSerializer):
         return enriquecedor.enriquecer(obj.alteracoes)
 
 
+class EventoAuditoriaSerializer(RegistroAuditoriaSerializer):
+    """Evento da auditoria central (lista/detalhe do módulo Auditoria).
+
+    Acrescenta a identidade da entidade ao contrato do histórico por objeto.
+    O mascaramento já nasce na escrita (politicas.py grava
+    ``{sensivel, alterado}`` sem valor bruto); aqui nada é desmascarado.
+    """
+
+    class Meta(RegistroAuditoriaSerializer.Meta):
+        fields = (
+            'id',
+            'app_label',
+            'model_name',
+            'object_id',
+            'operacao',
+            'acao',
+            'ator',
+            'criado_em',
+            'alteracoes',
+        )
+        read_only_fields = fields
+
+
 def enriquecedor_para(registros: list[RegistroAuditoria]) -> EnriquecedorValores | None:
     """Um único enriquecedor por página: a view só serve histórico de um objeto, então o par app/model é fixo."""
     if not registros:

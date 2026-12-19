@@ -26,7 +26,7 @@ describe('FornecedorEntradaAcoes', () => {
     expect(screen.getByRole('button', { name: /Vincular fornecedor/i })).toBeInTheDocument();
   });
 
-  it('abre modal de cadastro ao clicar em Cadastrar fornecedor', () => {
+  it('abre seção dedicada de cadastro ao clicar em Cadastrar fornecedor', () => {
     render(
       <FornecedorEntradaAcoes
         status={{
@@ -46,7 +46,7 @@ describe('FornecedorEntradaAcoes', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Cadastrar fornecedor/i }));
-    expect(screen.getByRole('dialog', { name: /Cadastrar fornecedor/i })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Cadastrar fornecedor/i })).toBeInTheDocument();
     expect(screen.getByDisplayValue('ORANIO DOMINGUES')).toBeInTheDocument();
     expect(screen.getByDisplayValue('52512837000113')).toBeInTheDocument();
   });

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import CTeEntrada from '@/pages/CTeEntrada';
 import CTeHistoricoImportado from '@/pages/CTeHistoricoImportado';
-import { CTeHistoricoDetalheModal } from '@/components/fiscal/CTeHistoricoDetalheModal';
+import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
 import { participantesCteFromDetalhe, formatComponentesFrete } from '@/lib/cteParticipanteFormat';
 
 const routerFuture = {
@@ -184,7 +184,7 @@ describe('ERP 4.0.10.2.2 CT-e conferência', () => {
   it('modal exibe título Detalhes do CT-e importado', async () => {
     vi.mocked(cteHistoricoImportadoService.getById).mockResolvedValue(detalheMock as never);
     renderWithRouter(
-      <CTeHistoricoDetalheModal open cteId={1} listRow={cteProcessado as never} onClose={() => undefined} />,
+      <CTeHistoricoDetalheSecao open cteId={1} listRow={cteProcessado as never} onClose={() => undefined} />,
     );
     await waitFor(() => {
       expect(screen.getByText(/Detalhes do CT-e importado/i)).toBeTruthy();
@@ -194,7 +194,7 @@ describe('ERP 4.0.10.2.2 CT-e conferência', () => {
   it('aba Conferência mostra aviso sem financeiro', async () => {
     vi.mocked(cteHistoricoImportadoService.getById).mockResolvedValue(detalheMock as never);
     renderWithRouter(
-      <CTeHistoricoDetalheModal open cteId={1} abaInicial="conferencia" onClose={() => undefined} />,
+      <CTeHistoricoDetalheSecao open cteId={1} abaInicial="conferencia" onClose={() => undefined} />,
     );
     await waitFor(() => {
       expect(screen.getByText(/Não gera contas a pagar/i)).toBeTruthy();
@@ -264,7 +264,7 @@ describe('ERP 4.0.10.2.2 CT-e conferência', () => {
     vi.mocked(cteHistoricoImportadoService.getById).mockResolvedValue(detalheMock as never);
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderWithRouter(
-      <CTeHistoricoDetalheModal open cteId={1} abaInicial="conferencia" onClose={() => undefined} />,
+      <CTeHistoricoDetalheSecao open cteId={1} abaInicial="conferencia" onClose={() => undefined} />,
     );
     await waitFor(() => screen.getByText(/Marcar como divergente/i));
     fireEvent.click(screen.getByRole('button', { name: /Marcar como divergente/i }));

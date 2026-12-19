@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { MinhaContaEditarDadosModal } from '@/components/minha-conta/MinhaContaEditarDadosModal';
 import { appContextoService, type MinhaConta } from '@/services/api/appContexto';
 import { setAppContextoCache } from '@/hooks/useAppContexto';
 import { getUsuarioNomeExibicao } from '@/lib/usuarioExibicao';
@@ -21,7 +21,7 @@ function statusLabel(ativo?: boolean): string {
 function DlRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <>
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt>{label}</dt>
       <dd className="break-words">{value ?? '—'}</dd>
     </>
   );
@@ -30,7 +30,6 @@ function DlRow({ label, value }: { label: string; value: React.ReactNode }) {
 export default function MinhaConta() {
   const [data, setData] = useState<MinhaConta | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editOpen, setEditOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,100 +56,98 @@ export default function MinhaConta() {
   const nomeExibicao = getUsuarioNomeExibicao(usuario ?? undefined);
 
   return (
-    <div className="erp-page">
+    <div>
+      <Link to="/apps" className="nexus-back-btn">
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Voltar para o início
+      </Link>
       <PageHeader
         title="Minha conta"
-        description="Dados do seu acesso ao sistema."
-        breadcrumbs={[
-          { label: 'Início', path: '/dashboard' },
-          { label: 'Minha conta' },
-        ]}
+        description="Também página — sem menu suspenso no canto."
       />
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
-        <div className="grid gap-4 max-w-2xl">
-          {avisos.length > 0 ? (
-            <div className="rounded-lg border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700/50 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
-              {avisos.map((msg) => (
-                <p key={msg}>{msg}</p>
-              ))}
-            </div>
-          ) : null}
+        <div className="nexus-detail-grid">
+          <div className="grid gap-3.5">
+            {avisos.length > 0 ? (
+              <div className="rounded-[12px] border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground">
+                {avisos.map((msg) => (
+                  <p key={msg}>{msg}</p>
+                ))}
+              </div>
+            ) : null}
 
-          <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-sm font-semibold">Dados pessoais</h2>
-              <button type="button" className="erp-btn-secondary text-sm shrink-0" onClick={() => setEditOpen(true)}>
-                Editar meus dados
-              </button>
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <DlRow label="Nome" value={nomeExibicao} />
-              <DlRow label="E-mail" value={usuario?.email} />
-              <DlRow label="Telefone" value={colaborador?.telefone || '—'} />
-              <DlRow label="Cargo" value={colaborador?.cargo || '—'} />
-              <DlRow label="Departamento" value={colaborador?.departamento || '—'} />
-            </dl>
-          </section>
-
-          <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-sm font-semibold">Dados de acesso</h2>
-              <Link to="/minha-conta/alterar-senha" className="erp-btn-secondary text-sm shrink-0">
-                Alterar senha
-              </Link>
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <DlRow label="Login" value={usuario?.username} />
-              <DlRow label="Perfil de acesso" value={usuario?.perfil_label} />
-              <DlRow label="Status do usuário" value={statusLabel(usuario?.is_active)} />
-              <DlRow label="Tipo de usuário" value={usuario ? tipoUsuarioLabel(usuario) : '—'} />
-            </dl>
-          </section>
-
-          {colaborador ? (
-            <section className="rounded-lg border border-border bg-card p-4 space-y-2">
-              <h2 className="text-sm font-semibold">Colaborador vinculado</h2>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <DlRow label="Nome do colaborador" value={colaborador.nome} />
-                <DlRow label="Código" value={colaborador.codigo || '—'} />
-                <DlRow
-                  label="Funções internas"
-                  value={colaborador.funcoes_internas.length ? colaborador.funcoes_internas.join(', ') : '—'}
-                />
-                <DlRow label="Status do colaborador" value={statusLabel(colaborador.ativo)} />
+            <section className="nexus-card">
+              <h2 className="card-title px-5 pt-4 font-display text-[15px] font-semibold text-nexus-petrol">Dados pessoais</h2>
+              <dl className="nexus-kv-grid">
+                <DlRow label="Nome" value={nomeExibicao} />
+                <DlRow label="E-mail" value={usuario?.email} />
+                <DlRow label="Telefone" value={colaborador?.telefone || '—'} />
+                <DlRow label="Cargo" value={colaborador?.cargo || '—'} />
+                <DlRow label="Departamento" value={colaborador?.departamento || '—'} />
               </dl>
             </section>
-          ) : null}
 
-          {empresa ? (
-            <section className="rounded-lg border border-border bg-card p-4 space-y-2">
-              <h2 className="text-sm font-semibold">Empresa atual</h2>
-              <p className="text-xs text-muted-foreground">
-                Identificação visual. Troca de empresa não disponível nesta versão.
-              </p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <DlRow label="Nome" value={empresa.nome_exibicao} />
-                <DlRow label="Razão social" value={empresa.razao_social} />
-                <DlRow label="CNPJ" value={formatCnpjDisplay(empresa.cnpj)} />
-                <DlRow label="Ambiente" value={data?.ambiente_label} />
+            <section className="nexus-card">
+              <h2 className="px-5 pt-4 font-display text-[15px] font-semibold text-nexus-petrol">Dados de acesso</h2>
+              <dl className="nexus-kv-grid">
+                <DlRow label="Login" value={usuario?.username} />
+                <DlRow label="Perfil" value={usuario?.perfil_label} />
+                <DlRow label="Status do usuário" value={statusLabel(usuario?.is_active)} />
+                <DlRow label="Tipo de usuário" value={usuario ? tipoUsuarioLabel(usuario) : '—'} />
               </dl>
             </section>
-          ) : null}
+
+            {colaborador ? (
+              <section className="nexus-card">
+                <h2 className="px-5 pt-4 font-display text-[15px] font-semibold text-nexus-petrol">Colaborador vinculado</h2>
+                <dl className="nexus-kv-grid">
+                  <DlRow label="Nome do colaborador" value={colaborador.nome} />
+                  <DlRow label="Código" value={colaborador.codigo || '—'} />
+                  <DlRow
+                    label="Funções internas"
+                    value={colaborador.funcoes_internas.length ? colaborador.funcoes_internas.join(', ') : '—'}
+                  />
+                  <DlRow label="Status do colaborador" value={statusLabel(colaborador.ativo)} />
+                </dl>
+              </section>
+            ) : null}
+
+            {empresa ? (
+              <section className="nexus-card">
+                <h2 className="px-5 pt-4 font-display text-[15px] font-semibold text-nexus-petrol">Empresa atual</h2>
+                <p className="px-5 pt-1 text-xs text-muted-foreground">
+                  Identificação visual. Troca de empresa não disponível nesta versão.
+                </p>
+                <dl className="nexus-kv-grid">
+                  <DlRow label="Nome" value={empresa.nome_exibicao} />
+                  <DlRow label="Razão social" value={empresa.razao_social} />
+                  <DlRow label="CNPJ" value={formatCnpjDisplay(empresa.cnpj)} />
+                  <DlRow label="Ambiente" value={data?.ambiente_label} />
+                </dl>
+              </section>
+            ) : null}
+          </div>
+
+          <div className="nexus-side-card">
+            <h3>Ações</h3>
+            <Link to="/minha-conta/editar" className="erp-btn-secondary mb-[9px] w-full justify-center">
+              Editar meus dados
+            </Link>
+            <Link to="/minha-conta/alterar-senha" className="erp-btn-outline mb-[9px] w-full justify-center">
+              Trocar senha
+            </Link>
+            <Link to="/minha-conta/sair" className="erp-btn-outline w-full justify-center !text-destructive">
+              Sair do sistema
+            </Link>
+            <p className="mt-2 text-[12.5px] leading-[1.55] text-muted-foreground">
+              Cada ação abre uma página própria — nada de janela por cima da tela.
+            </p>
+          </div>
         </div>
       )}
-
-      {usuario ? (
-        <MinhaContaEditarDadosModal
-          open={editOpen}
-          onClose={() => setEditOpen(false)}
-          email={usuario.email}
-          telefone={colaborador?.telefone || ''}
-          onSaved={() => void load()}
-        />
-      ) : null}
     </div>
   );
 }

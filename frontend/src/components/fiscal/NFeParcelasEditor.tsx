@@ -153,7 +153,7 @@ export function NFeParcelasEditor({
       </p>
 
       {erro ? (
-        <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1">
+        <p className="text-xs text-destructive-soft-foreground bg-destructive-soft border border-destructive/40 rounded px-2 py-1">
           {erro}
         </p>
       ) : null}
@@ -191,11 +191,11 @@ export function NFeParcelasEditor({
                   min={dataEmissao}
                   onChange={(e) => alterarVencimento(idx, e.target.value)}
                   className={`block w-full rounded border text-sm px-1 py-0.5 ${
-                    vencInvalido ? 'border-red-500' : 'border-border'
+                    vencInvalido ? 'border-destructive/60' : 'border-border'
                   }`}
                 />
                 {vencInvalido ? (
-                  <p className="text-[10px] text-red-600 mt-0.5">
+                  <p className="text-[10px] text-destructive-soft-foreground mt-0.5">
                     Antes da emissão
                   </p>
                 ) : null}
@@ -210,11 +210,11 @@ export function NFeParcelasEditor({
                   onChange={(e) => alterarValor(idx, e.target.value)}
                   placeholder="0,00"
                   className={`block w-full rounded border text-sm px-1 py-0.5 ${
-                    valorInvalido ? 'border-red-500' : 'border-border'
+                    valorInvalido ? 'border-destructive/60' : 'border-border'
                   }`}
                 />
                 {valorInvalido ? (
-                  <p className="text-[10px] text-red-600 mt-0.5">
+                  <p className="text-[10px] text-destructive-soft-foreground mt-0.5">
                     Valor inválido
                   </p>
                 ) : null}
@@ -260,7 +260,7 @@ export function NFeParcelasEditor({
           <span className="font-medium">R$ {formatMoney(somaParcelas)}</span>
         </div>
         {temDiferenca ? (
-          <div className="flex justify-between text-red-600">
+          <div className="flex justify-between text-destructive-soft-foreground">
             <span>Diferença:</span>
             <span className="font-medium">R$ {formatMoney(diferenca)}</span>
           </div>

@@ -7,7 +7,7 @@
  *  - Etapa 3c: prontidao tecnica + origem documental + avisos
  *  - Etapa 4:  tabela de itens
  *  - Etapa 5:  editor de item (componentes, composicao, ensaios)
- *  - Etapa 6:  modal de corridas CF
+ *  - Etapa 6:  seção de corridas CF (Lote 3, sem modal)
  *  - Etapa 7:  rastreabilidade + PDF
  *  - Etapa 8:  ajustar Certificados.tsx para navegar em vez de modal
  */
@@ -19,8 +19,8 @@ import { FileText } from 'lucide-react';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ItemEditor, type LinhaDivisaoCorrida } from './ItemEditor';
-import { ModalCorridasCertificadoFornecedor } from '@/components/qualidade/ModalCorridasCertificadoFornecedor';
-import { Modal } from '@/components/Modal';
+import { SecaoCorridasCertificadoFornecedor } from '@/components/qualidade/SecaoCorridasCertificadoFornecedor';
+import { InlineConfirmationSection, type InlineConfirmation } from '@/components/pattern/InlineConfirmationSection';
 import { produtosService } from '@/services/api/produtos';
 import {
   certificadosFornecedorService,
@@ -68,6 +68,7 @@ import type {
   CorridaDisponivelCertificadoQualidade,
   DadosTecnicosFornecedorResultado,
   ItemCertificadoQualidade,
+  ItemCertificadoFornecedorEntradaComponente,
   ItemCertificadoQualidadeComponente,
   Produto,
   ResumoRastreabilidadeCertificadoQualidade,
@@ -103,7 +104,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
   const [dividindoCorridas, setDividindoCorridas] = useState<
     Record<number, LinhaDivisaoCorrida[]>
   >({});
-  const [corridasCfModal, setCorridasCfModal] = useState<{
+  const [corridasCfSecao, setCorridasCfSecao] = useState<{
     itemIdx: number;
     dados: CorridasCfParaCqResponse | null;
     carregando: boolean;
@@ -115,7 +116,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     DadosTecnicosFornecedorResultado[]
   >([]);
   const [fornecedorTargetIdx, setFornecedorTargetIdx] = useState<number | null>(null);
-  const [fornecedorMatchModalOpen, setFornecedorMatchModalOpen] = useState(false);
+  const [fornecedorMatchSecaoOpen, setFornecedorMatchSecaoOpen] = useState(false);
   const [fornecedorBuscaItemLoading, setFornecedorBuscaItemLoading] = useState<number | null>(
     null,
   );
@@ -137,6 +138,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
   const navigate = useNavigate();
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewPdfTitulo, setPreviewPdfTitulo] = useState('Previa PDF');
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState<InlineConfirmation | null>(null);
 
   // Carrega CQ existente (ou reseta para novo)
   useEffect(() => {
@@ -210,6 +212,10 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  /** Confirmação em seção dedicada, preservando o formulário não salvo. */
+  const pedirConfirmacao = (c: InlineConfirmation) => setConfirmacaoPendente(c);
+  const fecharConfirmacao = () => setConfirmacaoPendente(null);
+
   const buscaNfesElegiveis = useCallback(
     (term: string, limit?: number) =>
       certificadosQualidadeService.buscarNfesElegiveis(term, limit ?? 20),
@@ -223,11 +229,26 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       if (option && !option.elegivel && trocando) return;
       const temItens = (form.itens?.length ?? 0) > 0;
       if (trocando && temItens) {
-        const ok = window.confirm(
-          'Trocar a NF-e limpara os itens e dados tecnicos ja carregados desta nota. Continuar?',
-        );
-        if (!ok) return;
+        pedirConfirmacao({
+          title: 'Trocar NF-e vinculada',
+          message: 'Trocar a NF-e limpará os itens e dados técnicos já carregados desta nota.',
+          confirmLabel: 'Trocar NF-e',
+          destructive: true,
+          onConfirm: () => { fecharConfirmacao(); aplicarSelecaoNfe(nextId, option, trocando); },
+        });
+        return;
       }
+      aplicarSelecaoNfe(nextId, option, trocando);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [form.nota_fiscal, form.itens],
+  );
+
+  const aplicarSelecaoNfe = (
+    nextId: number | null,
+    option: NfeElegivelCqOpcao | null | undefined,
+    trocando: boolean,
+  ) => {
       setNfeOpcaoSelecionada(option ?? null);
       setForm((p) => ({
         ...p,
@@ -251,9 +272,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
           : {}),
       }));
       setMensagens([]);
-    },
-    [form.nota_fiscal, form.itens],
-  );
+  };
 
   const carregarPorNFe = async () => {
     setSaveError(null);
@@ -305,32 +324,11 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
 
   const nfeBloqueada = Boolean(editing && editing.status !== 'rascunho');
 
-  const reemitir = async () => {
-    if (!editing?.id) return;
-    if (editing.status !== 'emitido') return;
-    const numero = editing.numero_formatado || editing.numero || 'CQ';
-    const ok = window.confirm(
-      `Reemitir o certificado ${numero}?\n\n`
-        + 'Isto criara um NOVO certificado em rascunho, com serie incrementada, '
-        + 'e marcara este como SUBSTITUIDO (registro preservado para auditoria).\n\n'
-        + 'Deseja continuar?',
-    );
-    if (!ok) return;
-    setReemiting(true);
-    setSaveError(null);
-    try {
-      const novo = await certificadosQualidadeService.reemitir(editing.id);
-      adicionarMensagensUnicas([
-        `Certificado reemitido: ${novo.numero_formatado || novo.numero}.`,
-      ]);
-      navigate(`/certificados-qualidade/${novo.id}`);
-    } catch (e) {
-      setSaveError(
-        apiErrorMessage(e, { fallback: 'Nao foi possivel reemitir o certificado.' }),
-      );
-    } finally {
-      setReemiting(false);
-    }
+  const reemitir = () => {
+    if (!editing?.id || editing.status !== 'emitido') return;
+    navigate(`/certificados-qualidade/${editing.id}/reemitir`, {
+      state: { voltar: `/certificados-qualidade/${editing.id}` },
+    });
   };
 
   const pdfMeta = (): PdfFilenameInput => ({
@@ -355,7 +353,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     }
   };
 
-  const abrirPdfModal = async () => {
+  const abrirPreviaPdf = async () => {
     if (!editing?.id) return;
     setPdfBusy('preview');
     setSaveError(null);
@@ -528,11 +526,22 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     );
     if (!source) return;
     if (source.status_certificado_fornecedor === 'rascunho') {
-      const ok = window.confirm(
-        'Dados tecnicos encontrados em certificado fornecedor em rascunho. Use com confirmacao ou registre o certificado fornecedor antes de emitir. Deseja aplicar estes dados?',
-      );
-      if (!ok) return;
+      pedirConfirmacao({
+        title: 'Aplicar dados de certificado em rascunho',
+        message: 'Dados técnicos encontrados em certificado fornecedor em rascunho. Registre o certificado fornecedor antes de emitir, ou aplique com confirmação.',
+        confirmLabel: 'Aplicar estes dados',
+        onConfirm: () => { fecharConfirmacao(); aplicarCorridaDisponivelConfirmada(idx, source); },
+      });
+      return;
     }
+    aplicarCorridaDisponivelConfirmada(idx, source);
+  };
+
+  const aplicarCorridaDisponivelConfirmada = (
+    idx: number,
+    source: CorridaDisponivelCertificadoQualidade,
+  ) => {
+    const item = form.itens[idx];
     const alertas = [...(source.alertas || [])];
     const existeDivergenciaNcm = Boolean(item.ncm && source.ncm && item.ncm !== source.ncm);
     if (existeDivergenciaNcm) {
@@ -740,7 +749,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       return { ...p, itens: next };
     });
 
-  const abrirModalCorridasCf = async (idx: number) => {
+  const abrirSecaoCorridasCf = async (idx: number) => {
     const item = form.itens[idx];
     const cfId = item.certificado_fornecedor_origem_id;
     const itemCfId = item.item_certificado_fornecedor_origem_id;
@@ -751,7 +760,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       return;
     }
     setSaveError(null);
-    setCorridasCfModal({
+    setCorridasCfSecao({
       itemIdx: idx,
       dados: null,
       carregando: true,
@@ -762,7 +771,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     try {
       const dados = await certificadosQualidadeService.corridasCertificadoFornecedor(cfId, itemCfId);
       const itensAtuais = form.itens;
-      setCorridasCfModal({
+      setCorridasCfSecao({
         itemIdx: idx,
         dados,
         carregando: false,
@@ -789,7 +798,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                 fallback:
                   'Nao foi possivel carregar as corridas do Certificado de Fornecedor.',
               });
-      setCorridasCfModal({
+      setCorridasCfSecao({
         itemIdx: idx,
         dados: null,
         carregando: false,
@@ -801,23 +810,33 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
   };
 
   const aplicarCorridasCfSelecionadas = (selecoes: SelecaoCorridaCfCq[]) => {
-    const idx = corridasCfModal?.itemIdx;
-    const dados = corridasCfModal?.dados;
+    const idx = corridasCfSecao?.itemIdx;
+    const dados = corridasCfSecao?.dados;
     if (idx == null || !dados) return false;
     const itemOriginal = form.itens[idx];
-    if (
-      aplicacaoSubstituiTecnicosDoItemAtual(itemOriginal, selecoes) &&
-      !window.confirm(
-        'O item atual ja possui dados tecnicos preenchidos. Aplicar esta distribuicao substituira os dados tecnicos da primeira origem selecionada. Deseja continuar?',
-      )
-    ) {
+    if (aplicacaoSubstituiTecnicosDoItemAtual(itemOriginal, selecoes)) {
+      pedirConfirmacao({
+        title: 'Substituir dados técnicos do item',
+        message: 'O item atual já possui dados técnicos preenchidos. Aplicar esta distribuição substituirá os dados técnicos da primeira origem selecionada.',
+        confirmLabel: 'Aplicar distribuição',
+        destructive: true,
+        onConfirm: () => { fecharConfirmacao(); executarAplicacaoCorridasCf(idx, dados, selecoes); },
+      });
       return false;
     }
+    return executarAplicacaoCorridasCf(idx, dados, selecoes);
+  };
+
+  const executarAplicacaoCorridasCf = (
+    idx: number,
+    dados: CorridasCfParaCqResponse,
+    selecoes: SelecaoCorridaCfCq[],
+  ) => {
     setForm((p) => {
       const itens = aplicarDistribuicaoCorridasCfCq(p.itens, idx, dados.linhas, selecoes);
       return { ...p, itens };
     });
-    setCorridasCfModal(null);
+    setCorridasCfSecao(null);
     adicionarMensagensUnicas(
       [
         `Corridas aplicadas do Certificado de Fornecedor: ${selecoes
@@ -852,18 +871,28 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
         Object.values(ensureMap(comp.ensaio_tracao_json)).some(Boolean),
     );
 
-  const aplicarDadosFornecedor = (idx: number, srcData: DadosTecnicosFornecedorResultado) => {
-    if (srcData.status_certificado_fornecedor === 'rascunho') {
-      const ok = window.confirm(
-        'O certificado fornecedor encontrado ainda esta em rascunho. Registre o certificado antes de usar os dados tecnicos. Deseja aplicar mesmo assim?',
-      );
-      if (!ok) return;
+  const aplicarDadosFornecedor = (
+    idx: number,
+    srcData: DadosTecnicosFornecedorResultado,
+    confirmados: ReadonlySet<string> = new Set(),
+  ) => {
+    if (srcData.status_certificado_fornecedor === 'rascunho' && !confirmados.has('rascunho')) {
+      pedirConfirmacao({
+        title: 'Aplicar dados de certificado em rascunho',
+        message: 'O certificado fornecedor encontrado ainda está em rascunho. Registre o certificado antes de usar os dados técnicos.',
+        confirmLabel: 'Aplicar mesmo assim',
+        onConfirm: () => { fecharConfirmacao(); aplicarDadosFornecedor(idx, srcData, new Set([...confirmados, 'rascunho'])); },
+      });
+      return;
     }
-    if (fornecedorResultadoSemProdutoVinculado(srcData)) {
-      const ok = window.confirm(
-        'Este dado tecnico veio de um certificado fornecedor cujo item nao esta vinculado a produto cadastrado. Confira codigo, descricao e corrida antes de aplicar. Deseja continuar?',
-      );
-      if (!ok) return;
+    if (fornecedorResultadoSemProdutoVinculado(srcData) && !confirmados.has('sem-vinculo')) {
+      pedirConfirmacao({
+        title: 'Aplicar dados sem produto vinculado',
+        message: 'Este dado técnico veio de um certificado fornecedor cujo item não está vinculado a produto cadastrado. Confira código, descrição e corrida antes de aplicar.',
+        confirmLabel: 'Aplicar estes dados',
+        onConfirm: () => { fecharConfirmacao(); aplicarDadosFornecedor(idx, srcData, new Set([...confirmados, 'sem-vinculo'])); },
+      });
+      return;
     }
     const item = form.itens[idx];
     const isValvula =
@@ -880,11 +909,15 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     if (isValvula) {
       const existentes = (item.componentes || []).map((c, i) => ensureComp(c, i + 1));
       const existePreenchido = existentes.some(componentePreenchido);
-      if (existePreenchido && novosComponentes.length) {
-        const ok = window.confirm(
-          'Este item ja possui componentes preenchidos. Deseja substituir pelos dados do certificado fornecedor?',
-        );
-        if (!ok) return;
+      if (existePreenchido && novosComponentes.length && !confirmados.has('componentes')) {
+        pedirConfirmacao({
+          title: 'Substituir componentes do item',
+          message: 'Este item já possui componentes preenchidos. Substituir pelos dados do certificado fornecedor?',
+          confirmLabel: 'Substituir componentes',
+          destructive: true,
+          onConfirm: () => { fecharConfirmacao(); aplicarDadosFornecedor(idx, srcData, new Set([...confirmados, 'componentes'])); },
+        });
+        return;
       }
       updateItem(idx, {
         tipo_dados_tecnicos: 'VALVULA_COMPONENTES',
@@ -1073,7 +1106,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       setFornecedorTargetIdx(idx);
       setFornecedorTargetCompIdx(compIdx);
       setFornecedorMatches(encontrados);
-      setFornecedorMatchModalOpen(true);
+      setFornecedorMatchSecaoOpen(true);
     } catch (e) {
       setFornecedorBuscaCompMsg((p) => ({
         ...p,
@@ -1125,11 +1158,32 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
         ),
       );
       if (existePreenchido) {
-        const ok = window.confirm(
-          'Este item ja possui componentes preenchidos. Deseja substituir pelos componentes do CF vinculado?',
-        );
-        if (!ok) return;
+        pedirConfirmacao({
+          title: 'Substituir componentes do item',
+          message: 'Este item já possui componentes preenchidos. Substituir pelos componentes do CF vinculado?',
+          confirmLabel: 'Substituir componentes',
+          destructive: true,
+          onConfirm: () => { fecharConfirmacao(); aplicarComponentesCfVinculado(idx, componentesCf, itemCf, cf); },
+        });
+        return;
       }
+      aplicarComponentesCfVinculado(idx, componentesCf, itemCf, cf);
+    } catch (e) {
+      adicionarMensagensUnicas([
+        apiErrorMessage(e, { fallback: 'Falha ao puxar componentes do CF.' }),
+      ]);
+    } finally {
+      setPuxandoComponentes(null);
+    }
+  };
+
+  const aplicarComponentesCfVinculado = (
+    idx: number,
+    componentesCf: ItemCertificadoFornecedorEntradaComponente[],
+    itemCf: { numero_certificado_fornecedor_item?: string },
+    cf: { numero_certificado_fornecedor?: string; fornecedor_nome_snapshot?: string },
+  ) => {
+      const item = form.itens[idx];
       const novosComponentes = componentesCf.map((cp, i) => ({
         ...ensureComp(cp, i + 1),
         numero_certificado_fornecedor_componente_snapshot:
@@ -1145,13 +1199,6 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       adicionarMensagensUnicas([
         `${novosComponentes.length} componente(s) puxado(s) do CF vinculado.`,
       ]);
-    } catch (e) {
-      adicionarMensagensUnicas([
-        apiErrorMessage(e, { fallback: 'Falha ao puxar componentes do CF.' }),
-      ]);
-    } finally {
-      setPuxandoComponentes(null);
-    }
   };
 
   const buscarDadosFornecedor = async (idx: number) => {
@@ -1263,7 +1310,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       patchFornecedorBuscaItemMsg(idx, null);
       setFornecedorTargetIdx(idx);
       setFornecedorMatches(encontrados);
-      setFornecedorMatchModalOpen(true);
+      setFornecedorMatchSecaoOpen(true);
     } catch (e) {
       patchFornecedorBuscaItemMsg(idx, {
         type: 'error',
@@ -1276,7 +1323,27 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
     }
   };
 
-  const salvar = async (novoStatus?: CertificadoQualidadeStatus) => {
+  const salvar = async (novoStatus?: CertificadoQualidadeStatus, confirmado = false) => {
+    const statusDestino = novoStatus ?? form.status;
+    if (!confirmado && statusDestino === 'emitido' && editing?.status !== 'emitido') {
+      pedirConfirmacao({
+        title: 'Emitir certificado de qualidade',
+        message: 'O certificado será salvo e emitido. Confira cliente, NF-e, itens e rastreabilidade antes de emitir; as validações do servidor continuam valendo.',
+        confirmLabel: 'Salvar e emitir certificado',
+        onConfirm: () => { fecharConfirmacao(); void salvar(novoStatus, true); },
+      });
+      return;
+    }
+    if (!confirmado && statusDestino === 'cancelado' && editing?.status !== 'cancelado') {
+      pedirConfirmacao({
+        title: 'Cancelar certificado de qualidade',
+        message: 'O registro permanece no sistema para rastreabilidade e consulta, com status Cancelado.',
+        confirmLabel: 'Cancelar certificado',
+        destructive: true,
+        onConfirm: () => { fecharConfirmacao(); void salvar(novoStatus, true); },
+      });
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -1312,6 +1379,8 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
       {saveError ? (
         <p className="text-sm text-destructive">{saveError}</p>
       ) : null}
+
+      <InlineConfirmationSection confirmation={confirmacaoPendente} onCancel={fecharConfirmacao} />
 
       <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
         <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 border border-border border-b-0 rounded-t-lg px-3 pt-2.5 pb-1 sm:px-4">
@@ -1438,7 +1507,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
               onChange={selecionarNfe}
             />
             {nfeOpcaoSelecionada && !nfeOpcaoSelecionada.elegivel ? (
-              <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
+              <p className="text-xs text-warning-soft-foreground mt-1">
                 {nfeOpcaoSelecionada.ambiente_badge === 'Homologação'
                   ? 'Esta NF-e vinculada foi autorizada em homologação e não pode ser usada em novo CQ de saída. O registro legado é preservado; selecione uma NF-e autorizada em produção para alterar o vínculo.'
                   : 'Esta NF-e vinculada não está elegível pelas regras atuais (ex.: rascunho, cancelada ou sem autorização fiscal em produção). O registro legado é preservado; selecione uma NF-e autorizada em produção para alterar o vínculo.'}
@@ -1517,11 +1586,11 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                     Pendente: {resumoRastreabilidade.pendentes}
                   </span>
                   {resumoRastreabilidade.pode_emitir ? (
-                    <span className="text-emerald-700 dark:text-emerald-400">
+                    <span className="text-success-soft-foreground ">
                       Pronto para emissão definitiva
                     </span>
                   ) : (
-                    <span className="text-amber-800 dark:text-amber-300">
+                    <span className="text-warning-soft-foreground ">
                       Pendências de produto/descrição ou dados técnicos ainda impedem a emissão definitiva.
                     </span>
                   )}
@@ -1547,7 +1616,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                 Este indicador confirma o vínculo documental com o Certificado de Fornecedor e os dados de corrida/lote registrados. Ele não comprova, nesta fase, a origem física da quantidade consumida no estoque ou na alocação da venda.
               </p>
               {temAvisoRastreabilidadeFisica ? (
-                <p className="text-xs text-sky-800 dark:text-sky-300">
+                <p className="text-xs text-info-soft-foreground ">
                   Rastreabilidade física não vinculada. Isso não impede a emissão do certificado.
                 </p>
               ) : null}
@@ -1569,7 +1638,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                   : ''}
               </span>
               {incluidosCount === 0 ? (
-                <p className="mt-1 text-amber-700 dark:text-amber-300">
+                <p className="mt-1 text-warning-soft-foreground ">
                   Nenhum item incluído no certificado. Para emitir, inclua pelo menos um item.
                 </p>
               ) : null}
@@ -1596,7 +1665,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                     onRemoveLinha: (linhaIdx) => removeLinhaCorrida(idx, linhaIdx),
                     onUpdateLinha: (linhaIdx, patch) => updateLinhaCorrida(idx, linhaIdx, patch),
                     onAplicarDistribuicao: () => aplicarDistribuicaoCorridas(idx),
-                    onAbrirModalCorridasCf: () => void abrirModalCorridasCf(idx),
+                    onAbrirSecaoCorridasCf: () => void abrirSecaoCorridasCf(idx),
                     onBuscarDadosFornecedor: () => void buscarDadosFornecedor(idx),
                     fornecedorBuscaLoading: fornecedorBuscaItemLoading === idx,
                     fornecedorBuscaMsg: fornecedorBuscaItemMsg[idx],
@@ -1654,7 +1723,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
               <button
                 type="button"
                 className="erp-btn-outline"
-                onClick={() => void abrirPdfModal()}
+                onClick={() => void abrirPreviaPdf()}
                 disabled={pdfBusy !== null}
                 title="Gera previa do PDF a partir do rascunho atual."
               >
@@ -1665,7 +1734,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
               <button
                 type="button"
                 className="erp-btn-outline"
-                onClick={() => void abrirPdfModal()}
+                onClick={() => void abrirPreviaPdf()}
                 disabled={pdfBusy !== null}
                 title="Abrir PDF do certificado."
               >
@@ -1687,11 +1756,11 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
               <button
                 type="button"
                 className="erp-btn-outline"
-                onClick={() => void reemitir()}
-                disabled={reemiting || saving || pdfBusy !== null}
+                onClick={reemitir}
+                disabled={saving || pdfBusy !== null}
                 title="Cria um NOVO CQ em rascunho (serie incrementada) e marca este como SUBSTITUIDO."
               >
-                {reemiting ? 'Reemitindo...' : 'Reemitir'}
+                'Reemitir'
               </button>
             ) : null}
           </>
@@ -1722,34 +1791,36 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
         </button>
       </div>
 
-      <ModalCorridasCertificadoFornecedor
-        isOpen={corridasCfModal != null}
-        onClose={() => setCorridasCfModal(null)}
-        dados={corridasCfModal?.dados ?? null}
-        carregando={corridasCfModal?.carregando ?? false}
-        erroCarregamento={corridasCfModal?.erro ?? null}
-        quantidadeTotalItem={corridasCfModal?.quantidadeTotal ?? 0}
-        selecoesIniciais={corridasCfModal?.selecoesIniciais ?? []}
+      <SecaoCorridasCertificadoFornecedor
+        isOpen={corridasCfSecao != null}
+        onClose={() => setCorridasCfSecao(null)}
+        dados={corridasCfSecao?.dados ?? null}
+        carregando={corridasCfSecao?.carregando ?? false}
+        erroCarregamento={corridasCfSecao?.erro ?? null}
+        quantidadeTotalItem={corridasCfSecao?.quantidadeTotal ?? 0}
+        selecoesIniciais={corridasCfSecao?.selecoesIniciais ?? []}
         contextoChave={
-          corridasCfModal
+          corridasCfSecao
             ? [
-                corridasCfModal.itemIdx,
-                form.itens[corridasCfModal.itemIdx]?.certificado_fornecedor_origem_id ?? '',
-                form.itens[corridasCfModal.itemIdx]?.item_certificado_fornecedor_origem_id ?? '',
-                form.itens[corridasCfModal.itemIdx]?.produto ?? '',
+                corridasCfSecao.itemIdx,
+                form.itens[corridasCfSecao.itemIdx]?.certificado_fornecedor_origem_id ?? '',
+                form.itens[corridasCfSecao.itemIdx]?.item_certificado_fornecedor_origem_id ?? '',
+                form.itens[corridasCfSecao.itemIdx]?.produto ?? '',
               ].join(':')
             : ''
         }
         onAplicar={aplicarCorridasCfSelecionadas}
       />
 
-      <Modal
-        isOpen={fornecedorMatchModalOpen}
-        onClose={() => setFornecedorMatchModalOpen(false)}
-        title="Resultados de certificado de fornecedor"
-        size="xl"
-      >
-        <div className="space-y-2 max-h-[55vh] overflow-auto pr-1">
+      {fornecedorMatchSecaoOpen ? (
+      <section aria-label="Resultados de certificado de fornecedor" className="nexus-card space-y-3 p-[var(--card-padding)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">Resultados de certificado de fornecedor</h2>
+          <button type="button" className="erp-btn-outline erp-btn-sm" onClick={() => setFornecedorMatchSecaoOpen(false)}>
+            Voltar
+          </button>
+        </div>
+        <div className="space-y-2">
           {fornecedorMatches.map((r) => (
             <div
               key={`${r.certificado_fornecedor_id}-${r.id}`}
@@ -1788,10 +1859,10 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                 ) : null}
               </div>
               {r.aviso_sem_vinculo_produto ? (
-                <p className="text-xs text-amber-800 dark:text-amber-200 mt-2">{r.aviso_sem_vinculo_produto}</p>
+                <p className="text-xs text-warning-soft-foreground mt-2">{r.aviso_sem_vinculo_produto}</p>
               ) : null}
               {r.aviso_divergencia_codigo ? (
-                <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">{r.aviso_divergencia_codigo}</p>
+                <p className="text-xs text-warning-soft-foreground mt-2">{r.aviso_divergencia_codigo}</p>
               ) : null}
               <div className="flex justify-end mt-2">
                 <button
@@ -1808,7 +1879,7 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
                     } else {
                       aplicarDadosFornecedor(fornecedorTargetIdx, r);
                     }
-                    setFornecedorMatchModalOpen(false);
+                    setFornecedorMatchSecaoOpen(false);
                     setFornecedorTargetCompIdx(null);
                   }}
                 >
@@ -1821,27 +1892,33 @@ export function CertificadoQualidadeWorkspace({ certificadoId, onSaved, onCancel
             <p className="text-sm text-muted-foreground">Nenhum resultado.</p>
           ) : null}
         </div>
-      </Modal>
+      </section>
+      ) : null}
 
-      <Modal
-        isOpen={previewPdfUrl != null}
-        onClose={() => {
-          if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl);
-          setPreviewPdfUrl(null);
-        }}
-        title={previewPdfTitulo}
-        size="xl"
-      >
-        {previewPdfUrl ? (
-          <div className="h-[78vh]">
-            <iframe
-              title="Previa PDF do certificado"
-              src={previewPdfUrl}
-              className="w-full h-full border border-border rounded"
-            />
-          </div>
-        ) : null}
-      </Modal>
+      {previewPdfUrl ? (
+      <section aria-label={previewPdfTitulo} className="nexus-card space-y-3 p-[var(--card-padding)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">{previewPdfTitulo}</h2>
+          <button
+            type="button"
+            className="erp-btn-outline erp-btn-sm"
+            onClick={() => {
+              URL.revokeObjectURL(previewPdfUrl);
+              setPreviewPdfUrl(null);
+            }}
+          >
+            Voltar
+          </button>
+        </div>
+        <div className="h-[78vh]">
+          <iframe
+            title="Previa PDF do certificado"
+            src={previewPdfUrl}
+            className="w-full h-full border border-border rounded"
+          />
+        </div>
+      </section>
+      ) : null}
     </div>
   );
 }

@@ -208,7 +208,7 @@ function PainelAvancado({ children }: { children: React.ReactNode }) {
 
 function MensagemAviso({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100">
+    <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground ">
       {children}
     </div>
   );
@@ -240,7 +240,7 @@ function PreviaMoldeBox({
             analise.nivel === 'bloqueio'
               ? 'text-xs font-mono font-semibold text-destructive'
               : analise.nivel === 'aviso'
-                ? 'text-xs font-mono font-semibold text-amber-700 dark:text-amber-300'
+                ? 'text-xs font-mono font-semibold text-warning-soft-foreground '
                 : 'text-xs font-mono text-muted-foreground'
           }
         >
@@ -259,7 +259,7 @@ function PreviaMoldeBox({
           className={
             analise.nivel === 'bloqueio'
               ? 'text-xs font-medium text-destructive'
-              : 'text-xs text-amber-700 dark:text-amber-300'
+              : 'text-xs text-warning-soft-foreground '
           }
         >
           {analise.mensagem}
@@ -839,7 +839,7 @@ const FamiliaFormPage = () => {
                     className={
                       duplicidadeExibida.tipo === 'exata'
                         ? 'mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive space-y-1.5'
-                        : 'mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1.5'
+                        : 'mt-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground  space-y-1.5'
                     }
                   >
                     <p>{duplicidadeExibida.mensagem}</p>
@@ -913,7 +913,7 @@ const FamiliaFormPage = () => {
                         </p>
                       )}
                       {familiaCodigoDuplicada && (
-                        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                        <div className="rounded-md border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-xs text-warning-soft-foreground space-y-1">
                           <p>
                             Código já cadastrado:{' '}
                             <strong className="font-mono">
@@ -934,7 +934,7 @@ const FamiliaFormPage = () => {
                         {MENSAGEM_CODIGO_FIGURA_MANUAL}
                       </p>
                       {alertaOdManualCriacao && (
-                        <p className="text-xs text-amber-800 dark:text-amber-200" role="status">
+                        <p className="text-xs text-warning-soft-foreground " role="status">
                           {alertaOdManualCriacao}
                         </p>
                       )}
@@ -1361,7 +1361,7 @@ const FamiliaFormPage = () => {
                     </div>
 
                     {previaPropagacao.divergentes.length === 0 ? (
-                      <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
+                      <div className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-soft-foreground ">
                         Todos os {previaPropagacao.total_skus} SKU(s) desta família já estão
                         alinhados ao molde atual.
                       </div>
@@ -1413,7 +1413,7 @@ const FamiliaFormPage = () => {
                                         className={
                                           item.excede_limite_xprod
                                             ? 'mt-1 text-[11px] font-semibold text-destructive'
-                                            : 'mt-1 text-[11px] text-amber-700 dark:text-amber-300'
+                                            : 'mt-1 text-[11px] text-warning-soft-foreground '
                                         }
                                       >
                                         {item.alerta_xprod}
@@ -1426,7 +1426,7 @@ const FamiliaFormPage = () => {
                                         item.excede_limite_xprod
                                           ? 'font-semibold text-destructive'
                                           : item.status_xprod === 'aviso'
-                                            ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                            ? 'font-semibold text-warning-soft-foreground '
                                             : 'text-muted-foreground'
                                       }
                                     >

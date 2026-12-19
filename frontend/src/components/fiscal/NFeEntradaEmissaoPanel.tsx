@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Loader2, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,8 +14,8 @@ import {
 import { nfeEntradasService } from '@/services/api/fiscal';
 import { apiErrorMessage } from '@/services/api/config';
 import type { NFeEntrada } from '@/types';
-import { NFeInutilizacaoModal } from '@/components/fiscal/NFeInutilizacaoModal';
-import { NFeCancelamentoModal } from '@/components/fiscal/NFeCancelamentoModal';
+import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
+import { NFeCancelamentoSecao } from '@/components/fiscal/NFeCancelamentoModal';
 
 type Checklist = {
   pronta?: boolean;
@@ -43,7 +34,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
   const [checklistHomolog, setChecklistHomolog] = useState<Checklist | null>(null);
   const [checklistProd, setChecklistProd] = useState<Checklist | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
-  const [modalProd, setModalProd] = useState(false);
+  const [secaoProd, setSecaoProd] = useState(false);
   const [checkboxOk, setCheckboxOk] = useState(false);
   const [textoConfirmacao, setTextoConfirmacao] = useState('');
   const [showInutilizar, setShowInutilizar] = useState(false);
@@ -211,9 +202,8 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
       </div>
 
       {showInutilizar ? (
-        <NFeInutilizacaoModal
+        <NFeInutilizacaoPanel
           mode="nfe"
-          open
           endpointBase="nf-entradas"
           nfeId={nfe.id}
           onClose={() => setShowInutilizar(false)}
@@ -224,7 +214,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
         />
       ) : null}
       {showCancelar ? (
-        <NFeCancelamentoModal
+        <NFeCancelamentoSecao
           open
           endpointBase="nf-entradas"
           nfeId={nfe.id}
@@ -305,7 +295,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
               Produção SEFAZ
             </p>
             {mostrarPrepararProducao ? (
-              <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 space-y-2">
+              <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground space-y-2">
                 <p>
                   Esta NF-e tem numeração de <strong>homologação</strong> reservada. Para emitir em
                   produção na <strong>mesma nota</strong>, desfaça a reserva local (sem SEFAZ) e
@@ -333,7 +323,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
               </div>
             ) : null}
             {!temNumeracaoReservada && isAmbienteProducao && !mostrarPrepararProducao ? (
-              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+              <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded px-2 py-1.5">
                 Sem série/nNF reservados — use <strong>Reservar nº</strong> para conferir o DANFE
                 antes de emitir (consome a sequência real de produção).
               </p>
@@ -399,7 +389,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
                 onClick={() => {
                   setCheckboxOk(false);
                   setTextoConfirmacao('');
-                  setModalProd(true);
+                  setSecaoProd(true);
                 }}
               >
                 Emitir produção
@@ -428,15 +418,8 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
         </div>
       )}
 
-      <AlertDialog open={modalProd} onOpenChange={setModalProd}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar emissão em produção</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação transmite a NF-e de entrada própria (tpNF=0) para a SEFAZ em ambiente de produção,
-              consumindo a sequência numérica da saída.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
+      {secaoProd ? (
+      <DedicatedSection title="Confirmar emissão em produção" description="Esta ação transmite a NF-e de entrada própria (tpNF=0) para a SEFAZ em ambiente de produção, consumindo a sequência numérica da saída." onClose={() => setSecaoProd(false)}>
           <div className="space-y-3 py-2">
             <label className="flex items-start gap-2 text-sm">
               <Checkbox checked={checkboxOk} onCheckedChange={(v) => setCheckboxOk(v === true)} />
@@ -453,21 +436,22 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
               />
             </div>
           </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
+          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+            <button type="button" className="erp-btn-outline" onClick={() => setSecaoProd(false)}>Voltar</button>
+            <button
+              type="button"
+              className="erp-btn-primary"
               disabled={!prodConfirmOk || !!busy}
-              onClick={(e) => {
-                e.preventDefault();
-                setModalProd(false);
+              onClick={() => {
+                setSecaoProd(false);
                 void emitirProd();
               }}
             >
               Emitir produção
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </button>
+          </div>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 }

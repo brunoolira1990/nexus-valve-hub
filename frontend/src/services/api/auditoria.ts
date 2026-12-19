@@ -38,6 +38,40 @@ export type AuditoriaHistoricoResponse = {
   results: RegistroAuditoria[];
 };
 
+export type EventoAuditoria = RegistroAuditoria & {
+  app_label: string;
+  model_name: string;
+  object_id: number;
+};
+
+export type AuditoriaEventosResponse = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: EventoAuditoria[];
+};
+
+export type AuditoriaFiltros = {
+  modulos: string[];
+  entidades: Array<{ app_label: string; model_name: string }>;
+  acoes: string[];
+  operacoes: string[];
+  usuarios: Array<{ id: number; nome: string }>;
+};
+
+export type AuditoriaEventosParams = {
+  modulo?: string;
+  entidade?: string;
+  acao?: string;
+  operacao?: string;
+  usuario?: number;
+  object_id?: number;
+  inicio?: string;
+  fim?: string;
+  page?: number;
+  page_size?: number;
+};
+
 export const auditoriaService = {
   capacidade: async () =>
     (await api.get<{ pode_visualizar: boolean }>('auditoria/capacidade/')).data,
@@ -53,4 +87,10 @@ export const auditoriaService = {
         { params },
       )
     ).data,
+  /** Módulo Auditoria: lista central com filtros (somente leitura). */
+  eventos: async (params?: AuditoriaEventosParams) =>
+    (await api.get<AuditoriaEventosResponse>('auditoria/eventos/', { params })).data,
+  evento: async (id: number) =>
+    (await api.get<EventoAuditoria>(`auditoria/eventos/${id}/`)).data,
+  filtros: async () => (await api.get<AuditoriaFiltros>('auditoria/filtros/')).data,
 };

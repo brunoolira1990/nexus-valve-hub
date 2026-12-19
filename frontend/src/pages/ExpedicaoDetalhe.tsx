@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
+import { InlineConfirmationSection, type InlineConfirmation } from '@/components/pattern/InlineConfirmationSection';
 import { Chatter } from '@/components/layout/Chatter';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
@@ -238,6 +239,7 @@ const ExpedicaoDetalhe = () => {
   const [ocorrenciaAcao, setOcorrenciaAcao] = useState('');
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
   const [acaoStatusLoading, setAcaoStatusLoading] = useState(false);
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState<InlineConfirmation | null>(null);
 
   const buscarFornecedor = useCallback(
     (term: string, limit?: number) => fornecedoresService.search(term, limit ?? 25),
@@ -647,16 +649,9 @@ const ExpedicaoDetalhe = () => {
     }
   };
 
-  const handleExcluir = async () => {
+  const handleExcluir = () => {
     if (!expedicao) return;
-    if (!confirm(`Excluir expedição ${expedicao.codigo}? Somente rascunhos podem ser excluídos.`)) return;
-    try {
-      await expedicaoService.delete(expedicao.id);
-      toast.success('Expedição excluída.');
-      navigate('/expedicao');
-    } catch (err) {
-      setFormError(apiErrorMessage(err, { fallback: 'Não foi possível excluir.' }));
-    }
+    navigate(`/expedicao/${expedicao.id}/excluir`, { state: { voltar: `/expedicao/${expedicao.id}` } });
   };
 
   const handleEtiquetas = async () => {
@@ -925,7 +920,7 @@ const ExpedicaoDetalhe = () => {
               <button
                 type="button"
                 className="erp-btn-ghost text-destructive inline-flex items-center gap-1.5"
-                onClick={() => void handleExcluir()}
+                onClick={handleExcluir}
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Excluir</span>
@@ -934,6 +929,8 @@ const ExpedicaoDetalhe = () => {
           </div>
         }
       />
+
+      <InlineConfirmationSection confirmation={confirmacaoPendente} onCancel={() => setConfirmacaoPendente(null)} />
 
       {!isNova && expedicao ? (
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/15 px-4 py-2.5 text-sm lg:grid-cols-4">
@@ -970,7 +967,7 @@ const ExpedicaoDetalhe = () => {
       {isNova && expedicoesExistentes.length > 0 ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-xs text-warning-soft-foreground "
         >
           <span className="inline-flex items-center gap-1.5 font-medium">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -1014,8 +1011,8 @@ const ExpedicaoDetalhe = () => {
               <span
                 className={
                   nfeMeta.autorizada
-                    ? 'rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300'
-                    : 'rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300'
+                    ? 'rounded bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-soft-foreground '
+                    : 'rounded bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-soft-foreground '
                 }
               >
                 {nfeMeta.autorizada
@@ -1061,7 +1058,7 @@ const ExpedicaoDetalhe = () => {
                 {nfeMeta.numeracao_volumes || '—'}
               </span>
               {!nfeMeta.autorizada && nfeMeta.modalidade_frete === '9' ? (
-                <span className="block text-[10px] text-amber-700 dark:text-amber-300">
+                <span className="block text-[10px] text-warning-soft-foreground ">
                   Modalidade 9 na NF-e (sem transporte): nVol não é preenchido.
                 </span>
               ) : null}
@@ -1476,11 +1473,11 @@ const ExpedicaoDetalhe = () => {
               </span>
               {itensResumo.total > 0 ? (
                 itensResumo.pendentes === 0 ? (
-                  <span className="rounded-md bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="rounded-md bg-success-soft px-2 py-1 font-semibold text-success-soft-foreground ">
                     Pronto para Em trânsito
                   </span>
                 ) : (
-                  <span className="rounded-md bg-amber-500/15 px-2 py-1 font-semibold text-amber-800 dark:text-amber-300">
+                  <span className="rounded-md bg-warning-soft px-2 py-1 font-semibold text-warning-soft-foreground ">
                     {itensResumo.pendentes} pendente(s) · bloqueia Em trânsito
                   </span>
                 )
@@ -1605,7 +1602,7 @@ const ExpedicaoDetalhe = () => {
                       <td className="py-2 pr-2 align-top">
                         {it.conferido ? (
                           <div>
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <span className="inline-flex items-center gap-1 rounded bg-success-soft px-1.5 py-0.5 text-[11px] font-semibold text-success-soft-foreground ">
                               <Check className="h-3 w-3" />
                               <span>Conferido</span>
                             </span>
@@ -1616,7 +1613,7 @@ const ExpedicaoDetalhe = () => {
                             ) : null}
                           </div>
                         ) : (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning-soft-foreground ">
                             Pendente
                           </span>
                         )}
@@ -1637,7 +1634,13 @@ const ExpedicaoDetalhe = () => {
                               aria-label={`Remover item ${it.descricao}`}
                               className="erp-btn-ghost erp-btn-sm text-destructive"
                               disabled={itemActionBusy}
-                              onClick={() => void handleRemoverItem(it)}
+                              onClick={() => setConfirmacaoPendente({
+                                title: 'Remover item da expedição',
+                                message: `Remover “${it.descricao}” desta expedição?`,
+                                confirmLabel: 'Remover item',
+                                destructive: true,
+                                onConfirm: () => { setConfirmacaoPendente(null); void handleRemoverItem(it); },
+                              })}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1727,7 +1730,7 @@ const ExpedicaoDetalhe = () => {
                 </button>
               </div>
               {novoStatus === 'EM_TRANSITO' && itensResumo.pendentes > 0 ? (
-                <p className="text-xs text-amber-800 dark:text-amber-300">
+                <p className="text-xs text-warning-soft-foreground ">
                   Atenção: existem {itensResumo.pendentes} item(ns) pendente(s) de conferência. Confira os itens acima antes de avançar para Em trânsito.
                 </p>
               ) : null}
@@ -1759,7 +1762,13 @@ const ExpedicaoDetalhe = () => {
                   type="button"
                   className="erp-btn-destructive erp-btn-sm inline-flex items-center gap-1"
                   disabled={acaoStatusLoading}
-                  onClick={() => void handleCancelar()}
+                  onClick={() => setConfirmacaoPendente({
+                    title: 'Cancelar expedição',
+                    message: 'O cancelamento é operacional e não reverte estoque, financeiro ou documentos fiscais. O registro permanece com status Cancelado.',
+                    confirmLabel: 'Cancelar expedição',
+                    destructive: true,
+                    onConfirm: () => { setConfirmacaoPendente(null); void handleCancelar(); },
+                  })}
                 >
                   <Ban className="h-3.5 w-3.5" />
                   <span>Cancelar expedição</span>
@@ -1785,7 +1794,7 @@ const ExpedicaoDetalhe = () => {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {expedicao.possui_canhoto ? (
                 <span
-                  className="rounded-md bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300"
+                  className="rounded-md bg-success-soft px-2 py-1 font-semibold text-success-soft-foreground "
                   data-testid="expedicao-canhoto-status"
                 >
                   Canhoto registrado · {fmtDateTimeBr(expedicao.canhoto_registrado_em)}

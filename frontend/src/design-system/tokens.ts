@@ -1,4 +1,47 @@
-/** Tokens semânticos do Design System Nexus (ERP 4.0.9). */
+/** Tokens semânticos do Design System Nexus. Valores vivem em `src/index.css`. */
+
+/** Cores por módulo do protótipo aprovado; derivados no mesmo espírito marcados. */
+export const moduleColors: Record<string, string> = {
+  comercial: '#1F3552', fiscal: '#7C3AED', financeiro: '#F57C00',
+  'estoque-logistica': '#0E7490', catalogo: '#B45309', compras: '#15803D',
+  representacao: '#9D174D', qualidade: '#0369A1', cadastros: '#475569',
+  crm: '#C2410C', contabil: '#334155', 'folha-rh': '#0F766E',
+  // Derivadas (módulos fora da lista do protótipo):
+  dashboard: '#1F3552', 'gestao-resultado': '#0F766E', contador: '#5B21B6',
+  notificacoes: '#B45309',
+};
+
+export const designTokens = {
+  color: {
+    primary: 'hsl(var(--primary))',
+    petrol: '#1F3552',
+    orange: '#F57C00',
+    success: 'hsl(var(--success))',
+    warning: 'hsl(var(--warning))',
+    danger: 'hsl(var(--destructive))',
+    info: 'hsl(var(--info))',
+  },
+  radius: { sm: 'var(--radius-sm)', md: 'var(--radius-md)', lg: 'var(--radius-lg)' },
+  shadow: { sm: 'var(--shadow-sm)', md: 'var(--shadow-md)', card: 'var(--shadow-card)' },
+  spacing: {
+    page: 'var(--page-padding)',
+    card: 'var(--card-padding)',
+    section: 'var(--section-gap)',
+    form: 'var(--form-gap)',
+  },
+  typography: {
+    pageTitle: 'var(--font-size-page-title)',
+    hubTitle: 'var(--font-size-hub-title)',
+    sectionTitle: 'var(--font-size-section-title)',
+    body: 'var(--font-size-body)',
+    caption: 'var(--font-size-caption)',
+  },
+  controlHeight: {
+    sm: 'var(--control-height-sm)',
+    default: 'var(--control-height)',
+    lg: 'var(--control-height-lg)',
+  },
+} as const;
 
 export type StatusTone =
   | 'neutral'
@@ -151,31 +194,31 @@ export function resolveStatusToken(status: string): StatusToken {
 
 export const statusToneClasses: Record<StatusTone, { soft: string; solid: string }> = {
   neutral: {
-    soft: 'bg-muted text-muted-foreground ring-1 ring-border',
+    soft: 'bg-muted text-muted-foreground',
     solid: 'bg-neutral/20 text-foreground',
   },
   info: {
-    soft: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200',
+    soft: 'bg-info-soft text-info-soft-foreground',
     solid: 'bg-info text-info-foreground',
   },
   primary: {
-    soft: 'bg-primary/10 text-primary ring-1 ring-primary/20',
+    soft: 'bg-primary-soft text-primary',
     solid: 'bg-primary text-primary-foreground',
   },
   success: {
-    soft: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    soft: 'bg-success-soft text-success-soft-foreground',
     solid: 'bg-success text-success-foreground',
   },
   warning: {
-    soft: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+    soft: 'bg-warning-soft text-warning-soft-foreground',
     solid: 'bg-warning text-warning-foreground',
   },
   danger: {
-    soft: 'bg-red-50 text-red-700 ring-1 ring-red-200',
+    soft: 'bg-destructive-soft text-destructive-soft-foreground',
     solid: 'bg-destructive text-destructive-foreground',
   },
   preparation: {
-    soft: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200',
-    solid: 'bg-violet-600 text-white',
+    soft: 'bg-preparation-soft text-preparation-soft-foreground',
+    solid: 'bg-preparation text-preparation-foreground',
   },
 };

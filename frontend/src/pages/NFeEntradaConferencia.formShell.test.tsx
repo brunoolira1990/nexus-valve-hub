@@ -332,14 +332,12 @@ describe('NFeEntradaConferencia — shell sem ações e barra agrupada (3.18-3)'
     expect(within(barra).queryByRole('button', { name: 'Salvar rascunho' })).not.toBeInTheDocument();
   });
 
-  it('Reabrir para correção no grupo operacional abre o modal de reabertura', async () => {
+  it('Reabrir para correção no grupo operacional navega para a página dedicada de reabertura', async () => {
     await renderCarregado({ status: 'PREPARADA' });
 
     const barra = screen.getByTestId('barra-acoes-conferencia');
     fireEvent.click(within(barra).getByRole('button', { name: 'Reabrir para correção' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Reabrir entrada de fornecedor para correção' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('location')).toHaveTextContent('/nfe-entrada/10/reabrir');
   });
 });
 

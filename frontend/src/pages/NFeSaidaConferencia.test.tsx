@@ -122,7 +122,7 @@ describe('NF-e Saída — página dedicada e redirect de deep-links (SPEC G)', (
 
     fireEvent.click(screen.getByRole('button', { name: /Nova NF-e/i }));
     await waitFor(() => {
-      expect(screen.getByText('Nova NF-e Saída')).toBeInTheDocument();
+      expect(screen.getByText('Emitir NF-e')).toBeInTheDocument();
     });
   });
 

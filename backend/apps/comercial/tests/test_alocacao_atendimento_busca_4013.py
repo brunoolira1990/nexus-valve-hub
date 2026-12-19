@@ -26,6 +26,7 @@ from apps.comercial.services.alocacao_atendimento_service import (
 )
 from apps.comercial.services.alocacao_atendimento_vinculos import montar_vinculos_exibicao
 from apps.fiscal.cte_historico_conferencia import conferir_cte_importado
+from apps.fiscal.tests.cte_regra_fiscal_fixtures import CFOP_CTE_TESTE, garantir_regra_frete_cte
 from apps.fiscal.modelo_operacional import StatusEntradaFiscal, TipoAtendimentoItem
 from apps.fiscal.models import (
     AlocacaoAtendimento,
@@ -182,9 +183,11 @@ class AlocacaoAtendimentoBusca4013Tests(TestCase):
             tp_amb='1',
             cstat='100',
             valor_total_servico=Decimal('879.31'),
+            cfop=CFOP_CTE_TESTE,
             transportadora=transp,
             status_conferencia=CTeHistoricoImportado.StatusConferencia.PROCESSADO,
         )
+        garantir_regra_frete_cte(cfop=CFOP_CTE_TESTE)
         conferir_cte_importado(cte, self.user, self._payload_conferir_cte())
         cte.refresh_from_db()
         return cte

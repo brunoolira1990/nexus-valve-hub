@@ -17,14 +17,6 @@ import { RepresentacaoAuditoriaRail } from '@/components/representacao/Represent
 import { RepresentadaSearchSelect } from '@/components/representacao/RepresentacaoEntitySelects';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -92,7 +84,7 @@ export default function FinanceiroComissoesPage() {
   const [selecionada, setSelecionada] = useState<ContaReceberComissao | null>(null);
   const [auditReload, setAuditReload] = useState(0);
 
-  // Dialog Gerar Conta a Receber
+  // Seção dedicada: Gerar Conta a Receber
   const [gerarAberto, setGerarAberto] = useState(false);
   const [fechamentoSelId, setFechamentoSelId] = useState('');
   const [dataVencimentoManual, setDataVencimentoManual] = useState('');
@@ -103,7 +95,7 @@ export default function FinanceiroComissoesPage() {
   const [gerarObs, setGerarObs] = useState('');
   const [salvandoGerar, setSalvandoGerar] = useState(false);
 
-  // Dialog Registrar Baixa
+  // Seção dedicada: Registrar Baixa
   const [baixaAberta, setBaixaAberta] = useState(false);
   const [baixaData, setBaixaData] = useState(() => new Date().toISOString().slice(0, 10));
   const [baixaValor, setBaixaValor] = useState('');
@@ -113,19 +105,19 @@ export default function FinanceiroComissoesPage() {
   const [baixaObs, setBaixaObs] = useState('');
   const [salvandoBaixa, setSalvandoBaixa] = useState(false);
 
-  // Dialog Sincronizar ERP
+  // Seção dedicada: Sincronizar ERP
   const [syncAberto, setSyncAberto] = useState(false);
   const [syncContaFinId, setSyncContaFinId] = useState('');
   const [syncCategoriaId, setSyncCategoriaId] = useState('');
   const [syncCentroCustoId, setSyncCentroCustoId] = useState('');
   const [salvandoSync, setSalvandoSync] = useState(false);
 
-  // Dialog Estornar Baixa
+  // Seção dedicada: Estornar Baixa
   const [estornoBaixaId, setEstornoBaixaId] = useState<number | null>(null);
   const [estornoMotivo, setEstornoMotivo] = useState('');
   const [salvandoEstorno, setSalvandoEstorno] = useState(false);
 
-  // Dialog Cancelar Conta
+  // Seção dedicada: Cancelar Conta
   const [cancelarAberto, setCancelarAberto] = useState(false);
   const [cancelarMotivo, setCancelarMotivo] = useState('');
   const [salvandoCancelar, setSalvandoCancelar] = useState(false);
@@ -236,7 +228,7 @@ export default function FinanceiroComissoesPage() {
     }
   };
 
-  const abrirModalBaixa = () => {
+  const abrirSecaoBaixa = () => {
     if (!selecionada) return;
     setBaixaValor(selecionada.valor_aberto);
     setBaixaReferencia('');
@@ -380,7 +372,7 @@ export default function FinanceiroComissoesPage() {
           <Card>
             <CardContent className="pt-4">
               <div className="text-xs text-muted-foreground">Recebido</div>
-              <div className="text-base font-semibold text-emerald-700">
+              <div className="text-base font-semibold text-success-soft-foreground">
                 {formatMoney(resumo.total_recebido)}
               </div>
             </CardContent>
@@ -388,7 +380,7 @@ export default function FinanceiroComissoesPage() {
           <Card>
             <CardContent className="pt-4">
               <div className="text-xs text-muted-foreground">Em Aberto</div>
-              <div className="text-base font-semibold text-amber-700">
+              <div className="text-base font-semibold text-warning-soft-foreground">
                 {formatMoney(resumo.total_aberto)}
               </div>
             </CardContent>
@@ -647,7 +639,7 @@ export default function FinanceiroComissoesPage() {
                     Ponte Opcional com Financeiro do ERP
                   </div>
                   {selecionada.sincronizada_erp ? (
-                    <div className="flex items-center gap-1.5 text-emerald-700">
+                    <div className="flex items-center gap-1.5 text-success-soft-foreground">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Sincronizada com Título {selecionada.titulo_financeiro_erp_numero} (
                       {selecionada.titulo_financeiro_erp_status}) • Origem REP_COMISSAO
@@ -663,7 +655,7 @@ export default function FinanceiroComissoesPage() {
                 {selecionada.status !== 'CANCELADA' && (
                   <div className="flex flex-wrap gap-2">
                     {Number(selecionada.valor_aberto) > 0.01 && (
-                      <Button size="sm" onClick={abrirModalBaixa}>
+                      <Button size="sm" onClick={abrirSecaoBaixa}>
                         <Banknote className="mr-1.5 h-3.5 w-3.5" />
                         Registrar Baixa
                       </Button>
@@ -753,16 +745,16 @@ export default function FinanceiroComissoesPage() {
         )}
       </div>
 
-      {/* Modal Gerar Conta a Receber */}
-      <Dialog open={gerarAberto} onOpenChange={setGerarAberto}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Gerar Conta a Receber de Comissão</DialogTitle>
-            <DialogDescription>
+      {/* Seção dedicada: Gerar Conta a Receber */}
+      {gerarAberto ? (
+        <section aria-label="Gerar conta a receber de comissão" className="nexus-card space-y-4 p-[var(--card-padding)]">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Gerar Conta a Receber de Comissão</h2>
+            <p className="text-sm text-muted-foreground">
               Selecione um fechamento encerrado (FECHADO). O pagador será sempre o contratual
               (Representada ou tomador customizado) e o vencimento segue a regra do contrato.
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           <div className="space-y-3">
             <div>
               <Label>Fechamento Encerrado *</Label>
@@ -854,27 +846,27 @@ export default function FinanceiroComissoesPage() {
               />
             </div>
           </div>
-          <DialogFooter>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
             <Button variant="outline" onClick={() => setGerarAberto(false)}>
-              Cancelar
+              Voltar
             </Button>
             <Button onClick={() => void handleGerar()} disabled={salvandoGerar}>
               {salvandoGerar ? 'Gerando...' : 'Gerar Conta'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </section>
+      ) : null}
 
-      {/* Modal Registrar Baixa */}
-      <Dialog open={baixaAberta} onOpenChange={setBaixaAberta}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Registrar Recebimento de Comissão</DialogTitle>
-            <DialogDescription>
+      {/* Seção dedicada: Registrar Baixa */}
+      {baixaAberta ? (
+        <section aria-label="Registrar recebimento de comissão" className="nexus-card space-y-4 p-[var(--card-padding)]">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Registrar Recebimento de Comissão</h2>
+            <p className="text-sm text-muted-foreground">
               Informe o valor recebido (parcial ou total). Se a conta estiver sincronizada com o
               ERP, a baixa será espelhada automaticamente sem duplicidade.
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -944,27 +936,27 @@ export default function FinanceiroComissoesPage() {
               <Input value={baixaObs} onChange={(e) => setBaixaObs(e.target.value)} />
             </div>
           </div>
-          <DialogFooter>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
             <Button variant="outline" onClick={() => setBaixaAberta(false)}>
-              Cancelar
+              Voltar
             </Button>
             <Button onClick={() => void handleRegistrarBaixa()} disabled={salvandoBaixa}>
               {salvandoBaixa ? 'Registrando...' : 'Confirmar Baixa'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </section>
+      ) : null}
 
-      {/* Modal Sincronizar ERP */}
-      <Dialog open={syncAberto} onOpenChange={setSyncAberto}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Sincronizar com Financeiro do ERP</DialogTitle>
-            <DialogDescription>
+      {/* Seção dedicada: Sincronizar ERP */}
+      {syncAberto ? (
+        <section aria-label="Sincronizar com Financeiro do ERP" className="nexus-card space-y-4 p-[var(--card-padding)]">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Sincronizar com Financeiro do ERP</h2>
+            <p className="text-sm text-muted-foreground">
               Cria um único TituloFinanceiro (origem REP_COMISSAO) vinculado 1:1 a esta conta a
               receber e espelha baixas existentes sem duplicidade.
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           <div className="space-y-3">
             <div>
               <Label>Conta Financeira Prevista</Label>
@@ -1012,27 +1004,27 @@ export default function FinanceiroComissoesPage() {
               </select>
             </div>
           </div>
-          <DialogFooter>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
             <Button variant="outline" onClick={() => setSyncAberto(false)}>
-              Cancelar
+              Voltar
             </Button>
             <Button onClick={() => void handleSincronizarErp()} disabled={salvandoSync}>
               {salvandoSync ? 'Sincronizando...' : 'Confirmar Sincronização'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </section>
+      ) : null}
 
-      {/* Modal Estornar Baixa */}
-      <Dialog open={estornoBaixaId !== null} onOpenChange={(o) => !o && setEstornoBaixaId(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Estornar Baixa de Comissão</DialogTitle>
-            <DialogDescription>
+      {/* Seção dedicada: Estornar Baixa */}
+      {estornoBaixaId !== null ? (
+        <section aria-label="Estornar baixa de comissão" className="nexus-card space-y-4 p-[var(--card-padding)]">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Estornar Baixa de Comissão</h2>
+            <p className="text-sm text-muted-foreground">
               O saldo será reaberto no sub-ledger e, se sincronizada, também no TituloFinanceiro do
               ERP.
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           <div>
             <Label>Motivo do Estorno *</Label>
             <Input
@@ -1041,9 +1033,9 @@ export default function FinanceiroComissoesPage() {
               placeholder="Descreva o motivo do estorno..."
             />
           </div>
-          <DialogFooter>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
             <Button variant="outline" onClick={() => setEstornoBaixaId(null)}>
-              Cancelar
+              Voltar
             </Button>
             <Button
               variant="destructive"
@@ -1052,20 +1044,20 @@ export default function FinanceiroComissoesPage() {
             >
               {salvandoEstorno ? 'Estornando...' : 'Confirmar Estorno'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </section>
+      ) : null}
 
-      {/* Modal Cancelar Conta */}
-      <Dialog open={cancelarAberto} onOpenChange={setCancelarAberto}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Cancelar Conta a Receber</DialogTitle>
-            <DialogDescription>
+      {/* Seção dedicada: Cancelar Conta */}
+      {cancelarAberto ? (
+        <section aria-label="Cancelar conta a receber" className="nexus-card space-y-4 p-[var(--card-padding)]">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Cancelar Conta a Receber</h2>
+            <p className="text-sm text-muted-foreground">
               Permitido somente quando não houver baixas ativas. Se sincronizada, cancela também o
               título vinculado no Financeiro do ERP.
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           <div>
             <Label>Motivo do Cancelamento *</Label>
             <Input
@@ -1074,7 +1066,7 @@ export default function FinanceiroComissoesPage() {
               placeholder="Descreva o motivo do cancelamento..."
             />
           </div>
-          <DialogFooter>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
             <Button variant="outline" onClick={() => setCancelarAberto(false)}>
               Voltar
             </Button>
@@ -1085,9 +1077,9 @@ export default function FinanceiroComissoesPage() {
             >
               {salvandoCancelar ? 'Cancelando...' : 'Confirmar Cancelamento'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

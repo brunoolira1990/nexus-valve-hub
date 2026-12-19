@@ -365,13 +365,13 @@ class DreGerencialEtapa3Tests(TestCase):
                 usuario=self.user,
             )
 
-        # Competência: 5 queries constantes (NF-e + prefetch itens/produto + devoluções + títulos + baixas fin.)
-        with self.assertNumQueries(5):
+        # Competência: 7 queries constantes (NF-e + itens + devoluções + títulos + baixas fin. + prefetch de rateios dos dois)
+        with self.assertNumQueries(7):
             r_comp = self.client.get('/api/financeiro/relatorios/dre/?regime=competencia&visao=mensal&mes=2026-07')
         self.assertEqual(r_comp.status_code, 200)
         self.assertEqual(r_comp.json()['cards']['receita_bruta'], '8000.00')
 
-        # Caixa: 2 queries constantes (baixas reais + NF-e produção à vista)
-        with self.assertNumQueries(2):
+        # Caixa: 3 queries constantes (baixas reais + prefetch de rateios + NF-e produção à vista)
+        with self.assertNumQueries(3):
             r_caixa = self.client.get('/api/financeiro/relatorios/dre/?regime=caixa&visao=mensal&mes=2026-07')
         self.assertEqual(r_caixa.status_code, 200)

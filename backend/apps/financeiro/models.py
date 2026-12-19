@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro
 from apps.financeiro.status import calcular_status_titulo
@@ -130,6 +131,7 @@ class TituloFinanceiro(models.Model):
         AJUSTE = 'AJUSTE', 'Ajuste manual'
         IMPORTACAO = 'IMPORTACAO', 'Importação futura'
         APURACAO_FISCAL = 'APURACAO_FISCAL', 'Apuração fiscal (futuro)'
+        GUIA_DIFAL_FCP = 'GUIA_DIFAL_FCP', 'Guia DIFAL/FCP (NF-e saída)'
         REP_COMISSAO = 'REP_COMISSAO', 'Representação comercial (comissão)'
 
     class TipoLancamentoPagar(models.TextChoices):
@@ -296,6 +298,61 @@ class TituloFinanceiro(models.Model):
     def pode_baixar(self) -> bool:
         return not self.cancelado and self.valor_aberto > Decimal('0.01')
 
+
+class RateioFinanceiro(models.Model):
+    """Divisão gerencial de um título entre categorias/centros de custo.
+
+    ``percentual`` e ``valor`` são mantidos consistentes pelo serviço de rateio.
+    Categoria ou centro nulos herdam a classificação principal do título nos
+    relatórios; ao menos uma das duas dimensões deve ser informada por linha.
+    """
+
+    titulo = models.ForeignKey(
+        TituloFinanceiro,
+        on_delete=models.CASCADE,
+        related_name='rateios',
+    )
+    categoria = models.ForeignKey(
+        CategoriaFinanceira,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rateios',
+    )
+    centro_custo = models.ForeignKey(
+        CentroCusto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rateios',
+    )
+    percentual = models.DecimalField(max_digits=7, decimal_places=4)
+    valor = models.DecimalField(max_digits=14, decimal_places=2)
+    ordem = models.PositiveIntegerField(default=1)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['ordem', 'id']
+        verbose_name = 'Rateio financeiro'
+        verbose_name_plural = 'Rateios financeiros'
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(percentual__gt=0, percentual__lte=100),
+                name='rateio_percentual_entre_0_100',
+            ),
+            models.CheckConstraint(
+                condition=Q(valor__gt=0),
+                name='rateio_valor_positivo',
+            ),
+            models.CheckConstraint(
+                condition=Q(categoria__isnull=False) | Q(centro_custo__isnull=False),
+                name='rateio_com_classificacao',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'Rateio {self.percentual}% de {self.titulo.numero}'
 
 class ParcelaFinanceira(models.Model):
     titulo = models.ForeignKey(
@@ -543,6 +600,169 @@ class FinanceiroEvento(models.Model):
 
     class Meta:
         ordering = ['-criado_em']
+
+
+class ExtratoBancario(models.Model):
+    """Lote de extrato bancário importado para conciliação manual (Etapa 5)."""
+
+    class Formato(models.TextChoices):
+        OFX = 'OFX', 'OFX'
+        CSV = 'CSV', 'CSV'
+
+    class Status(models.TextChoices):
+        EM_ANDAMENTO = 'EM_ANDAMENTO', 'Em andamento'
+        CONCILIADO = 'CONCILIADO', 'Conciliado'
+
+    conta_financeira = models.ForeignKey(
+        ContaFinanceira,
+        on_delete=models.PROTECT,
+        related_name='extratos_bancarios',
+    )
+    arquivo_nome = models.CharField(max_length=255)
+    formato = models.CharField(max_length=8, choices=Formato.choices)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.EM_ANDAMENTO,
+        db_index=True,
+    )
+    observacoes = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='extratos_bancarios_criados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-pk']
+        verbose_name = 'Extrato bancário'
+        verbose_name_plural = 'Extratos bancários'
+
+    def __str__(self) -> str:
+        return f'{self.arquivo_nome} — {self.conta_financeira}'
+
+
+class LancamentoExtrato(models.Model):
+    """Linha de extrato bancário importado. Valor com sinal: + entrada, - saída."""
+
+    class Tipo(models.TextChoices):
+        CREDITO = 'CREDITO', 'Crédito'
+        DEBITO = 'DEBITO', 'Débito'
+
+    class Status(models.TextChoices):
+        PENDENTE = 'PENDENTE', 'Pendente'
+        CONCILIADO = 'CONCILIADO', 'Conciliado'
+        IGNORADO = 'IGNORADO', 'Ignorado'
+        PONTE = 'PONTE', 'Ponte'
+
+    extrato = models.ForeignKey(
+        ExtratoBancario,
+        on_delete=models.CASCADE,
+        related_name='lancamentos',
+    )
+    data = models.DateField(db_index=True)
+    valor = models.DecimalField(max_digits=14, decimal_places=2)
+    descricao = models.CharField(max_length=255, blank=True)
+    documento = models.CharField(max_length=80, blank=True)
+    fitid = models.CharField(max_length=80, blank=True, db_index=True)
+    tipo = models.CharField(max_length=8, choices=Tipo.choices, db_index=True)
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.PENDENTE,
+        db_index=True,
+    )
+    motivo_resolucao = models.TextField(blank=True)
+    resolvido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='lancamentos_extrato_resolvidos',
+    )
+    resolvido_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['data', 'pk']
+        verbose_name = 'Lançamento de extrato'
+        verbose_name_plural = 'Lançamentos de extrato'
+        indexes = [
+            models.Index(fields=['extrato', 'status']),
+            models.Index(fields=['extrato', 'data']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['extrato', 'fitid'],
+                condition=~Q(fitid=''),
+                name='conciliacao_extrato_fitid_uniq',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.data} {self.valor} — {(self.descricao or "")[:40]}'
+
+
+class ConciliacaoVinculo(models.Model):
+    """Resolução de um lançamento de extrato: vínculo com baixa ou ponte manual.
+
+    Uma baixa só pode estar vinculada a um único lançamento de extrato
+    (OneToOne) — a conciliação nunca duplica baixas. Ponte não cria baixa:
+    apenas registra a explicação do valor em trânsito / ajuste.
+    """
+
+    class Tipo(models.TextChoices):
+        BAIXA = 'BAIXA', 'Vínculo com baixa'
+        PONTE_TRANSITO = 'PONTE_TRANSITO', 'Ponte — valor em trânsito'
+        PONTE_AJUSTE = 'PONTE_AJUSTE', 'Ponte — ajuste'
+
+    lancamento = models.OneToOneField(
+        LancamentoExtrato,
+        on_delete=models.CASCADE,
+        related_name='vinculo',
+    )
+    baixa = models.OneToOneField(
+        BaixaFinanceira,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='vinculo_conciliacao',
+    )
+    tipo = models.CharField(max_length=16, choices=Tipo.choices)
+    categoria = models.ForeignKey(
+        CategoriaFinanceira,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vinculos_conciliacao',
+    )
+    centro_custo = models.ForeignKey(
+        CentroCusto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vinculos_conciliacao',
+    )
+    observacoes = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vinculos_conciliacao_criados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-pk']
+        verbose_name = 'Vínculo de conciliação'
+        verbose_name_plural = 'Vínculos de conciliação'
+
+    def __str__(self) -> str:
+        return f'{self.get_tipo_display()} — lançamento {self.lancamento_id}'
 
 
 class CreditoFinanceiroEvento(models.Model):

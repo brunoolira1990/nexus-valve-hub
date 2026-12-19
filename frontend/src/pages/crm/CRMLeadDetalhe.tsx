@@ -294,16 +294,9 @@ const CRMLeadDetalhe = () => {
     navigate(`/crm/oportunidades/nova?${params.toString()}`);
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!lead) return;
-    if (!confirm(`Excluir o lead "${lead.nome}"?`)) return;
-    try {
-      await crmService.leads.delete(lead.id);
-      toast.success('Lead excluído.');
-      navigate('/crm/leads');
-    } catch (err) {
-      setFormError(apiErrorMessage(err));
-    }
+    navigate(`/crm/leads/${lead.id}/excluir`, { state: { voltar: `/crm/leads/${lead.id}` } });
   };
 
   if (loading) {
@@ -370,7 +363,7 @@ const CRMLeadDetalhe = () => {
               <button
                 type="button"
                 className="erp-btn-ghost text-destructive inline-flex items-center gap-1.5"
-                onClick={() => void remove()}
+                onClick={remove}
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Excluir</span>
@@ -743,7 +736,7 @@ const CRMLeadDetalhe = () => {
                           Vencida
                         </span>
                       ) : alerta === 'HOJE' ? (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning-soft-foreground ">
                           Hoje
                         </span>
                       ) : null}

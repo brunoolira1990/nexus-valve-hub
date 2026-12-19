@@ -81,7 +81,7 @@ vi.mock('@/services/api/fiscal', () => ({
 }));
 
 vi.mock('@/components/fiscal/NFeEntradaDetalheDrawer', () => ({
-  NFeEntradaDetalheDrawer: ({ open, nfeId }: { open: boolean; nfeId: number | null }) =>
+  NFeEntradaDetalheSecao: ({ open, nfeId }: { open: boolean; nfeId: number | null }) =>
     open ? (
       <div data-testid="nfe-entrada-detalhe-drawer" data-nfe-id={nfeId}>
         Detalhes da NF-e de entrada
@@ -90,7 +90,7 @@ vi.mock('@/components/fiscal/NFeEntradaDetalheDrawer', () => ({
 }));
 
 vi.mock('@/components/fiscal/NFeEntradaRevisaoDrawer', () => ({
-  NFeEntradaRevisaoDrawer: ({ open, nfeId }: { open: boolean; nfeId: number | null }) =>
+  NFeEntradaRevisaoSecao: ({ open, nfeId }: { open: boolean; nfeId: number | null }) =>
     open ? (
       <div data-testid="nfe-entrada-revisao-drawer" data-nfe-id={nfeId}>
         Revisão da NF-e de entrada

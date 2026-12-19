@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, MessageSquare, Paperclip, X } from 'lucide-react';
 import {
   HistoricoAlteracoesPanel,
@@ -6,14 +7,6 @@ import {
 } from '@/components/auditoria/HistoricoAlteracoesPanel';
 import { NexusButton } from '@/components/nexus';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAppContexto } from '@/hooks/useAppContexto';
@@ -101,8 +94,8 @@ export function Chatter({ entityType, entityId }: Props) {
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState<File[]>([]);
   const [erroAnexo, setErroAnexo] = useState<string | null>(null);
-  const [excluindoAnexoId, setExcluindoAnexoId] = useState<number | null>(null);
-  const [anexoConfirmar, setAnexoConfirmar] = useState<AnexoChatter | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const inputArquivoRef = useRef<HTMLInputElement>(null);
   // Resposta mais antiga não pode sobrescrever a lista depois de trocar de registro.
   const requisicaoRef = useRef(0);
@@ -159,7 +152,7 @@ export function Chatter({ entityType, entityId }: Props) {
       <div data-testid="chatter" className="space-y-4">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold tracking-tight">Chatter</h3>
+          <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Chatter</h3>
         </div>
         <p
           className="text-sm text-muted-foreground"
@@ -181,33 +174,17 @@ export function Chatter({ entityType, entityId }: Props) {
     return Boolean(usuario.is_superuser) || nota.autor === usuario.id;
   }
 
-  async function excluirAnexoGravado(anexo: AnexoChatter) {
-    if (excluindoAnexoId !== null) return;
-    setExcluindoAnexoId(anexo.id);
-    setErroAnexo(null);
-    try {
-      await chatterNotasService.excluirAnexo(anexo.id);
-      await carregarNotas();
-    } catch (err) {
-      const detalhe = apiErrorMessage(err, { fallback: 'Tente novamente.' });
-      setErroAnexo(`Não foi possível excluir ${anexo.nome_original}: ${detalhe}`);
-    } finally {
-      setExcluindoAnexoId(null);
-    }
-  }
-
   function abrirConfirmacaoAnexo(anexo: AnexoChatter) {
-    if (excluindoAnexoId !== null) return;
+    // Confirmação em página dedicada (sem janela sobreposta): a página
+    // carrega o anexo, confirma a exclusão e volta para esta tela.
     setErroAnexo(null);
-    setAnexoConfirmar(anexo);
-  }
-
-  function confirmarExclusaoAnexo() {
-    if (!anexoConfirmar) return;
-    const anexo = anexoConfirmar;
-    // Fecha antes de disparar: o diálogo é uma pergunta, não um painel de progresso.
-    setAnexoConfirmar(null);
-    void excluirAnexoGravado(anexo);
+    navigate(`/chatter/anexos/${anexo.id}/excluir`, {
+      state: {
+        voltar: `${location.pathname}${location.search}`,
+        nome_original: anexo.nome_original,
+        tamanho_bytes: anexo.tamanho_bytes,
+      },
+    });
   }
 
   async function enviarNota() {
@@ -253,7 +230,7 @@ export function Chatter({ entityType, entityId }: Props) {
     <div data-testid="chatter" className="space-y-3">
       <div className="flex items-center gap-2">
         <MessageSquare className="h-4 w-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold tracking-tight">Chatter</h3>
+        <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Chatter</h3>
       </div>
 
       <Tabs defaultValue="historico" data-testid="chatter-tabs">
@@ -320,7 +297,7 @@ export function Chatter({ entityType, entityId }: Props) {
             {erroEnvio ? (
               <div
                 role="alert"
-                className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground"
               >
                 {erroEnvio}
               </div>
@@ -371,7 +348,7 @@ export function Chatter({ entityType, entityId }: Props) {
           {!carregando && erroLista ? (
             <div
               role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground"
             >
               {erroLista}
             </div>
@@ -380,7 +357,7 @@ export function Chatter({ entityType, entityId }: Props) {
           {!carregando && erroAnexo ? (
             <div
               role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground"
               data-testid="chatter-anexo-erro"
             >
               {erroAnexo}
@@ -439,16 +416,11 @@ export function Chatter({ entityType, entityId }: Props) {
                                 <button
                                   type="button"
                                   onClick={() => abrirConfirmacaoAnexo(anexo)}
-                                  disabled={excluindoAnexoId !== null}
                                   aria-label={`Excluir ${anexo.nome_original}`}
                                   data-testid={`chatter-anexo-excluir-${anexo.id}`}
                                   className="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
                                 >
-                                  {excluindoAnexoId === anexo.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                                  ) : (
-                                    <X className="h-3.5 w-3.5" aria-hidden />
-                                  )}
+                                  <X className="h-3.5 w-3.5" aria-hidden />
                                 </button>
                               ) : null}
                             </li>
@@ -470,41 +442,6 @@ export function Chatter({ entityType, entityId }: Props) {
         </TabsContent>
       </Tabs>
 
-      {anexoConfirmar ? (
-        <Dialog
-          open
-          onOpenChange={(aberto) => {
-            if (!aberto) setAnexoConfirmar(null);
-          }}
-        >
-          <DialogContent className="sm:max-w-md" data-testid="chatter-confirmar-anexo">
-            <DialogHeader>
-              <DialogTitle>Excluir anexo?</DialogTitle>
-              <DialogDescription>
-                O arquivo "{anexoConfirmar.nome_original}" será removido permanentemente.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0">
-              <NexusButton
-                type="button"
-                variant="outline"
-                onClick={() => setAnexoConfirmar(null)}
-                data-testid="chatter-anexo-cancelar"
-              >
-                Cancelar
-              </NexusButton>
-              <NexusButton
-                type="button"
-                variant="destructive"
-                onClick={confirmarExclusaoAnexo}
-                data-testid="chatter-anexo-confirmar"
-              >
-                Excluir
-              </NexusButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      ) : null}
     </div>
   );
 }

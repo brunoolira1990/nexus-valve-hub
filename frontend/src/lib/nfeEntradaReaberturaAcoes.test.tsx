@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CentralDfeWorkspaceSheet } from '@/components/fiscal/CentralDfeWorkspaceSheet';
+import { CentralDfeWorkspaceSecao } from '@/components/fiscal/CentralDfeWorkspaceSecao';
 import { NFeEntradaConferenciaPanel } from '@/components/fiscal/NFeEntradaConferenciaPanel';
+import { NFeEntradaReabrirPage } from '@/pages/confirmacao/NFeConfirmacoes';
 import type { CentralDfeDocumento } from '@/services/api/centralDfe';
 import type { NFeEntradaConferencia } from '@/types';
 
@@ -69,14 +70,16 @@ describe('ações de reabertura da entrada de fornecedor', () => {
     });
     render(
       <MemoryRouter future={routerFuture}>
-        <NFeEntradaConferenciaPanel nfeHistoricaId={10} />
+        <Routes>
+          <Route path="/" element={<NFeEntradaConferenciaPanel nfeHistoricaId={10} />} />
+          <Route path="nfe-entrada/:id/reabrir" element={<NFeEntradaReabrirPage />} />
+        </Routes>
       </MemoryRouter>,
     );
-    // Sprint 3.18-3: a barra agrupada é a única fonte de ações da conferência, e o botão que
-    // dispara a reabertura dela se chama 'Reabrir para correção'. O rótulo histórico buscado
-    // por este teste ('Reabrir entrada para correção') é o botão de confirmação do modal —
-    // ele só existe depois de abrir o modal. Este teste falhava no HEAD exatamente por
-    // procurar o botão do modal sem antes clicar na ação; a adaptação é o clique.
+    // A barra agrupada é a única fonte de ações da conferência, e o botão que dispara a
+    // reabertura dela se chama 'Reabrir para correção'. Sem modal: o clique navega para a
+    // página dedicada nfe-entrada/:id/reabrir, onde fica o botão de confirmação
+    // 'Reabrir entrada para correção'.
     fireEvent.click(await screen.findByRole('button', { name: /^Reabrir para correção$/i }));
     expect(
       await screen.findByRole('button', { name: /Reabrir entrada para correção/i }),
@@ -113,7 +116,7 @@ describe('ações de reabertura da entrada de fornecedor', () => {
 
     render(
       <MemoryRouter future={routerFuture}>
-        <CentralDfeWorkspaceSheet
+        <CentralDfeWorkspaceSecao
           open
           row={row}
           manifestacao={null}

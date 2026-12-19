@@ -2,15 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Ban, MoreHorizontal, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/PageHeader';
-import { Modal } from '@/components/Modal';
-import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
-import { EmptyState } from '@/components/nexus/EmptyState';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import { DataTable } from '@/components/nexus/DataTable';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { TableSkeleton } from '@/components/nexus/Skeleton';
-import { PaginationControls } from '@/components/list/PaginationControls';
-import { ErrorState } from '@/components/list/ListStates';
 import { expedicaoService } from '@/services/api/expedicao';
 import { apiErrorMessage } from '@/services/api/config';
 import { PopupBlockedError, visualizarPdfEmNovaAba } from '@/lib/downloadBlobFile';
@@ -19,11 +14,9 @@ import type { ExpedicaoItem, ExpedicaoResumo, StatusExpedicao, TipoOperacaoExped
 import { STATUS_EXPEDICAO, TIPOS_OPERACAO_EXPEDICAO } from '@/types/expedicao';
 import {
   fmtDataBr,
-  fmtDateTimeBr,
   isStatusTerminalExpedicao,
   LABEL_STATUS_EXPEDICAO,
   LABEL_TIPO_OPERACAO,
-  transicoesPermitidasExpedicao,
   vinculosResumo,
 } from '@/lib/expedicaoUi';
 
@@ -102,12 +95,6 @@ const Expedicao = () => {
   }, []);
 
   const [resumo, setResumo] = useState<ExpedicaoResumo | null>(null);
-  const [statusModal, setStatusModal] = useState<ExpedicaoItem | null>(null);
-  const [novoStatus, setNovoStatus] = useState<StatusExpedicao>('AGUARDANDO_SEPARACAO');
-  const [ocorrenciaDesc, setOcorrenciaDesc] = useState('');
-  const [cancelModal, setCancelModal] = useState<ExpedicaoItem | null>(null);
-  const [cancelMotivo, setCancelMotivo] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
   const [etiquetaLoadingId, setEtiquetaLoadingId] = useState<number | null>(null);
 
   const {
@@ -292,15 +279,8 @@ const Expedicao = () => {
     navigate(`/expedicao/${item.id}`);
   };
 
-  const handleDelete = async (item: ExpedicaoItem) => {
-    if (!confirm(`Excluir expedição ${item.codigo}? Somente rascunhos podem ser excluídos.`)) return;
-    try {
-      await expedicaoService.delete(item.id);
-      toast.success('Expedição excluída.');
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível excluir.' }));
-    }
+  const handleDelete = (item: ExpedicaoItem) => {
+    navigate(`/expedicao/${item.id}/excluir`, { state: { voltar: '/expedicao' } });
   };
 
   const handleEtiquetas = async (item: ExpedicaoItem) => {
@@ -316,65 +296,34 @@ const Expedicao = () => {
     }
   };
 
-  const handleAlterarStatus = async () => {
-    if (!statusModal) return;
-    setActionLoading(true);
-    try {
-      await expedicaoService.alterarStatus(statusModal.id, {
-        status: novoStatus,
-        ocorrencia_descricao: novoStatus === 'OCORRENCIA' ? ocorrenciaDesc : undefined,
-      });
-      toast.success('Status atualizado.');
-      setStatusModal(null);
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível alterar o status.' }));
-    } finally {
-      setActionLoading(false);
-    }
+  const openStatusPage = (item: ExpedicaoItem) => {
+    navigate(`/expedicao/${item.id}/status`, { state: { voltar: '/expedicao' } });
   };
 
-  const handleCancelar = async () => {
-    if (!cancelModal) return;
-    setActionLoading(true);
-    try {
-      await expedicaoService.cancelar(cancelModal.id, cancelMotivo);
-      toast.success('Expedição cancelada.');
-      setCancelModal(null);
-      setCancelMotivo('');
-      void reload();
-    } catch (e) {
-      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível cancelar.' }));
-    } finally {
-      setActionLoading(false);
-    }
+  const openCancelPage = (item: ExpedicaoItem) => {
+    navigate(`/expedicao/${item.id}/cancelar`, { state: { voltar: '/expedicao' } });
   };
-
-  const openStatusModal = useCallback((item: ExpedicaoItem) => {
-    const permitidas = transicoesPermitidasExpedicao(item.status, item.transicoes_permitidas);
-    if (permitidas.length === 0) return;
-    setStatusModal(item);
-    setNovoStatus(permitidas[0]);
-    setOcorrenciaDesc(item.ocorrencia_descricao || '');
-  }, []);
-
-  const opcoesStatusModal = useMemo(
-    () => (statusModal ? transicoesPermitidasExpedicao(statusModal.status, statusModal.transicoes_permitidas) : []),
-    [statusModal],
-  );
 
   const temFiltroVinculoUrl = Boolean(pedidoVendaIdFromUrl || nfeSaidaIdFromUrl || alocacaoIdFromUrl);
 
   return (
-    <div>
-      <PageHeader
-        title="Expedição / Logística"
-        description="Controle operacional manual de entregas, retiradas, motorista e transportadora. Vínculos referenciais apenas — sem movimentação de estoque, financeiro ou fiscal."
-        onAdd={openCreate}
-        addLabel="Nova expedição"
-        searchValue={search}
-        onSearch={setSearch}
-      />
+    <ListPageShell
+      title="Expedição / Logística"
+      description="Controle operacional manual de entregas, retiradas, motorista e transportadora. Vínculos referenciais apenas — sem movimentação de estoque, financeiro ou fiscal."
+      onAdd={openCreate}
+      addLabel="Nova expedição"
+      searchValue={search}
+      onSearch={setSearch}
+      loading={loading}
+      error={error ? 'Não foi possível carregar as expedições.' : null}
+      onRetry={() => void reload()}
+      empty={!loading && items.length === 0}
+      emptyTitle="Nenhuma expedição encontrada."
+      emptyActionLabel="Nova expedição"
+      onEmptyAction={openCreate}
+      pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      filters={
+        <>
 
       {resumo ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
@@ -506,12 +455,9 @@ const Expedicao = () => {
           </div>
         ) : null}
       </NexusCard>
-
-      {error ? <ErrorState onRetry={() => void reload()} /> : null}
-      {loading ? <TableSkeleton rows={8} cols={8} /> : null}
-
-      {!loading && !error ? (
-        <DataTableShell>
+        </>
+      }
+    >
           <DataTable mobileMode="cards">
             <thead>
               <tr>
@@ -526,14 +472,7 @@ const Expedicao = () => {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={8}>
-                    <EmptyState message="Nenhuma expedição encontrada." actionLabel="Nova expedição" onAction={openCreate} />
-                  </td>
-                </tr>
-              ) : (
-                items.map((item) => {
+              {items.map((item) => {
                   const terminal = isStatusTerminalExpedicao(item.status);
                   return (
                     <tr key={item.id}>
@@ -600,7 +539,7 @@ const Expedicao = () => {
                               className="erp-btn-ghost erp-btn-sm"
                               title="Alterar status"
                               aria-label={`Alterar status da expedição ${item.codigo}`}
-                              onClick={() => openStatusModal(item)}
+                              onClick={() => openStatusPage(item)}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
@@ -611,7 +550,7 @@ const Expedicao = () => {
                               className="erp-btn-ghost erp-btn-sm text-destructive"
                               title="Cancelar"
                               aria-label={`Cancelar expedição ${item.codigo}`}
-                              onClick={() => setCancelModal(item)}
+                              onClick={() => openCancelPage(item)}
                             >
                               <Ban className="h-4 w-4" />
                             </button>
@@ -621,7 +560,7 @@ const Expedicao = () => {
                               type="button"
                               className="erp-btn-ghost erp-btn-sm text-destructive"
                               title="Excluir rascunho"
-                              onClick={() => void handleDelete(item)}
+                              onClick={() => handleDelete(item)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -630,105 +569,10 @@ const Expedicao = () => {
                       </td>
                     </tr>
                   );
-                })
-              )}
+              })}
             </tbody>
           </DataTable>
-          {count > 0 ? (
-            <PaginationControls
-              page={page}
-              pageSize={pageSize}
-              count={count}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          ) : null}
-        </DataTableShell>
-      ) : null}
-
-      <Modal
-        isOpen={!!statusModal}
-        onClose={() => setStatusModal(null)}
-        title={statusModal ? `Alterar status — ${statusModal.codigo}` : 'Alterar status'}
-        size="sm"
-        footer={
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 p-4">
-            <button type="button" className="erp-btn-secondary" onClick={() => setStatusModal(null)} disabled={actionLoading}>
-              Fechar
-            </button>
-            <button type="button" className="erp-btn-primary" onClick={() => void handleAlterarStatus()} disabled={actionLoading}>
-              {actionLoading ? 'Salvando…' : 'Confirmar'}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="expedicao-novo-status" className="erp-label">Novo status</label>
-            <select
-              id="expedicao-novo-status"
-              aria-label="Novo status da expedição"
-              className="erp-select mt-1 w-full"
-              value={novoStatus}
-              onChange={(e) => setNovoStatus(e.target.value as StatusExpedicao)}
-            >
-              {opcoesStatusModal.map((s) => (
-                <option key={s} value={s}>
-                  {LABEL_STATUS_EXPEDICAO[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          {novoStatus === 'OCORRENCIA' ? (
-            <div>
-              <label className="erp-label">Descrição da ocorrência</label>
-              <textarea
-                className="erp-input mt-1 w-full min-h-[80px]"
-                value={ocorrenciaDesc}
-                onChange={(e) => setOcorrenciaDesc(e.target.value)}
-              />
-            </div>
-          ) : null}
-          {statusModal?.data_hora_entrega_real ? (
-            <p className="text-xs text-muted-foreground">
-              Entrega real registrada: {fmtDateTimeBr(statusModal.data_hora_entrega_real)}
-            </p>
-          ) : null}
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={!!cancelModal}
-        onClose={() => setCancelModal(null)}
-        title={cancelModal ? `Cancelar — ${cancelModal.codigo}` : 'Cancelar expedição'}
-        size="sm"
-        footer={
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 p-4">
-            <button type="button" className="erp-btn-secondary" onClick={() => setCancelModal(null)} disabled={actionLoading}>
-              Voltar
-            </button>
-            <button type="button" className="erp-btn-destructive" onClick={() => void handleCancelar()} disabled={actionLoading}>
-              {actionLoading ? 'Cancelando…' : 'Confirmar cancelamento'}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            O cancelamento é operacional e não reverte estoque, financeiro ou documentos fiscais.
-          </p>
-          <div>
-            <label className="erp-label">Motivo (opcional)</label>
-            <textarea
-              className="erp-input mt-1 w-full min-h-[80px]"
-              value={cancelMotivo}
-              onChange={(e) => setCancelMotivo(e.target.value)}
-            />
-          </div>
-        </div>
-      </Modal>
-    </div>
+    </ListPageShell>
   );
 };
 

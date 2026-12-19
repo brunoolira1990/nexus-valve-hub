@@ -29,9 +29,9 @@ import {
   type TributoIbsCbs,
 } from '@/services/api/reforma2027';
 import {
-  AuditoriaReformaDrawer,
+  AuditoriaReformaSecao,
   type AuditoriaReformaAlvo,
-} from '@/components/fiscal/reforma2027/AuditoriaReformaDrawer';
+} from '@/components/fiscal/reforma2027/AuditoriaReformaSecao';
 
 export type SubAbaCockpit = 'calendario' | 'catalogos' | 'aliquotas' | 'regras';
 
@@ -63,10 +63,10 @@ function VigenciaBadge({
 }) {
   const st: StatusVigencia = classificarStatusVigencia(inicio, fim, dataRef);
   const styles: Record<StatusVigencia, string> = {
-    ATIVA: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-    FUTURA: 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30',
+    ATIVA: 'bg-success-soft text-success-soft-foreground  border-success/30',
+    FUTURA: 'bg-info-soft text-info-soft-foreground  border-info/30',
     EXPIRADA: 'bg-muted text-muted-foreground border-border',
-    BASE_SEM_DATA: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+    BASE_SEM_DATA: 'bg-muted-foreground text-foreground  border-muted-foreground/40',
   };
   const labels: Record<StatusVigencia, string> = {
     ATIVA: 'Vigente',
@@ -81,7 +81,7 @@ function VigenciaBadge({
       </span>
       {sobreposta ? (
         <span
-          className="inline-flex items-center gap-0.5 rounded border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-400"
+          className="inline-flex items-center gap-0.5 rounded border border-destructive/40 bg-destructive-soft px-1.5 py-0.5 text-[10px] font-semibold text-destructive-soft-foreground "
           data-testid="badge-sobreposicao"
         >
           <AlertTriangle className="h-2.5 w-2.5" />
@@ -429,7 +429,7 @@ export function CockpitReforma2027Panel({
           </p>
         ) : null}
         {sucesso ? (
-          <p className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
+          <p className="rounded-md border border-success/40 bg-success-soft px-3 py-2 text-xs text-success-soft-foreground ">
             {sucesso}
           </p>
         ) : null}
@@ -1272,7 +1272,7 @@ export function CockpitReforma2027Panel({
         </div>
       ) : null}
 
-      <AuditoriaReformaDrawer alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
+      <AuditoriaReformaSecao alvo={auditoriaAlvo} onClose={() => setAuditoriaAlvo(null)} />
     </div>
   );
 }

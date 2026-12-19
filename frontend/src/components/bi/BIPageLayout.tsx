@@ -33,7 +33,7 @@ export function BIPageLayout({
   children,
 }: BIPageLayoutProps) {
   const label = formatPeriodoLabel(periodo) || periodLabel;
-  const { contexto } = useAppContexto();
+  const { contexto, loading } = useAppContexto();
 
   return (
     <div className="space-y-4">
@@ -41,8 +41,8 @@ export function BIPageLayout({
         {/* O shell compacto (Header h-9) deixou de mostrar empresa e ambiente; em
             BI eles passam a viver aqui, no topo do conteúdo. */}
         <div className="flex items-center gap-1.5">
-          <EmpresaAtualBadge empresa={contexto.empresa} />
-          <AmbienteBadge label={contexto.ambiente_label} />
+          <EmpresaAtualBadge empresa={contexto.empresa} loading={loading} />
+          {loading ? null : <AmbienteBadge label={contexto.ambiente_label} />}
         </div>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>

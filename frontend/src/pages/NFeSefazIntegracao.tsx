@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/PageHeader';
+import { ReportShell } from '@/components/pattern/ReportShell';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { empresasService } from '@/services/api/empresas';
 import {
   nfeSefazService,
@@ -49,8 +51,9 @@ const NFeSefazIntegracao = () => {
   const [contingenciaMsg, setContingenciaMsg] = useState<string | null>(null);
   const [ativarOpen, setAtivarOpen] = useState(false);
   const [ativarMotivo, setAtivarMotivo] = useState('');
-  const [ativarTpEmis, setAtivarTpEmis] = useState('2');
+  const [ativarTpEmis, setAtivarTpEmis] = useState('6');
   const [encerrarConfirmOpen, setEncerrarConfirmOpen] = useState(false);
+  const [transmitirConfirmOpen, setTransmitirConfirmOpen] = useState(false);
 
   const load = async () => {
     const [emps, hist] = await Promise.all([
@@ -183,6 +186,7 @@ const NFeSefazIntegracao = () => {
       await nfeSaidasService.contingenciaEncerrar(Number(empresaId));
       setContingencia(null);
       await carregarContingencia(Number(empresaId));
+      setEncerrarConfirmOpen(false);
       setContingenciaMsg('Contingência encerrada. As NFs emitidas em contingência seguem pendentes de transmissão.');
     } catch (e) {
       setContingenciaMsg(apiErrorMessage(e));
@@ -229,11 +233,11 @@ const NFeSefazIntegracao = () => {
   const cardFalha = ultimo && consultaFalhou(ultimo);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={tituloPaginaSefaz(homologacao)}
-        subtitle={subtituloPaginaSefaz(homologacao)}
-      />
+    <ReportShell
+      title={tituloPaginaSefaz(homologacao)}
+      description={subtituloPaginaSefaz(homologacao)}
+      className="space-y-6"
+    >
 
       {erro ? (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -262,7 +266,7 @@ const NFeSefazIntegracao = () => {
               ))}
             </select>
             {empresaFixture ? (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+              <p className="mt-1 text-xs text-warning-soft-foreground ">
                 Empresa de teste (fixture). Selecione a empresa real com certificado A1 válido.
               </p>
             ) : null}
@@ -315,13 +319,13 @@ const NFeSefazIntegracao = () => {
           <div
             className={`text-sm rounded border p-3 ${
               certInfo.valido
-                ? 'border-green-600/40 bg-green-50 dark:bg-green-950/20'
+                ? 'border-success/40 bg-success-soft '
                 : 'border-destructive/40 bg-destructive/10'
             }`}
           >
             <p>
               Certificado:{' '}
-              <span className={certInfo.valido ? 'text-green-700 font-medium' : 'text-destructive font-medium'}>
+              <span className={certInfo.valido ? 'text-success-soft-foreground font-medium' : 'text-destructive font-medium'}>
                 {certInfo.valido ? 'Válido' : 'Inválido'}
               </span>
             </p>
@@ -362,7 +366,7 @@ const NFeSefazIntegracao = () => {
               contingenciaMsg.toLowerCase().includes('erro') ||
               contingenciaMsg.toLowerCase().includes('falha') ||
               contingenciaMsg.toLowerCase().includes('ainda pendente')
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100'
+                ? 'border-warning/40 bg-warning-soft text-warning-soft-foreground '
                 : 'border-border bg-muted/20'
             }`}
           >
@@ -388,17 +392,17 @@ const NFeSefazIntegracao = () => {
               <span className="font-medium">NFs pendentes de transmissão:</span>{' '}
               {contingencia.nfe_pendentes}
             </p>
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-100">
-              A NF-e emitida em contingência (EPEC — tpEmis 2) deve ser transmitida à SEFAZ em até 168h
-              (7 dias) após o restabelecimento do serviço. Enquanto a contingência estiver ativa, use o
-              botão «Emitir em contingência» no modal de conferência das NFs com erro de transmissão.
+            <div className="rounded-md border border-warning/40 bg-warning-soft p-3 text-xs text-warning-soft-foreground ">
+              Na SVC-AN/SVC-RS a NF-e é autorizada na própria contingência, com validade jurídica.
+              No EPEC (tpEmis 4) a NF completa deve ser transmitida em até 168h (7 dias). Para emitir,
+              abra a conferência da NF-e e use «Emitir em contingência» (página dedicada de confirmação).
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 className="erp-btn-outline w-full sm:w-auto justify-center"
                 disabled={contingenciaTransmitindo}
-                onClick={() => void handleTransmitirPendentes()}
+                onClick={() => setTransmitirConfirmOpen(true)}
               >
                 {contingenciaTransmitindo ? 'Transmitindo pendentes…' : `Transmitir pendentes em contingência (${contingencia.nfe_pendentes})`}
               </button>
@@ -428,11 +432,14 @@ const NFeSefazIntegracao = () => {
 
         <div className="flex flex-wrap gap-2">
           {ativarOpen ? (
-            <div className="w-full rounded-md border border-border bg-muted/10 p-4 space-y-3">
-              <h3 className="text-sm font-semibold">Ativar contingência SEFAZ</h3>
+            <DedicatedSection
+              title="Ativar contingência SEFAZ"
+              onClose={() => setAtivarOpen(false)}
+              className="w-full"
+            >
               <p className="text-xs text-muted-foreground">
-                Informe o motivo técnico (obrigatório, mínimo 10 caracteres). O modo EPEC (tpEmis 2) é o
-                recomendado para indisponibilidade da SEFAZ de origem e das SVCs.
+                Informe o motivo técnico (obrigatório, mínimo 10 caracteres). Para a SEFAZ-SP, o modo
+                oficial é a SVC-AN (tpEmis 6) quando a contingência estiver ativada pela SEFAZ.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
@@ -452,9 +459,9 @@ const NFeSefazIntegracao = () => {
                     value={ativarTpEmis}
                     onChange={(e) => setAtivarTpEmis(e.target.value)}
                   >
-                    <option value="2">EPEC — tpEmis 2 (recomendado)</option>
-                    <option value="6">SVC-RS — tpEmis 6 (requer habilitação da UF)</option>
-                    <option value="7">SVC-AN — tpEmis 7 (requer habilitação da UF)</option>
+                    <option value="6">SVC-AN — tpEmis 6 (recomendado p/ SP)</option>
+                    <option value="7">SVC-RS — tpEmis 7 (requer habilitação da UF)</option>
+                    <option value="4">EPEC — tpEmis 4</option>
                   </select>
                 </div>
               </div>
@@ -468,45 +475,65 @@ const NFeSefazIntegracao = () => {
                   {contingenciaAtivando ? 'Ativando…' : 'Confirmar ativação'}
                 </button>
                 <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={() => setAtivarOpen(false)}>
-                  Cancelar
+                  Voltar
                 </button>
               </div>
-            </div>
+            </DedicatedSection>
           ) : null}
 
-          {encerrarConfirmOpen ? (
-            <div className="w-full rounded-md border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-100">Encerrar contingência?</h3>
-              <p className="text-sm">
-                Ao encerrar, a emissão volta ao modo normal. As NFs emitidas em contingência ficam pendentes
-                de transmissão — use «Transmitir pendentes em contingência» antes de encerrar, ou depois que
-                a SEFAZ estiver estável.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  className="erp-btn-primary w-full sm:w-auto justify-center"
-                  disabled={contingenciaEncerrando}
-                  onClick={() => void handleEncerrarContingencia()}
-                >
-                  {contingenciaEncerrando ? 'Encerrando…' : 'Confirmar encerramento'}
-                </button>
-                <button type="button" className="erp-btn-outline w-full sm:w-auto justify-center" onClick={() => setEncerrarConfirmOpen(false)}>
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          ) : null}
+          <InlineConfirmationSection
+            confirmation={
+              encerrarConfirmOpen
+                ? {
+                    title: 'Encerrar contingência',
+                    message:
+                      'Ao encerrar, a emissão volta ao modo normal. As NFs emitidas em contingência ficam pendentes de transmissão — use «Transmitir pendentes em contingência» antes de encerrar, ou depois que a SEFAZ estiver estável.',
+                    confirmLabel: contingenciaEncerrando
+                      ? 'Encerrando…'
+                      : 'Confirmar encerramento',
+                    loading: contingenciaEncerrando,
+                    onConfirm: () => void handleEncerrarContingencia(),
+                  }
+                : null
+            }
+            onCancel={() => setEncerrarConfirmOpen(false)}
+          />
+          <InlineConfirmationSection
+            confirmation={
+              transmitirConfirmOpen
+                ? {
+                    title: 'Transmitir pendentes em contingência',
+                    message: (
+                      <>
+                        Serão transmitidas à SEFAZ as{' '}
+                        <strong>{contingencia?.nfe_pendentes ?? 0} NF-e</strong> emitidas em
+                        contingência e ainda pendentes. Confira se a SEFAZ de origem já está estável
+                        antes de transmitir.
+                      </>
+                    ),
+                    confirmLabel: contingenciaTransmitindo
+                      ? 'Transmitindo pendentes…'
+                      : 'Transmitir pendentes',
+                    loading: contingenciaTransmitindo,
+                    onConfirm: () => {
+                      setTransmitirConfirmOpen(false);
+                      void handleTransmitirPendentes();
+                    },
+                  }
+                : null
+            }
+            onCancel={() => setTransmitirConfirmOpen(false)}
+          />
         </div>
       </section>
 
       {ultimo ? (
         <section
           className={`erp-card p-4 space-y-3 ${
-            cardFalha ? 'border-amber-500/50 bg-amber-50/50 dark:bg-amber-950/20' : ''
+            cardFalha ? 'border-warning/50 bg-warning-soft ' : ''
           }`}
         >
-          <h2 className={`text-sm font-semibold ${cardFalha ? 'text-amber-800 dark:text-amber-200' : ''}`}>
+          <h2 className={`text-sm font-semibold ${cardFalha ? 'text-warning-soft-foreground ' : ''}`}>
             {tituloUltimoRetorno(ultimo)}
           </h2>
           {cardFalha ? (
@@ -632,8 +659,8 @@ const NFeSefazIntegracao = () => {
                         <span
                           className={
                             h.sucesso
-                              ? 'text-green-700 font-medium'
-                              : 'text-amber-700 dark:text-amber-400 font-medium'
+                              ? 'text-success-soft-foreground font-medium'
+                              : 'text-warning-soft-foreground  font-medium'
                           }
                         >
                           {resultadoHistoricoLabel(resumo)}
@@ -661,13 +688,10 @@ const NFeSefazIntegracao = () => {
       </section>
 
       {registroDetalhe ? (
-        <section className="erp-card p-4 space-y-2 border-primary/30">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-            <h2 className="text-sm font-semibold">Detalhes da consulta #{registroDetalhe.id}</h2>
-            <button type="button" className="text-xs underline" onClick={() => setDetalheId(null)}>
-              Fechar
-            </button>
-          </div>
+        <DedicatedSection
+          title={`Detalhes da consulta #${registroDetalhe.id}`}
+          onClose={() => setDetalheId(null)}
+        >
           <p className="text-sm">
             cStat: {cStatExibicao(registroDetalhe) || '—'} · Motivo: {motivoExibicao(registroDetalhe)}
           </p>
@@ -695,9 +719,9 @@ const NFeSefazIntegracao = () => {
           <p className="text-xs text-muted-foreground">
             {new Date(registroDetalhe.consultado_em).toLocaleString('pt-BR')}
           </p>
-        </section>
+        </DedicatedSection>
       ) : null}
-    </div>
+    </ReportShell>
   );
 };
 

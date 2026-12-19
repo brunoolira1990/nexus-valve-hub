@@ -5,12 +5,12 @@
  * e integração na página (botão, aplicação, erro de API visível, origem documental).
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 import Certificados from '@/pages/Certificados';
 import CertificadoQualidadeDetalhe from '@/pages/CertificadosQualidade/CertificadoQualidadeDetalhe';
-import { ModalCorridasCertificadoFornecedor } from '@/components/qualidade/ModalCorridasCertificadoFornecedor';
+import { SecaoCorridasCertificadoFornecedor } from '@/components/qualidade/SecaoCorridasCertificadoFornecedor';
 import { certificadosQualidadeService } from '@/services/api/qualidade';
 import {
   MSG_ORIGEM_DOCUMENTAL_NAO_FISICA_CQ,
@@ -392,11 +392,11 @@ describe('cqCorridasCfUi — criação de itens irmãos', () => {
   });
 });
 
-describe('ModalCorridasCertificadoFornecedor', () => {
-  const renderModal = (over: Partial<Parameters<typeof ModalCorridasCertificadoFornecedor>[0]> = {}) => {
+describe('SecaoCorridasCertificadoFornecedor', () => {
+  const renderSecao = (over: Partial<Parameters<typeof SecaoCorridasCertificadoFornecedor>[0]> = {}) => {
     const onAplicar = vi.fn().mockReturnValue(true);
     render(
-      <ModalCorridasCertificadoFornecedor
+      <SecaoCorridasCertificadoFornecedor
         isOpen
         onClose={vi.fn()}
         dados={respostaCf()}
@@ -412,7 +412,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   };
 
   it('mostra colunas, corridas do CF exato e mensagem de origem documental', () => {
-    renderModal();
+    renderSecao();
     expect(screen.getByText(TITULO_MODAL_CORRIDAS_CF_CQ)).toBeInTheDocument();
     for (const col of ['Selecionar', 'Corrida', 'Lote', 'Quantidade registrada no CF', 'Origem técnica']) {
       expect(screen.getByText(col)).toBeInTheDocument();
@@ -426,7 +426,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('estado vazio amigável sem erro genérico e botão desabilitado', () => {
-    const { onAplicar } = renderModal({
+    const { onAplicar } = renderSecao({
       dados: {
         linhas: [],
         avisos: ['Reaplique os dados do fornecedor neste item do CQ.'],
@@ -444,7 +444,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('botão permanece desabilitado sem seleção válida', () => {
-    const { onAplicar } = renderModal();
+    const { onAplicar } = renderSecao();
     const aplicar = screen.getByRole('button', { name: 'Aplicar corridas selecionadas' });
     expect(aplicar).toBeDisabled();
     fireEvent.click(aplicar);
@@ -452,7 +452,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('selecionar 3242 (8) + AB337 (6) libera aplicar com as seleções corretas', () => {
-    const { onAplicar } = renderModal();
+    const { onAplicar } = renderSecao();
     fireEvent.click(screen.getByLabelText('Selecionar corrida 3242'));
     fireEvent.click(screen.getByLabelText('Selecionar corrida AB337'));
     fireEvent.change(screen.getByLabelText('Quantidade da corrida 3242'), { target: { value: '8' } });
@@ -471,7 +471,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   it('aplica uma única vez mesmo com cliques repetidos', () => {
     const onAplicarSync = vi.fn().mockReturnValue(true);
     render(
-      <ModalCorridasCertificadoFornecedor
+      <SecaoCorridasCertificadoFornecedor
         isOpen
         onClose={vi.fn()}
         dados={respostaCf()}
@@ -493,7 +493,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('recurso realmente inexistente exibe erro e desabilita aplicar', () => {
-    const { onAplicar } = renderModal({
+    const { onAplicar } = renderSecao({
       dados: null,
       erroCarregamento: 'Certificado de Fornecedor não encontrado.',
     });
@@ -506,7 +506,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('soma diferente do total desabilita aplicar e mostra o motivo uma única vez', () => {
-    const { onAplicar } = renderModal();
+    const { onAplicar } = renderSecao();
     fireEvent.click(screen.getByLabelText('Selecionar corrida 3242'));
     fireEvent.change(screen.getByLabelText('Quantidade da corrida 3242'), { target: { value: '5' } });
     const aplicar = screen.getByRole('button', { name: 'Aplicar corridas selecionadas' });
@@ -517,7 +517,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('permite marcar dados técnicos próprios por corrida', () => {
-    const { onAplicar } = renderModal();
+    const { onAplicar } = renderSecao();
     fireEvent.click(screen.getByLabelText('Selecionar corrida 3242'));
     fireEvent.click(screen.getByLabelText('Selecionar corrida AB337'));
     fireEvent.change(screen.getByLabelText('Quantidade da corrida 3242'), { target: { value: '8' } });
@@ -535,7 +535,7 @@ describe('ModalCorridasCertificadoFornecedor', () => {
     const onClose = vi.fn();
     const onAplicar = vi.fn().mockReturnValue(true);
     render(
-      <ModalCorridasCertificadoFornecedor
+      <SecaoCorridasCertificadoFornecedor
         isOpen
         onClose={onClose}
         dados={respostaCf()}
@@ -558,14 +558,13 @@ describe('ModalCorridasCertificadoFornecedor', () => {
   });
 
   it('erro de carregamento da API permanece visível', () => {
-    renderModal({ dados: null, erroCarregamento: 'Falha ao consultar o Certificado de Fornecedor.' });
+    renderSecao({ dados: null, erroCarregamento: 'Falha ao consultar o Certificado de Fornecedor.' });
     expect(screen.getByRole('alert')).toHaveTextContent('Falha ao consultar o Certificado de Fornecedor.');
   });
 });
 
 describe('Certificados (página) — adicionar corridas do CF', () => {
   beforeEach(() => {
-    window.confirm = vi.fn().mockReturnValue(true);
     paginated.items = [certificadoBase([itemCqBase()])];
     paginated.count = 1;
     corridasCfMock.mockReset();
@@ -609,6 +608,8 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     expect(screen.getAllByText(MSG_ORIGEM_DOCUMENTAL_NAO_FISICA_CQ).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar corridas selecionadas' }));
+    // Lote 3: substituição confirma em seção dedicada (sem confirm nativo).
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar distribuição' }));
 
     // Um item por corrida, com quantidade específica (8 e 6, total 14).
     await waitFor(() => {
@@ -619,7 +620,7 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     expect(screen.getByDisplayValue('6')).toBeInTheDocument();
   });
 
-  it('erro da API permanece visível no modal', async () => {
+  it('erro da API permanece visível na seção', async () => {
     // Rejeição axios-like sem mensagem própria: deve exibir o fallback amigável.
     corridasCfMock.mockRejectedValue({ response: undefined });
     await abrirEdicaoEClicarBotao();
@@ -652,9 +653,8 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     expect(screen.getByRole('button', { name: 'Aplicar corridas selecionadas' })).toBeDisabled();
   });
 
-  it('cancelar confirmação de substituição preserva o editor e mantém o modal aberto', async () => {
+  it('cancelar confirmação de substituição preserva o editor e mantém a seção aberta', async () => {
     corridasCfMock.mockResolvedValue(respostaCf());
-    vi.mocked(window.confirm).mockReturnValue(false);
     await abrirEdicaoEClicarBotao();
     expect(await screen.findByLabelText('Quantidade da corrida 3242')).toHaveValue('14');
     fireEvent.click(screen.getByLabelText('Selecionar corrida AB337'));
@@ -662,7 +662,16 @@ describe('Certificados (página) — adicionar corridas do CF', () => {
     fireEvent.change(screen.getByLabelText('Quantidade da corrida AB337'), { target: { value: '6' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar corridas selecionadas' }));
 
-    expect(window.confirm).toHaveBeenCalled();
+    // Seção de confirmação dedicada aparece; Voltar NELA cancela a substituição
+    // (há outros botões Voltar na página: FormShell e rodapé do editor).
+    expect(await screen.findByRole('button', { name: 'Aplicar distribuição' })).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Substituir dados técnicos do item' })).getByRole(
+        'button',
+        { name: 'Voltar' },
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Aplicar distribuição' })).not.toBeInTheDocument();
     expect(screen.getAllByText(TITULO_MODAL_CORRIDAS_CF_CQ).length).toBeGreaterThan(1);
     expect(screen.getByLabelText('Quantidade da corrida 3242')).toHaveValue('8');
     expect(screen.getByLabelText('Quantidade da corrida AB337')).toHaveValue('6');

@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { PageHeader } from '@/components/PageHeader';
+import { FormShell } from '@/components/layout/FormShell';
 import { CertificadoFornecedorWorkspace } from './CertificadoFornecedorWorkspace';
 
 const CertificadoFornecedorDetalhe = () => {
@@ -8,17 +8,17 @@ const CertificadoFornecedorDetalhe = () => {
   const isEdit = Boolean(id);
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={isEdit ? 'Editar certificado de fornecedor' : 'Novo certificado de fornecedor'}
-        description="Cadastro de certificado recebido de fornecedor, com itens, corridas adicionais e dados tecnicos."
-      />
+    <FormShell
+      titulo={isEdit ? 'Editar certificado de fornecedor' : 'Novo certificado de fornecedor'}
+      subtitulo="Cadastro de certificado recebido de fornecedor, com itens, corridas adicionais e dados técnicos."
+      onVoltar={() => navigate('/certificados-fornecedor')}
+    >
       <CertificadoFornecedorWorkspace
         certificadoId={id ? Number(id) : null}
         onSaved={() => navigate('/certificados-fornecedor')}
         onCancel={() => navigate('/certificados-fornecedor')}
       />
-    </div>
+    </FormShell>
   );
 };
 

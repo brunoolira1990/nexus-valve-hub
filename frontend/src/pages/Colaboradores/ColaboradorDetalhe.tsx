@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ErrorState, LoadingState } from '@/components/pattern/PageStates';
+import { NexusButton } from '@/components/nexus';
 import ColaboradorWorkspace from './ColaboradorWorkspace';
 import { colaboradoresService } from '@/services/api/colaboradores';
 import type { Colaborador } from '@/types';
@@ -50,13 +52,18 @@ export default function ColaboradorDetalhe() {
     );
   }
 
-  if (loading) return <p role="status">Carregando colaborador...</p>;
+  if (loading) return <LoadingState variant="page" message="Carregando colaborador…" />;
 
   if (error) return (
     <div className="space-y-4">
-      <p role="alert">{error}</p>
-      <button className="erp-btn-outline" onClick={() => setAttempt(n => n + 1)}>Tentar novamente</button>
-      <Link to="/colaboradores" className="erp-btn-outline">Voltar para listagem</Link>
+      <ErrorState
+        title="Colaborador não carregado"
+        message={error}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+      <NexusButton type="button" variant="outline" onClick={() => navigate('/colaboradores')}>
+        Voltar
+      </NexusButton>
     </div>
   );
 

@@ -47,7 +47,6 @@ describe('ContratoDetalhePage — Tomador NFS-e explícito e imutabilidade', () 
   beforeEach(() => {
     getByIdMock.mockReset();
     ativarMock.mockReset();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
   it('exibe tomador explícito da NFS-e em rascunho e permite alternar para tomador customizado', async () => {
@@ -139,6 +138,8 @@ describe('ContratoDetalhePage — Tomador NFS-e explícito e imutabilidade', () 
     expect(screen.getByLabelText(/CNPJ do Tomador/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Ativar versão/i }));
+    // Confirmação em seção dedicada (Lote 4), sem janela nativa.
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar versão v1/i }));
     await waitFor(() => expect(ativarMock).toHaveBeenCalledWith(101, true));
   });
 

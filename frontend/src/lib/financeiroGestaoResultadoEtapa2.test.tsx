@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import FinanceiroCadastros from '@/pages/financeiro/FinanceiroCadastros';
+
+vi.mock('@/services/api/auditoria', () => ({
+  auditoriaService: {
+    historicoObjeto: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
+  },
+}));
 import RelatorioFluxoCaixaPage from '@/pages/financeiro/relatorios/RelatorioFluxoCaixaPage';
 import { financeiroService } from '@/services/api/financeiro';
 
@@ -71,8 +77,19 @@ describe('Financeiro Gestão de Resultado — Etapa 2', () => {
     });
 
     render(
-      <MemoryRouter>
-        <FinanceiroCadastros />
+      <MemoryRouter initialEntries={['/financeiro/cadastros']}>
+        <Routes>
+          <Route path="/financeiro/cadastros" element={<FinanceiroCadastros />} />
+          <Route path="/financeiro/cadastros/contas/nova" element={<FinanceiroCadastros cadastro="contas" acao="nova" />} />
+          <Route path="/financeiro/cadastros/contas/:id/editar" element={<FinanceiroCadastros cadastro="contas" acao="editar" />} />
+          <Route path="/financeiro/cadastros/contas/:id/excluir" element={<FinanceiroCadastros cadastro="contas" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/categorias/nova" element={<FinanceiroCadastros cadastro="categorias" acao="nova" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/editar" element={<FinanceiroCadastros cadastro="categorias" acao="editar" />} />
+          <Route path="/financeiro/cadastros/categorias/:id/excluir" element={<FinanceiroCadastros cadastro="categorias" acao="excluir" />} />
+          <Route path="/financeiro/cadastros/centros/nova" element={<FinanceiroCadastros cadastro="centros" acao="nova" />} />
+          <Route path="/financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
+          <Route path="/financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
+        </Routes>
       </MemoryRouter>,
     );
 

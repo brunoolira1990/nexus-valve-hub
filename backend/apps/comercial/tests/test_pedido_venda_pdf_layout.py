@@ -34,7 +34,7 @@ def _produto(suf: str) -> Produto:
         familia=fam,
         descricao=f'Item layout {suf}',
         modo_codigo=Produto.ModoCodigo.MANUAL,
-        codigo_completo=f'PV-LAY-{suf}',
+        codigo_completo=f'PV-LAY-{suf}-{uuid.uuid4().hex[:6]}',
         unidade='PC',
         ncm='84818200',
     )
@@ -129,7 +129,11 @@ class PedidoVendaPdfLayoutTests(TestCase):
         self.assertIn('Forma de pagamento', texto)
         self.assertIn('Prazo de entrega', texto)
         self.assertNotIn('Valor faturado', texto)
-        self.assertIn('faturamento', texto.lower())
+        # Layout atual (decisão do Bruno em 18/12/2026): a nota do item traz
+        # o estado do faturamento na forma completa ('Faturada'/'Pendente'),
+        # sem a palavra 'faturamento'.
+        self.assertIn('Faturada', texto)
+        self.assertIn('Pendente', texto)
         self.assertIn('Qtd. pedida', texto)
 
     def test_fracoes_colunas_itens_somam_largura_util(self):

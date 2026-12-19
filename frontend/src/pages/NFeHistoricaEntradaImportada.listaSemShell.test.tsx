@@ -64,7 +64,7 @@ vi.mock('@/services/api/fornecedores', () => ({
 
 // O drawer de reabertura é chamado pela grade; mockar evita calls de contexto no teste-trava.
 vi.mock('@/components/fiscal/NFeEntradaReabrirModal', () => ({
-  NFeEntradaReabrirModal: () => null,
+  NFeEntradaReabrirSecao: () => null,
 }));
 
 function renderLista() {

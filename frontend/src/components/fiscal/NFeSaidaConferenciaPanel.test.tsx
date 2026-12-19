@@ -318,7 +318,7 @@ describe('NFeSaidaConferenciaPanel — Fonte única & Anti-duplicação (SPEC G 
     expect(screen.getByTestId('saida-tabpanel-fiscal')).toBeInTheDocument();
   });
 
-  it('V6 scroll por zona: raiz overflow-hidden, header/abas/toolbar/rodapé shrink-0, sidebar e lista com overflow-y-auto próprios, barra de abas SEM overflow-y/overflow-x-auto', async () => {
+  it('V6 scroll por zona: raiz overflow-hidden, header/abas/toolbar/rodapé shrink-0, sidebar e lista com overflow-y-auto próprios, abas em uma linha com rolagem horizontal e SEM overflow-y', async () => {
     vi.mocked(nfeSaidasService.conferencia).mockResolvedValue(buildPayload());
 
     render(
@@ -363,11 +363,16 @@ describe('NFeSaidaConferenciaPanel — Fonte única & Anti-duplicação (SPEC G 
     expect(mainCol.className).toContain('min-h-0');
     expect(mainCol.className).toContain('overflow-hidden');
 
-    // Barra de abas SEM overflow-y nem overflow-x-auto (zero setinhas ▲▼)
+    // Abas em uma linha só (Histórico não quebra): rolagem horizontal,
+    // sem overflow-y (zero setinhas ▲▼)
     expect(docTabs.className).toContain('shrink-0');
     expect(docTabs.className).not.toContain('overflow-y-auto');
+    expect(docTablist.className).toContain('flex-nowrap');
+    expect(docTablist.className).not.toContain('flex-wrap');
+    expect(docTablist.className).toContain('overflow-x-auto');
+    expect(docTablist.className).toContain('overflow-y-hidden');
     expect(docTablist.className).not.toContain('overflow-y-auto');
-    expect(docTablist.className).not.toContain('overflow-x-auto');
+    expect(screen.getByTestId('saida-doc-tab-historico').className).toContain('whitespace-nowrap');
 
     // Toolbar fixa + área da lista rolável própria
     expect(toolbar.className).toContain('shrink-0');
@@ -429,17 +434,20 @@ describe('NFeSaidaConferenciaPanel — Fonte única & Anti-duplicação (SPEC G 
     });
 
     const docTabItens = screen.getByTestId('saida-doc-tab-itens');
-    expect(docTabItens.className).toContain('text-sm');
-    expect(docTabItens.className).toContain('border-b-2');
-    expect(docTabItens.className).toContain('border-primary');
+    // Contrato do protótipo: aba de texto 15px, sublinhado laranja de 3px.
+    expect(docTabItens.className).toContain('text-[15px]');
+    expect(docTabItens.className).toContain('border-b-[3px]');
+    expect(docTabItens.className).toContain('border-nexus-orange');
+    expect(docTabItens.className).not.toContain('rounded-full');
 
     expect(screen.getByTestId('saida-item-badges-1')).toBeInTheDocument();
 
     // Expande o item e verifica diferenciação visual das sub-abas do item
     fireEvent.click(within(screen.getByTestId('saida-item-row-1')).getByRole('button'));
     const subtabResumo = screen.getByTestId('saida-tab-resumo-1');
-    expect(subtabResumo.className).toContain('text-[11px]');
-    expect(subtabResumo.className).not.toContain('border-b-2');
+    // Sub-aba do item é chip do protótipo (40px, 13,5px), nunca texto miúdo.
+    expect(subtabResumo.className).toContain('nexus-chip');
+    expect(subtabResumo.className).not.toContain('text-[11px]');
   });
 
   it('pendência INDICADORES_NAO_CONFIRMADOS direciona para Atendimento/Logística e permite confirmar indFinal/indPres mantendo os valores padrão', async () => {

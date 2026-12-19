@@ -1,4 +1,5 @@
 import api from './config';
+import type { TituloFinanceiro } from './financeiro';
 
 export type ApuracaoPersistidaStatus = 'RASCUNHO' | 'FECHADO';
 
@@ -93,6 +94,30 @@ export type ApuracaoPeriodoStatus = {
   apuracao: ApuracaoPersistida | null;
 };
 
+export type ApuracaoContasPagarPrevia = {
+  saldo_final: number;
+  saldo_icms: number;
+  ajustes_liquido: number;
+  data_vencimento_prevista: string;
+  fornecedor_padrao: { id: number; nome: string } | null;
+  categoria_padrao: { id: number; nome: string } | null;
+  ja_gerado: boolean;
+  pode_gerar: boolean;
+  motivo_bloqueio: string | null;
+};
+
+export type ApuracaoContasPagarLista = {
+  titulos: TituloFinanceiro[];
+  previa: ApuracaoContasPagarPrevia;
+};
+
+export type ApuracaoContasPagarGerado = {
+  titulo: TituloFinanceiro;
+  ja_gerado: boolean;
+  saldo_final: number;
+  data_vencimento: string;
+};
+
 export type CriarRascunhoPayload = {
   empresa_id: number;
   data_inicio: string;
@@ -140,6 +165,25 @@ export const apuracaoPersistidaService = {
     (
       await api.delete<ApuracaoAjusteMutationResponse>(
         `fiscal/apuracoes/${apuracaoId}/ajustes/${ajusteId}/`,
+      )
+    ).data,
+
+  listarContasPagar: async (apuracaoId: number) =>
+    (await api.get<ApuracaoContasPagarLista>(`fiscal/apuracoes/${apuracaoId}/contas-pagar/`)).data,
+
+  gerarContasPagar: async (
+    apuracaoId: number,
+    payload: {
+      fornecedor?: number | null;
+      categoria?: number | null;
+      centro_custo?: number | null;
+      data_vencimento?: string | null;
+    },
+  ) =>
+    (
+      await api.post<ApuracaoContasPagarGerado>(
+        `fiscal/apuracoes/${apuracaoId}/gerar-contas-pagar/`,
+        payload,
       )
     ).data,
 

@@ -47,7 +47,7 @@ type Props = {
   onDanfeMeta: (meta: DanfePreviewMeta | undefined) => void;
   onDanfeLoading: (v: boolean) => void;
   onXmlPreview: (payload: NFeSaidaPreviewXmlResponse) => void;
-  onXmlModalOpen: (v: boolean) => void;
+  onXmlSecaoOpen: (v: boolean) => void;
   /** V4 cockpit: suprime banner Status:/Revise, DANFE prévia e botão primário Emitir (movidos p/ Conferência e Rodapé). */
   modoCockpitSefaz?: boolean;
   children?: React.ReactNode;
@@ -74,7 +74,7 @@ export function NFeSaidaAcoesOperacionais({
   onDanfeMeta,
   onDanfeLoading,
   onXmlPreview,
-  onXmlModalOpen,
+  onXmlSecaoOpen,
   modoCockpitSefaz = false,
   children,
 }: Props) {
@@ -303,7 +303,7 @@ export function NFeSaidaAcoesOperacionais({
               onPreviewError(null);
               try {
                 onXmlPreview(await nfeSaidasService.previewXml(nfeId));
-                onXmlModalOpen(true);
+                onXmlSecaoOpen(true);
               } catch (err) {
                 onPreviewError(apiErrorMessage(err));
               }
@@ -318,7 +318,7 @@ export function NFeSaidaAcoesOperacionais({
               onPreviewError(null);
               try {
                 onXmlPreview(await nfeSaidasService.previewXmlOficial(nfeId));
-                onXmlModalOpen(true);
+                onXmlSecaoOpen(true);
               } catch (err) {
                 onPreviewError(apiErrorMessage(err));
               }
@@ -333,7 +333,7 @@ export function NFeSaidaAcoesOperacionais({
               onPreviewError(null);
               try {
                 onXmlPreview(await nfeSaidasService.previewXmlPreliminar(nfeId));
-                onXmlModalOpen(true);
+                onXmlSecaoOpen(true);
               } catch (err) {
                 onPreviewError(apiErrorMessage(err));
               }

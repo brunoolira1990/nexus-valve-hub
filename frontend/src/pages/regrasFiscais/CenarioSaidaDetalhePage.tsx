@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Calculator, Plus } from 'lucide-react';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { PageHeader } from '@/components/PageHeader';
 import { labelEscopoSaidaUi } from '@/pages/regrasFiscais/saidaFormMapper';
 import { VigenciaStatusBadge } from '@/pages/regrasFiscais/VigenciaStatusBadge';
@@ -322,12 +322,8 @@ const CenarioSaidaDetalhePage = () => {
         </div>
       ) : null}
 
-      <Modal
-        isOpen={modalEscopoOpen}
-        onClose={() => setModalEscopoOpen(false)}
-        title="Novo escopo de saída"
-        size="md"
-      >
+      {modalEscopoOpen ? (
+        <DedicatedSection title="Novo escopo de saída" onClose={() => setModalEscopoOpen(false)} className="mt-4">
         {modalErro ? <p className="text-destructive text-sm mb-2">{modalErro}</p> : null}
         <div className="space-y-3 text-sm">
           <div>
@@ -380,7 +376,8 @@ const CenarioSaidaDetalhePage = () => {
             Criar escopo
           </button>
         </div>
-      </Modal>
+      </DedicatedSection>
+      ) : null}
     </div>
   );
 };

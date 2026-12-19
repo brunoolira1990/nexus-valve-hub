@@ -107,9 +107,9 @@ export function ConsultaIeSefazControls({
 
   const mensagemDestaque =
     estado === 'preenchida_sefaz'
-      ? 'text-emerald-700 dark:text-emerald-300'
+      ? 'text-success-soft-foreground'
       : estado === 'erro' || estado === 'uf_pendente'
-        ? 'text-amber-700 dark:text-amber-300'
+        ? 'text-warning-soft-foreground'
         : 'text-muted-foreground';
 
   return (

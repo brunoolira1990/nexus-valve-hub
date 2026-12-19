@@ -23,7 +23,7 @@ from apps.comercial.tests.test_converter_proposta_pedido import (
     _proposta_aprovada,
 )
 from apps.comercial.tests.test_faturamento_pedido_venda import _pedido_com_itens
-from apps.cadastros.utils import validar_cnpj
+from apps.cadastros.utils import normalizar_cnpj, validar_cnpj
 from apps.produtos.models import Produto
 
 
@@ -70,7 +70,7 @@ class Comercial40136CadastroRapidoTests(TestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content)
         self.assertEqual(resp.data['razao_social'].upper(), 'CLIENTE RÁPIDO 40136')
-        self.assertTrue(Cliente.objects.filter(cnpj=cnpj).exists())
+        self.assertTrue(Cliente.objects.filter(cnpj=normalizar_cnpj(cnpj)).exists())
 
     def test_nao_duplica_cliente_por_cnpj(self):
         cnpj = _cnpj_valido()
@@ -96,7 +96,7 @@ class Comercial40136CadastroRapidoTests(TestCase):
             format='json',
         )
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content)
-        self.assertTrue(Fornecedor.objects.filter(cnpj=cnpj).exists())
+        self.assertTrue(Fornecedor.objects.filter(cnpj=normalizar_cnpj(cnpj)).exists())
 
     def test_nao_duplica_fornecedor_por_cnpj(self):
         cnpj = _cnpj_valido()

@@ -1,4 +1,5 @@
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
 import api, { apiErrorMessage } from './config';
 import {
   buildListParams,
@@ -180,18 +181,14 @@ export const certificadosQualidadeService = {
     const objectUrl = URL.createObjectURL(blob);
     const win = window.open(objectUrl, '_blank', 'noopener,noreferrer');
     if (!win) {
-      const shouldDownload = window.confirm(
-        'O navegador bloqueou a abertura da prévia em nova aba. Deseja baixar o PDF agora?',
+      // Sem diálogo do navegador: baixa o PDF e avisa (desfecho útil do fluxo antigo).
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = buildPdfFilename(input || {}, preview);
+      a.click();
+      toast.error(
+        'O navegador bloqueou a prévia em nova aba; o PDF foi baixado. Permita pop-ups para pré-visualizar.',
       );
-      if (shouldDownload) {
-        const a = document.createElement('a');
-        a.href = objectUrl;
-        a.download = buildPdfFilename(input || {}, preview);
-        a.click();
-      } else {
-        URL.revokeObjectURL(objectUrl);
-        throw new Error('A abertura da prévia foi bloqueada pelo navegador.');
-      }
     }
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   },

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ContaPagarDespesaModal } from '@/components/financeiro/ContaPagarDespesaModal';
+import { ContaPagarDespesaPanel } from '@/components/financeiro/ContaPagarDespesaPanel';
 import { FornecedorSearchSelect } from '@/components/financeiro/FornecedorSearchSelect';
 import {
   FINANCEIRO_FORNECEDOR_MESSAGES,
@@ -162,7 +162,7 @@ describe('FornecedorSearchSelect', () => {
   });
 });
 
-describe('ContaPagarDespesaModal — busca fornecedor', () => {
+describe('ContaPagarDespesaPanel — busca fornecedor', () => {
   beforeEach(() => {
     listCategorias.mockResolvedValue({ results: [] });
     listContasAtivas.mockResolvedValue([]);
@@ -176,12 +176,12 @@ describe('ContaPagarDespesaModal — busca fornecedor', () => {
   it('Nova conta a pagar não usa select simples de fornecedor', () => {
     render(
       <MemoryRouter>
-        <ContaPagarDespesaModal
+        <ContaPagarDespesaPanel
           open
           onClose={vi.fn()}
           onCreated={vi.fn()}
           tipoLancamento="FORNECEDOR"
-          tituloModal="Nova conta a pagar"
+          tituloPanel="Nova conta a pagar"
         />
       </MemoryRouter>,
     );
@@ -194,12 +194,12 @@ describe('ContaPagarDespesaModal — busca fornecedor', () => {
   it('exige fornecedor na nova conta a pagar', async () => {
     render(
       <MemoryRouter>
-        <ContaPagarDespesaModal
+        <ContaPagarDespesaPanel
           open
           onClose={vi.fn()}
           onCreated={vi.fn()}
           tipoLancamento="FORNECEDOR"
-          tituloModal="Nova conta a pagar"
+          tituloPanel="Nova conta a pagar"
         />
       </MemoryRouter>,
     );
@@ -211,12 +211,12 @@ describe('ContaPagarDespesaModal — busca fornecedor', () => {
   it('grava id do fornecedor selecionado no payload', async () => {
     render(
       <MemoryRouter>
-        <ContaPagarDespesaModal
+        <ContaPagarDespesaPanel
           open
           onClose={vi.fn()}
           onCreated={vi.fn()}
           tipoLancamento="FORNECEDOR"
-          tituloModal="Nova conta a pagar"
+          tituloPanel="Nova conta a pagar"
         />
       </MemoryRouter>,
     );
@@ -234,7 +234,7 @@ describe('ContaPagarDespesaModal — busca fornecedor', () => {
   it('Nova despesa permite fornecedor vazio', async () => {
     render(
       <MemoryRouter>
-        <ContaPagarDespesaModal
+        <ContaPagarDespesaPanel
           open
           onClose={vi.fn()}
           onCreated={vi.fn()}

@@ -147,7 +147,7 @@ export const CatalogCfopSearchSelect = ({
       </div>
       {codigo && !aberto ? (
         <p
-          className={`text-[10px] mt-1 leading-snug ${foraCatalogo ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
+          className={`text-[10px] mt-1 leading-snug ${foraCatalogo ? 'text-warning-soft-foreground ' : 'text-muted-foreground'}`}
         >
           {descricaoAtual}
         </p>

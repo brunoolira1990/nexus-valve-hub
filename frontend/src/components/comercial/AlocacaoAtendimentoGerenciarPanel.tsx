@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Modal } from '@/components/Modal';
+import {
+  InlineConfirmationSection,
+  type InlineConfirmation,
+} from '@/components/pattern/InlineConfirmationSection';
 import { AtendimentoOperacionalBadge } from '@/components/comercial/AtendimentoOperacionalBadge';
 import { AtendimentoOperacionalResumo } from '@/components/comercial/AtendimentoOperacionalResumo';
 import { NexusCard } from '@/components/nexus/NexusCard';
@@ -225,6 +228,7 @@ export function AlocacaoAtendimentoGerenciarPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [confirmacao, setConfirmacao] = useState<InlineConfirmation | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [vinculos, setVinculos] = useState<VinculosFormValues>(emptyVinculos);
   const [selFornecedor, setSelFornecedor] = useState<OpcaoFornecedor | null>(null);
@@ -381,7 +385,6 @@ export function AlocacaoAtendimentoGerenciarPanel({
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Excluir esta alocação de atendimento?')) return;
     try {
       await alocacaoAtendimentoService.remove(id);
       toast.success('Alocação excluída.');
@@ -417,7 +420,7 @@ export function AlocacaoAtendimentoGerenciarPanel({
 
   return (
     <div className={compacto ? 'space-y-3' : 'space-y-4'}>
-      <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
+      <div className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground ">
         {AVISO_SEGURANCA}
       </div>
 
@@ -486,7 +489,19 @@ export function AlocacaoAtendimentoGerenciarPanel({
                         type="button"
                         className="erp-btn-outline erp-btn-sm p-1 text-destructive"
                         title="Excluir"
-                        onClick={() => void handleDelete(a.id)}
+                        onClick={() =>
+                        setConfirmacao({
+                          title: 'Excluir alocação de atendimento',
+                          message:
+                            'Esta alocação de atendimento operacional é excluída. Estoque, financeiro, expedição e NF-e não são alterados.',
+                          confirmLabel: 'Excluir alocação',
+                          destructive: true,
+                          onConfirm: () => {
+                            setConfirmacao(null);
+                            void handleDelete(a.id);
+                          },
+                        })
+                      }
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -499,16 +514,23 @@ export function AlocacaoAtendimentoGerenciarPanel({
         </div>
       ) : null}
 
-      <Modal
-        isOpen={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={form.id ? 'Editar alocação de atendimento' : 'Nova alocação de atendimento'}
-        size="lg"
-      >
-        <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+      <InlineConfirmationSection
+        confirmation={confirmacao}
+        onCancel={() => setConfirmacao(null)}
+      />
+
+      {formOpen ? (
+        <section
+          aria-label={form.id ? 'Editar alocação de atendimento' : 'Nova alocação de atendimento'}
+          className="nexus-card space-y-4 p-[var(--card-padding)]"
+        >
+          <h3 className="text-sm font-semibold">
+            {form.id ? 'Editar alocação de atendimento' : 'Nova alocação de atendimento'}
+          </h3>
+          <div className="space-y-4">
           <p className="text-xs text-muted-foreground border-b border-border pb-2">{AVISO_SEGURANCA}</p>
           {ctxAlertas.map((msg) => (
-            <p key={msg} className="text-xs text-amber-800 dark:text-amber-200 rounded bg-amber-500/10 px-2 py-1">
+            <p key={msg} className="text-xs text-warning-soft-foreground rounded bg-warning-soft px-2 py-1">
               {msg}
             </p>
           ))}
@@ -673,16 +695,17 @@ export function AlocacaoAtendimentoGerenciarPanel({
 
           <input type="hidden" value={form.produto} readOnly />
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+          <div className="flex flex-col-reverse gap-2 pt-2 border-t border-border sm:flex-row sm:justify-between">
             <button type="button" className="erp-btn-outline" onClick={() => setFormOpen(false)}>
-              Cancelar
+              Voltar
             </button>
             <button type="button" className="erp-btn-primary" disabled={saving} onClick={() => void handleSave()}>
-              {saving ? 'Salvando…' : 'Salvar'}
+              {saving ? 'Salvando…' : 'Salvar alocação'}
             </button>
           </div>
-        </div>
-      </Modal>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

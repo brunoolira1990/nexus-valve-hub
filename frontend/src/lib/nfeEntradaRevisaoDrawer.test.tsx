@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { NFeEntradaRevisaoDrawer } from '@/components/fiscal/NFeEntradaRevisaoDrawer';
+import { NFeEntradaRevisaoSecao } from '@/components/fiscal/NFeEntradaRevisaoDrawer';
 import { nfeEntradasService } from '@/services/api/fiscal';
 
 const itemXml = {
@@ -46,14 +46,14 @@ vi.mock('@/services/api/fiscal', () => ({
   },
 }));
 
-describe('NFeEntradaRevisaoDrawer', () => {
+describe('NFeEntradaRevisaoSecao', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(nfeEntradasService.getById).mockResolvedValue(entradaPropria);
   });
 
   it('exibe aviso explícito de somente leitura e sem efeitos', async () => {
-    render(<NFeEntradaRevisaoDrawer nfeId={42} open onClose={vi.fn()} />);
+    render(<NFeEntradaRevisaoSecao nfeId={42} open onClose={vi.fn()} />);
     expect(screen.getByRole('alert')).toHaveTextContent(/Revisão somente leitura/i);
     expect(screen.getByRole('alert')).toHaveTextContent(
       /Não altera XML, estoque, financeiro ou finalização da conferência/i,
@@ -64,7 +64,7 @@ describe('NFeEntradaRevisaoDrawer', () => {
   });
 
   it('exibe itens de itens_json com formatação BR e metadados fiscais', async () => {
-    render(<NFeEntradaRevisaoDrawer nfeId={42} open onClose={vi.fn()} />);
+    render(<NFeEntradaRevisaoSecao nfeId={42} open onClose={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByText('Itens do XML — somente leitura')).toBeInTheDocument();
       expect(
@@ -83,7 +83,7 @@ describe('NFeEntradaRevisaoDrawer', () => {
 
   it('exibe mensagem quando não há itens no XML', async () => {
     vi.mocked(nfeEntradasService.getById).mockResolvedValue(entradaSemItensXml);
-    render(<NFeEntradaRevisaoDrawer nfeId={42} open onClose={vi.fn()} />);
+    render(<NFeEntradaRevisaoSecao nfeId={42} open onClose={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByText('Itens')).toBeInTheDocument();
       expect(screen.getByText('Nenhum item encontrado no XML importado.')).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe('NFeEntradaRevisaoDrawer', () => {
   });
 
   it('exibe seções de checklist da revisão', async () => {
-    render(<NFeEntradaRevisaoDrawer nfeId={42} open onClose={vi.fn()} />);
+    render(<NFeEntradaRevisaoSecao nfeId={42} open onClose={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByText('Identificação da NF-e')).toBeInTheDocument();
       expect(screen.getByText('Emitente / Destinatário')).toBeInTheDocument();

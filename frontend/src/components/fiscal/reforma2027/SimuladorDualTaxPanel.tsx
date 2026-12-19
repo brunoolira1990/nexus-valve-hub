@@ -606,9 +606,9 @@ export function SimuladorDualTaxPanel({
                         <td
                           className={`py-2 pr-3 text-right font-mono ${
                             deltaNum > 0
-                              ? 'text-red-600 dark:text-red-400'
+                              ? 'text-destructive-soft-foreground '
                               : deltaNum < 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-success-soft-foreground '
                                 : 'text-muted-foreground'
                           }`}
                         >
@@ -630,7 +630,7 @@ export function SimuladorDualTaxPanel({
           {resultadoAtivo ? (
             <div className="space-y-4">
               {resultadoAtivo.alertas.length > 0 ? (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                <div className="rounded-md border border-warning/40 bg-warning-soft p-3 text-xs text-warning-soft-foreground space-y-1">
                   {resultadoAtivo.alertas.map((a, i) => (
                     <p key={i} className="flex items-start gap-2">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -800,7 +800,7 @@ export function SimuladorDualTaxPanel({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div className="rounded-md border border-border/70 p-3 space-y-1.5">
                         <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-success-soft-foreground" />
                           Regra Tradicional Vencedora
                         </div>
                         {vencTrad ? (
@@ -861,7 +861,7 @@ export function SimuladorDualTaxPanel({
                             <ul className="space-y-0.5 max-h-28 overflow-y-auto text-[11px]">
                               {descTrad.map((d, di) => (
                                 <li key={`${d.id}-${di}`} className="text-muted-foreground">
-                                  • {d.nome || `#${d.id}`} — <span className="font-mono text-amber-700 dark:text-amber-400">{d.motivo}</span>
+                                  • {d.nome || `#${d.id}`} — <span className="font-mono text-warning-soft-foreground ">{d.motivo}</span>
                                 </li>
                               ))}
                             </ul>
@@ -934,7 +934,7 @@ export function SimuladorDualTaxPanel({
                             <ul className="space-y-0.5 max-h-28 overflow-y-auto text-[11px]">
                               {descRef.map((d, di) => (
                                 <li key={`${d.id}-${di}`} className="text-muted-foreground">
-                                  • {d.nome || `#${d.id}`} — <span className="font-mono text-amber-700 dark:text-amber-400">{d.motivo}</span>
+                                  • {d.nome || `#${d.id}`} — <span className="font-mono text-warning-soft-foreground ">{d.motivo}</span>
                                 </li>
                               ))}
                             </ul>
@@ -1022,7 +1022,7 @@ export function SimuladorDualTaxPanel({
                                     : m.motivo_nao_aplicacao || 'Não aplicável'}
                                 </div>
                                 {m.compensavel_com_tributos_atuais ? (
-                                  <span className="text-[10px] text-amber-700 dark:text-amber-400">
+                                  <span className="text-[10px] text-warning-soft-foreground ">
                                     Compensável com tributos atuais
                                   </span>
                                 ) : null}

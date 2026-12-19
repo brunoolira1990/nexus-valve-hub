@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader } from '@/components/PageHeader';
+import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
+import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
 import { apuracaoService } from '@/services/api/outros';
 import {
   apuracaoPersistidaService,
   type ApuracaoAjusteManual,
   type ApuracaoAjusteTipo,
+  type ApuracaoContasPagarLista,
   type ApuracaoPeriodoStatus,
   type ApuracaoPersistida,
 } from '@/services/api/apuracaoPersistida';
+import type { TituloFinanceiro } from '@/services/api/financeiro';
 import { empresasService } from '@/services/api/empresas';
+import { fornecedoresService } from '@/services/api/fornecedores';
 import { apiErrorMessage } from '@/services/api/config';
 import { useAppContexto } from '@/hooks/useAppContexto';
 import type {
@@ -23,6 +29,7 @@ import type {
   ApuracaoReformaDetalhe,
   ApuracaoReformaTributaria,
   Empresa,
+  Fornecedor,
 } from '@/types';
 
 type TabId =
@@ -317,7 +324,7 @@ function ReformaBlocoOrigem({
         </dl>
       )}
       {tagsComValoresZerados ? (
-        <p className="text-sm rounded-lg border border-amber-200/80 bg-amber-50/90 text-amber-950 px-3 py-2">
+        <p className="text-sm rounded-lg border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
           Tags CBS/IBS encontradas com valores zerados no XML.
         </p>
       ) : null}
@@ -874,18 +881,18 @@ function ReformaTributariaPainel({
         apuração (empresa, tipo, fonte, CFOP/NCM). Amplie as datas se notas importadas ficarem fora do intervalo.
       </p>
       {kpisReformaZerados && fonte === 'OPERACIONAIS' ? (
-        <div className="rounded-xl border border-violet-200/90 bg-violet-50/90 px-5 py-4 text-sm text-violet-950">
+        <div className="rounded-xl border border-preparation/40 bg-preparation-soft px-5 py-4 text-sm text-preparation-soft-foreground">
           <p className="font-medium">Fonte “Operacionais” não inclui NF-e importada por XML.</p>
-          <p className="mt-2 text-violet-900/90">
+          <p className="mt-2 text-preparation-soft-foreground">
             CBS/IBS/IS da Reforma são somados a partir de NF-e <strong>histórica</strong> (importação XML). Use a fonte
             “Históricos” ou “Todos” para ver esses valores.
           </p>
         </div>
       ) : null}
       {kpisReformaZerados && fonte !== 'OPERACIONAIS' && tipo !== 'AMBOS' ? (
-        <div className="rounded-xl border border-slate-200/90 bg-slate-50/90 px-5 py-4 text-sm text-slate-900">
+        <div className="rounded-xl border border-border bg-surface-muted px-5 py-4 text-sm text-foreground">
           <p className="font-medium">Filtro “Tipo” limita o lado da NF-e.</p>
-          <p className="mt-2 text-slate-800/90">
+          <p className="mt-2 text-muted-foreground">
             Com <strong>{tipo === 'SAIDA' ? 'Saída' : 'Entrada'}</strong>, apenas notas desse lado entram na apuração. Se
             as tags CBS/IBS estiverem só em compras ou só em vendas, escolha <strong>Ambos</strong> ou o lado correto.
           </p>
@@ -896,29 +903,29 @@ function ReformaTributariaPainel({
       histCandidatas === 0 &&
       histNoPeriodo > 0 &&
       temNotasNoPeriodo ? (
-        <div className="rounded-xl border border-orange-200/90 bg-orange-50/90 px-5 py-4 text-sm text-orange-950">
+        <div className="rounded-xl border border-primary/30 bg-accent px-5 py-4 text-sm text-accent-foreground">
           <p className="font-medium">Há NF histórica no período, mas nenhuma candidata com os filtros atuais.</p>
-          <p className="mt-2 text-orange-900/90">
+          <p className="mt-2 text-accent-foreground">
             Confira <strong>empresa</strong>, <strong>CFOP/NCM</strong> e <strong>tipo</strong>. Na aba Informações
             técnicas, as contagens de fontes ajudam a ver onde as notas param no filtro.
           </p>
         </div>
       ) : null}
       {semValores && temTagsIbscbs && (
-        <div className="rounded-xl border border-sky-200/90 bg-sky-50/90 px-5 py-4 text-sm text-sky-950">
+        <div className="rounded-xl border border-info/40 bg-info-soft px-5 py-4 text-sm text-info-soft-foreground">
           <p className="font-medium">Tags CBS/IBS encontradas com valores zerados no XML.</p>
           {cteTags > 0 && valorCbs + valorIbsTotal === 0 ? (
-            <p className="mt-2 text-sky-900/90">
+            <p className="mt-2 text-info-soft-foreground">
               Há CT-e com tags no período; confira o bloco CT-e abaixo ou amplie o intervalo de datas.
             </p>
           ) : null}
         </div>
       )}
       {semValores && !temTagsIbscbs && (
-        <div className="rounded-xl border border-amber-200/90 bg-amber-50/90 px-5 py-4 text-sm text-amber-950">
+        <div className="rounded-xl border border-warning/40 bg-warning-soft px-5 py-4 text-sm text-warning-soft-foreground">
           <p className="font-medium">Estrutura preparada para Reforma Tributária. Nenhum valor CBS/IBS/IS encontrado no período.</p>
           {!temNotasNoPeriodo ? (
-            <p className="mt-2 text-amber-900/90">Os tributos dependem de tags mapeadas no XML ou cadastros futuros.</p>
+            <p className="mt-2 text-warning-soft-foreground">Os tributos dependem de tags mapeadas no XML ou cadastros futuros.</p>
           ) : null}
         </div>
       )}
@@ -981,7 +988,7 @@ function EfdIcmsIpiPainel({ efd, totalNotas }: { efd: ApuracaoEfdIcmsIpi | undef
       )}
 
       {totalNotas > 0 && faltantes > 0 ? (
-        <p className="text-sm text-amber-900 bg-amber-50/90 border border-amber-200 rounded-xl px-4 py-3">
+        <p className="text-sm text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-xl px-4 py-3">
           <span className="font-medium">C100 com campos faltantes (E100/E110 futuro):</span> {faltantes}
         </p>
       ) : null}
@@ -1229,14 +1236,14 @@ function isApuracaoAbortError(e: unknown): boolean {
 function StatusBadgeApuracao({ status }: { status: 'RASCUNHO' | 'FECHADO' | 'SEM_REGISTRO' }) {
   if (status === 'FECHADO') {
     return (
-      <span className="inline-flex items-center rounded-md border border-emerald-300/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 tracking-wide">
+      <span className="inline-flex items-center rounded-md border border-success/40 bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-soft-foreground tracking-wide">
         FECHADO
       </span>
     );
   }
   if (status === 'RASCUNHO') {
     return (
-      <span className="inline-flex items-center rounded-md border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-950 tracking-wide">
+      <span className="inline-flex items-center rounded-md border border-warning/40 bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-soft-foreground tracking-wide">
         RASCUNHO
       </span>
     );
@@ -1261,8 +1268,11 @@ function PeriodoPersistenciaPainel({
   empresaObrigatoria: boolean;
   onCriarRascunho: () => void;
   onFechar: () => void;
-  onReabrir: () => void;
+  onReabrir: (motivo: string) => void;
 }) {
+  const [acaoPendente, setAcaoPendente] = useState<'fechar' | 'reabrir' | null>(null);
+  const [motivoReabertura, setMotivoReabertura] = useState('');
+  const [erroReabertura, setErroReabertura] = useState<string | null>(null);
   const ap = periodoStatus?.apuracao ?? null;
   const statusBadge: 'RASCUNHO' | 'FECHADO' | 'SEM_REGISTRO' = ap?.status
     ? ap.status
@@ -1301,7 +1311,7 @@ function PeriodoPersistenciaPainel({
             className="erp-btn-primary text-sm"
             disabled={persistLoading || empresaObrigatoria || fechado || !ap}
             title={!ap ? 'Crie um rascunho antes de fechar' : 'Fecha o período e trava alterações'}
-            onClick={onFechar}
+            onClick={() => setAcaoPendente('fechar')}
           >
             Fechar período
           </button>
@@ -1315,7 +1325,7 @@ function PeriodoPersistenciaPainel({
                   ? 'Reabre o período (somente admin)'
                   : 'Somente administrador pode reabrir'
               }
-              onClick={onReabrir}
+              onClick={() => setAcaoPendente('reabrir')}
             >
               Reabrir
             </button>
@@ -1347,6 +1357,82 @@ function PeriodoPersistenciaPainel({
             ))}
           </ul>
         </details>
+      ) : null}
+      <InlineConfirmationSection
+        confirmation={
+          acaoPendente === 'fechar'
+            ? {
+                title: 'Fechar o período da apuração',
+                message:
+                  'Fechar o período grava o snapshot atual e impede alterações até reabertura (admin).',
+                confirmLabel: 'Fechar período',
+                loading: persistLoading,
+                onConfirm: () => {
+                  setAcaoPendente(null);
+                  onFechar();
+                },
+              }
+            : null
+        }
+        onCancel={() => setAcaoPendente(null)}
+      />
+      {acaoPendente === 'reabrir' ? (
+        <section
+          aria-label="Reabrir o período da apuração"
+          className="nexus-card space-y-3 border-warning/50 p-[var(--card-padding)]"
+        >
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Reabrir o período da apuração</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              A reabertura (somente admin) volta o período para rascunho e permite alterações.
+              Informe o motivo da reabertura (mínimo de 5 caracteres).
+            </p>
+          </div>
+          <div>
+            <label className="erp-label" htmlFor="motivo-reabertura-apuracao">
+              Motivo da reabertura
+            </label>
+            <input
+              id="motivo-reabertura-apuracao"
+              className="erp-input mt-1 w-full"
+              value={motivoReabertura}
+              disabled={persistLoading}
+              aria-invalid={Boolean(erroReabertura)}
+              onChange={(e) => {
+                setMotivoReabertura(e.target.value);
+                setErroReabertura(null);
+              }}
+            />
+            {erroReabertura ? <p className="mt-1 text-sm text-destructive">{erroReabertura}</p> : null}
+          </div>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-between">
+            <button
+              type="button"
+              className="erp-btn-outline"
+              disabled={persistLoading}
+              onClick={() => setAcaoPendente(null)}
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              className="erp-btn-primary"
+              disabled={persistLoading}
+              onClick={() => {
+                const motivo = motivoReabertura.trim();
+                if (motivo.length < 5) {
+                  setErroReabertura('Informe o motivo da reabertura com pelo menos 5 caracteres.');
+                  return;
+                }
+                setAcaoPendente(null);
+                setMotivoReabertura('');
+                onReabrir(motivo);
+              }}
+            >
+              Reabrir período
+            </button>
+          </div>
+        </section>
       ) : null}
     </div>
   );
@@ -1380,6 +1466,7 @@ function AjustesFiscaisManuaisPainel({
   const [valor, setValor] = useState('');
   const [motivo, setMotivo] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [ajusteRemover, setAjusteRemover] = useState<ApuracaoAjusteManual | null>(null);
 
   const submit = async () => {
     setFormError(null);
@@ -1402,7 +1489,7 @@ function AjustesFiscaisManuaisPainel({
   };
 
   return (
-    <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 px-4 py-4 md:px-5 md:py-5 space-y-4">
+    <div className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-4 md:px-5 md:py-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground">Ajustes Fiscais Manuais</h3>
@@ -1466,6 +1553,26 @@ function AjustesFiscaisManuaisPainel({
       </div>
       {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
 
+      <InlineConfirmationSection
+        confirmation={
+          ajusteRemover
+            ? {
+                title: 'Remover ajuste fiscal manual',
+                message: `Remover o ajuste ${ajusteRemover.tipo} de ${fmtMoney(numMoney(ajusteRemover.valor))} (${ajusteRemover.motivo})? O saldo final é recalculado na hora.`,
+                confirmLabel: 'Remover ajuste',
+                destructive: true,
+                loading,
+                onConfirm: () => {
+                  const id = ajusteRemover.id;
+                  setAjusteRemover(null);
+                  void onRemover(id);
+                },
+              }
+            : null
+        }
+        onCancel={() => setAjusteRemover(null)}
+      />
+
       {ajustes.length === 0 ? (
         <p className="text-xs text-muted-foreground">Nenhum ajuste neste rascunho.</p>
       ) : (
@@ -1496,9 +1603,7 @@ function AjustesFiscaisManuaisPainel({
                       type="button"
                       className="text-xs text-destructive hover:underline disabled:opacity-50"
                       disabled={loading}
-                      onClick={() => {
-                        if (window.confirm('Remover este ajuste?')) void onRemover(a.id);
-                      }}
+                      onClick={() => setAjusteRemover(a)}
                     >
                       Remover
                     </button>
@@ -1509,6 +1614,226 @@ function AjustesFiscaisManuaisPainel({
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+function ContasPagarApuracaoPainel({ apuracaoId }: { apuracaoId: number }) {
+  const [dados, setDados] = useState<ApuracaoContasPagarLista | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fornecedorId, setFornecedorId] = useState<number | null>(null);
+  const [fornecedorSel, setFornecedorSel] = useState<Fornecedor | null>(null);
+  const [fornecedorManual, setFornecedorManual] = useState(false);
+  const [vencimento, setVencimento] = useState('');
+  const [confirmandoGeracao, setConfirmandoGeracao] = useState(false);
+
+  const carregar = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apuracaoPersistidaService.listarContasPagar(apuracaoId);
+      setDados(res);
+      if (res.previa.data_vencimento_prevista) {
+        setVencimento(res.previa.data_vencimento_prevista);
+      }
+      if (res.previa.fornecedor_padrao && !fornecedorManual) {
+        try {
+          const f = await fornecedoresService.getById(res.previa.fornecedor_padrao.id);
+          setFornecedorSel(f);
+          setFornecedorId(f.id);
+        } catch {
+          // sem fornecedor padrão carregável: o usuário escolhe na busca
+        }
+      }
+    } catch (e) {
+      setMsg(apiErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [apuracaoId, fornecedorManual]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  const previa = dados?.previa ?? null;
+  const titulos: TituloFinanceiro[] = dados?.titulos ?? [];
+
+  const gerar = async () => {
+    if (!previa) return;
+    setFormError(null);
+    setMsg(null);
+    setGerando(true);
+    try {
+      const res = await apuracaoPersistidaService.gerarContasPagar(apuracaoId, {
+        fornecedor: fornecedorId,
+        data_vencimento: vencimento || undefined,
+      });
+      setMsg(
+        res.ja_gerado
+          ? `Contas a pagar já geradas anteriormente (${res.titulo.numero}).`
+          : `Título ${res.titulo.numero} gerado com vencimento em ${formatISODatePtBR(res.data_vencimento)}.`,
+      );
+      setConfirmandoGeracao(false);
+      await carregar();
+    } catch (e) {
+      setFormError(apiErrorMessage(e));
+    } finally {
+      setGerando(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-info/40 bg-info-soft px-4 py-4 md:px-5 md:py-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Contas a pagar da apuração</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-2xl leading-relaxed">
+            Gera o título a pagar (ICMS) da apuração fechada #{apuracaoId} a partir do saldo final.
+            Uma apuração só gera uma vez — a segunda tentativa retorna o título já gerado, sem
+            duplicar.
+          </p>
+        </div>
+        <div className="rounded-lg border border-border/60 bg-card px-4 py-3 w-full sm:min-w-[200px] shadow-sm">
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
+            Saldo final (ICMS)
+          </div>
+          <div className="text-lg font-mono font-semibold tabular-nums text-foreground mt-0.5">
+            {fmtMoney(previa ? previa.saldo_final : 0)}
+          </div>
+          <div className="text-[11px] text-muted-foreground mt-1 space-y-0.5">
+            <div>Snapshot: {fmtMoney(previa ? previa.saldo_icms : 0)}</div>
+            <div>Ajustes: {fmtMoney(previa ? previa.ajustes_liquido : 0)}</div>
+            <div>
+              Vencimento previsto:{' '}
+              {previa ? formatISODatePtBR(previa.data_vencimento_prevista) : '—'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {loading ? <p className="text-xs text-muted-foreground">Carregando contas a pagar...</p> : null}
+
+      {titulos.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhum título gerado a partir desta apuração.</p>
+      ) : (
+        <div className="overflow-auto max-h-56 rounded-lg border border-border/50 bg-card">
+          <table className="w-full text-sm" data-mobile-table-mode="cards">
+            <thead className="bg-muted/40 border-b border-border/50">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium">Título</th>
+                <th className="text-left px-3 py-2 font-medium">Vencimento</th>
+                <th className="text-right px-3 py-2 font-medium">Valor</th>
+                <th className="text-left px-3 py-2 font-medium">Status</th>
+                <th className="text-left px-3 py-2 font-medium">Fornecedor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {titulos.map((t) => (
+                <tr key={t.id} className="hover:bg-muted/15">
+                  <td className="px-3 py-2 font-mono text-xs">{t.numero}</td>
+                  <td className="px-3 py-2 text-xs">{formatISODatePtBR(t.data_vencimento)}</td>
+                  <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    {fmtMoney(numMoney(t.valor_original))}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{t.status_label || t.status}</td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">{t.fornecedor_nome || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {previa && !previa.ja_gerado && previa.pode_gerar ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div className="sm:col-span-2">
+            <label className="erp-label">Fornecedor do órgão (SEFAZ) — opcional</label>
+            <AsyncAutocomplete<Fornecedor>
+              value={fornecedorId}
+              selectedOption={fornecedorSel}
+              placeholder="Buscar fornecedor (ex.: SEFAZ)..."
+              disabled={gerando || loading}
+              search={(term, limit) => fornecedoresService.search(term, limit)}
+              getOptionValue={(o) => o.id}
+              getOptionLabel={(o) =>
+                `${o.razao_social}${o.nome_fantasia ? ` (${o.nome_fantasia})` : ''}${o.cnpj ? ` — ${o.cnpj}` : ''}`
+              }
+              onChange={(value, option) => {
+                setFornecedorId(typeof value === 'number' ? value : null);
+                setFornecedorSel(option ?? null);
+                setFornecedorManual(true);
+              }}
+              onClear={() => {
+                setFornecedorId(null);
+                setFornecedorSel(null);
+                setFornecedorManual(true);
+              }}
+            />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Opcional: sem SEFAZ cadastrada, o título é gerado sem fornecedor e o recebedor pode ser vinculado depois.
+              </p>
+          </div>
+          <div>
+            <label className="erp-label">Vencimento</label>
+            <input
+              type="date"
+              className="erp-input mt-1 w-full"
+              value={vencimento}
+              disabled={gerando || loading}
+              onChange={(e) => setVencimento(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-3 space-y-3">
+            {!confirmandoGeracao ? (
+              <button
+                type="button"
+                className="erp-btn-primary"
+                disabled={gerando || loading}
+                onClick={() => setConfirmandoGeracao(true)}
+              >
+                Gerar contas a pagar
+              </button>
+            ) : (
+              <div className="rounded-lg border border-warning/40 bg-warning-soft px-3 py-3 space-y-3">
+                <p className="text-sm">
+                  {fornecedorSel
+                    ? `Gerar o título a pagar de ${fmtMoney(previa.saldo_final)} (ICMS) com vencimento em ${formatISODatePtBR(vencimento || previa.data_vencimento_prevista)}?`
+                    : `Gerar o título a pagar de ${fmtMoney(previa.saldo_final)} (ICMS) com vencimento em ${formatISODatePtBR(vencimento || previa.data_vencimento_prevista)}, SEM fornecedor (vincule a SEFAZ depois)?`}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="erp-btn-primary"
+                    disabled={gerando || loading}
+                    onClick={() => void gerar()}
+                  >
+                    {gerando ? 'Gerando...' : 'Confirmar geração'}
+                  </button>
+                  <button
+                    type="button"
+                    className="erp-btn-secondary"
+                    disabled={gerando || loading}
+                    onClick={() => setConfirmandoGeracao(false)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {previa && !previa.pode_gerar && previa.motivo_bloqueio ? (
+        <p className="text-xs text-muted-foreground">{previa.motivo_bloqueio}</p>
+      ) : null}
+      {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+      {msg ? (
+        <p className="text-sm text-foreground/90 border-l-4 border-info/60 pl-3 py-1">{msg}</p>
+      ) : null}
     </div>
   );
 }
@@ -1723,6 +2048,9 @@ const ApuracaoFiscalPage = () => {
   const rascunhoAtivoId =
     periodoStatus?.apuracao?.status === 'RASCUNHO' ? periodoStatus.apuracao.id : null;
 
+  const apuracaoFechadaId =
+    periodoStatus?.apuracao?.status === 'FECHADO' ? periodoStatus.apuracao.id : null;
+
   useEffect(() => {
     if (rascunhoAtivoId) {
       void carregarAjustes(rascunhoAtivoId);
@@ -1842,13 +2170,6 @@ const ApuracaoFiscalPage = () => {
       setPersistMsg('Crie um rascunho antes de fechar o período.');
       return;
     }
-    if (
-      !window.confirm(
-        'Fechar o período grava o snapshot atual e impede alterações até reabertura (admin). Continuar?',
-      )
-    ) {
-      return;
-    }
     setPersistLoading(true);
     setPersistMsg(null);
     try {
@@ -1862,11 +2183,9 @@ const ApuracaoFiscalPage = () => {
     }
   }, [periodoStatus?.apuracao?.id, aplicarPersistida]);
 
-  const handleReabrirPeriodo = useCallback(async () => {
+  const handleReabrirPeriodo = useCallback(async (motivo: string) => {
     const id = periodoStatus?.apuracao?.id;
     if (!id) return;
-    const motivo = window.prompt('Motivo da reabertura (mín. 5 caracteres):');
-    if (motivo == null) return;
     setPersistLoading(true);
     setPersistMsg(null);
     try {
@@ -2133,17 +2452,13 @@ const ApuracaoFiscalPage = () => {
       isoDate10(datasParaComparacaoApi.data_fim) !== isoDate10(data.filtros.data_fim));
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-8 md:space-y-10 pb-12 px-2 sm:px-4 lg:px-6">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Apuração Fiscal</h1>
-        <p className="text-sm text-muted-foreground mt-3 max-w-3xl leading-relaxed">
-          Painel gerencial on-demand (pré-SPED): consolida NF-e de entrada/saída e CT-e do período.
-          Homologação fica fora. Contas a pagar/receber do frete são financeiros e não entram nesta tela.
-          Use <span className="font-medium text-foreground">Apurar</span> após ajustar o período.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Apuração fiscal"
+        description="ICMS, IPI, PIS/COFINS — fechamento e contas a pagar. Painel gerencial on-demand (pré-SPED): consolida NF-e de entrada/saída e CT-e do período. Homologação fica fora."
+      />
 
-      <div className="rounded-2xl border border-border/60 bg-card shadow-md ring-1 ring-border/20 p-6 md:p-8 space-y-6">
+      <div className="nexus-card space-y-6 p-6">
         <div className="flex flex-col gap-4">
           <h2 className="text-sm font-semibold text-foreground tracking-tight">Ações e filtros</h2>
           <div className="flex flex-wrap gap-2 md:gap-3">
@@ -2233,7 +2548,7 @@ const ApuracaoFiscalPage = () => {
             </button>
           </div>
           {periodoStatus?.apuracao?.status === 'FECHADO' ? (
-            <p className="text-xs text-amber-900/90 bg-amber-50/80 border border-amber-200/80 rounded-lg px-3 py-2 leading-relaxed">
+            <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-lg px-3 py-2 leading-relaxed">
               O botão <span className="font-medium">Baixar SPED (Prévia)</span> gera um TXT estrutural (blocos 0000,
               C100, C170, C190, E110, E111). <span className="font-medium">Não é arquivo oficial</span> para entrega —
               a validação no PVA da SEFAZ é de responsabilidade do contador.
@@ -2245,7 +2560,7 @@ const ApuracaoFiscalPage = () => {
             empresaObrigatoria={!empresaId}
             onCriarRascunho={() => void handleCriarRascunho()}
             onFechar={() => void handleFecharPeriodo()}
-            onReabrir={() => void handleReabrirPeriodo()}
+            onReabrir={(motivo) => void handleReabrirPeriodo(motivo)}
           />
           {rascunhoAtivoId ? (
             <AjustesFiscaisManuaisPainel
@@ -2259,8 +2574,11 @@ const ApuracaoFiscalPage = () => {
               onRemover={handleRemoverAjuste}
             />
           ) : null}
+          {apuracaoFechadaId ? (
+            <ContasPagarApuracaoPainel apuracaoId={apuracaoFechadaId} />
+          ) : null}
           {persistMsg ? (
-            <p className="text-sm text-foreground/90 border-l-4 border-sky-400/80 pl-3 py-1">{persistMsg}</p>
+            <p className="text-sm text-foreground/90 border-l-4 border-info/60 pl-3 py-1">{persistMsg}</p>
           ) : null}
         </div>
 
@@ -2494,7 +2812,7 @@ const ApuracaoFiscalPage = () => {
         <div
           className={`rounded-xl px-4 py-3 space-y-1 text-sm ${
             periodoDiverge
-              ? 'border border-amber-300/90 bg-amber-50 text-amber-950 shadow-sm'
+              ? 'border border-warning/40 bg-warning-soft text-warning-soft-foreground shadow-sm'
               : 'border border-border/50 bg-muted/15 text-foreground'
           }`}
         >
@@ -2509,7 +2827,7 @@ const ApuracaoFiscalPage = () => {
                 {formatISODatePtBR(data.filtros.data_inicio)} a {formatISODatePtBR(data.filtros.data_fim)}
               </span>
               {periodoDiverge ? (
-                <span className="text-xs font-medium text-amber-900">
+                <span className="text-xs font-medium text-warning-soft-foreground">
                   (diverge do selecionado — confira cache ou aguarde nova resposta)
                 </span>
               ) : null}
@@ -2527,12 +2845,12 @@ const ApuracaoFiscalPage = () => {
       {data && (
         <>
           {exibirBannerNenhumaNfe ? (
-            <div className="rounded-md border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+            <div className="rounded-md border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground">
               Nenhuma NF-e encontrada no período selecionado para os filtros informados.
             </div>
           ) : null}
           {exibirBannerDocumentosForaDoResultado ? (
-            <div className="rounded-md border border-sky-200 bg-sky-50/90 px-4 py-3 text-sm text-sky-950">
+            <div className="rounded-md border border-info/40 bg-info-soft px-4 py-3 text-sm text-info-soft-foreground">
               Existem NF importadas ou candidatas no período, porém nenhuma nota entrou neste resultado. Confira o
               filtro de empresa (emitente/destinatário nas NF históricas), status, CFOP, NCM, modelo e a aba Alertas —
               em especial o aviso quando a empresa selecionada exclui todas as NF-e do XML.
@@ -2543,8 +2861,8 @@ const ApuracaoFiscalPage = () => {
             <div
               className={`rounded-md border px-4 py-3 text-sm ${
                 data.operacionais_sem_tributos.destaque
-                  ? 'border-red-300 bg-red-50 text-red-950'
-                  : 'border-amber-300 bg-amber-50 text-amber-950'
+                  ? 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground'
+                  : 'border-warning/40 bg-warning-soft text-warning-soft-foreground'
               }`}
             >
               <p className="font-semibold">
@@ -2566,8 +2884,8 @@ const ApuracaoFiscalPage = () => {
               <div
                 className={`rounded-xl border px-5 py-4 text-sm ${
                   data.regime_tributario.permite_credito_pis_cofins
-                    ? 'border-emerald-200/90 bg-emerald-50/80 text-emerald-950'
-                    : 'border-amber-200/90 bg-amber-50/90 text-amber-950'
+                    ? 'border-success/40 bg-success-soft text-success-soft-foreground'
+                    : 'border-warning/40 bg-warning-soft text-warning-soft-foreground'
                 }`}
               >
                 <p className="font-medium">
@@ -2769,7 +3087,7 @@ const ApuracaoFiscalPage = () => {
                   </div>
                 </div>
                 {data.icms_ipi?.comparativo_documento?.observacao ? (
-                  <p className="text-sm text-muted-foreground leading-relaxed border-l-4 border-sky-300/80 pl-4 py-1">
+                  <p className="text-sm text-muted-foreground leading-relaxed border-l-4 border-info/40 pl-4 py-1">
                     {data.icms_ipi.comparativo_documento.observacao}
                   </p>
                 ) : null}

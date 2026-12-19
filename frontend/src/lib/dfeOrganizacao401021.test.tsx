@@ -107,10 +107,6 @@ vi.mock('@/services/api/transportadoras', () => ({
   transportadorasService: { getAll: vi.fn().mockResolvedValue([]) },
 }));
 
-vi.mock('@/components/Sidebar', () => ({
-  Sidebar: () => <nav data-testid="sidebar" />,
-}));
-
 afterEach(() => {
   cleanup();
 });

@@ -118,14 +118,19 @@ export type BIKpi = {
   id: string;
   titulo: string;
   valor: string | number;
-  formato?: 'numero' | 'moeda' | string;
+  formato?: 'numero' | 'moeda' | 'percentual' | string;
   link?: string | null;
   subtitulo?: string;
+  /** Valor do mesmo KPI na janela anterior de mesma duração (KPIs de período). */
+  valor_anterior?: string;
+  /** Variação % vs período anterior; null = sem base (anterior zero). */
+  variacao_pct?: string | null;
 };
 
 export type BIChartPonto = {
   label: string;
   valor: number;
+  link?: string;
 };
 
 export type BIChart = {
@@ -133,6 +138,7 @@ export type BIChart = {
   titulo: string;
   tipo: 'bar' | 'line' | 'donut' | string;
   dados: BIChartPonto[];
+  link?: string | null;
 };
 
 export type BIRankingItem = {
@@ -175,6 +181,7 @@ export type BILink = {
 export type DashboardModuloBI = {
   modulo: string;
   periodo: DashboardPeriodo;
+  periodo_anterior?: DashboardPeriodo;
   kpis: BIKpi[];
   graficos: BIChart[];
   rankings: BIRanking[];

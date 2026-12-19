@@ -33,7 +33,7 @@ export const ReformaTributariaSaidaEditor = ({ reforma, onChange }: Props) => {
   return (
     <section>
       <h3 className="font-semibold text-sm mb-2 border-b border-border pb-1">Reforma Tributária</h3>
-      <p className="text-[10px] text-amber-700 dark:text-amber-400 border border-amber-500/30 bg-amber-500/10 rounded px-2 py-1 mb-3">
+      <p className="text-[10px] text-warning-soft-foreground border border-warning/30 bg-warning-soft rounded px-2 py-1 mb-3">
         {AVISO_REFORMA_TRIBUTARIA_SAIDA}
       </p>
       <p className="text-[10px] text-muted-foreground mb-3">{HINT_EXCECAO_REFORMA_ESCOPO}</p>

@@ -805,22 +805,25 @@ describe('ProdutoFormTab (Edição) — medidas travadas em produto salvo (Sprin
   });
 
   it('libera as medidas para admin somente depois de confirmar o risco', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderEdicao(formDeEdicao({ od_mm: 19.05 }), familiaComMedidas(), { ehAdmin: true });
     const medidas = cardPorTitulo('Medidas');
     const botao = medidas.getByRole('button', { name: 'Liberar edição de medidas' });
 
+    // Lote 1: confirmação em seção dedicada na página, sem janela nativa.
     fireEvent.click(botao);
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(medidas.getByText(/Liberar a edição das medidas deste produto salvo/)).toBeInTheDocument();
     expect(medidas.queryByRole('combobox')).toBeNull();
     expect(medidas.getByDisplayValue('NPT')).toBeDisabled();
 
-    confirm.mockReturnValue(true);
+    fireEvent.click(medidas.getByRole('button', { name: 'Voltar' }));
+    expect(medidas.queryByText(/Liberar a edição das medidas deste produto salvo/)).toBeNull();
+    expect(medidas.getByDisplayValue('NPT')).toBeDisabled();
+
     fireEvent.click(medidas.getByRole('button', { name: 'Liberar edição de medidas' }));
+    fireEvent.click(medidas.getByRole('button', { name: 'Liberar edição das medidas' }));
     expect(medidas.getByRole('combobox')).toBeEnabled();
     expect(medidas.getByDisplayValue('19,05')).toBeEnabled();
     expect(medidas.getByText(/^Edição de medidas liberada/)).toBeInTheDocument();
-    confirm.mockRestore();
   });
 
   it('deixa o Bloco 2 editável na criação de produto', () => {

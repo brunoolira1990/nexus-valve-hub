@@ -77,7 +77,7 @@ export function EquivalenciaEntradaBloco({
               <p className="font-medium">
                 {sug.produto_interno_codigo} — {sug.produto_interno_descricao}
               </p>
-              {sug.alerta_filial ? <p className="text-xs text-amber-700 dark:text-amber-300">{sug.alerta_filial}</p> : null}
+              {sug.alerta_filial ? <p className="text-xs text-warning-soft-foreground ">{sug.alerta_filial}</p> : null}
               <ul className="text-xs text-muted-foreground space-y-1">
                 {(sug.itens_nfe ?? []).map((it, j) => (
                   <li key={`eq-it-${idx}-${j}`}>

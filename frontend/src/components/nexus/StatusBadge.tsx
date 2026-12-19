@@ -18,7 +18,7 @@ export function StatusBadge({ status, label, children, tone, variant = 'soft', c
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
         toneClass,
         token.homologacao && 'ring-2 ring-dashed ring-current/30',
         className,

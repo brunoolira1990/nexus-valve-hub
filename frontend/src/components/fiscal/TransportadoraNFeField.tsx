@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
-import { Modal } from '@/components/Modal';
+import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { formatCnpjDisplay } from '@/lib/cnpj';
@@ -163,12 +163,12 @@ export function TransportadoraNFeField({
         </button>
       ) : null}
 
-      <Modal
-        isOpen={quickOpen}
-        onClose={() => !quickSaving && setQuickOpen(false)}
-        title="Cadastro rápido — Transportadora"
-        size="sm"
-      >
+      {quickOpen ? (
+        <DedicatedSection
+          title="Cadastro rápido — Transportadora"
+          onClose={() => !quickSaving && setQuickOpen(false)}
+          className="mt-3"
+        >
         <div className="space-y-3 text-sm">
           {quickError ? <p className="text-destructive text-sm">{quickError}</p> : null}
           <div>
@@ -227,7 +227,8 @@ export function TransportadoraNFeField({
             </button>
           </div>
         </div>
-      </Modal>
+        </DedicatedSection>
+      ) : null}
     </>
   );
 }

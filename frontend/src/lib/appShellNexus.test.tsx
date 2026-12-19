@@ -5,14 +5,11 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { Header } from '@/components/Header';
+import { PageHeader } from '@/components/PageHeader';
 import { MainLayout } from '@/components/MainLayout';
-import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
-import {
-  APP_SWITCHER_OTHER_SECTIONS,
-  APP_SWITCHER_PRIMARY_SECTIONS,
-  buildAppSwitcherModules,
-} from '@/components/layout/AppSwitcher';
+import { NAVIGATION_MODULES, getNavigationModule, resolveNavigation } from '@/config/navigation';
+import { ModuleTabs } from '@/components/pattern/ModuleTabs';
 import { AppsHome } from '@/pages/Apps/AppsHome';
 import { BIPageLayout } from '@/components/bi/BIPageLayout';
 import { BIAccessDenied } from '@/components/bi/BIAccessDenied';
@@ -36,12 +33,8 @@ vi.mock('@/hooks/useAppContexto', () => ({
   clearAppContextoCache: vi.fn(),
 }));
 
-vi.mock('@/components/header/GlobalSearch', () => ({
-  GlobalSearch: () => <input aria-label="Busca global" placeholder="Buscar…" />,
-}));
-
 vi.mock('@/components/layout/NotificacoesSino', () => ({
-  NotificacoesSino: () => <button type="button" aria-label="Notificações" />,
+  NotificacoesSino: () => <a href="/notificacoes" aria-label="Notificações" />,
 }));
 
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
@@ -49,138 +42,107 @@ const tailwind = readFileSync(resolve(process.cwd(), 'tailwind.config.ts'), 'utf
 
 describe('App shell 3.8 — identidade visual Nexus', () => {
   it('index.css declara o azul e o laranja Nexus como tokens', () => {
-    // triplets HSL: 209 51% 36% = #2D5D8A, 28 80% 52% = #E67E22
-    expect(css).toMatch(/--nexus-blue:\s*209 51% 36%/);
-    expect(css).toMatch(/--nexus-orange:\s*28 80% 52%/);
+    // Protótipo aprovado: petrol #1F3552 e laranja #F57C00
+    expect(css).toMatch(/--nexus-blue:\s*214 45% 22%/);
+    expect(css).toMatch(/--nexus-orange:\s*30 100% 48%/);
     expect(tailwind).toMatch(/nexus:/);
     expect(tailwind).toMatch(/"hsl\(var\(--nexus-orange\)\)"/);
   });
 
-  it('a Sidebar é azul Nexus com item ativo claro e marcador laranja', () => {
-    expect(css).toMatch(/--sidebar-bg:\s*var\(--nexus-blue\)/);
-    expect(css).toMatch(/--sidebar-fg:\s*0 0% 100%/);
-    // Odoo: o fundo ativo é branco 10%; o laranja da marca ficou na borda esquerda.
-    expect(css).toMatch(/--sidebar-active:\s*0 0% 100% \/ 0\.1/);
-    // o grafite antigo que virava "buraco escuro" não pode voltar
-    expect(css).not.toMatch(/--sidebar-bg:\s*220 26% 14%/);
-    expect(css).not.toMatch(/--sidebar-active:\s*217 91% 45%/);
-  });
-
-  it('a TopBar continua clara', () => {
+  it('aba ativa do módulo usa marcador laranja e tokens semânticos existem', () => {
+    const fiscal = getNavigationModule('fiscal');
     render(
-      <MemoryRouter initialEntries={['/produtos']}>
-        <TopBar onOpenAppSwitcher={vi.fn()} />
+      <MemoryRouter initialEntries={['/nfe-saida']}>
+        {fiscal ? <ModuleTabs module={fiscal} activeTabId={resolveNavigation('/nfe-saida').tab?.id} /> : null}
       </MemoryRouter>,
     );
-    expect(document.querySelector('header')?.className).toMatch(/bg-card/);
+    expect(screen.getByRole('link', { name: 'Saída' }).className).toMatch(/border-nexus-orange/);
+    expect(css).toMatch(/--success-soft:/);
+    expect(css).toMatch(/--warning-soft:/);
+    expect(css).toMatch(/--destructive-soft:/);
+    expect(css).toMatch(/--control-height:/);
   });
 
-  it('"+ Novo" é o laranja da marca, não o primário azul', () => {
+  it('a TopBar é petrol como o protótipo', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
-        <TopBar onOpenAppSwitcher={vi.fn()} />
+        <TopBar />
       </MemoryRouter>,
     );
-    const novo = screen.getByRole('button', { name: 'Criar rapidamente' });
-    expect(novo.className).toMatch(/bg-nexus-orange/);
-    expect(novo.className).toMatch(/hover:bg-nexus-orange-strong/);
-    expect(novo.className).not.toMatch(/bg-primary/);
+    expect(document.querySelector('header')?.className).toMatch(/bg-nexus-petrol/);
   });
 
-  it('a busca fica encostada entre "+ Novo" e as notificações, sem spacer no meio', () => {
+  it('botão de busca é o laranja da marca e não há "+ Novo" na barra', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
-        <TopBar onOpenAppSwitcher={vi.fn()} />
+        <TopBar />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: 'Criar novo registro' })).not.toBeInTheDocument();
+    const buscar = screen.getByRole('button', { name: 'Buscar' });
+    expect(buscar.className).toMatch(/bg-nexus-orange/);
+    expect(buscar.className).toMatch(/hover:bg-nexus-orange-strong/);
+    expect(buscar.className).not.toMatch(/bg-primary/);
+  });
+
+  it('a busca fica entre a marca e as notificações, como no protótipo', () => {
+    render(
+      <MemoryRouter initialEntries={['/produtos']}>
+        <TopBar />
       </MemoryRouter>,
     );
     const header = document.querySelector('header')!;
     const kids = Array.from(header.children);
-    const searchBox = screen.getByLabelText('Busca global').parentElement!;
-    const novoBox = screen.getByRole('button', { name: 'Criar rapidamente' }).parentElement!;
-    const sino = screen.getByRole('button', { name: 'Notificações' });
+    const searchBox = screen.getByLabelText('Buscar tela, cliente, documento').closest('form')!;
+    const marca = screen.getByRole('link', { name: /ir para a tela inicial/i });
+    const sino = screen.getByRole('link', { name: 'Notificações' });
 
     expect(searchBox.className).toMatch(/flex-1/);
-    expect(kids.indexOf(novoBox) + 1).toBe(kids.indexOf(searchBox));
+    expect(kids.indexOf(marca) + 1).toBe(kids.indexOf(searchBox));
     expect(kids.indexOf(searchBox) + 1).toBe(kids.indexOf(sino));
   });
 });
 
-describe('App shell 3.8 — busca universal', () => {
-  it('GlobalSearch perdeu o modo compacto que escondia o campo em mobile', () => {
-    const src = readFileSync(resolve(process.cwd(), 'src/components/header/GlobalSearch.tsx'), 'utf8');
-    expect(src).not.toMatch(/compact/);
-    expect(src).not.toMatch(/const \[expanded/);
-    expect(src).not.toMatch(/max-w-/);
-    expect(src).toMatch(/className="flex items-center gap-1[^"]*w-full"/);
+describe('Shell único — busca em página dedicada', () => {
+  it('TopBar envia para /busca e não renderiza painel de resultados', () => {
+    const topBar = readFileSync(resolve(process.cwd(), 'src/components/layout/TopBar.tsx'), 'utf8');
+    const busca = readFileSync(resolve(process.cwd(), 'src/pages/BuscaPage.tsx'), 'utf8');
+    expect(topBar).toMatch(/\/busca\?q=/);
+    expect(topBar).not.toMatch(/aria-haspopup|role="menu"|createPortal/);
+    expect(busca).toMatch(/buscaGlobal/);
+    expect(busca).toMatch(/searchNavigationFunctions/);
   });
 });
 
-describe('App shell 3.8 — hambúrguer só quando há Sidebar', () => {
-  it('mostra o botão de menu por padrão', () => {
+describe('Shell único — breadcrumb e abas sem submenu lateral', () => {
+  it('breadcrumb fica visível e não existe botão de menu', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
-        <Header onToggleSidebar={vi.fn()} />
+        <Header breadcrumbs={resolveNavigation('/produtos').breadcrumbs} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: 'Abrir menu' })).toBeInTheDocument();
-  });
-
-  it('esconde em rota sem Sidebar (Dashboard)', () => {
-    render(
-      <MemoryRouter initialEntries={['/dashboard']}>
-        <Header onToggleSidebar={vi.fn()} showMenuButton={false} />
-      </MemoryRouter>,
-    );
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.className).not.toMatch(/hidden/);
+    expect(breadcrumb).toHaveTextContent('Início');
+    expect(breadcrumb).toHaveTextContent('Catálogo');
+    expect(breadcrumb).toHaveTextContent('Produtos');
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).not.toBeInTheDocument();
   });
-});
 
-describe('App shell 3.8 — Sidebar densidade Odoo', () => {
-  it('itens a 13px com py-1.5; ativo = fundo claro + marcador laranja de 3px à esquerda', () => {
-    render(
-      <MemoryRouter initialEntries={['/familias']}>
-        <Sidebar isOpen onClose={vi.fn()} onOpenAppSwitcher={vi.fn()} />
-      </MemoryRouter>,
-    );
-    const aside = document.querySelector('aside');
-    expect(aside?.className).toMatch(/bg-sidebar-bg\s+text-sidebar-fg/);
-
-    const ativo = screen.getByRole('link', { name: 'Famílias' });
-    expect(ativo.className).toMatch(/text-\[13px\]/);
-    expect(ativo.className).toMatch(/py-1\.5/);
-    expect(ativo.className).toMatch(/border-l-\[3px\]/);
-    expect(ativo.className).toMatch(/border-nexus-orange/);
-    expect(ativo.className).toMatch(/bg-sidebar-active/);
-    expect(ativo.className).toMatch(/text-sidebar-fg/);
-    expect(ativo.className).not.toMatch(/rounded-l/);
-
-    const inativo = screen.getByRole('link', { name: 'Produtos' });
-    expect(inativo.className).toMatch(/border-transparent/);
-    expect(inativo.className).not.toMatch(/bg-sidebar-active/);
-  });
-
-  it('o cabeçalho do módulo traz o chevron que abre o grid de módulos', () => {
-    render(
-      <MemoryRouter initialEntries={['/produtos']}>
-        <Sidebar isOpen onClose={vi.fn()} onOpenAppSwitcher={vi.fn()} />
-      </MemoryRouter>,
-    );
-    const trocar = screen.getByTitle('Trocar de módulo');
-    // grade + chevron: é a única linha da sidebar que expande algo
-    expect(trocar.querySelectorAll('svg')).toHaveLength(2);
-  });
-
-  it('subgrupos do menu são títulos de seção 10px em caixa alta, sem ícone', () => {
+  it('módulo mostra abas horizontais e hub agrupado, sem aside lateral', () => {
     render(
       <MemoryRouter initialEntries={['/central-dfe']}>
-        <Sidebar isOpen onClose={vi.fn()} />
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/central-dfe" element={<PageHeader title="Inbox Fiscal" />} />
+          </Route>
+        </Routes>
       </MemoryRouter>,
     );
-    const grupo = screen.getByText('Bases / Histórico');
-    expect(grupo.tagName).toBe('P');
-    expect(grupo.className).toMatch(/text-\[10px\]/);
-    expect(grupo.className).toMatch(/uppercase/);
-    expect(grupo.querySelector('svg')).toBeNull();
+    expect(document.querySelector('aside')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Funções de Fiscal' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /ir para a tela inicial/i })).toHaveAttribute('href', '/apps');
   });
 });
 
@@ -219,7 +181,7 @@ describe('App shell 3.8 — abas BI no estilo Odoo', () => {
 
 describe('App shell 3.8 — área de conteúdo', () => {
   it('--surface-muted é o cinza claro pedido (210 40% 98% = slate-50) e o main o usa', () => {
-    expect(css).toMatch(/--surface-muted:\s*210 40% 98%/);
+    expect(css).toMatch(/--surface-muted:\s*210 29% 97%/);
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Routes>
@@ -235,7 +197,7 @@ describe('App shell 3.8 — área de conteúdo', () => {
     expect(screen.getByText('Painel')).toBeInTheDocument();
   });
 
-  it('em módulo real o main continua cinza e a Sidebar volta', () => {
+  it('em módulo sem abas no protótipo o main continua cinza e não há abas', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
         <Routes>
@@ -246,8 +208,9 @@ describe('App shell 3.8 — área de conteúdo', () => {
       </MemoryRouter>,
     );
     expect(document.querySelector('main')?.className).toMatch(/bg-surface-muted/);
-    expect(document.querySelector('aside')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Abrir menu' })).toBeInTheDocument();
+    expect(document.querySelector('aside')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Funções de Catálogo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir menu' })).not.toBeInTheDocument();
   });
 });
 
@@ -354,15 +317,15 @@ describe('Dashboard 3.8 — CAMADA 1: card de KPI denso', () => {
     expect(icone?.getAttribute('class')).toMatch(/text-nexus-blue/);
   });
 
-  it('badge do KPI secundário segue a tonalidade: âmbar para alerta, slate para zero', () => {
+  it('badge do KPI secundário segue a tonalidade: warning para alerta, muted para zero', () => {
     render(
       <MemoryRouter>
         <BIModuleCard modulo={fiscal} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('0').className).toMatch(/bg-slate-100/);
-    expect(screen.getByText('4').className).toMatch(/bg-amber-50/);
-    expect(screen.getByText('0').className).not.toMatch(/bg-red-50/);
+    expect(screen.getByText('0').className).toMatch(/bg-muted/);
+    expect(screen.getByText('4').className).toMatch(/bg-warning-soft/);
+    expect(screen.getByText('0').className).not.toMatch(/bg-destructive-soft/);
   });
 
   it('rodapé é link "Ver painel" discreto, não botão', () => {
@@ -385,7 +348,7 @@ describe('Dashboard 3.8 — CAMADA 1: card de KPI denso', () => {
         <BIModuleCard modulo={card('comercial', [kpi('pedidos_faturados', 'Faturados', 12)], 'pedidos_faturados')} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('12').className).toMatch(/text-emerald-600/);
+    expect(screen.getByText('12').className).toMatch(/text-success/);
   });
 
   it('kpiTom: zero neutraliza o alerta e id desconhecido fica neutro', () => {
@@ -435,7 +398,7 @@ describe('Dashboard 3.8 — CAMADA 2: toolbar de filtros', () => {
     expect(document.querySelector('svg')?.getAttribute('class')).toMatch(/h-3\.5/);
   });
 
-  it('Aplicar azul Nexus e Limpar slate, ambos h-9', () => {
+  it('Aplicar azul Nexus e Limpar muted, ambos h-9', () => {
     render(
       <BIFilterBar
         filters={{ periodo: 'mes_atual', empresa_id: '', status: '' }}
@@ -449,8 +412,8 @@ describe('Dashboard 3.8 — CAMADA 2: toolbar de filtros', () => {
     expect(aplicar.className).toMatch(/text-white/);
     expect(aplicar.className).toMatch(/h-9/);
     const limpar = screen.getByRole('button', { name: 'Limpar' });
-    expect(limpar.className).toMatch(/text-slate-600/);
-    expect(limpar.className).toMatch(/hover:text-slate-900/);
+    expect(limpar.className).toMatch(/text-muted-foreground/);
+    expect(limpar.className).toMatch(/hover:text-foreground/);
     expect(limpar.className).not.toMatch(/erp-btn-outline/);
   });
 
@@ -494,22 +457,21 @@ describe('Dashboard 3.8 — CAMADA 3: abas com ícone e header compacto', () => 
     }
   });
 
-  it('header reduz para 36px e o breadcrumb vira text-xs', () => {
+  it('breadcrumb do protótipo: 13.5px, separador › e dentro da página', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
-        <Header onToggleSidebar={vi.fn()} breadcrumbs={[{ label: 'Produtos' }]} />
+        <Header breadcrumbs={resolveNavigation('/produtos').breadcrumbs} />
       </MemoryRouter>,
     );
-    const cabecalho = document.querySelector('header');
-    expect(cabecalho?.className).toMatch(/min-h-9/);
-    expect(cabecalho?.className).not.toMatch(/min-h-12/);
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).className).toMatch(/text-xs/);
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.className).toMatch(/nexus-crumbs/);
+    expect(breadcrumb).toHaveTextContent('›');
   });
 
   it('selos saem do Header só quando a página os assume', () => {
     const { unmount } = render(
       <MemoryRouter>
-        <Header onToggleSidebar={vi.fn()} />
+        <Header breadcrumbs={[{ label: 'Início' }]} />
       </MemoryRouter>,
     );
     expect(screen.getByText('NEXUS VÁLVULAS')).toBeInTheDocument();
@@ -518,7 +480,7 @@ describe('Dashboard 3.8 — CAMADA 3: abas com ícone e header compacto', () => 
 
     render(
       <MemoryRouter>
-        <Header onToggleSidebar={vi.fn()} mostraSelos={false} />
+        <Header breadcrumbs={[{ label: 'Início' }]} mostraSelos={false} />
       </MemoryRouter>,
     );
     expect(screen.queryByText('NEXUS VÁLVULAS')).not.toBeInTheDocument();
@@ -589,16 +551,16 @@ describe('App shell 3.8 — tela de Aplicativos é a primeira após o login', ()
     expect(loginSrc).not.toMatch(/navigate\('\/dashboard'\)/);
   });
 
-  it('o logo NEXUS APP leva para /apps', () => {
+  it('o logo Nexus Válvulas leva para /apps', () => {
     render(
       <MemoryRouter initialEntries={['/produtos']}>
-        <TopBar onOpenAppSwitcher={vi.fn()} />
+        <TopBar />
       </MemoryRouter>,
     );
-    expect(screen.getByText('NEXUS APP').closest('a')).toHaveAttribute('href', '/apps');
+    expect(screen.getByText('Nexus Válvulas').closest('a')).toHaveAttribute('href', '/apps');
   });
 
-  it('em /apps a Sidebar some e só ficam TopBar + grid, como no Dashboard', () => {
+  it('em /apps não há submenu lateral: ficam TopBar, breadcrumb e grade de módulos', () => {
     render(
       <MemoryRouter initialEntries={['/apps']}>
         <Routes>
@@ -611,11 +573,11 @@ describe('App shell 3.8 — tela de Aplicativos é a primeira após o login', ()
     expect(document.querySelector('aside')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).not.toBeInTheDocument();
     // A saudação é o título da página; a palavra "Aplicativos" fica só no breadcrumb.
-    expect(screen.getByRole('heading', { level: 1, name: 'Bem-vindo, Admin.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Olá, Admin' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Aplicativos' })).toBeNull();
   });
 
-  it('o breadcrumb da tela é Aplicativos, nunca "Página"', () => {
+  it('a home do protótipo não tem breadcrumb', () => {
     render(
       <MemoryRouter initialEntries={['/apps']}>
         <Routes>
@@ -625,53 +587,51 @@ describe('App shell 3.8 — tela de Aplicativos é a primeira após o login', ()
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText('Aplicativos')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
     expect(screen.queryByText('Página')).toBeNull();
   });
 
-  it('o grid em tela cheia usa os mesmos 8 módulos do modal, ligando à rota raiz', () => {
+  it('o grid usa os módulos do contrato de navegação, ligando ao hub', () => {
+    window.localStorage.clear();
     render(
       <MemoryRouter initialEntries={['/apps']}>
         <AppsHome />
       </MemoryRouter>,
     );
     const main = document.querySelector('main') ?? document.body;
-    const esperados = buildAppSwitcherModules(APP_SWITCHER_PRIMARY_SECTIONS);
-    const outros = buildAppSwitcherModules(APP_SWITCHER_OTHER_SECTIONS);
-    expect(esperados).toHaveLength(9);
-    const cards = within(main).getAllByRole('link');
-    // as 16 rotas da tela são exatamente as do modal, sem rota inventada: 9 módulos + 7 áreas
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(
-      [...esperados, ...outros].map((m) => m.path),
-    );
-    esperados.forEach((modulo, i) => expect(cards[i]).toHaveTextContent(modulo.label));
+    const hrefs = within(main).getAllByRole('link').map((card) => card.getAttribute('href'));
+    // Favoritos padrão do protótipo primeiro, depois a grade de módulos.
+    expect(hrefs.slice(0, 4)).toEqual([
+      '/financeiro/conciliacao',
+      '/financeiro/contas-receber',
+      '/propostas',
+      '/nfe-saida',
+    ]);
+    NAVIGATION_MODULES.forEach((module) => {
+      expect(hrefs).toContain(module.homePath);
+    });
   });
 
-  it('as 7 áreas extras entram no mesmo grid contínuo, sem título de seção', () => {
+  it('todos os módulos entram na mesma grade, sem seção Outros', () => {
+    window.localStorage.clear();
     render(
       <MemoryRouter initialEntries={['/apps']}>
         <AppsHome />
       </MemoryRouter>,
     );
-    const main = document.querySelector('main') ?? document.body;
-    const outros = buildAppSwitcherModules(APP_SWITCHER_OTHER_SECTIONS);
-    expect(outros).toHaveLength(7);
-    expect(screen.queryByRole('heading', { name: 'Outras áreas' })).toBeNull();
-    // um grid só: não há segunda grade nem <section> separada
-    expect(main.querySelectorAll('[class*="grid-cols"]')).toHaveLength(1);
-    expect(main.querySelector('section')).toBeNull();
-    const cards = within(main).getAllByRole('link');
-    expect(cards.slice(-outros.length).map((card) => card.getAttribute('href'))).toEqual(
-      outros.map((m) => m.path),
-    );
+    expect(screen.queryByRole('heading', { name: 'Outros' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Módulos' })).toBeInTheDocument();
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    NAVIGATION_MODULES.forEach((module) => {
+      expect(hrefs).toContain(module.homePath);
+    });
   });
 
-  it('aumentou o card: mais padding e ícone maior que os do modal', () => {
+  it('card de módulo usa padding e ícone dos tokens do padrão', () => {
     const tela = readFileSync(resolve(process.cwd(), 'src/pages/Apps/AppsHome.tsx'), 'utf8');
-    const modal = readFileSync(resolve(process.cwd(), 'src/components/layout/AppSwitcher.tsx'), 'utf8');
+    expect(tela).toMatch(/p-\[18px\]/);
     expect(tela).toMatch(/h-12 w-12/);
-    expect(tela).toMatch(/p-5/);
-    expect(modal).toMatch(/h-9 w-9/);
-    expect(modal).toMatch(/gap-3 rounded-lg border p-3/);
+    expect(tela).toMatch(/Favoritos/);
+    expect(tela).toMatch(/Favoritos e recentes/);
   });
 });

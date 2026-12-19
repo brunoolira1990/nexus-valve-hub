@@ -82,11 +82,11 @@ vi.mock('@/services/api/fiscal', () => ({
 }));
 
 vi.mock('@/components/fiscal/NFeEntradaDetalheDrawer', () => ({
-  NFeEntradaDetalheDrawer: () => null,
+  NFeEntradaDetalheSecao: () => null,
 }));
 
 vi.mock('@/components/fiscal/NFeEntradaRevisaoDrawer', () => ({
-  NFeEntradaRevisaoDrawer: () => null,
+  NFeEntradaRevisaoSecao: () => null,
 }));
 
 function renderLista() {
@@ -161,23 +161,23 @@ describe('NFeEntrada (lista de Entrada Própria) — permanece fora do FormShell
     expect(screen.queryByTestId('form-shell-acao-principal-mobile')).toBeNull();
   });
 
-  it('"Emitir entrada própria" abre o modal de criação, sem chamar service novo', async () => {
+  it('"Emitir entrada própria" abre a seção dedicada de criação, sem chamar service novo', async () => {
     renderLista();
 
     fireEvent.click(screen.getByRole('button', { name: /^Emitir entrada própria$/i }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Emitir entrada própria' })).toBeInTheDocument();
+    const secao = await screen.findByRole('region', { name: 'Emitir entrada própria' });
+    expect(within(secao).getByRole('heading', { name: 'Emitir entrada própria' })).toBeInTheDocument();
     expect(nfeEntradasService.criarEntradaPropriaEmitida).not.toHaveBeenCalled();
   });
 
-  it('"Importar entrada própria já emitida" abre o modal de importação sem tocar na API', async () => {
+  it('"Importar entrada própria já emitida" abre a seção dedicada de importação sem tocar na API', async () => {
     renderLista();
 
     fireEvent.click(screen.getByRole('button', { name: /Importar entrada própria já emitida/i }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Importar entrada própria já emitida' })).toBeInTheDocument();
+    const secao = await screen.findByRole('region', { name: 'Importar entrada própria já emitida' });
+    expect(within(secao).getByRole('heading', { name: 'Importar entrada própria já emitida' })).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/XML de NF-e de entrada própria já emitida pela empresa/i),
+      within(secao).getByText(/XML de NF-e de entrada própria já emitida pela empresa/i),
     ).toBeInTheDocument();
     expect(nfeEntradasService.importarEntradaPropriaEmitida).not.toHaveBeenCalled();
   });
