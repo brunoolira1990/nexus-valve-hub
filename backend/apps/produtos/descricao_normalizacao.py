@@ -54,6 +54,13 @@ def remover_acentos(texto: str) -> str:
 def normalizar_descricao_equivalencia(descricao: str | None) -> str:
     """Normaliza descrição para busca/matching de equivalência (não usar para <xProd>)."""
     raw = remover_acentos((descricao or '').upper().strip())
+    # Polegada com aspas (4" / 2") precisa virar 4P/2P ANTES da limpeza
+    # de nao-alfanumericos: o regex abaixo removeria as aspas e as
+    # regras '\b4\s*"\b' da tabela nunca casariam (4" normalizava
+    # para '4' enquanto 4 POL normalizava para '4P', quebrando o
+    # matching de equivalencia entre as duas notacoes).
+    raw = re.sub(r'\b4\s*"', '4P', raw)
+    raw = re.sub(r'\b2\s*"', '2P', raw)
     raw = _RE_NAO_ALFANUM.sub(' ', raw)
     for pattern, repl in _SUBSTITUICOES:
         raw = re.sub(pattern, repl, raw, flags=re.IGNORECASE)

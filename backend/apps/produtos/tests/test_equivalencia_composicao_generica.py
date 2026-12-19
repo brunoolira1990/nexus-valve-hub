@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.comercial.models import ItemPedidoCompra, PedidoCompra
 from apps.fiscal.models import (
@@ -34,7 +35,7 @@ def _criar_prod(codigo: str, desc: str) -> Produto:
     from apps.produtos.models import FamiliaProduto
 
     fam = FamiliaProduto.objects.create(
-        codigo_figura=f'F{codigo[:4]}',
+        codigo_figura=f'F{codigo}',
         descricao_base='Família de teste',
         tipo_regra_codigo=FamiliaProduto.TipoRegraCodigo.BASE_POLEGADA,
         tipo_dimensional=FamiliaProduto.TipoDimensional.NPS,
@@ -105,6 +106,7 @@ class EquivalenciaCompostaGenericaTests(TestCase):
 
         self.nf_hist = NFeEntradaHistoricaImportada.objects.create(
             chave_acesso='35260512345678000199550010000000011000000001',
+            dh_emissao=timezone.now(),
             numero='NF-TEST-001',
             serie='1',
             valor_total_nf=Decimal('300.00'),
@@ -193,6 +195,7 @@ class EquivalenciaSimplesGenericaTests(TestCase):
         )
         nf = NFeEntradaHistoricaImportada.objects.create(
             chave_acesso='35260511111111000111550010000000022000000002',
+            dh_emissao=timezone.now(),
             numero='NF-TEST-002',
             serie='1',
             valor_total_nf=Decimal('50.00'),
