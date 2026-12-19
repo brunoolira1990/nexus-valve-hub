@@ -18,4 +18,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python scripts/wait_for_db.py && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python scripts/wait_for_db.py && python manage.py migrate && python manage.py collectstatic --noinput && gunicorn nexus_erp.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 180 --graceful-timeout 30 --access-logfile - --error-logfile -"]

@@ -23,9 +23,9 @@ services:
     command: >
       sh -c "python scripts/wait_for_db.py &&
              python manage.py fix_migration_history &&
-             python manage.py migrate &&
+             python manage.py migrate && python manage.py collectstatic --noinput &&
              python manage.py criar_usuario_inicial &&
-             python manage.py runserver 0.0.0.0:8000 --noreload"
+             gunicorn nexus_erp.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 180 --graceful-timeout 30 --access-logfile - --error-logfile -"
     restart: unless-stopped
     volumes:
       - ./backend:/app

@@ -19,3 +19,7 @@ suds-py3>=1.4.5.0
 BrazilFiscalReport==0.7.4
 # Dependência usada por brazilfiscalreport.dacte (não declarada no pacote BFR)
 qrcode[pil]>=7.4.2
+# Servidor WSGI de producao (preparado em 18/12/2026: troca do
+# runserver por gunicorn no docker-compose.prod.yml)
+gunicorn==23.0.0
+whitenoise==6.8.2
