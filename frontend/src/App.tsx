@@ -5,6 +5,7 @@ import { PrivateRoute } from "./components/PrivateRoute";
 import { MainLayout } from "./components/MainLayout";
 import Login from "./pages/Login";
 import AppsHome from "./pages/Apps/AppsHome";
+import AcessosPage from "./pages/administracao/AcessosPage";
 import BuscaPage from "./pages/BuscaPage";
 import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
@@ -279,6 +280,7 @@ const App = () => (
         <Route path="transportadoras/:id/edit" element={<TransportadoraFormPage />} />
         <Route path="transportadoras/:id/excluir" element={<TransportadoraExcluirPage />} />
         <Route path="colaboradores" element={<ColaboradorList />} />
+        <Route path="administracao/acessos" element={<AcessosPage />} />
         <Route path="colaboradores/novo" element={<ColaboradorDetalhe />} />
         <Route path="colaboradores/:id/excluir" element={<ColaboradorExcluirPage />} />
         <Route path="colaboradores/:id" element={<ColaboradorDetalhe />} />

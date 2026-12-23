@@ -16,6 +16,8 @@ from .serializers import (
 )
 from django.db.models import Case, Q, When
 
+from apps.core.empresa_escopo import empresas_acessiveis
+from apps.core.rbac import RbacPermission, usuario_restrito
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_ordering
 from nexus_erp.pagination import NexusPageNumberPagination
 from nexus_erp.view_mixins import FriendlyDestroyMixin
@@ -32,7 +34,8 @@ def _cnpj_search_token(s: str) -> str:
 class EmpresaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = Empresa.objects.all()
     serializer_class = EmpresaSerializer
-    permission_classes = [IsAuthenticated]
+    rbac_modulo = 'cadastros'
+    permission_classes = [IsAuthenticated, RbacPermission]
     pagination_class = NexusPageNumberPagination
 
     def perform_create(self, serializer):
@@ -61,6 +64,9 @@ class EmpresaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        # RBAC: usuario restrito so enxerga as empresas dos vinculos.
+        if usuario_restrito(self.request.user):
+            qs = qs.filter(pk__in=[e.pk for e in empresas_acessiveis(self.request.user)])
         search = (self.request.query_params.get('search') or '').strip()
         if search:
             cnpj_token = _cnpj_search_token(search)
@@ -83,7 +89,8 @@ class ClienteViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
     destroy_entity_label = 'cliente'
     queryset = Cliente.objects.prefetch_related('enderecos_entrega', 'contatos')
     serializer_class = ClienteSerializer
-    permission_classes = [IsAuthenticated]
+    rbac_modulo = 'cadastros'
+    permission_classes = [IsAuthenticated, RbacPermission]
     pagination_class = NexusPageNumberPagination
 
     def get_queryset(self):
@@ -110,9 +117,10 @@ class ClienteViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
 
 
 class FornecedorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'cadastros'
     queryset = Fornecedor.objects.all()
     serializer_class = FornecedorSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RbacPermission]
     pagination_class = NexusPageNumberPagination
 
     @staticmethod
@@ -212,9 +220,10 @@ class FornecedorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
 
 
 class TransportadoraViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'cadastros'
     queryset = Transportadora.objects.all()
     serializer_class = TransportadoraSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RbacPermission]
     pagination_class = NexusPageNumberPagination
 
     def get_queryset(self):

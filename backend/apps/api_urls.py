@@ -16,6 +16,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.apuracao_fiscal.views import ApuracaoFiscalPersistidaViewSet, ApuracaoView
 from apps.core.app_views import app_contexto, busca_global, minha_conta
+from apps.core.rbac_views import UsuarioEmpresaAcessoViewSet
 from apps.core.minha_conta_views import alterar_senha
 from apps.cadastros.colaborador_views import (
     ColaboradorViewSet,
@@ -143,6 +144,7 @@ from apps.regras_fiscais.views import (
 
 router = DefaultRouter()
 router.register(r'empresas', EmpresaViewSet, basename='empresa')
+router.register(r'rbac/acessos', UsuarioEmpresaAcessoViewSet, basename='rbac-acesso')
 router.register(r'colaboradores', ColaboradorViewSet, basename='colaborador')
 router.register(r'vinculos', VinculoViewSet, basename='vinculo')
 router.register(r'eventos-vinculo', EventoVinculoViewSet, basename='evento-vinculo')

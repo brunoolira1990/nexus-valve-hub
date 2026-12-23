@@ -1,22 +1,28 @@
-"""Multiempresa (Onda 2, Módulo 1) — camada única de escopo por empresa.
+"""Multiempresa (Onda 2, Módulo 1) + RBAC (Onda 2, Módulo 2).
 
-Objetivo: nenhuma ViewSet inventa o seu filtro de empresa. Toda a resolução
-de "qual empresa está ativa" e o filtro de queryset passam por aqui.
+Camada única de escopo por empresa: nenhuma ViewSet inventa o seu
+filtro de empresa. Toda a resolução de "qual empresa está ativa" e o
+filtro de queryset passam por aqui.
 
 Regras:
 - A empresa operante padrão é a Nexus: identificada pelo CNPJ
   03.999.102/0001-50 (normalizado: 03999102000150). Sem match, vale a
   primeira empresa por pk (comportamento histórico do ERP monoempresa).
 - Contexto explícito de empresa (numa requisição): parâmetro de query
-  ``empresa`` (ou ``empresa_id``) ou header ``X-Empresa-Id``, sempre
-  validado contra as empresas acessíveis ao usuário. O valor ``todas`` /
-  ``consolidado`` desliga o filtro (visão consolidada).
-- Fail-safe: SEM contexto explícito, nada é filtrado — comportamento
-  idêntico ao anterior a esta camada (não quebra fluxos/testes legados).
-- ``empresas_acessiveis``: ainda não existe vínculo usuário×empresa no ERP
-  (isso entra com o módulo RBAC da Onda 2). Por ora, usuário autenticado
-  acessa todas as empresas cadastradas; anônimo, nenhuma além da padrão
-  para fins de contexto.
+  ``empresa`` (ou ``empresa_id``) ou header ``X-Empresa-Id``. O valor
+  ``todas`` / ``consolidado`` é a visão consolidada.
+- RBAC: ``empresas_acessiveis`` respeita os vínculos
+  ``UsuarioEmpresaAcesso`` (ver ``apps.core.rbac``). Admin global e
+  usuário legado sem vínculo acessam todas (regra de transição);
+  usuário restrito só as empresas dos vínculos.
+- Pedir empresa sem acesso (header/query) numa API com escopo = 403
+  (``RbacPermission``, anexada pelo mixin). No contexto do app, a
+  ativa cai para uma empresa permitida (fallback seguro, para não
+  travar a abertura do sistema com escolha persistida revogada).
+- Consolidado de usuário restrito filtra para as empresas permitidas
+  (nunca vaza empresa proibida). Sem contexto explícito, usuário
+  restrito também é filtrado para as permitidas; admin/legado seguem
+  sem filtro (fail-safe do Módulo 1 preservado).
 """
 
 from __future__ import annotations
@@ -24,6 +30,8 @@ from __future__ import annotations
 import re
 
 from django.apps import apps as django_apps
+
+from apps.core.rbac import empresas_permitidas_ids, usuario_restrito
 
 CNPJ_NEXUS_NORMALIZADO = '03999102000150'
 RAZAO_SOCIAL_NEXUS = 'NEXUS VALVULAS E CONEXOES INDUSTRIAIS LTDA'
@@ -80,10 +88,18 @@ def empresa_padrao_pk_ou_criar() -> int:
 
 
 def empresas_acessiveis(user) -> list:
-    """Empresas que o usuário pode enxergar/operar (ver docstring do módulo)."""
+    """Empresas que o usuário pode enxergar/operar (RBAC Onda 2).
+
+    Admin global e legado sem vínculo: todas. Restrito: só os vínculos.
+    Anônimo: apenas a padrão, para fins de contexto.
+    """
     Empresa = _modelo_empresa()
     if user is not None and getattr(user, 'is_authenticated', False):
-        return list(Empresa.objects.order_by('pk'))
+        permitidas = empresas_permitidas_ids(user)
+        qs = Empresa.objects.order_by('pk')
+        if permitidas is not None:
+            qs = qs.filter(pk__in=permitidas)
+        return list(qs)
     padrao = resolver_empresa_nexus()
     return [padrao] if padrao is not None else []
 
@@ -118,21 +134,26 @@ def resolver_empresa_ativa(request=None, user=None):
     """Empresa ativa do contexto.
 
     Com contexto explícito válido, devolve a empresa pedida. Com valor
-    "consolidado", devolve None (sem filtro). Sem contexto, devolve a
-    empresa padrão (Nexus) — usada por contexto de app/relatórios; o
-    FILTRO de queryset só é aplicado com contexto explícito (fail-safe).
+    "consolidado", devolve None (sem filtro único). Sem contexto, ou
+    com empresa pedida sem acesso, devolve uma empresa permitida (a
+    padrão Nexus se permitida; senão a primeira permitida) — fallback
+    seguro do contexto do app. Nas APIs de dados, pedir empresa sem
+    acesso é 403 (``RbacPermission``), não fallback.
     """
+    acessiveis = empresas_acessiveis(user)
     bruto = _valor_contexto_bruto(request)
     if bruto:
         if bruto.lower() in _VALORES_CONSOLIDADO:
             return None
         if bruto.isdigit():
             alvo = int(bruto)
-            for empresa in empresas_acessiveis(user):
+            for empresa in acessiveis:
                 if empresa.pk == alvo:
                     return empresa
-        # Contexto inválido/não acessível: cai para a padrão (fail-safe).
-    return resolver_empresa_nexus()
+    padrao = resolver_empresa_nexus()
+    if padrao is not None and any(e.pk == padrao.pk for e in acessiveis):
+        return padrao
+    return acessiveis[0] if acessiveis else padrao
 
 
 def campo_empresa_do_modelo(model) -> str | None:
@@ -146,14 +167,30 @@ def campo_empresa_do_modelo(model) -> str | None:
 
 
 class EmpresaEscopoMixin:
-    """Mixin DRF: filtra o queryset pela empresa do contexto da requisição.
+    """Mixin DRF: escopo de empresa + enforcement RBAC do queryset.
 
     Uso: coloque o mixin ANTES da ViewSet e garanta que ``get_queryset``
     passe por ``super()`` ou chame ``self.aplicar_escopo_empresa(qs)``.
-    Sem contexto explícito na requisição, o queryset volta intacto.
+    Declare ``rbac_modulo`` na ViewSet para exigir o módulo.
+
+    - Admin/legado sem contexto explícito: queryset intacto (Módulo 1).
+    - Contexto explícito válido: filtra pela empresa pedida.
+    - Consolidado ou sem contexto, usuário restrito: filtra para as
+      empresas permitidas (nunca vaza empresa proibida).
+    - Empresa pedida sem acesso: 403 via ``RbacPermission`` (anexada em
+      ``get_permissions``) e, como segunda barreira, queryset vazio.
     """
 
     empresa_campo: str | None = None  # None = autodetectar no modelo
+    rbac_modulo: str | None = None
+
+    def get_permissions(self):
+        from apps.core.rbac import RbacPermission
+
+        permissoes = list(super().get_permissions())
+        if not any(isinstance(p, RbacPermission) for p in permissoes):
+            permissoes.append(RbacPermission())
+        return permissoes
 
     def _campo_empresa(self) -> str | None:
         if self.empresa_campo:
@@ -171,15 +208,29 @@ class EmpresaEscopoMixin:
 
     def aplicar_escopo_empresa(self, qs):
         request = getattr(self, 'request', None)
-        if request is None or not tem_contexto_empresa(request):
+        if request is None:
             return qs
         campo = self._campo_empresa() or campo_empresa_do_modelo(qs.model)
         if not campo:
             return qs
-        empresa = self.empresa_ativa_da_requisicao()
-        if empresa is None:  # consolidado explícito
-            return qs
-        return qs.filter(**{f'{campo}_id': empresa.pk})
+        user = getattr(request, 'user', None)
+        bruto = _valor_contexto_bruto(request)
+        if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+            if bruto.isdigit():
+                alvo = int(bruto)
+                permitidas = empresas_permitidas_ids(user)
+                if permitidas is not None and alvo not in permitidas:
+                    # Segunda barreira: o 403 vem da RbacPermission.
+                    return qs.none()
+                return qs.filter(**{f'{campo}_id': alvo})
+            # Contexto inválido: admin/legado mantêm o fail-safe do
+            # Módulo 1; restrito cai para as permitidas abaixo.
+            if not usuario_restrito(user):
+                return qs
+        if usuario_restrito(user):
+            permitidas = empresas_permitidas_ids(user) or []
+            return qs.filter(**{f'{campo}_id__in': permitidas})
+        return qs
 
     def get_queryset(self):
         return self.aplicar_escopo_empresa(super().get_queryset())

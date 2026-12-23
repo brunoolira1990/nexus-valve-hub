@@ -264,6 +264,11 @@ const cadastrosFunctions = [
       { pattern: '/colaboradores/:id', label: 'Detalhe do colaborador' },
     ],
   }),
+  fn({
+    id: 'acessos-rbac', label: 'Acessos por empresa e módulo', path: '/administracao/acessos',
+    description: 'Quem acessa qual empresa e qual módulo (RBAC).', group: 'Cadastros',
+    routes: [{ pattern: '/administracao/acessos' }],
+  }),
 ];
 
 const catalogoFunctions = [

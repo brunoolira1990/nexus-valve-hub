@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.rbac import RbacPermission
 
 from .models import Lancamento, PlanoConta
 from .serializers import LancamentoSerializer, PlanoContaSerializer
@@ -16,12 +17,14 @@ from .serializers import LancamentoSerializer, PlanoContaSerializer
 class ContaViewSet(viewsets.ModelViewSet):
     queryset = PlanoConta.objects.select_related('pai').prefetch_related('filhos').all()
     serializer_class = PlanoContaSerializer
-    permission_classes = [IsAuthenticated]
+    rbac_modulo = 'contabil'
+    permission_classes = [IsAuthenticated, RbacPermission]
 
 
 class LancamentoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     queryset = Lancamento.objects.select_related('conta').all()
     serializer_class = LancamentoSerializer
+    rbac_modulo = 'contabil'
     permission_classes = [IsAuthenticated]
 
 

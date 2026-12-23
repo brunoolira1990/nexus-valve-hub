@@ -15,6 +15,8 @@ from .converter_proposta_pedido import (
     recuperar_proposta_comercial,
 )
 from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.rbac import RbacPermission
+from rest_framework.permissions import IsAuthenticated
 from apps.comercial.analise_financeira_servico import LiberacaoFinanceiraBloqueio
 from apps.comercial.analise_financeira_views import PropostaAnaliseFinanceiraActionsMixin
 from apps.fiscal.nfe_saida_from_faturamento import gerar_nfe_saida_from_faturamento
@@ -58,6 +60,7 @@ logger = logging.getLogger(__name__)
 
 
 class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'comercial'
     queryset = (
         Proposta.objects.select_related(
             'cliente', 'oportunidade', 'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
@@ -307,6 +310,7 @@ class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin,
 
 
 class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'comercial'
     destroy_entity_label = 'pedido de venda'
 
     def perform_destroy(self, instance):
@@ -621,6 +625,8 @@ class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteO
 
 
 class PedidoCompraViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'compras'
+    permission_classes = [IsAuthenticated, RbacPermission]
     queryset = PedidoCompra.objects.select_related('fornecedor').prefetch_related('itens__produto').all()
     serializer_class = PedidoCompraSerializer
     pagination_class = NexusPageNumberPagination

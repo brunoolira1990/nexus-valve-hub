@@ -11,6 +11,7 @@ import {
   type NavigationShortcut,
 } from '@/lib/navigationPreferences';
 import { cn } from '@/lib/utils';
+import { filtrarModulosPermitidos, podeAcessarModulo } from '@/lib/rbac';
 
 /** Ordem dos cartões na grade do protótipo aprovado. */
 const ORDEM_PROTOTIPO = [
@@ -38,6 +39,7 @@ function visualDoAtalho(item: NavigationShortcut) {
   return {
     Icon: funcao?.icon ?? modulo?.icon,
     color: funcao?.color ?? modulo?.color ?? '#1F3552',
+    moduloId: modulo?.id,
   };
 }
 
@@ -91,11 +93,16 @@ export const AppsHome = () => {
     const lista: NavigationShortcut[] = [];
     for (const item of [...favorites, ...recents]) {
       if (vistos.has(item.path)) continue;
+      // RBAC: atalho de modulo sem permissao nao aparece.
+      if (!podeAcessarModulo(contexto.rbac, visualDoAtalho(item).moduloId)) continue;
       vistos.add(item.path);
       lista.push(item);
     }
-    return lista.length > 0 ? lista.slice(0, 8) : FAVORITOS_PADRAO;
-  }, [favorites, recents]);
+    const base = lista.length > 0 ? lista : FAVORITOS_PADRAO;
+    return base
+      .filter((item) => podeAcessarModulo(contexto.rbac, visualDoAtalho(item).moduloId))
+      .slice(0, 8);
+  }, [favorites, recents, contexto.rbac]);
 
   const toggle = (shortcut: NavigationShortcut) => {
     toggleFavoriteShortcut(shortcut);
@@ -104,12 +111,12 @@ export const AppsHome = () => {
 
   const modulos = useMemo(
     () =>
-      [...NAVIGATION_MODULES].sort((a, b) => {
+      filtrarModulosPermitidos(contexto.rbac, [...NAVIGATION_MODULES]).sort((a, b) => {
         const ia = ORDEM_PROTOTIPO.indexOf(a.id);
         const ib = ORDEM_PROTOTIPO.indexOf(b.id);
         return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       }),
-    [],
+    [contexto.rbac],
   );
 
   return (

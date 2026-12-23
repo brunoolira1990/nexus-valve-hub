@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.rbac import RbacPermission
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_ordering
 from nexus_erp.pagination import NexusPageNumberPagination
 
@@ -422,7 +423,8 @@ class CertificadoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelVi
 
 
 class CertificadoQualidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated, CertificadoQualidadePermissions]
+    rbac_modulo = 'qualidade'
+    permission_classes = [IsAuthenticated, CertificadoQualidadePermissions, RbacPermission]
     queryset = (
         CertificadoQualidade.objects.select_related('cliente', 'nota_fiscal', 'nota_fiscal_historica')
         .prefetch_related('itens__componentes')

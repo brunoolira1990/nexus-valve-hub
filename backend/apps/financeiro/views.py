@@ -25,6 +25,7 @@ from apps.auditoria.servico import (
     snapshot_conta_financeira,
 )
 from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.rbac import RbacPermission
 from apps.financeiro.conciliacao import (
     ConciliacaoError,
     _valor_efetivo_baixa,
@@ -188,6 +189,7 @@ class _AuditoriaDestroyFinanceiroMixin:
 class ContaFinanceiraViewSet(
     EmpresaEscopoMixin, _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
+    rbac_modulo = 'financeiro'
     _auditoria_registrar = staticmethod(registrar_conta_financeira)
     _auditoria_snapshot = staticmethod(snapshot_conta_financeira)
     _auditoria_param = 'conta'
@@ -213,6 +215,8 @@ class ContaFinanceiraViewSet(
 class CategoriaFinanceiraViewSet(
     _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
+    rbac_modulo = 'financeiro'
+    permission_classes = [IsAuthenticated, RbacPermission]
     _auditoria_registrar = staticmethod(registrar_categoria_financeira)
     _auditoria_snapshot = staticmethod(snapshot_categoria_financeira)
     _auditoria_param = 'categoria'
@@ -256,6 +260,8 @@ class CategoriaFinanceiraViewSet(
 class CentroCustoViewSet(
     _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
+    rbac_modulo = 'financeiro'
+    permission_classes = [IsAuthenticated, RbacPermission]
     _auditoria_registrar = staticmethod(registrar_centro_custo)
     _auditoria_snapshot = staticmethod(snapshot_centro_custo)
     _auditoria_param = 'centro_custo'
@@ -266,6 +272,7 @@ class CentroCustoViewSet(
 
 
 class TituloFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'financeiro'
     serializer_class = TituloFinanceiroSerializer
     pagination_class = NexusPageNumberPagination
     # PUT só para substituir o rateio (action dedicada); update genérico continua bloqueado abaixo.
@@ -482,6 +489,7 @@ class ContaPagarViewSet(TituloFinanceiroViewSet):
 
 
 class CreditoFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'financeiro'
     queryset = CreditoFinanceiro.objects.select_related('cliente', 'fornecedor').prefetch_related(
         'eventos',
         'eventos__usuario',
@@ -669,6 +677,7 @@ class CreditoFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin
 
 
 class BaixaFinanceiraViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'financeiro'
     queryset = BaixaFinanceira.objects.select_related('titulo', 'conta_financeira', 'credito').all()
     serializer_class = BaixaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
@@ -908,6 +917,7 @@ def _anotar_extratos_queryset(qs):
 
 
 class ConciliacaoExtratoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'financeiro'
     queryset = ExtratoBancario.objects.select_related('conta_financeira').all()
     serializer_class = ExtratoBancarioSerializer
     pagination_class = NexusPageNumberPagination
@@ -973,6 +983,7 @@ class ConciliacaoExtratoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixi
 
 
 class ConciliacaoLancamentoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'financeiro'
     queryset = LancamentoExtrato.objects.select_related('extrato', 'vinculo__baixa').all()
     serializer_class = LancamentoExtratoSerializer
     pagination_class = NexusPageNumberPagination

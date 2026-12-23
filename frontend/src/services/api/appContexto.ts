@@ -41,6 +41,16 @@ export type AppContextoColaborador = {
   funcoes_internas: string[];
 };
 
+export type AppContextoRbac = {
+  acesso_total: boolean;
+  legado: boolean;
+  restrito: boolean;
+  papel: string;
+  papeis_por_empresa: Record<string, string>;
+  modulos: string[];
+  pode_gerenciar_acessos: boolean;
+};
+
 export type AppContexto = {
   empresa: AppContextoEmpresa | null;
   /** Multiempresa: empresas acessíveis e a ativa (campos legados acima seguem). */
@@ -48,6 +58,8 @@ export type AppContexto = {
   empresa_ativa?: AppContextoEmpresa | null;
   usuario: AppContextoUsuario;
   colaborador: AppContextoColaborador | null;
+  /** RBAC: papel/modulos do usuario; empresas acima ja sao so as permitidas. */
+  rbac?: AppContextoRbac;
   ambiente: string;
   ambiente_label: string;
 };

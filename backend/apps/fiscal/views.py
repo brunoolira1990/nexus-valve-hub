@@ -857,6 +857,7 @@ STATUS_PERMITE_EDITAR_PARCELAS = {'RASCUNHO', 'EM_CONFERENCIA'}
 
 
 class NFeSaidaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'fiscal'
     queryset = (
         NFeSaida.objects.select_related(
             'cliente',

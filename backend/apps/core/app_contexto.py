@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from apps.cadastros.colaborador_acesso import _perfil_label
 from apps.cadastros.models import Colaborador, Empresa
 from apps.core.empresa_escopo import empresas_acessiveis, resolver_empresa_nexus
+from apps.core.rbac import montar_rbac_contexto
 from apps.core.usuario_exibicao import email_eh_tecnico_local, nome_curto_usuario, resolver_nome_exibicao_usuario
 
 User = get_user_model()
@@ -70,6 +71,9 @@ def montar_contexto_app(user: User, empresa_ativa_id: int | None = None) -> dict
     empresa = resolver_empresa_nexus()
     if empresa_ativa_id:
         empresa = next((e for e in acessiveis if e.pk == empresa_ativa_id), empresa)
+    # RBAC: a ativa nunca e uma empresa sem acesso (fallback seguro).
+    if empresa is not None and acessiveis and all(e.pk != empresa.pk for e in acessiveis):
+        empresa = acessiveis[0]
     if empresa is None and acessiveis:
         empresa = acessiveis[0]
     colaborador = _colaborador_vinculado(user)
@@ -151,6 +155,9 @@ def montar_contexto_app(user: User, empresa_ativa_id: int | None = None) -> dict
         'colaborador': colaborador_payload,
         'ambiente': resolver_ambiente_app(),
         'ambiente_label': 'Homologação' if resolver_ambiente_app() == 'homologacao' else 'Produção',
+        # RBAC (Onda 2, Modulo 2): empresas acima ja sao so as permitidas;
+        # aqui vao papel, modulos e flags para seletor/grade/rotas.
+        'rbac': montar_rbac_contexto(user),
     }
 
 

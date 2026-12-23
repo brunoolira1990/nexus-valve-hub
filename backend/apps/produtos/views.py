@@ -4,6 +4,9 @@ from django.db.models import ProtectedError
 from django.http import JsonResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+
+from apps.core.rbac import RbacPermission
 from rest_framework.response import Response
 
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin
@@ -87,6 +90,8 @@ def _produto_busca_rank(term: str, obj: Produto) -> tuple[int, int, int, str]:
 
 
 class FamiliaProdutoViewSet(viewsets.ModelViewSet):
+    rbac_modulo = 'catalogo'
+    permission_classes = [IsAuthenticated, RbacPermission]
     queryset = FamiliaProduto.objects.prefetch_related(
         'polegadas_permitidas__polegada',
         'roscas_permitidas__rosca_conexao',
@@ -319,6 +324,8 @@ class FamiliaProdutoSchedulePermitidoViewSet(FiltroPorFamiliaMixin, viewsets.Mod
 
 
 class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'catalogo'
+    permission_classes = [IsAuthenticated, RbacPermission]
     destroy_entity_label = 'produto'
     queryset = Produto.objects.select_related(
         'familia',
