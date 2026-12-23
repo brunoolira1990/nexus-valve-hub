@@ -132,6 +132,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'cotacoes-fornecedores': { icon: Scale, color: '#B45309' },
   propostas: { icon: FileText, color: '#2563EB' },
   'pedidos-venda': { icon: ShoppingCart, color: '#1F3552' },
+  'vendedores-externos': { icon: BadgePercent, color: '#C2410C' },
   'representacao-dashboard': { icon: BarChart3, color: '#9D174D' },
   'representacao-relatorios': { icon: PieChart, color: '#BE185D' },
   representadas: { icon: Building2, color: '#9D174D' },
@@ -353,6 +354,11 @@ const comercialFunctions = [
       { pattern: '/pedidos-venda/:id', label: 'Detalhe do pedido' },
       { pattern: '/pedidos-venda/:id/excluir', label: 'Excluir pedido de venda' },
     ],
+  }),
+  fn({
+    id: 'vendedores-externos', label: 'Vendedores Externos', path: '/comercial/vendedores-externos',
+    description: 'Vendedores externos, carteira de clientes e comissões.', group: 'Comercial',
+    routes: [{ pattern: '/comercial/vendedores-externos' }],
   }),
 ];
 

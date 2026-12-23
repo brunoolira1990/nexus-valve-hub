@@ -2347,6 +2347,11 @@ export interface Vendedor {
   id: number;
   nome: string;
   codigo: string;
+  tipo?: 'INTERNO' | 'EXTERNO';
+  tipo_display?: string;
+  comissao_percentual?: string;
+  empresa_id?: number | null;
+  clientes_carteira?: number;
   ativo: boolean;
   usuario_id?: number | null;
   email?: string;
@@ -2354,6 +2359,46 @@ export interface Vendedor {
   observacoes?: string;
   criado_em?: string;
   atualizado_em?: string;
+}
+
+export interface CarteiraCliente {
+  id: number;
+  vendedor: number;
+  cliente: number;
+  cliente_nome: string;
+  cliente_cnpj: string;
+  cliente_cidade: string;
+  cliente_uf: string;
+  ativo: boolean;
+  desde: string;
+  observacoes: string;
+}
+
+export interface ComissaoVendedorLinha {
+  vendedor_id: number;
+  vendedor_nome: string;
+  tipo: string;
+  comissao_percentual: string;
+  pedidos_faturados: number;
+  base_faturada: string;
+  comissao_total: string;
+  detalhe: Array<{
+    faturamento_id: number;
+    pedido_id: number;
+    pedido_numero: string;
+    cliente_nome: string;
+    data: string;
+    base: string;
+    comissao: string;
+  }>;
+}
+
+export interface RelatorioComissoes {
+  inicio: string | null;
+  fim: string | null;
+  vendedores: ComissaoVendedorLinha[];
+  total_base_faturada: string;
+  total_comissao: string;
 }
 
 export interface Proposta {

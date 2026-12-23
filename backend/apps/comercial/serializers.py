@@ -42,6 +42,7 @@ from apps.comercial.pedido_compra_numero import alocar_numero_pedido_compra
 from apps.text_normalize import normalize_operational_fields, to_operational_upper
 
 from .models import (
+    CarteiraCliente,
     HomologacaoFiscalPropostaEvento,
     ItemPedidoCompra,
     ItemPedidoVenda,
@@ -67,6 +68,14 @@ class VendedorSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    empresa_id = serializers.PrimaryKeyRelatedField(
+        queryset=Empresa.objects.all(),
+        source='empresa',
+        allow_null=True,
+        required=False,
+    )
+    tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
+    clientes_carteira = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendedor
@@ -74,20 +83,47 @@ class VendedorSerializer(serializers.ModelSerializer):
             'id',
             'nome',
             'codigo',
+            'tipo',
+            'tipo_display',
+            'comissao_percentual',
+            'empresa_id',
             'ativo',
             'usuario_id',
             'email',
             'telefone',
             'observacoes',
+            'clientes_carteira',
             'criado_em',
             'atualizado_em',
         )
         read_only_fields = ('criado_em', 'atualizado_em')
 
+    def get_clientes_carteira(self, instance):
+        carteira = getattr(instance, 'carteira', None)
+        if carteira is None:
+            return 0
+        return carteira.filter(ativo=True).count()
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['usuario_id'] = instance.usuario_id
+        data['empresa_id'] = instance.empresa_id
         return data
+
+
+class CarteiraClienteSerializer(serializers.ModelSerializer):
+    cliente_nome = serializers.CharField(source='cliente.razao_social', read_only=True)
+    cliente_cnpj = serializers.CharField(source='cliente.cnpj', read_only=True)
+    cliente_cidade = serializers.CharField(source='cliente.cidade', read_only=True)
+    cliente_uf = serializers.CharField(source='cliente.uf', read_only=True)
+
+    class Meta:
+        model = CarteiraCliente
+        fields = (
+            'id', 'vendedor', 'cliente', 'cliente_nome', 'cliente_cnpj',
+            'cliente_cidade', 'cliente_uf', 'ativo', 'desde', 'observacoes',
+        )
+        read_only_fields = ('id', 'vendedor', 'desde')
 
 
 def _dec(v):

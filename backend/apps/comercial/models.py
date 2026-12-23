@@ -16,9 +16,36 @@ def _default_datas():
 
 
 class Vendedor(models.Model):
-    """Representante comercial; pode estar vinculado a um usuário do sistema."""
+    """Representante comercial; pode estar vinculado a um usuário do sistema.
+
+    Onda 2, Módulo 4: ``tipo=EXTERNO`` marca o vendedor externo — com
+    usuário vinculado, ele enxerga só as próprias propostas/pedidos,
+    a própria carteira e as próprias comissões (ver
+    ``apps/comercial/vendedor_externo.py``).
+    """
+
+    class Tipo(models.TextChoices):
+        INTERNO = 'INTERNO', 'Interno'
+        EXTERNO = 'EXTERNO', 'Externo'
 
     nome = models.CharField(max_length=255)
+    tipo = models.CharField(
+        max_length=16, choices=Tipo.choices, default=Tipo.INTERNO, db_index=True,
+    )
+    comissao_percentual = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('0'),
+        help_text='Percentual de comissão sobre o valor faturado (sem frete).',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vendedores',
+        help_text='Empresa do vendedor (escopo M1); vazio = legado/sem recorte.',
+    )
     codigo = models.CharField(max_length=32, blank=True, db_index=True)
     ativo = models.BooleanField(default=True)
     usuario = models.ForeignKey(
@@ -48,6 +75,36 @@ class Vendedor(models.Model):
 
     def __str__(self):
         return self.nome or self.codigo or str(self.pk)
+
+
+class CarteiraCliente(models.Model):
+    """Cliente na carteira de um vendedor (Onda 2, Módulo 4)."""
+
+    vendedor = models.ForeignKey(
+        Vendedor, on_delete=models.CASCADE, related_name='carteira',
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.CASCADE,
+        related_name='carteira_vendedores',
+    )
+    ativo = models.BooleanField(default=True)
+    desde = models.DateField(auto_now_add=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['cliente__razao_social']
+        verbose_name = 'Cliente da carteira'
+        verbose_name_plural = 'Carteiras de clientes'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['vendedor', 'cliente'], name='carteira_vendedor_cliente_unico',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.vendedor} — {self.cliente}'
 
 
 class Proposta(models.Model):

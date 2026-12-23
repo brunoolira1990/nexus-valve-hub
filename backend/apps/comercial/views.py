@@ -55,6 +55,7 @@ from .homologacao_cenario_fiscal import (
     voltar_legado_homologacao_cenario_fiscal,
 )
 from .serializers import PedidoCompraSerializer, PedidoVendaSerializer, PropostaSerializer
+from .vendedor_externo import restringir_ao_vendedor_externo, vendedor_externo_do_usuario
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,9 @@ class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin,
     pagination_class = NexusPageNumberPagination
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = restringir_ao_vendedor_externo(
+            super().get_queryset(), getattr(self.request, 'user', None),
+        )
         search = (self.request.query_params.get('search') or '').strip()
         if search:
             from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
@@ -117,11 +120,19 @@ class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin,
         )
 
     def perform_create(self, serializer):
-        proposta = serializer.save()
+        externo = vendedor_externo_do_usuario(self.request.user)
+        if externo is not None:
+            proposta = serializer.save(vendedor_ref=externo)
+        else:
+            proposta = serializer.save()
         notificar_proposta_aguardando_acao(proposta)
 
     def perform_update(self, serializer):
-        proposta = serializer.save()
+        externo = vendedor_externo_do_usuario(self.request.user)
+        if externo is not None:
+            proposta = serializer.save(vendedor_ref=externo)
+        else:
+            proposta = serializer.save()
         notificar_proposta_aguardando_acao(proposta)
 
     @action(detail=False, methods=['get'], url_path='sugestao-nova')
@@ -352,8 +363,24 @@ class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteO
                 row['status'] = atualizados[pid]
         return response
 
+    def perform_create(self, serializer):
+        externo = vendedor_externo_do_usuario(self.request.user)
+        if externo is not None:
+            serializer.save(vendedor_ref=externo)
+        else:
+            serializer.save()
+
+    def perform_update(self, serializer):
+        externo = vendedor_externo_do_usuario(self.request.user)
+        if externo is not None:
+            serializer.save(vendedor_ref=externo)
+        else:
+            serializer.save()
+
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = restringir_ao_vendedor_externo(
+            super().get_queryset(), getattr(self.request, 'user', None),
+        )
         if getattr(self, 'action', None) == 'list':
             from django.db.models import Prefetch
             from apps.fiscal.models import AlocacaoAtendimento
