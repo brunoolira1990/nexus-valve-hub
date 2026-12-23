@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import type { BIKpi } from '@/services/api/dashboard';
-import { formatKpiValor } from './biFormat';
 import { BIKpiVariacao } from './BIKpiVariacao';
+import { BIAnimatedValue } from './BIAnimatedValue';
 import { kpiLinkIcon } from './BIKpiCard';
 
 type BIKpiHeroCardProps = {
@@ -11,41 +11,43 @@ type BIKpiHeroCardProps = {
 };
 
 /**
- * Card de destaque (hero) do painel BI.
- * Em vez de uma seta solta no canto, o card usa um ícone grande de domínio
- * (vendas, fiscal, financeiro…) que comunica visualmente a que área a métrica pertence.
+ * KPI de destaque (hero) do painel BI, no padrão das faixas executivas do
+ * Power BI: bloco petróleo em degradê, número branco em tipografia forte e o
+ * ícone do domínio em marca d'água. É o número que abre o painel — o resto
+ * dos indicadores vem nos cards claros ao lado/abaixo.
  */
 export function BIKpiHeroCard({ kpi, className = '' }: BIKpiHeroCardProps) {
-  const value = formatKpiValor(kpi);
   const Icon = kpiLinkIcon(kpi.link ?? null);
 
   const inner = (
-    <div className="flex min-w-0 items-center gap-5 sm:gap-6">
+    <div className="relative flex min-w-0 items-center gap-5 sm:gap-6">
       <div
-        className={cn(
-          'flex h-14 w-14 shrink-0 items-center justify-center rounded-xl',
-          'bg-primary/10 text-primary',
-          'sm:h-16 sm:w-16',
-        )}
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white ring-1 ring-white/15 sm:h-16 sm:w-16"
         aria-hidden
       >
         <Icon className="h-7 w-7 sm:h-8 sm:w-8" />
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-muted-foreground">{kpi.titulo}</p>
-        <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-foreground break-words sm:text-4xl lg:text-5xl">
-          {value}
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+          {kpi.titulo}
         </p>
-        {kpi.subtitulo ? <p className="mt-2 text-sm text-muted-foreground">{kpi.subtitulo}</p> : null}
+        <p className="mt-2 break-words text-4xl font-bold tabular-nums tracking-tight text-white sm:text-5xl">
+          <BIAnimatedValue kpi={kpi} />
+        </p>
+        {kpi.subtitulo ? <p className="mt-2 text-sm text-white/70">{kpi.subtitulo}</p> : null}
         <BIKpiVariacao kpi={kpi} className="mt-3" />
       </div>
+      <Icon
+        className="pointer-events-none absolute -right-4 -top-8 h-36 w-36 text-white/[0.05]"
+        aria-hidden
+      />
     </div>
   );
 
   const cls = cn(
-    'erp-card relative group block min-w-0 p-6 sm:p-8 min-h-[140px]',
-    'bg-gradient-to-br from-primary/5 via-background to-background border-primary/20',
-    kpi.link && 'hover:border-primary/50 hover:shadow-md cursor-pointer transition-all',
+    'erp-card bi-rise group relative block min-w-0 overflow-hidden p-6 shadow-md sm:p-7 min-h-[140px]',
+    'border-nexus-blue-strong bg-gradient-to-br from-nexus-blue-strong via-nexus-blue to-nexus-blue/90 text-white',
+    kpi.link && 'cursor-pointer transition-shadow hover:shadow-lg',
     className,
   );
 

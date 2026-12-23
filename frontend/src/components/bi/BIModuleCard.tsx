@@ -40,7 +40,7 @@ export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
   const corIcone = MODULO_ICONE_COR[modulo.modulo as keyof typeof MODULO_ICONE_COR];
 
   return (
-    <div className="erp-card p-4 flex flex-col min-h-[260px] hover:border-nexus-blue/30 transition-colors">
+    <div className="erp-card bi-rise p-4 flex flex-col min-h-[260px] transition-shadow hover:shadow-md hover:border-nexus-blue/30">
       <div className="mb-3 flex items-center gap-1.5">
         {Icone ? (
           <Icone className={`h-4 w-4 shrink-0 ${corIcone ?? ''}`} aria-hidden />

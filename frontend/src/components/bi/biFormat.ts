@@ -54,3 +54,15 @@ export const BI_CHART_COLORS = [
   'hsl(195 65% 45%)',
   'hsl(25 80% 52%)',
 ];
+
+/**
+ * Formata um quadro intermediário do contador animado no formato do KPI.
+ * Percentual anima com 1 casa (mesma precisão do valor final); número
+ * inteiro não mostra centavos dançando no meio do caminho.
+ */
+export function formatKpiNumeroAnimado(kpi: BIKpi, n: number): string {
+  if (kpi.formato === 'moeda') return formatBiMoeda(n);
+  if (kpi.formato === 'numero') return formatBiNumero(Math.round(n));
+  if (kpi.formato === 'percentual') return formatBiPercentual(n);
+  return formatKpiValor(kpi);
+}

@@ -136,7 +136,7 @@ describe('ERP 4.0.8.3 — período e gráficos', () => {
 });
 
 describe('ERP 4.0.8.3 — KPI Hero', () => {
-  it('BIKpiHeroCard renderiza R$ 500,00 sem truncar', () => {
+  it('BIKpiHeroCard renderiza R$ 500,00 sem truncar', async () => {
     render(
       <BIKpiHeroCard
         kpi={{
@@ -148,8 +148,10 @@ describe('ERP 4.0.8.3 — KPI Hero', () => {
       />,
     );
     expect(screen.getByText('Valor a faturar')).toBeInTheDocument();
-    expect(screen.getByText(/R\$\s*500,00/)).toBeInTheDocument();
-    const valueEl = screen.getByText(/R\$\s*500,00/);
+    // Redesign Power BI: o valor é um contador animado (sobe até o alvo em
+    // ~600ms) — o teste aguarda o valor final em vez do quadro inicial.
+    const valueEl = await screen.findByText(/R\$\s*500,00/);
+    expect(valueEl).toBeInTheDocument();
     expect(valueEl.className).toMatch(/break-words/);
   });
 });

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AlertTriangle, Info } from 'lucide-react';
 import type { BIAlert } from '@/services/api/dashboard';
 import { BIEmptyState } from './BIEmptyState';
 
@@ -28,19 +29,25 @@ export function BIAlertList({
 
   return (
     <div className="erp-card p-4 sm:p-5">
-      <h3 className="text-sm font-semibold text-foreground mb-3">{title}</h3>
+      <h3 className="text-sm font-semibold tracking-tight text-foreground mb-3">{title}</h3>
       <ul className={compact ? 'space-y-1.5' : 'space-y-2'}>
-        {alertas.map((a, i) => (
-          <li
-            key={`${a.modulo}-${a.titulo}-${i}`}
-            className={`rounded-md border text-sm ${compact ? 'px-2.5 py-2' : 'px-3 py-2.5'} ${severityClass(a.severidade)}`}
-          >
-            {!compact ? <p className="font-medium text-xs">{a.titulo}</p> : null}
-            <Link to={a.link} className={`hover:underline block ${compact ? 'text-xs' : 'mt-0.5 opacity-90'}`}>
-              {compact ? `${a.titulo}: ${a.mensagem}` : a.mensagem}
-            </Link>
-          </li>
-        ))}
+        {alertas.map((a, i) => {
+          const Icone = a.severidade === 'info' ? Info : AlertTriangle;
+          return (
+            <li
+              key={`${a.modulo}-${a.titulo}-${i}`}
+              className={`flex gap-2.5 rounded-lg border text-sm ${compact ? 'px-2.5 py-2' : 'px-3 py-2.5'} ${severityClass(a.severidade)}`}
+            >
+              <Icone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <div className="min-w-0">
+                {!compact ? <p className="font-medium text-xs">{a.titulo}</p> : null}
+                <Link to={a.link} className={`hover:underline block ${compact ? 'text-xs' : 'mt-0.5 opacity-90'}`}>
+                  {compact ? `${a.titulo}: ${a.mensagem}` : a.mensagem}
+                </Link>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

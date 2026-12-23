@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import {
   dashboardService,
   type DashboardModuloBI,
@@ -14,11 +16,16 @@ import { BIRankingList } from '@/components/bi/BIRankingList';
 import { BIAlertList } from '@/components/bi/BIAlertList';
 import { BILastDocuments } from '@/components/bi/BILastDocuments';
 import { BIAccessDenied } from '@/components/bi/BIAccessDenied';
-import { BILoadingState } from '@/components/bi/BILoadingState';
+import { BISkeletonPainel } from '@/components/bi/BISkeleton';
 import { BIErrorState } from '@/components/bi/BIErrorState';
 import { BIPreparationState } from '@/components/bi/BIPreparationState';
 import { BIModuleNav } from '@/components/bi/BIModuleNav';
-import { MODULO_HERO_KPI } from '@/components/bi/dashboardBiConfig';
+import { BISectionTitle } from '@/components/bi/BISectionTitle';
+import {
+  KPI_SPARK_CHART,
+  MODULO_HERO_KPI,
+  serieDoGrafico,
+} from '@/components/bi/dashboardBiConfig';
 
 const FETCHERS: Record<DashboardBIModulo, DashboardBIFetcher> = {
   comercial: dashboardService.getComercial,
@@ -82,15 +89,35 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
   }
 
   const { hero, secondary } = splitKpis(modulo, { ...data, kpis });
+  const sparkPorKpi = KPI_SPARK_CHART[modulo] ?? {};
+
+  // Destaque cruzado (cross-filter estilo Power BI): clicar num ponto de um
+  // gráfico categórico destaca o mesmo rótulo em todos os gráficos da página
+  // (os demais pontos esmaecem). É destaque visual sobre o payload já
+  // carregado — a API de BI não recebe filtro por segmento (o parâmetro
+  // `status` existe nos filtros, mas nenhum builder o aplica), então KPIs,
+  // rankings e listas não são recalculados pelo clique.
+  const [cross, setCross] = useState<{ chartId: string; chartTitulo: string; label: string } | null>(null);
+  const todosRotulos = new Set(graficos.flatMap((g) => (g.dados ?? []).map((d) => d.label)));
+  const crossAtivo = cross && todosRotulos.has(cross.label) ? cross : null;
+  const aoSelecionarPonto = (chart: (typeof graficos)[number], label: string) => {
+    setCross((atual) =>
+      atual && atual.chartId === chart.id && atual.label === label
+        ? null
+        : { chartId: chart.id, chartTitulo: chart.titulo, label },
+    );
+  };
 
   return (
     <>
-      {data.periodo_anterior ? (
-        <p className="mb-4 text-xs text-muted-foreground">
-          Variação dos indicadores de período comparada com {data.periodo_anterior.label} (janela
-          anterior de mesma duração).
-        </p>
-      ) : null}
+      <BISectionTitle
+        title="Indicadores"
+        caption={
+          data.periodo_anterior
+            ? `Variação comparada com ${data.periodo_anterior.label} (janela anterior de mesma duração)`
+            : undefined
+        }
+      />
       {links.length > 0 ? (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
           {links.map((lnk) => (
@@ -113,9 +140,13 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
           </div>
         ) : null}
         {secondary.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 min-w-0">
             {secondary.map((kpi) => (
-              <BIKpiCard key={kpi.id} kpi={kpi} />
+              <BIKpiCard
+                key={kpi.id}
+                kpi={kpi}
+                spark={serieDoGrafico(data, sparkPorKpi[kpi.id])}
+              />
             ))}
           </div>
         ) : null}
@@ -123,10 +154,40 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
 
       {graficos.length > 0 ? (
         <section className="mb-8 min-w-0">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Gráficos</h2>
+          <BISectionTitle
+            title="Análises do período"
+            caption="Clique numa barra ou fatia para destacar o valor nos demais gráficos — o link do card abre a lista"
+          />
+          {crossAtivo ? (
+            <div className="mb-4 flex items-center gap-2">
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-nexus-blue/25 bg-nexus-blue/5 py-1 pl-3 pr-1.5 text-xs font-medium text-nexus-blue">
+                <span>
+                  Destaque cruzado: <strong>{crossAtivo.chartTitulo}</strong> = {crossAtivo.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCross(null)}
+                  aria-label="Limpar destaque cruzado"
+                  className="rounded-full p-0.5 transition-colors hover:bg-nexus-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </span>
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 min-w-0">
             {graficos.map((chart) => (
-              <BIChartCard key={chart.id} chart={chart} />
+              <div key={chart.id} className={chart.tipo === 'line' ? 'min-w-0 xl:col-span-2' : 'min-w-0'}>
+                <BIChartCard
+                  chart={chart}
+                  highlightLabel={crossAtivo?.label ?? null}
+                  onPointSelect={
+                    chart.tipo === 'line'
+                      ? undefined
+                      : (ponto) => aoSelecionarPonto(chart, ponto.label)
+                  }
+                />
+              </div>
             ))}
           </div>
         </section>
@@ -134,12 +195,13 @@ function ModuloContent({ modulo, data }: { modulo: DashboardBIModulo; data: Dash
 
       {rankings.length > 0 ? (
         <section className="mb-8">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Rankings</h2>
+          <BISectionTitle title="Rankings" />
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {rankings.map((ranking) => (
               <BIRankingList
                 key={ranking.id}
                 ranking={ranking}
+                highlightLabel={crossAtivo?.label ?? null}
                 valorFormato={
                   ['top_clientes', 'maiores_pedidos_abertos', 'maior_valor_estoque'].includes(
                     ranking.id,
@@ -210,9 +272,22 @@ export default function DashboardModuloView({ modulo }: DashboardModuloViewProps
         />
       }
     >
-      {loading ? <BILoadingState /> : null}
-      {!loading && error ? <BIErrorState message={error} onRetry={() => void reload()} /> : null}
-      {!loading && !error && data ? <ModuloContent modulo={modulo} data={data} /> : null}
+      {loading && !data ? <BISkeletonPainel /> : null}
+      {!loading && error && !data ? (
+        <BIErrorState message={error} onRetry={() => void reload()} />
+      ) : null}
+      {data ? (
+        <div
+          className={
+            loading
+              ? 'opacity-50 transition-opacity duration-300'
+              : 'transition-opacity duration-300'
+          }
+          aria-busy={loading}
+        >
+          <ModuloContent modulo={modulo} data={data} />
+        </div>
+      ) : null}
     </BIPageLayout>
   );
 }

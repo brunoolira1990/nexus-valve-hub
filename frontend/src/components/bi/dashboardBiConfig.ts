@@ -12,6 +12,7 @@ import {
 import type { DashboardBIModulo } from '@/hooks/useDashboardBI';
 import type {
   BIKpi,
+  DashboardModuloBI,
   DashboardPeriodo,
   DashboardPermissoes,
 } from '@/services/api/dashboard';
@@ -203,3 +204,27 @@ export function kpiTom(kpi: BIKpi): KpiTom {
   return 'neutro';
 }
 
+/**
+ * Sparkline por KPI: id do gráfico do PRÓPRIO módulo cuja série mensal mede a
+ * mesma grandeza do KPI. Só entram pares semanticamente idênticos (a série é
+ * a agregação por mês do indicador do card) — a home executiva e os demais
+ * KPIs não têm série no payload e ficam sem sparkline, por desenho: a API de
+ * BI não entrega série temporal por KPI, e tendência não se deriva de outro
+ * indicador. Os ids de gráfico são os de `_chart(...)` em
+ * `backend/nexus_erp/dashboard_bi_service.py` (há teste cobrindo a existência).
+ */
+export const KPI_SPARK_CHART: Partial<Record<DashboardBIModulo, Record<string, string>>> = {
+  comercial: { valor_faturado: 'vendas_valor_periodo' },
+  qualidade: { cq_emitidos: 'cert_periodo' },
+};
+
+/** Valores numéricos da série de um gráfico do payload (sparkline do KPI). */
+export function serieDoGrafico(data: DashboardModuloBI, chartId: string | undefined): number[] {
+  if (!chartId) return [];
+  const chart = (data.graficos ?? []).find((g) => g.id === chartId);
+  if (!chart) return [];
+  return (chart.dados ?? []).map((d) => {
+    const n = Number(d.valor);
+    return Number.isFinite(n) ? n : 0;
+  });
+}

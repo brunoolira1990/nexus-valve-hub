@@ -49,7 +49,7 @@ export function BIPageLayout({
             <h1 className={titleVisible ? 'nexus-heading-xl' : 'sr-only'}>{title}</h1>
             {subtitle ? <p className="mt-1.5 text-sm text-muted-foreground max-w-2xl">{subtitle}</p> : null}
             {label ? (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-nexus-blue/15 bg-nexus-blue/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-nexus-blue">
                 <CalendarRange className="h-3.5 w-3.5" aria-hidden />
                 {label}
               </p>

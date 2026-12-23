@@ -526,3 +526,13 @@
 .nexus-workspace .nexus-card {
   border-radius: 16px;
 }
+
+/* BI Power BI: entrada suave dos cartões do dashboard (respeita reduced-motion). */
+@keyframes bi-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.bi-rise { animation: bi-rise 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .bi-rise { animation: none; }
+}

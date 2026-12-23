@@ -11,8 +11,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { BIKpi } from '@/services/api/dashboard';
-import { formatKpiValor } from './biFormat';
+import { cn } from '@/lib/utils';
 import { BIKpiVariacao } from './BIKpiVariacao';
+import { BIAnimatedValue } from './BIAnimatedValue';
+import { BISparkline } from './BISparkline';
+import { kpiTom, type KpiTom } from './dashboardBiConfig';
 
 /**
  * Deriva um ícone de contexto a partir do link de destino do KPI.
@@ -35,25 +38,73 @@ export function kpiLinkIcon(link: string | null | undefined): LucideIcon {
   return ArrowUpRight;
 }
 
-export function BIKpiCard({ kpi }: { kpi: BIKpi }) {
-  const value = formatKpiValor(kpi);
+const ICONE_TOM_CLS: Record<KpiTom, string> = {
+  neutro: 'bg-nexus-blue/10 text-nexus-blue',
+  positivo: 'bg-success-soft text-success-soft-foreground',
+  alerta: 'bg-warning-soft text-warning-soft-foreground',
+  erro: 'bg-destructive-soft text-destructive-soft-foreground',
+};
+
+type BIKpiCardProps = {
+  kpi: BIKpi;
+  /** Rótulo curto acima do título (ex.: nome do módulo, na faixa executiva). */
+  eyebrow?: string;
+  /**
+   * Série real da mesma métrica do KPI (sparkline). Só é passada quando o
+   * payload do módulo traz um gráfico que agrega exatamente este indicador —
+   * ver KPI_SPARK_CHART em dashboardBiConfig.
+   */
+  spark?: number[];
+};
+
+/**
+ * Card de KPI no padrão Power BI: rótulo pequeno em caixa alta, número grande
+ * em tipografia forte, chip de variação vs período anterior e, quando existe
+ * série real da métrica, a sparkline de tendência no rodapé do card.
+ */
+export function BIKpiCard({ kpi, eyebrow, spark }: BIKpiCardProps) {
   const Icon = kpiLinkIcon(kpi.link ?? null);
+  const tom = kpiTom(kpi);
 
   const inner = (
-    <div className="flex min-w-0 items-start gap-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden />
-      <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground line-clamp-2">{kpi.titulo}</p>
-        <p className="mt-2 text-xl font-bold tabular-nums text-foreground break-words sm:text-2xl">{value}</p>
-        {kpi.subtitulo ? <p className="mt-1 text-xs text-muted-foreground">{kpi.subtitulo}</p> : null}
-        <BIKpiVariacao kpi={kpi} className="mt-2" />
+    <div className="flex h-full min-w-0 flex-col">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {eyebrow ? (
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-nexus-orange">
+              {eyebrow}
+            </p>
+          ) : null}
+          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground line-clamp-2">
+            {kpi.titulo}
+          </p>
+        </div>
+        <span
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+            ICONE_TOM_CLS[tom],
+          )}
+          aria-hidden
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="mt-2.5 break-words text-[28px] font-bold leading-none tabular-nums tracking-tight text-foreground">
+        <BIAnimatedValue kpi={kpi} />
+      </p>
+      {kpi.subtitulo ? (
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{kpi.subtitulo}</p>
+      ) : null}
+      <div className="mt-auto pt-3">
+        <BIKpiVariacao kpi={kpi} />
+        {spark ? <BISparkline valores={spark} className="mt-2 h-9 w-full" /> : null}
       </div>
     </div>
   );
 
   const className =
-    'erp-card group min-w-0 p-4 sm:p-5 min-h-[100px] transition-colors ' +
-    (kpi.link ? ' hover:border-primary/40 hover:shadow-sm cursor-pointer' : '');
+    'erp-card bi-rise group min-w-0 p-5 min-h-[118px] transition-shadow ' +
+    (kpi.link ? ' hover:shadow-md cursor-pointer' : '');
 
   if (kpi.link) {
     return (
