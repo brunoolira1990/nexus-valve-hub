@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import AppsHome from "./pages/Apps/AppsHome";
 import AcessosPage from "./pages/administracao/AcessosPage";
 import VendedoresExternosPage from "./pages/comercial/VendedoresExternosPage";
+import CanhotosPage from "./pages/expedicao/CanhotosPage";
 import BuscaPage from "./pages/BuscaPage";
 import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
@@ -397,6 +398,7 @@ const App = () => (
         <Route path="estoque/kardex" element={<KardexEstoque />} />
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
+        <Route path="expedicao/canhotos" element={<CanhotosPage />} />
         <Route path="expedicao/nova" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id/status" element={<ExpedicaoStatusPage />} />

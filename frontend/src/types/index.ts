@@ -4063,3 +4063,41 @@ export interface NFeSaidaDifal {
   totais: NFeSaidaDifalTotais;
   pendencias: string[];
 }
+
+/** Canhoto digital / comprovante de entrega (Onda 2, Módulo 5). */
+export type StatusCanhoto = 'PENDENTE' | 'RECEBIDO' | 'DIVERGENCIA';
+
+export interface CanhotoEntrega {
+  id: number;
+  empresa: number | null;
+  expedicao: number | null;
+  expedicao_codigo: string;
+  cliente: number | null;
+  cliente_nome: string;
+  pedido_venda: number | null;
+  pedido_venda_numero: string;
+  faturamento: number | null;
+  faturamento_numero: string;
+  nfe_saida: number | null;
+  nfe_saida_numero: string;
+  status: StatusCanhoto;
+  status_label: string;
+  recebedor_nome: string;
+  recebedor_documento: string;
+  data_hora_entrega: string | null;
+  observacao: string;
+  arquivo: string | null;
+  arquivo_nome: string;
+  arquivo_url: string;
+  registrado_por: number | null;
+  registrado_por_nome: string;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface ResumoCanhotos {
+  pendentes: number;
+  recebidos: number;
+  divergencias: number;
+  total: number;
+}

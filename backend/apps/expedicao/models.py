@@ -323,3 +323,103 @@ class ItemExpedicao(models.Model):
 
     def __str__(self) -> str:
         return f'{self.descricao[:60]} (Expedição #{self.expedicao_id})'
+
+
+class StatusCanhoto(models.TextChoices):
+    PENDENTE = 'PENDENTE', 'Pendente'
+    RECEBIDO = 'RECEBIDO', 'Recebido'
+    DIVERGENCIA = 'DIVERGENCIA', 'Divergência'
+
+
+class CanhotoEntrega(models.Model):
+    """Canhoto digital / comprovante de entrega (Onda 2, Módulo 5).
+
+    Registro próprio e histórico: cada entrega pode ter vários canhotos
+    (pendente, recebido, divergência) sem sobrescrever o anterior.
+    Vínculos referenciais com expedição, pedido, faturamento, NF-e e
+    cliente — sem efeitos em estoque/financeiro/fiscal. O registro
+    rápido na expedição (campos ``canhoto_*`` da ``Expedicao``) continua
+    existindo e também gera um ``CanhotoEntrega``.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega',
+    )
+    expedicao = models.ForeignKey(
+        Expedicao,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos',
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega',
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega',
+    )
+    faturamento = models.ForeignKey(
+        'comercial.FaturamentoPedidoVenda',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega',
+    )
+    nfe_saida = models.ForeignKey(
+        'fiscal.NFeSaida',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega',
+    )
+
+    status = models.CharField(
+        max_length=16,
+        choices=StatusCanhoto.choices,
+        default=StatusCanhoto.PENDENTE,
+        db_index=True,
+    )
+    recebedor_nome = models.CharField(max_length=120, blank=True)
+    recebedor_documento = models.CharField(max_length=32, blank=True)
+    data_hora_entrega = models.DateTimeField(null=True, blank=True)
+    observacao = models.TextField(blank=True)
+    arquivo = models.FileField(
+        upload_to='expedicao/canhotos/%Y/%m/',
+        null=True,
+        blank=True,
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='canhotos_entrega_registrados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Canhoto de entrega'
+        verbose_name_plural = 'Canhotos de entrega'
+        indexes = [
+            models.Index(fields=['status', '-criado_em']),
+            models.Index(fields=['nfe_saida', '-criado_em']),
+            models.Index(fields=['pedido_venda', '-criado_em']),
+        ]
+
+    def __str__(self) -> str:
+        return f'Canhoto #{self.pk} ({self.get_status_display()})'

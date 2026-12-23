@@ -147,6 +147,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'estoque-saldos': { icon: Boxes, color: '#0E7490' },
   'estoque-kardex': { icon: ListChecks, color: '#0369A1' },
   expedicao: { icon: PackageCheck, color: '#B45309' },
+  canhotos: { icon: FileCheck2, color: '#0F766E' },
   'atendimentos-estoque': { icon: ClipboardCheck, color: '#15803D' },
   'fiscal-visao-geral': { icon: Eye, color: '#7C3AED' },
   'inbox-fiscal': { icon: Inbox, color: '#2563EB' },
@@ -455,6 +456,11 @@ const estoqueFunctions = [
       { pattern: '/expedicao/:id/cancelar', label: 'Cancelar expedição' },
       { pattern: '/expedicao/:id/excluir', label: 'Excluir expedição' },
     ],
+  }),
+  fn({
+    id: 'canhotos', label: 'Canhotos de Entrega', path: '/expedicao/canhotos',
+    description: 'Comprovante de entrega, foto do canhoto e divergências.', group: 'Logística',
+    routes: [{ pattern: '/expedicao/canhotos' }],
   }),
 ];
 

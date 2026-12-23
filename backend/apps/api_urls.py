@@ -79,6 +79,7 @@ from apps.financeiro.views import (
     financeiro_relatorio_margem,
     financeiro_resumo_operacional,
 )
+from apps.expedicao.canhoto_views import CanhotoEntregaViewSet
 from apps.expedicao.views import ExpedicaoViewSet
 from apps.corridas.views import CorridaViewSet
 from apps.fiscal.nfe_integracao.views import NFeSefazIntegracaoViewSet
@@ -171,6 +172,7 @@ router.register(r'polegadas', PolegadaViewSet, basename='polegada')
 router.register(r'ncms', NcmViewSet, basename='ncm')
 router.register(r'materiais', MaterialViewSet, basename='material')
 router.register(r'expedicoes', ExpedicaoViewSet, basename='expedicao')
+router.register(r'canhotos', CanhotoEntregaViewSet, basename='canhoto')
 router.register(r'corridas', CorridaViewSet, basename='corrida')
 router.register(r'regras-fiscais', RegraFiscalViewSet, basename='regrafiscal')
 router.register(r'regras-fiscais-entrada', RegraFiscalEntradaViewSet, basename='regrafiscal-entrada')

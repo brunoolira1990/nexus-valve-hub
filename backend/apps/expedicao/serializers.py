@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from apps.core.usuario_exibicao import resolver_nome_exibicao_usuario
 from apps.expedicao.models import (
+    CanhotoEntrega,
     Expedicao,
     ExpedicaoEvento,
     ItemExpedicao,
@@ -369,3 +370,70 @@ class ExpedicaoRegistrarCanhotoSerializer(serializers.Serializer):
     canhoto_observacao = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     data_hora_entrega_real = serializers.DateTimeField(required=False, allow_null=True, default=None)
     marcar_entregue = serializers.BooleanField(required=False, default=False)
+
+
+class CanhotoEntregaSerializer(serializers.ModelSerializer):
+    """Canhoto digital (Onda 2, Módulo 5)."""
+
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    cliente_nome = serializers.CharField(source='cliente.razao_social', read_only=True, default='')
+    pedido_venda_numero = serializers.CharField(source='pedido_venda.numero', read_only=True, default='')
+    faturamento_numero = serializers.CharField(
+        source='faturamento.numero_faturamento', read_only=True, default='',
+    )
+    nfe_saida_numero = serializers.CharField(source='nfe_saida.numero', read_only=True, default='')
+    expedicao_codigo = serializers.CharField(source='expedicao.codigo', read_only=True, default='')
+    arquivo_nome = serializers.SerializerMethodField()
+    arquivo_url = serializers.SerializerMethodField()
+    registrado_por_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CanhotoEntrega
+        fields = [
+            'id', 'empresa', 'expedicao', 'expedicao_codigo', 'cliente', 'cliente_nome',
+            'pedido_venda', 'pedido_venda_numero', 'faturamento', 'faturamento_numero',
+            'nfe_saida', 'nfe_saida_numero', 'status', 'status_label',
+            'recebedor_nome', 'recebedor_documento', 'data_hora_entrega',
+            'observacao', 'arquivo', 'arquivo_nome', 'arquivo_url',
+            'registrado_por', 'registrado_por_nome', 'criado_em', 'atualizado_em',
+        ]
+        read_only_fields = ['id', 'registrado_por', 'criado_em', 'atualizado_em']
+
+    def get_arquivo_nome(self, obj: CanhotoEntrega) -> str:
+        if obj.arquivo and obj.arquivo.name:
+            return obj.arquivo.name.rsplit('/', 1)[-1]
+        return ''
+
+    def get_arquivo_url(self, obj: CanhotoEntrega) -> str:
+        if obj.arquivo and obj.arquivo.name:
+            return f'/api/canhotos/{obj.pk}/arquivo/'
+        return ''
+
+    def get_registrado_por_nome(self, obj: CanhotoEntrega) -> str:
+        usuario = obj.registrado_por
+        if not usuario:
+            return ''
+        return resolver_nome_exibicao_usuario(usuario, None)
+
+    def validate(self, attrs):
+        status_valor = attrs.get('status', getattr(self.instance, 'status', None))
+        recebedor = attrs.get(
+            'recebedor_nome', getattr(self.instance, 'recebedor_nome', ''),
+        ) or ''
+        if status_valor == 'RECEBIDO' and not str(recebedor).strip():
+            raise serializers.ValidationError(
+                {'recebedor_nome': 'Informe quem recebeu a entrega.'},
+            )
+        arquivo = attrs.get('arquivo')
+        if arquivo is not None:
+            nome = str(getattr(arquivo, 'name', '') or '').lower()
+            ext = f".{nome.rsplit('.', 1)[-1]}" if '.' in nome else ''
+            if ext not in {'.pdf', '.png', '.jpg', '.jpeg', '.webp'}:
+                raise serializers.ValidationError(
+                    {'arquivo': 'Formato inválido. Use PDF, PNG, JPG ou WEBP.'},
+                )
+            if int(getattr(arquivo, 'size', 0) or 0) > 10 * 1024 * 1024:
+                raise serializers.ValidationError(
+                    {'arquivo': 'O arquivo excede o limite de 10 MB.'},
+                )
+        return attrs

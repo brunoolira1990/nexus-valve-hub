@@ -13,9 +13,11 @@ from django.utils import timezone
 from apps.auditoria.servico import registrar_expedicao, snapshot_expedicao
 from apps.comercial.models import FaturamentoPedidoVenda, ItemPedidoVenda, PedidoCompra, PedidoVenda
 from apps.expedicao.models import (
+    CanhotoEntrega,
     Expedicao,
     ExpedicaoEvento,
     ItemExpedicao,
+    StatusCanhoto,
     StatusExpedicao,
     TipoEventoExpedicao,
     TipoOperacaoExpedicao,
@@ -666,6 +668,7 @@ def cancelar_expedicao(expedicao: Expedicao, *, motivo: str = '', usuario=None) 
     if ator:
         expedicao.atualizado_por = ator
     expedicao.save()
+
 
     _registrar_evento(
         expedicao=expedicao,
@@ -1613,6 +1616,25 @@ def registrar_canhoto_expedicao(
     if ator:
         expedicao.atualizado_por = ator
     expedicao.save()
+
+    # Onda 2, Módulo 5: o registro rápido também vira canhoto histórico
+    # consultável (status recebido), sem sobrescrever registros anteriores.
+    CanhotoEntrega.objects.create(
+        expedicao=expedicao,
+        cliente=expedicao.cliente,
+        pedido_venda=expedicao.pedido_venda,
+        faturamento=expedicao.faturamento,
+        nfe_saida=expedicao.nfe_saida,
+        empresa=getattr(expedicao.nfe_saida, 'empresa_emitente', None)
+        or getattr(expedicao.pedido_venda, 'empresa_emitente', None),
+        status=StatusCanhoto.RECEBIDO,
+        recebedor_nome=expedicao.recebedor_nome,
+        recebedor_documento=expedicao.recebedor_documento,
+        data_hora_entrega=expedicao.data_hora_entrega_real or agora,
+        observacao=expedicao.canhoto_observacao,
+        arquivo=expedicao.canhoto_arquivo.name if expedicao.canhoto_arquivo else None,
+        registrado_por=ator,
+    )
 
     desc = f'Canhoto registrado — recebedor: {expedicao.recebedor_nome}.'
     if arquivo is not None:
