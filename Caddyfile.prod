@@ -21,6 +21,11 @@
         reverse_proxy backend:8000
     }
 
+    # PWA: service worker, shell e manifest nunca servidos de cache velho,
+    # para a versao nova ser detectada logo apos o deploy.
+    @pwa path /sw.js /index.html /manifest.webmanifest
+    header @pwa Cache-Control "no-cache"
+
     handle {
         root * /srv/frontend
         try_files {path} /index.html

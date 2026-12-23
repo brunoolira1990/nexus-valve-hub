@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { TopBar } from '@/components/layout/TopBar';
+import { PwaBanners } from '@/components/pwa/PwaBanners';
 import { MobileTableEnhancer } from '@/components/nexus/MobileTableEnhancer';
 import { PageContainer } from '@/components/nexus/PageContainer';
 import { resolveNavigation } from '@/config/navigation';
@@ -52,6 +53,7 @@ export const MainLayout = () => {
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background">
       <TopBar />
+      <PwaBanners />
       <main className="min-w-0 flex-1 overflow-auto bg-surface-muted px-[18px] pb-[70px] pt-[26px]">
         <MobileTableEnhancer />
         <PageContainer>
