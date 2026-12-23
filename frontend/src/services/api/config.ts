@@ -1,6 +1,7 @@
 import axios, { type AxiosError } from 'axios';
 import { extrairErrosXsd, formatNfeErrosLista } from '@/lib/nfeXsdErros';
 import { clearDashboardPermissoesCache } from './dashboardPermissoesCache';
+import { getEmpresaAtivaAtual } from '@/lib/empresaAtiva';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL?.trim() || '/api',
@@ -41,6 +42,9 @@ function maybeRedirectToLogin() {
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Multiempresa: escopo por empresa ativa ('todas' = consolidado).
+  const empresaAtiva = getEmpresaAtivaAtual();
+  if (empresaAtiva) config.headers['X-Empresa-Id'] = empresaAtiva;
   return config;
 });
 

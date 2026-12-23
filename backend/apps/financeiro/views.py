@@ -24,6 +24,7 @@ from apps.auditoria.servico import (
     snapshot_centro_custo,
     snapshot_conta_financeira,
 )
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.financeiro.conciliacao import (
     ConciliacaoError,
     _valor_efetivo_baixa,
@@ -185,7 +186,7 @@ class _AuditoriaDestroyFinanceiroMixin:
 
 
 class ContaFinanceiraViewSet(
-    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+    EmpresaEscopoMixin, _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
     _auditoria_registrar = staticmethod(registrar_conta_financeira)
     _auditoria_snapshot = staticmethod(snapshot_conta_financeira)
@@ -202,7 +203,7 @@ class ContaFinanceiraViewSet(
             qs = qs.filter(ativo=True)
         elif ativo in ('false', '0', 'nao', 'não'):
             qs = qs.filter(ativo=False)
-        return anotar_saldos_contas_queryset(qs)
+        return anotar_saldos_contas_queryset(self.aplicar_escopo_empresa(qs))
 
     @action(detail=False, methods=['get'], url_path='saldos')
     def saldos(self, request):
@@ -264,7 +265,7 @@ class CentroCustoViewSet(
     pagination_class = NexusPageNumberPagination
 
 
-class TituloFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class TituloFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     serializer_class = TituloFinanceiroSerializer
     pagination_class = NexusPageNumberPagination
     # PUT só para substituir o rateio (action dedicada); update genérico continua bloqueado abaixo.
@@ -281,6 +282,7 @@ class TituloFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewS
         if tipo:
             qs = qs.filter(tipo=tipo)
         qs = aplicar_filtros_titulo(qs, self.request.query_params)
+        qs = self.aplicar_escopo_empresa(qs)
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),
@@ -479,7 +481,7 @@ class ContaPagarViewSet(TituloFinanceiroViewSet):
     _tipo_fixo = TituloFinanceiro.Tipo.PAGAR
 
 
-class CreditoFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class CreditoFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = CreditoFinanceiro.objects.select_related('cliente', 'fornecedor').prefetch_related(
         'eventos',
         'eventos__usuario',
@@ -666,7 +668,7 @@ class CreditoFinanceiroViewSet(AutocompleteOrPaginationMixin, viewsets.ModelView
         return Response({'baixa': BaixaFinanceiraSerializer(baixa).data, 'credito': CreditoFinanceiroSerializer(credito).data})
 
 
-class BaixaFinanceiraViewSet(viewsets.ReadOnlyModelViewSet):
+class BaixaFinanceiraViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     queryset = BaixaFinanceira.objects.select_related('titulo', 'conta_financeira', 'credito').all()
     serializer_class = BaixaFinanceiraSerializer
     pagination_class = NexusPageNumberPagination
@@ -905,7 +907,7 @@ def _anotar_extratos_queryset(qs):
     )
 
 
-class ConciliacaoExtratoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class ConciliacaoExtratoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
     queryset = ExtratoBancario.objects.select_related('conta_financeira').all()
     serializer_class = ExtratoBancarioSerializer
     pagination_class = NexusPageNumberPagination
@@ -922,7 +924,7 @@ class ConciliacaoExtratoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnly
         search = (params.get('search') or params.get('q') or '').strip()
         if search:
             qs = qs.filter(arquivo_nome__icontains=search)
-        return _anotar_extratos_queryset(qs)
+        return _anotar_extratos_queryset(self.aplicar_escopo_empresa(qs))
 
     @action(detail=True, methods=['get'], url_path='lancamentos')
     def lancamentos(self, request, pk=None):
@@ -970,7 +972,7 @@ class ConciliacaoExtratoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnly
         return Response(resultado)
 
 
-class ConciliacaoLancamentoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class ConciliacaoLancamentoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
     queryset = LancamentoExtrato.objects.select_related('extrato', 'vinculo__baixa').all()
     serializer_class = LancamentoExtratoSerializer
     pagination_class = NexusPageNumberPagination
@@ -993,7 +995,7 @@ class ConciliacaoLancamentoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadO
                 | Q(documento__icontains=search)
                 | Q(fitid__icontains=search)
             )
-        return qs.order_by('data', 'pk')
+        return self.aplicar_escopo_empresa(qs).order_by('data', 'pk')
 
     @action(detail=True, methods=['post'], url_path='vincular')
     def vincular(self, request, pk=None):

@@ -355,6 +355,7 @@ class RateioFinanceiroSerializer(serializers.ModelSerializer):
         model = RateioFinanceiro
         fields = [
             'id',
+            'empresa',
             'titulo',
             'categoria',
             'categoria_nome',

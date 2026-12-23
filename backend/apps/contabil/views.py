@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.empresa_escopo import EmpresaEscopoMixin
+
 from .models import Lancamento, PlanoConta
 from .serializers import LancamentoSerializer, PlanoContaSerializer
 
@@ -17,7 +19,7 @@ class ContaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
 
-class LancamentoViewSet(viewsets.ModelViewSet):
+class LancamentoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     queryset = Lancamento.objects.select_related('conta').all()
     serializer_class = LancamentoSerializer
     permission_classes = [IsAuthenticated]

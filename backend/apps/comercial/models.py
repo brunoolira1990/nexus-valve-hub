@@ -4,6 +4,8 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
+
 
 def _default_dias_parcelas():
     return []
@@ -77,8 +79,7 @@ class Proposta(models.Model):
         'cadastros.Empresa',
         on_delete=models.PROTECT,
         related_name='propostas_emitidas',
-        null=True,
-        blank=True,
+        default=empresa_padrao_pk,
     )
     uf_origem = models.CharField(
         max_length=2,
@@ -177,6 +178,11 @@ class Proposta(models.Model):
     )
     motivo_recuperacao = models.TextField(blank=True)
     status_anterior_recuperacao = models.CharField(max_length=64, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_emitente_id:
+            self.empresa_emitente_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ['-data', 'numero']
@@ -384,6 +390,7 @@ class PedidoVenda(models.Model):
         related_name='pedidos_venda_emitidos',
         null=True,
         blank=True,
+        default=empresa_padrao_pk,
     )
     cliente = models.ForeignKey(
         'cadastros.Cliente',
@@ -457,6 +464,18 @@ class PedidoVenda(models.Model):
         blank=True,
         related_name='pedidos_gerados',
     )
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_emitente_id:
+            if self.proposta_id:
+                self.empresa_emitente_id = (
+                    Proposta.objects.filter(pk=self.proposta_id)
+                    .values_list('empresa_emitente_id', flat=True)
+                    .first()
+                )
+            if not self.empresa_emitente_id:
+                self.empresa_emitente_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ['-data', 'numero']

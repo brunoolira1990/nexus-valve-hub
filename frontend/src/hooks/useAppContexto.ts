@@ -4,6 +4,8 @@ import { contextoUsuarioNomePareceStale } from '@/lib/usuarioExibicao';
 
 const EMPTY: AppContexto = {
   empresa: null,
+  empresas: [],
+  empresa_ativa: null,
   usuario: {
     id: 0,
     nome: '',

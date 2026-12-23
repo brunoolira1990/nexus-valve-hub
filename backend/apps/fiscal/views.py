@@ -13,6 +13,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.qualidade.models import Certificado
 from apps.comercial.models import ItemPedidoCompra, PedidoCompra
 from apps.produtos.models import Produto
@@ -855,7 +856,7 @@ class NFeEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
 STATUS_PERMITE_EDITAR_PARCELAS = {'RASCUNHO', 'EM_CONFERENCIA'}
 
 
-class NFeSaidaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class NFeSaidaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = (
         NFeSaida.objects.select_related(
             'cliente',

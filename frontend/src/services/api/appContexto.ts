@@ -43,6 +43,9 @@ export type AppContextoColaborador = {
 
 export type AppContexto = {
   empresa: AppContextoEmpresa | null;
+  /** Multiempresa: empresas acessíveis e a ativa (campos legados acima seguem). */
+  empresas?: AppContextoEmpresa[];
+  empresa_ativa?: AppContextoEmpresa | null;
   usuario: AppContextoUsuario;
   colaborador: AppContextoColaborador | null;
   ambiente: string;

@@ -14,6 +14,7 @@ from .converter_proposta_pedido import (
     gerar_pedido_venda_de_proposta,
     recuperar_proposta_comercial,
 )
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.comercial.analise_financeira_servico import LiberacaoFinanceiraBloqueio
 from apps.comercial.analise_financeira_views import PropostaAnaliseFinanceiraActionsMixin
 from apps.fiscal.nfe_saida_from_faturamento import gerar_nfe_saida_from_faturamento
@@ -56,7 +57,7 @@ from .serializers import PedidoCompraSerializer, PedidoVendaSerializer, Proposta
 logger = logging.getLogger(__name__)
 
 
-class PropostaViewSet(PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = (
         Proposta.objects.select_related(
             'cliente', 'oportunidade', 'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
@@ -305,7 +306,7 @@ class PropostaViewSet(PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPagin
         return pdf_http_response(content, filename=f'proposta-{safe}.pdf')
 
 
-class PedidoVendaViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     destroy_entity_label = 'pedido de venda'
 
     def perform_destroy(self, instance):

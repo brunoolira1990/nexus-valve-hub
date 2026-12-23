@@ -17,7 +17,7 @@ from apps.auditoria.servico import (
     snapshot_titulo_financeiro,
 )
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro, forma_requer_conta_real
-from apps.financeiro.models import BaixaFinanceira, FinanceiroEvento, ParcelaFinanceira, TituloFinanceiro
+from apps.financeiro.models import BaixaFinanceira, ContaFinanceira, FinanceiroEvento, ParcelaFinanceira, TituloFinanceiro
 from apps.financeiro.services.eventos import registrar_evento_financeiro
 from apps.financeiro.services.movimento import _resolver_parcela_saldo
 from apps.financeiro.services.titulo import somar_baixas_titulo
@@ -66,6 +66,18 @@ def registrar_baixa_financeira(
 
     if forma_requer_conta_real(forma_pagamento_codigo) and not conta_financeira_id:
         raise BaixaFinanceiraError('Informe a conta financeira para esta forma de pagamento.')
+
+    if conta_financeira_id and titulo.empresa_id:
+        conta_empresa_id = (
+            ContaFinanceira.objects.filter(pk=conta_financeira_id)
+            .values_list('empresa_id', flat=True)
+            .first()
+        )
+        if conta_empresa_id and conta_empresa_id != titulo.empresa_id:
+            raise BaixaFinanceiraError(
+                'A conta financeira pertence a outra empresa. '
+                'A baixa deve usar uma conta da mesma empresa do título.'
+            )
 
     valor = valor.quantize(CENTAVO, rounding=ROUND_HALF_UP)
     if valor <= 0:

@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.core.app_contexto import montar_contexto_app, montar_minha_conta
+from apps.core.empresa_escopo import resolver_empresa_ativa
 from apps.core.busca_global import executar_busca_global
 from apps.core.minha_conta_serializers import MinhaContaUpdateSerializer
 from apps.core.minha_conta_service import atualizar_minha_conta
@@ -14,8 +15,12 @@ from apps.core.minha_conta_service import atualizar_minha_conta
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def app_contexto(request):
-    """GET /api/app/contexto/"""
-    return Response(montar_contexto_app(request.user))
+    """GET /api/app/contexto/ — respeita a empresa ativa do contexto
+    (header X-Empresa-Id ou ?empresa=; 'todas' = consolidado)."""
+    empresa = resolver_empresa_ativa(request, request.user)
+    return Response(
+        montar_contexto_app(request.user, empresa_ativa_id=empresa.pk if empresa else None)
+    )
 
 
 @api_view(['GET', 'PATCH'])

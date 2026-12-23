@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
 from apps.financeiro.constants import FormaPagamentoCodigo, TipoMovimentoFinanceiro
 from apps.financeiro.status import calcular_status_titulo
 
@@ -19,6 +20,12 @@ class ContaFinanceira(models.Model):
         CARTEIRA = 'CARTEIRA', 'Carteira'
         OUTRO = 'OUTRO', 'Outro'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='contas_financeiras',
+        default=empresa_padrao_pk,
+    )
     nome = models.CharField(max_length=120)
     tipo = models.CharField(max_length=16, choices=Tipo.choices, default=Tipo.CAIXA)
     banco = models.CharField(max_length=120, blank=True)
@@ -48,6 +55,11 @@ class ContaFinanceira(models.Model):
 
     def __str__(self) -> str:
         return self.nome
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
 
 class CategoriaFinanceira(models.Model):
@@ -164,6 +176,12 @@ class TituloFinanceiro(models.Model):
         PAGO = 'PAGO', 'Pago'
         CANCELADO = 'CANCELADO', 'Cancelado'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='titulos_financeiros',
+        default=empresa_padrao_pk,
+    )
     tipo = models.CharField(max_length=12, choices=Tipo.choices, db_index=True)
     numero = models.CharField(max_length=40, db_index=True)
     cliente = models.ForeignKey(
@@ -264,6 +282,11 @@ class TituloFinanceiro(models.Model):
     def __str__(self) -> str:
         return f'{self.numero} ({self.get_tipo_display()})'
 
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
     def recalcular_saldos_e_status(self, *, save: bool = True) -> None:
         from apps.financeiro.services.titulo import somar_baixas_titulo
 
@@ -312,6 +335,13 @@ class RateioFinanceiro(models.Model):
         on_delete=models.CASCADE,
         related_name='rateios',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='rateios_financeiros',
+        default=empresa_padrao_pk,
+    )
+
     categoria = models.ForeignKey(
         CategoriaFinanceira,
         on_delete=models.SET_NULL,
@@ -354,12 +384,26 @@ class RateioFinanceiro(models.Model):
     def __str__(self) -> str:
         return f'Rateio {self.percentual}% de {self.titulo.numero}'
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.titulo_id:
+            self.empresa_id = TituloFinanceiro.objects.filter(pk=self.titulo_id).values_list('empresa_id', flat=True).first()
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
 class ParcelaFinanceira(models.Model):
     titulo = models.ForeignKey(
         TituloFinanceiro,
         on_delete=models.CASCADE,
         related_name='parcelas',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='parcelas_financeiras',
+        default=empresa_padrao_pk,
+    )
+
     numero_parcela = models.PositiveSmallIntegerField()
     data_vencimento = models.DateField()
     valor_original = models.DecimalField(max_digits=14, decimal_places=2)
@@ -374,6 +418,13 @@ class ParcelaFinanceira(models.Model):
 
     def __str__(self) -> str:
         return f'{self.titulo.numero}-{self.numero_parcela:03d}'
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.titulo_id:
+            self.empresa_id = TituloFinanceiro.objects.filter(pk=self.titulo_id).values_list('empresa_id', flat=True).first()
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     def recalcular_saldos_e_status(self, *, save: bool = True) -> None:
         from apps.financeiro.services.parcela import somar_baixas_parcela
@@ -413,6 +464,12 @@ class CreditoFinanceiro(models.Model):
         OUTROS = 'OUTROS', 'Outros'
         NFE_DEVOLUCAO_FUTURO = 'NFE_DEVOLUCAO_FUTURO', 'NF-e de devolução (futuro)'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='creditos_financeiros',
+        default=empresa_padrao_pk,
+    )
     tipo = models.CharField(max_length=12, choices=Tipo.choices, db_index=True)
     cliente = models.ForeignKey(
         'cadastros.Cliente',
@@ -471,6 +528,11 @@ class CreditoFinanceiro(models.Model):
     def __str__(self) -> str:
         return f'Crédito {self.pk} — R$ {self.saldo}'
 
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
     def recalcular_saldo_e_status(self, *, save: bool = True) -> None:
         from apps.financeiro.services.credito import somar_uso_credito
 
@@ -502,6 +564,13 @@ class BaixaFinanceira(models.Model):
         blank=True,
         related_name='baixas',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='baixas_financeiras',
+        default=empresa_padrao_pk,
+    )
+
     parcela = models.ForeignKey(
         ParcelaFinanceira,
         on_delete=models.PROTECT,
@@ -567,6 +636,21 @@ class BaixaFinanceira(models.Model):
     def __str__(self) -> str:
         return f'Movimento {self.valor} em {self.data_baixa}'
 
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            derivada = None
+            if self.titulo_id:
+                derivada = TituloFinanceiro.objects.filter(pk=self.titulo_id).values_list('empresa_id', flat=True).first()
+            if not derivada and self.conta_financeira_id:
+                derivada = ContaFinanceira.objects.filter(pk=self.conta_financeira_id).values_list('empresa_id', flat=True).first()
+            if not derivada and self.credito_id:
+                derivada = CreditoFinanceiro.objects.filter(pk=self.credito_id).values_list('empresa_id', flat=True).first()
+            if derivada:
+                self.empresa_id = derivada
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
 
 class FinanceiroEvento(models.Model):
     class Acao(models.TextChoices):
@@ -613,6 +697,12 @@ class ExtratoBancario(models.Model):
         EM_ANDAMENTO = 'EM_ANDAMENTO', 'Em andamento'
         CONCILIADO = 'CONCILIADO', 'Conciliado'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='extratos_bancarios',
+        default=empresa_padrao_pk,
+    )
     conta_financeira = models.ForeignKey(
         ContaFinanceira,
         on_delete=models.PROTECT,
@@ -644,6 +734,13 @@ class ExtratoBancario(models.Model):
     def __str__(self) -> str:
         return f'{self.arquivo_nome} — {self.conta_financeira}'
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.conta_financeira_id:
+            self.empresa_id = ContaFinanceira.objects.filter(pk=self.conta_financeira_id).values_list('empresa_id', flat=True).first()
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
 
 class LancamentoExtrato(models.Model):
     """Linha de extrato bancário importado. Valor com sinal: + entrada, - saída."""
@@ -663,6 +760,13 @@ class LancamentoExtrato(models.Model):
         on_delete=models.CASCADE,
         related_name='lancamentos',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='lancamentos_extrato',
+        default=empresa_padrao_pk,
+    )
+
     data = models.DateField(db_index=True)
     valor = models.DecimalField(max_digits=14, decimal_places=2)
     descricao = models.CharField(max_length=255, blank=True)
@@ -704,6 +808,13 @@ class LancamentoExtrato(models.Model):
 
     def __str__(self) -> str:
         return f'{self.data} {self.valor} — {(self.descricao or "")[:40]}'
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.extrato_id:
+            self.empresa_id = ExtratoBancario.objects.filter(pk=self.extrato_id).values_list('empresa_id', flat=True).first()
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
 
 class ConciliacaoVinculo(models.Model):

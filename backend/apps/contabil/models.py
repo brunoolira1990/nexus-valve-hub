@@ -2,6 +2,8 @@ from decimal import Decimal
 
 from django.db import models
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
+
 
 class PlanoConta(models.Model):
     codigo = models.CharField(max_length=32)
@@ -29,6 +31,12 @@ class Lancamento(models.Model):
         DEBITO = 'D', 'Débito'
         CREDITO = 'C', 'Crédito'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='lancamentos_contabeis',
+        default=empresa_padrao_pk,
+    )
     conta = models.ForeignKey(PlanoConta, on_delete=models.PROTECT, related_name='lancamentos')
     data = models.DateField()
     valor = models.DecimalField(max_digits=14, decimal_places=2)
@@ -37,3 +45,8 @@ class Lancamento(models.Model):
 
     class Meta:
         ordering = ['-data', 'id']
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)

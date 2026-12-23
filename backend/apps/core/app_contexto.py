@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 
 from apps.cadastros.colaborador_acesso import _perfil_label
 from apps.cadastros.models import Colaborador, Empresa
+from apps.core.empresa_escopo import empresas_acessiveis, resolver_empresa_nexus
 from apps.core.usuario_exibicao import email_eh_tecnico_local, nome_curto_usuario, resolver_nome_exibicao_usuario
 
 User = get_user_model()
@@ -64,8 +65,13 @@ def _colaborador_vinculado(user: User) -> Colaborador | None:
     )
 
 
-def montar_contexto_app(user: User) -> dict[str, Any]:
-    empresa = Empresa.objects.order_by('pk').first()
+def montar_contexto_app(user: User, empresa_ativa_id: int | None = None) -> dict[str, Any]:
+    acessiveis = empresas_acessiveis(user)
+    empresa = resolver_empresa_nexus()
+    if empresa_ativa_id:
+        empresa = next((e for e in acessiveis if e.pk == empresa_ativa_id), empresa)
+    if empresa is None and acessiveis:
+        empresa = acessiveis[0]
     colaborador = _colaborador_vinculado(user)
 
     empresa_payload: dict[str, Any] | None = None
@@ -78,6 +84,18 @@ def montar_contexto_app(user: User) -> dict[str, Any]:
             'cnpj': empresa.cnpj,
             'ambiente': resolver_ambiente_app(),
         }
+
+    empresas_payload = [
+        {
+            'id': e.pk,
+            'nome_exibicao': _nome_exibicao_empresa_header(e),
+            'nome_curto': _nome_curto_empresa(e),
+            'razao_social': e.razao_social,
+            'cnpj': e.cnpj,
+            'ambiente': resolver_ambiente_app(),
+        }
+        for e in acessiveis
+    ]
 
     perfil = _perfil_label(user) if user.is_authenticated else ''
     if not perfil and user.is_authenticated:
@@ -127,6 +145,8 @@ def montar_contexto_app(user: User) -> dict[str, Any]:
 
     return {
         'empresa': empresa_payload,
+        'empresas': empresas_payload,
+        'empresa_ativa': empresa_payload,
         'usuario': usuario_payload,
         'colaborador': colaborador_payload,
         'ambiente': resolver_ambiente_app(),
