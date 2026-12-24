@@ -2,7 +2,8 @@
 
 Gera o texto do modelo de contrato (Lei nº 4.886/65) preenchido a
 partir dos dados cadastrados do contrato: partes, objeto,
-território/UFs, exclusividade, comissão, dia de pagamento,
+território/UFs, exclusividade, não-circunvenção/proteção da
+carteira de clientes, comissão, dia de pagamento,
 vigência/renovação, rescisão e foro.
 
 É um MODELO PADRÃO para impressão/assinatura — não é parecer
@@ -147,13 +148,70 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
             'catálogos, amostras e informações técnicas atualizadas; (b) '
             'manifestar-se sobre a aceitação dos pedidos nos prazos '
             'combinados; (c) faturar e entregar os pedidos aceitos; (d) '
-            'pagar pontualmente as comissões devidas; (e) não praticar, no '
-            'território exclusivo (quando houver), vendas diretas que '
-            'frustrem a comissão do REPRESENTANTE, ressalvadas as hipóteses '
-            'legais e contratuais.',
+            'pagar pontualmente as comissões devidas; (e) respeitar a '
+            'cláusula de não-circunvenção e proteção da carteira de '
+            'clientes prevista neste contrato, abstendo-se de contatar ou '
+            'vender diretamente aos clientes do REPRESENTANTE sem aviso '
+            'prévio e por escrito.',
         ),
         (
-            'Cláusula 7ª — Comissão e pagamento',
+            'Cláusula 7ª — Não-circunvenção e proteção da carteira de clientes',
+            'É vedado à REPRESENTADA, diretamente ou por interposta pessoa, '
+            'empresa do mesmo grupo econômico, outro representante ou canal '
+            'de venda próprio, contatar, negociar, ofertar ou vender aos '
+            'clientes atendidos, captados ou prospectados pelo REPRESENTANTE '
+            'no território, sem aviso prévio e por escrito ao REPRESENTANTE. '
+            'Consideram-se clientes protegidos aqueles constantes da '
+            'carteira do REPRESENTANTE, os por ele apresentados à '
+            'REPRESENTADA e os que tenham recebido proposta, cotação ou '
+            'atendimento por sua intermediação. '
+            '§ 1º Qualquer venda direta ou indireta da REPRESENTADA a '
+            'cliente protegido, ainda que sem a participação do '
+            'REPRESENTANTE e ainda que formalizada por outro canal, gerará '
+            'comissão integral ao REPRESENTANTE, no mesmo percentual e '
+            'sobre a mesma base previstos neste contrato, como se o negócio '
+            'tivesse sido por ele intermediado, devida no mesmo prazo de '
+            'pagamento das demais comissões. '
+            '§ 2º É vedado à REPRESENTADA desviar pedidos originados na '
+            'atuação do REPRESENTANTE, oferecer ao cliente protegido '
+            'condições destinadas a excluir a intermediação do '
+            'REPRESENTANTE ou induzi-lo a contratar diretamente, bem como '
+            'utilizar, para venda direta, cadastros, contatos, históricos e '
+            'informações de clientes obtidos por meio do REPRESENTANTE. '
+            '§ 3º As vedações desta cláusula vigoram durante toda a '
+            'vigência do contrato e pelo prazo de 24 (vinte e quatro) '
+            'meses após o seu término, por qualquer motivo, em relação aos '
+            'clientes protegidos atendidos nos 24 (vinte e quatro) meses '
+            'anteriores ao término. '
+            '§ 4º O descumprimento desta cláusula constitui descumprimento '
+            'grave e justa causa para a rescisão do contrato pelo '
+            'REPRESENTANTE, inclusive por quebra direta ou indireta da '
+            'exclusividade quando pactuada (art. 36, alínea "b", da Lei '
+            'nº 4.886/65), sem prejuízo do pagamento das comissões sobre '
+            'todas as vendas diretas comprovadas a clientes protegidos, da '
+            'indenização prevista no art. 34 da mesma lei e de perdas e '
+            'danos. '
+            '§ 5º Se o cliente protegido procurar diretamente a '
+            'REPRESENTADA, por qualquer canal, para pedir cotação, negociar '
+            'ou comprar sem a intermediação do REPRESENTANTE, a REPRESENTADA '
+            'fica obrigada a avisar o REPRESENTANTE imediatamente, e no '
+            'máximo em 1 (um) dia útil, e a repassar-lhe o atendimento, '
+            'abstendo-se de cotar, negociar ou fechar a venda sem o '
+            'conhecimento e a participação do REPRESENTANTE. O REPRESENTANTE '
+            'tem o direito de saber de toda e qualquer tratativa direta '
+            'entre a REPRESENTADA e cliente de sua carteira ou território, '
+            'ainda que iniciada pelo próprio cliente. Se, mesmo assim, a '
+            'venda for fechada diretamente, será devida comissão integral '
+            'ao REPRESENTANTE, nos termos do § 1º desta cláusula. '
+            '§ 6º A REPRESENTADA obriga-se, ainda, a comunicar ao '
+            'REPRESENTANTE, em até 5 (cinco) dias úteis, qualquer outro '
+            'contato, pedido ou venda direta envolvendo cliente protegido, '
+            'bem como a franquear, quando solicitado, os documentos '
+            'necessários à conferência das comissões devidas por força '
+            'desta cláusula.',
+        ),
+        (
+            'Cláusula 8ª — Comissão e pagamento',
             f'Pelos negócios intermediados e faturados, a REPRESENTADA pagará '
             f'ao REPRESENTANTE comissão de {_fmt_percentual(aliquota)} sobre o '
             f'{base}, apurada por fechamento mensal de comissões. O pagamento '
@@ -165,11 +223,11 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
             f'na forma da lei e dos parâmetros da versão contratual vigente.',
         ),
         (
-            'Cláusula 8ª — Prazo, vigência e renovação',
+            'Cláusula 9ª — Prazo, vigência e renovação',
             f'Este contrato tem {prazo_txt}.{renovacao_txt}',
         ),
         (
-            'Cláusula 9ª — Rescisão, aviso prévio e indenização',
+            'Cláusula 10ª — Rescisão, aviso prévio e indenização',
             f'Qualquer das partes poderá rescindir este contrato, sem justa '
             f'causa, mediante aviso prévio escrito de {aviso} dias, observadas '
             f'as hipóteses de rescisão por justa causa previstas nos arts. 35 '
@@ -182,7 +240,7 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
             + (f' Condições específicas pactuadas: {rescisao_extra}' if rescisao_extra else ''),
         ),
         (
-            'Cláusula 10ª — Confidencialidade',
+            'Cláusula 11ª — Confidencialidade',
             'As partes manterão sigilo sobre informações comerciais, '
             'técnicas, preços, clientes e estratégias a que tiverem acesso '
             'em razão deste contrato, durante sua vigência e após seu '
@@ -190,7 +248,7 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
             'pessoais aplicável (Lei nº 13.709/2018 — LGPD).',
         ),
         (
-            'Cláusula 11ª — Disposições gerais e foro',
+            'Cláusula 12ª — Disposições gerais e foro',
             'Alterações deste contrato somente terão validade por aditivo '
             'escrito assinado pelas partes. A tolerância de uma parte quanto '
             'ao descumprimento de obrigação da outra não implicará renúncia '

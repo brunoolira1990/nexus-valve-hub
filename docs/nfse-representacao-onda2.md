@@ -199,3 +199,17 @@ Correção, sem duplicar cadastro:
   do cadastro de estados, seed `cadastros/0020`) e UF individual;
   busca de UF filtra a lista de estados. Causa raiz anterior:
   campos de texto livre sem endpoint/cadastro por trás.
+- **Cláusula 7ª — Não-circunvenção e proteção da carteira**
+  (pedido do Bruno em 24/12/2026): a representada não pode
+  contatar, negociar ou vender aos clientes atendidos/captados
+  pelo representante sem aviso prévio e por escrito; se o cliente
+  procurar a representada direto, ela avisa o representante
+  imediatamente (máx. 1 dia útil) e repassa o atendimento. Venda
+  direta a cliente protegido gera comissão integral, como se
+  intermediada. Vedados desvio de pedidos e uso da carteira para
+  venda direta. Vigência da proteção: durante o contrato e por
+  **24 meses após o término** (clientes atendidos nos 24 meses
+  anteriores) — **prazo aguardando ok do Bruno**. Descumprimento
+  = justa causa para rescisão pelo representante + comissões das
+  vendas diretas comprovadas + indenização do art. 34. Com a nova
+  cláusula o modelo passou de 11 para 12 cláusulas.

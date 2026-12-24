@@ -333,9 +333,27 @@ class ContratoRepresentacaoOnda2Tests(TestCase):
         self.assertIn('1/12', texto)
         self.assertIn('aviso prévio escrito de 30 dias', texto)
         self.assertIn('Confidencialidade', texto)
+        # Não-circunvenção / proteção da carteira (pedido do Bruno):
+        # representada não contata nem vende ao cliente do representante
+        # sem aviso prévio por escrito; venda direta gera comissão
+        # integral, durante a vigência e por 24 meses após o término.
+        self.assertIn('Não-circunvenção e proteção da carteira', texto)
+        self.assertIn('sem aviso prévio e por escrito ao REPRESENTANTE', texto)
+        self.assertIn('comissão integral ao REPRESENTANTE', texto)
+        self.assertIn('24 (vinte e quatro) meses após o seu término', texto)
+        self.assertIn('justa causa para a rescisão do contrato pelo', texto)
+        # Cliente que procura a representada direto: aviso imediato e
+        # repasse do atendimento ao representante.
+        self.assertIn('procurar diretamente a REPRESENTADA', texto)
+        self.assertIn('avisar o REPRESENTANTE imediatamente', texto)
+        self.assertIn('repassar-lhe o atendimento', texto)
+        titulos = [c['titulo'] for c in dados['clausulas']]
+        self.assertTrue(titulos[6].startswith('Cláusula 7ª — Não-circunvenção'))
+        self.assertTrue(titulos[7].startswith('Cláusula 8ª — Comissão'))
+        self.assertTrue(titulos[11].startswith('Cláusula 12ª'))
         self.assertIn('São Paulo/SP', texto)
         self.assertIn('Não constitui parecer jurídico', dados['aviso'])
-        self.assertEqual(len(dados['clausulas']), 11)
+        self.assertEqual(len(dados['clausulas']), 12)
         # CNPJ com máscara na qualificação das partes.
         self.assertIn('60.701.190/0001-04', texto)
         self.assertIn('11.222.333/0001-81', texto)
@@ -370,10 +388,12 @@ class ContratoRepresentacaoOnda2Tests(TestCase):
         self.assertIn('FV Sistemas Hidraulicos LTDA', texto_pdf)
         self.assertIn('60.701.190/0001-04', texto_pdf)
         for clausula in (
-            'Cláusula 1ª', 'Cláusula 7ª', 'Cláusula 9ª', 'Cláusula 11ª',
+            'Cláusula 1ª', 'Cláusula 7ª', 'Cláusula 10ª', 'Cláusula 12ª',
         ):
             self.assertIn(clausula, texto_pdf)
         self.assertIn('comissão de 5%', texto_pdf)
+        self.assertIn('Não-circunvenção', texto_pdf)
+        self.assertIn('comissão integral ao REPRESENTANTE', texto_pdf)
         self.assertIn('Testemunhas', texto_pdf)
         # Rodapé com número do contrato e paginação.
         self.assertIn('Página 1 de', texto_pdf)
