@@ -110,7 +110,12 @@ export default function ColaboradorList() {
             const funcoes = badgesFuncoes(c);
             const acessoVariant = badgeAcessoVariant(c);
             return (
-              <tr key={c.id} className={!c.ativo ? 'opacity-60' : undefined}>
+              <tr
+                key={c.id}
+                className={`cursor-pointer ${!c.ativo ? 'opacity-60' : ''}`}
+                title="Abrir colaborador"
+                onClick={() => navigate(`/colaboradores/${c.id}`)}
+              >
                 <td className="font-medium">{c.nome}</td>
                 <td className="tabular-nums">{c.codigo || '—'}</td>
                 <td>{c.email || '—'}</td>
@@ -150,7 +155,7 @@ export default function ColaboradorList() {
                   <StatusBadge status={c.ativo ? 'Ativo' : 'Inativo'} />
                 </td>
                 <td>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <NexusButton
                       type="button"
                       variant="ghost"

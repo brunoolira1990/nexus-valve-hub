@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/services/api/config';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { formatCnpjDisplay } from '@/lib/cnpj';
 import { labelClienteSelecionado, labelFornecedorSelecionado } from '@/lib/comercialAutocomplete';
@@ -17,12 +19,6 @@ function formatDoc(doc: string): string {
     return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
   }
   return formatCnpjDisplay(doc);
-}
-
-function labelRepresentada(r: EmpresaRepresentada): string {
-  const nome = (r.razao_social || r.nome_fantasia || `#${r.id}`).trim();
-  const cnpj = (r.cnpj || '').trim();
-  return cnpj ? `${nome} — ${formatCnpjDisplay(cnpj)}` : nome;
 }
 
 function labelEmpresa(e: Empresa): string {
@@ -292,17 +288,76 @@ export interface RepresentadaSearchSelectProps {
   onRefreshSelected?: () => void;
 }
 
+/**
+ * Opção da busca de empresa representada: ou uma representada já cadastrada,
+ * ou um fornecedor do cadastro geral ainda não vinculado como representada
+ * (ao selecionar, o fornecedor é vinculado e vira representada).
+ */
+export interface RepresentadaOpcaoBusca {
+  chave: string;
+  representada: EmpresaRepresentada | null;
+  fornecedor: Fornecedor | null;
+}
+
+function somenteDigitos(valor: string | null | undefined): string {
+  return (valor || '').replace(/\D/g, '');
+}
+
+/**
+ * Mescla representadas e fornecedores para a busca do campo de empresa:
+ * fornecedor que já é representada (mesmo CNPJ ou vínculo) não duplica, e
+ * fornecedor inativo ou sem CNPJ válido não entra (não pode virar representada).
+ */
+export function mesclarRepresentadasEFornecedores(
+  representadas: EmpresaRepresentada[],
+  fornecedores: Fornecedor[],
+): RepresentadaOpcaoBusca[] {
+  const cnpjsRepresentadas = new Set(
+    representadas.map((r) => somenteDigitos(r.cnpj)).filter(Boolean),
+  );
+  const fornecedoresVinculados = new Set(
+    representadas
+      .map((r) => r.fornecedor_vinculado)
+      .filter((id): id is number => typeof id === 'number'),
+  );
+  const opcoes: RepresentadaOpcaoBusca[] = representadas.map((r) => ({
+    chave: `representada-${r.id}`,
+    representada: r,
+    fornecedor: null,
+  }));
+  for (const f of fornecedores) {
+    if (f.ativo === false) continue;
+    const cnpj = somenteDigitos(f.cnpj);
+    if (cnpj.length !== 14) continue;
+    if (cnpjsRepresentadas.has(cnpj) || fornecedoresVinculados.has(f.id)) continue;
+    opcoes.push({ chave: `fornecedor-${f.id}`, representada: null, fornecedor: f });
+  }
+  return opcoes;
+}
+
+function dadosOpcaoRepresentada(opcao: RepresentadaOpcaoBusca) {
+  const fonte = opcao.representada ?? opcao.fornecedor;
+  return {
+    razaoSocial: fonte?.razao_social || '',
+    nomeFantasia: fonte?.nome_fantasia || '',
+    cnpj: fonte?.cnpj || '',
+    cidade: fonte?.cidade || '',
+    uf: fonte?.uf || '',
+  };
+}
+
 export function RepresentadaSearchSelect({
   valueId,
   selectedRepresentada,
   disabled = false,
-  placeholder = 'Buscar empresa representada por razão social, fantasia ou CNPJ...',
+  placeholder = 'Buscar empresa representada por razão social, fantasia, CNPJ ou fornecedor cadastrado...',
   showShortcutAction = true,
   onSelect,
   onClear,
   onRefreshSelected,
 }: RepresentadaSearchSelectProps) {
   const [aguardandoRetorno, setAguardandoRetorno] = useState(false);
+  const [vinculando, setVinculando] = useState(false);
 
   const handleReturn = useCallback(() => {
     setAguardandoRetorno(false);
@@ -312,37 +367,100 @@ export function RepresentadaSearchSelect({
   useReturnFromShortcutReload(aguardandoRetorno, handleReturn);
 
   const buscar = useCallback(
-    (term: string, limit?: number) => representadasService.search(term, limit ?? 25),
+    async (term: string, limit?: number): Promise<RepresentadaOpcaoBusca[]> => {
+      const limite = limit ?? 25;
+      const [repResult, fornResult] = await Promise.allSettled([
+        representadasService.search(term, limite),
+        fornecedoresService.search(term, limite),
+      ]);
+      if (repResult.status === 'rejected' && fornResult.status === 'rejected') {
+        throw repResult.reason;
+      }
+      const representadas = repResult.status === 'fulfilled' ? repResult.value : [];
+      const fornecedores = fornResult.status === 'fulfilled' ? fornResult.value : [];
+      return mesclarRepresentadasEFornecedores(representadas, fornecedores).slice(0, limite);
+    },
     [],
   );
 
+  const selecionarOpcao = useCallback(
+    async (opcao: RepresentadaOpcaoBusca) => {
+      if (opcao.representada) {
+        onSelect(opcao.representada);
+        return;
+      }
+      if (!opcao.fornecedor) return;
+      setVinculando(true);
+      try {
+        const representada = await representadasService.vincularFornecedor(opcao.fornecedor.id);
+        toast.success(
+          `Fornecedor vinculado como empresa representada: ${representada.razao_social}`,
+        );
+        onSelect(representada);
+      } catch (e) {
+        toast.error(apiErrorMessage(e));
+        onClear();
+      } finally {
+        setVinculando(false);
+      }
+    },
+    [onClear, onSelect],
+  );
+
+  const selectedOption: RepresentadaOpcaoBusca | null = selectedRepresentada
+    ? {
+        chave: `representada-${selectedRepresentada.id}`,
+        representada: selectedRepresentada,
+        fornecedor: null,
+      }
+    : null;
+
   return (
     <div className="space-y-1.5">
-      <AsyncAutocomplete<EmpresaRepresentada>
+      <AsyncAutocomplete<RepresentadaOpcaoBusca>
         wrapClassName="w-full"
-        value={valueId}
-        selectedOption={selectedRepresentada}
+        value={valueId != null ? `representada-${valueId}` : null}
+        selectedOption={selectedOption}
         placeholder={placeholder}
-        disabled={disabled}
+        disabled={disabled || vinculando}
         minChars={2}
         limit={25}
-        emptyMessage="Nenhuma empresa representada encontrada."
+        emptyMessage="Nenhuma empresa representada ou fornecedor encontrado."
         search={buscar}
-        getOptionValue={(r) => r.id}
-        getOptionLabel={labelRepresentada}
-        renderOption={(r) => {
-          const fantasia = (r.nome_fantasia || '').trim();
-          const cnpj = (r.cnpj || '').trim();
+        getOptionValue={(o) => o.chave}
+        getOptionLabel={(o) => {
+          const dados = dadosOpcaoRepresentada(o);
+          const nome = (dados.razaoSocial || dados.nomeFantasia || '').trim();
+          return dados.cnpj ? `${nome} — ${formatCnpjDisplay(dados.cnpj)}` : nome;
+        }}
+        renderOption={(o) => {
+          const dados = dadosOpcaoRepresentada(o);
+          const fantasia = dados.nomeFantasia.trim();
+          const cnpj = dados.cnpj.trim();
           return (
             <div>
-              <div className="font-medium leading-snug">{r.razao_social}</div>
-              {fantasia && fantasia !== (r.razao_social || '').trim() ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium leading-snug">{dados.razaoSocial}</span>
+                {o.fornecedor ? (
+                  <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    Fornecedor cadastrado
+                  </span>
+                ) : null}
+              </div>
+              {fantasia && fantasia !== dados.razaoSocial.trim() ? (
                 <div className="text-xs text-muted-foreground">{fantasia}</div>
               ) : null}
               {cnpj ? (
                 <div className="text-xs text-muted-foreground tabular-nums">
                   {formatCnpjDisplay(cnpj)}
-                  {r.cidade || r.uf ? ` · ${[r.cidade, r.uf].filter(Boolean).join('/')}` : ''}
+                  {dados.cidade || dados.uf
+                    ? ` · ${[dados.cidade, dados.uf].filter(Boolean).join('/')}`
+                    : ''}
+                </div>
+              ) : null}
+              {o.fornecedor ? (
+                <div className="text-xs text-muted-foreground">
+                  Ao selecionar, vira empresa representada com os dados do fornecedor.
                 </div>
               ) : null}
             </div>
@@ -367,9 +485,14 @@ export function RepresentadaSearchSelect({
             onClear();
             return;
           }
-          onSelect(opt);
+          void selecionarOpcao(opt);
         }}
       />
+      {vinculando ? (
+        <div className="text-xs text-muted-foreground">
+          Vinculando fornecedor como empresa representada...
+        </div>
+      ) : null}
       {showShortcutAction && !disabled ? (
         <div className="text-xs text-muted-foreground">
           Representada ainda não cadastrada?{' '}

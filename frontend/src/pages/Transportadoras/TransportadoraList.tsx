@@ -53,7 +53,12 @@ const TransportadoraList = () => {
         </thead>
         <tbody>
           {items.map((transportadora) => (
-            <tr key={transportadora.id}>
+            <tr
+              key={transportadora.id}
+              className="cursor-pointer"
+              title="Abrir transportadora"
+              onClick={() => navigate(`/transportadoras/${transportadora.id}/edit`)}
+            >
               <td className="font-medium">{transportadora.razao_social}</td>
               <td className="tabular-nums">{formatCnpj(transportadora.cnpj) || '—'}</td>
               <td>{[transportadora.cidade, transportadora.uf].filter(Boolean).join('/') || '—'}</td>
@@ -63,7 +68,7 @@ const TransportadoraList = () => {
                 <StatusBadge status={transportadora.ativo ? 'Ativo' : 'Inativo'} />
               </td>
               <td>
-                <div className="flex gap-1">
+                <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <NexusButton
                     type="button"
                     variant="ghost"

@@ -47,13 +47,18 @@ const Empresas = () => {
         </thead>
         <tbody>
           {items.map((empresa) => (
-            <tr key={empresa.id}>
+            <tr
+              key={empresa.id}
+              className="cursor-pointer"
+              title="Abrir empresa"
+              onClick={() => navigate(`/empresas/${empresa.id}/editar`)}
+            >
               <td className="font-medium">{empresa.razao_social}</td>
               <td className="tabular-nums">{formatCnpj(empresa.cnpj ?? '') || '—'}</td>
               <td>{empresa.telefone || '—'}</td>
               <td>{[empresa.cidade, empresa.uf].filter(Boolean).join('/') || '—'}</td>
               <td>
-                <div className="flex gap-1">
+                <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <NexusButton
                     type="button"
                     variant="ghost"

@@ -84,6 +84,16 @@ export const representadasService = {
     );
     return unwrapListResults(response.data);
   },
+  /**
+   * Cria (ou reaproveita) a empresa representada a partir de um fornecedor já
+   * cadastrado, copiando os dados dele. Idempotente no backend.
+   */
+  vincularFornecedor: async (fornecedorId: number) =>
+    (
+      await api.post<EmpresaRepresentada>(`${BASE}/representadas/vincular-fornecedor/`, {
+        fornecedor_id: fornecedorId,
+      })
+    ).data,
 };
 
 export const filiaisRepresentadaService = {

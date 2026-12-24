@@ -64,13 +64,18 @@ const ClienteList = () => {
         </thead>
         <tbody>
           {items.map((cliente) => (
-            <tr key={cliente.id}>
+            <tr
+              key={cliente.id}
+              className="cursor-pointer"
+              title="Abrir cliente"
+              onClick={() => navigate(`/clientes/${cliente.id}/edit`)}
+            >
               <td className="text-[14.5px] font-semibold text-nexus-petrol">{cliente.razao_social}</td>
               <td className="tabular-nums">{formatCnpj(cliente.cnpj) || '—'}</td>
               <td className="tabular-nums">{formatTelefone(cliente.telefone) || '—'}</td>
               <td>{cliente.contato_responsavel || '—'}</td>
               <td>
-                <div className="flex gap-1">
+                <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <NexusButton
                     type="button"
                     variant="ghost"

@@ -50,7 +50,12 @@ const FornecedorList = () => {
         </thead>
         <tbody>
           {items.map((fornecedor) => (
-            <tr key={fornecedor.id}>
+            <tr
+              key={fornecedor.id}
+              className="cursor-pointer"
+              title="Abrir fornecedor"
+              onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
+            >
               <td className="font-medium">{fornecedor.razao_social}</td>
               <td className="tabular-nums">{formatCnpj(fornecedor.cnpj) || '—'}</td>
               <td>{[fornecedor.cidade, fornecedor.uf].filter(Boolean).join('/') || '—'}</td>
@@ -60,7 +65,7 @@ const FornecedorList = () => {
                 <StatusBadge status={fornecedor.ativo ? 'Ativo' : 'Inativo'} />
               </td>
               <td>
-                <div className="flex gap-1">
+                <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <NexusButton
                     type="button"
                     variant="ghost"

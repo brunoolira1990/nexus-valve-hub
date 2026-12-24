@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from django.db import transaction
 from django.db.models import Count, Q
-from rest_framework import viewsets
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from apps.auditoria.models import RegistroAuditoria
+from apps.cadastros.models import Fornecedor
 from apps.cadastros.utils import normalizar_cnpj
 from apps.representacao.models import (
     ContatoRepresentada,
@@ -108,6 +111,115 @@ class EmpresaRepresentadaViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyM
             operacao=RegistroAuditoria.Operacao.UPDATE,
             estado_anterior=antes,
         )
+
+
+    @action(detail=False, methods=['post'], url_path='vincular-fornecedor')
+    @transaction.atomic
+    def vincular_fornecedor(self, request):
+        """Cria (ou reaproveita) a EmpresaRepresentada de um fornecedor já cadastrado.
+
+        Permite selecionar, no contrato de representação, um fornecedor do
+        cadastro geral sem recadastrar a empresa: a representada nasce com os
+        dados copiados do fornecedor e ``fornecedor_vinculado`` apontando para
+        ele. Idempotente: chamadas repetidas retornam a mesma representada
+        (match por ``fornecedor_vinculado`` ou pelo CNPJ normalizado).
+        """
+        bruto = request.data.get('fornecedor_id') if hasattr(request.data, 'get') else None
+        try:
+            fornecedor_id = int(bruto)
+        except (TypeError, ValueError):
+            msg = 'Informe o fornecedor (fornecedor_id) para vincular como empresa representada.'
+            return Response({'detail': msg, 'mensagem': msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        fornecedor = Fornecedor.objects.filter(pk=fornecedor_id).first()
+        if fornecedor is None:
+            msg = 'Fornecedor não encontrado.'
+            return Response({'detail': msg, 'mensagem': msg}, status=status.HTTP_404_NOT_FOUND)
+        if not fornecedor.ativo:
+            msg = 'Fornecedor inativo não pode ser vinculado como empresa representada.'
+            return Response({'detail': msg, 'mensagem': msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        cnpj_norm = normalizar_cnpj(fornecedor.cnpj)
+        if not cnpj_norm:
+            msg = 'Fornecedor sem CNPJ válido: complete o cadastro do fornecedor antes de vinculá-lo.'
+            return Response({'detail': msg, 'mensagem': msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        dados_fornecedor = {
+            'razao_social': fornecedor.razao_social,
+            'nome_fantasia': fornecedor.nome_fantasia,
+            'cnpj': cnpj_norm,
+            'ie': fornecedor.ie,
+            'inscricao_municipal': fornecedor.inscricao_municipal,
+            'cnae': fornecedor.cnae,
+            'regime_tributario': fornecedor.regime_tributario,
+            'logradouro': fornecedor.logradouro,
+            'numero': fornecedor.numero,
+            'complemento': fornecedor.complemento,
+            'bairro': fornecedor.bairro,
+            'cidade': fornecedor.cidade,
+            'uf': fornecedor.uf,
+            'cep': fornecedor.cep,
+            'telefone': fornecedor.telefone,
+            'telefone_alternativo': fornecedor.telefone_alternativo,
+            'email_comercial': fornecedor.email,
+            'contato_responsavel': fornecedor.contato_responsavel,
+        }
+
+        existente = (
+            EmpresaRepresentada.objects.select_for_update()
+            .filter(Q(fornecedor_vinculado=fornecedor) | Q(cnpj=cnpj_norm))
+            .order_by('id')
+            .first()
+        )
+        if existente is None:
+            instance = EmpresaRepresentada.objects.create(
+                **dados_fornecedor,
+                fornecedor_vinculado=fornecedor,
+                ativo=True,
+                criado_por=user,
+                atualizado_por=user,
+            )
+            auditar_representada(
+                usuario=user,
+                representada=instance,
+                operacao=RegistroAuditoria.Operacao.CREATE,
+                estado_anterior={},
+                acao='vincular_fornecedor',
+                anexos={'_fornecedor_id': fornecedor.pk, '_fornecedor_razao_social': fornecedor.razao_social},
+            )
+            serializer = EmpresaRepresentadaListSerializer(instance)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+        antes = snapshot_representada(existente)
+        alterou = False
+        if existente.fornecedor_vinculado_id != fornecedor.pk:
+            existente.fornecedor_vinculado = fornecedor
+            alterou = True
+        if not existente.ativo:
+            existente.ativo = True
+            alterou = True
+        # Completa campos vazios da representada com os dados do fornecedor,
+        # sem sobrescrever o que já foi ajustado no cadastro de representação.
+        for campo, valor in dados_fornecedor.items():
+            if campo in ('razao_social', 'cnpj'):
+                continue
+            if valor and not (getattr(existente, campo) or '').strip():
+                setattr(existente, campo, valor)
+                alterou = True
+        if alterou:
+            existente.atualizado_por = user
+            existente.save()
+            auditar_representada(
+                usuario=user,
+                representada=existente,
+                operacao=RegistroAuditoria.Operacao.UPDATE,
+                estado_anterior=antes,
+                acao='vincular_fornecedor',
+                anexos={'_fornecedor_id': fornecedor.pk, '_fornecedor_razao_social': fornecedor.razao_social},
+            )
+        serializer = EmpresaRepresentadaListSerializer(existente)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class FilialRepresentadaAutorizadaViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
