@@ -8,6 +8,9 @@ import AppsHome from "./pages/Apps/AppsHome";
 import AcessosPage from "./pages/administracao/AcessosPage";
 import VendedoresExternosPage from "./pages/comercial/VendedoresExternosPage";
 import CanhotosPage from "./pages/expedicao/CanhotosPage";
+import EstoqueAvancadoPage from "./pages/estoque/EstoqueAvancadoPage";
+import ReservasEstoquePage from "./pages/estoque/ReservasEstoquePage";
+import InventarioEstoquePage from "./pages/estoque/InventarioEstoquePage";
 import BuscaPage from "./pages/BuscaPage";
 import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
@@ -398,6 +401,9 @@ const App = () => (
         <Route path="certificados-qualidade/:id/reemitir" element={<CertificadoQualidadeReemitirPage />} />
         <Route path="estoque" element={<Estoque />} />
         <Route path="estoque/kardex" element={<KardexEstoque />} />
+        <Route path="estoque/avancado" element={<EstoqueAvancadoPage />} />
+        <Route path="estoque/reservas" element={<ReservasEstoquePage />} />
+        <Route path="estoque/inventario" element={<InventarioEstoquePage />} />
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
         <Route path="expedicao/canhotos" element={<CanhotosPage />} />

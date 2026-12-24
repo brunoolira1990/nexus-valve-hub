@@ -12,6 +12,21 @@ class EstoqueCorrida(models.Model):
     produto = models.ForeignKey('produtos.Produto', on_delete=models.CASCADE, related_name='estoques_corrida')
     corrida = models.ForeignKey('corridas.Corrida', on_delete=models.CASCADE, related_name='estoques')
     saldo = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('0'))
+    # Estoque avancado (Onda 2, Modulo 7): atribuicao fisica do saldo.
+    # Nulos = legado monoempresa/sem deposito definido; os escritores
+    # existentes (conferencia/NF-e) nao precisam preencher.
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='estoques_corrida',
+    )
+    deposito = models.ForeignKey(
+        'fiscal.DepositoEstoque', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='saldos',
+    )
+    localizacao = models.ForeignKey(
+        'fiscal.LocalizacaoEstoque', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='saldos',
+    )
 
     class Meta:
         unique_together = [['produto', 'corrida']]
@@ -2748,3 +2763,377 @@ class GuiaDifalFcp(models.Model):
             f'Guia {self.tipo} NF-e saída #{self.nfe_saida_id} '
             f'{self.uf_destino} R$ {self.valor} [{self.status}]'
         )
+
+
+# ---------------------------------------------------------------------------
+# Estoque avancado (Onda 2, Modulo 7)
+#
+# Camada sobre o estoque fisico existente (EstoqueCorrida produto+corrida,
+# EstoqueBarra por peca, AtendimentoEstoque como compromisso de NF-e e
+# kardex derivado). Nada aqui duplica saldo: deposito/localizacao sao a
+# atribuicao fisica do saldo, parametro e a politica de reposicao por
+# empresa+produto, reserva e o compromisso pre-NF-e para pedido de venda,
+# inventario rotativo e a contagem com divergencia e movimentacao manual
+# e a trilha rastreavel de ajustes (tambem entra no kardex).
+# ---------------------------------------------------------------------------
+
+
+class DepositoEstoque(models.Model):
+    """Deposito fisico de uma empresa (ex.: matriz, galpao, terceiros)."""
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT, related_name='depositos_estoque',
+    )
+    codigo = models.CharField(max_length=32)
+    nome = models.CharField(max_length=160)
+    endereco = models.CharField(max_length=255, blank=True)
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['empresa_id', 'codigo']
+        verbose_name = 'Depósito de estoque'
+        verbose_name_plural = 'Depósitos de estoque'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'codigo'], name='uniq_deposito_empresa_codigo',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.codigo} — {self.nome}'
+
+
+class LocalizacaoEstoque(models.Model):
+    """Endereco interno do deposito (rua/prateleira/nivel/caixa)."""
+
+    deposito = models.ForeignKey(
+        DepositoEstoque, on_delete=models.CASCADE, related_name='localizacoes',
+    )
+    codigo = models.CharField(max_length=64)
+    descricao = models.CharField(max_length=255, blank=True)
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['deposito_id', 'codigo']
+        verbose_name = 'Localização de estoque'
+        verbose_name_plural = 'Localizações de estoque'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['deposito', 'codigo'], name='uniq_localizacao_deposito_codigo',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.deposito.codigo}/{self.codigo}'
+
+
+class ParametroEstoqueProduto(models.Model):
+    """Politica de reposicao por empresa+produto.
+
+    ``estoque_minimo`` nulo herda ``Produto.estoque_minimo`` (legado).
+    Ponto de pedido nulo/zero = usa o minimo efetivo como gatilho.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='parametros_estoque_produtos',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.CASCADE,
+        related_name='parametros_estoque',
+    )
+    deposito_padrao = models.ForeignKey(
+        DepositoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='parametros_produtos',
+    )
+    localizacao_padrao = models.ForeignKey(
+        LocalizacaoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='parametros_produtos',
+    )
+    estoque_minimo = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    estoque_maximo = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    ponto_pedido = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    lead_time_dias = models.PositiveSmallIntegerField(default=0)
+    lote_compra = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['empresa_id', 'produto__codigo_completo']
+        verbose_name = 'Parâmetro de estoque do produto'
+        verbose_name_plural = 'Parâmetros de estoque dos produtos'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'produto'], name='uniq_parametro_estoque_empresa_produto',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(estoque_maximo__isnull=True)
+                | models.Q(estoque_minimo__isnull=True)
+                | models.Q(estoque_maximo__gte=models.F('estoque_minimo')),
+                name='ck_parametro_estoque_max_gte_min',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'Parâmetro estoque produto #{self.produto_id} empresa #{self.empresa_id}'
+
+
+class StatusReservaEstoque(models.TextChoices):
+    ATIVA = 'ATIVA', 'Ativa'
+    CONSUMIDA = 'CONSUMIDA', 'Consumida'
+    CANCELADA = 'CANCELADA', 'Cancelada'
+    EXPIRADA = 'EXPIRADA', 'Expirada'
+
+
+class ReservaEstoque(models.Model):
+    """Reserva de saldo para pedido de venda (compromisso pre-NF-e).
+
+    Nao baixa o saldo fisico: reduz o disponivel. O compromisso de NF-e
+    continua sendo o AtendimentoEstoque; os dois entram no disponivel.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT, related_name='reservas_estoque',
+    )
+    corrida = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    deposito = models.ForeignKey(
+        DepositoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    item_pedido_venda = models.ForeignKey(
+        'comercial.ItemPedidoVenda', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque',
+    )
+    quantidade = models.DecimalField(max_digits=14, decimal_places=3)
+    status = models.CharField(
+        max_length=16, choices=StatusReservaEstoque.choices,
+        default=StatusReservaEstoque.ATIVA, db_index=True,
+    )
+    validade = models.DateField(null=True, blank=True)
+    observacao = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_estoque_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+    encerrado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Reserva de estoque'
+        verbose_name_plural = 'Reservas de estoque'
+        indexes = [
+            models.Index(fields=['produto', 'status']),
+            models.Index(fields=['pedido_venda', 'status']),
+            models.Index(fields=['status', 'validade']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantidade__gt=0),
+                name='ck_reserva_estoque_qtd_pos',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'Reserva #{self.pk} produto #{self.produto_id} {self.quantidade} [{self.status}]'
+
+
+class StatusInventarioEstoque(models.TextChoices):
+    ABERTO = 'ABERTO', 'Aberto'
+    EM_CONTAGEM = 'EM_CONTAGEM', 'Em contagem'
+    CONCLUIDO = 'CONCLUIDO', 'Concluído'
+    CANCELADO = 'CANCELADO', 'Cancelado'
+
+
+class InventarioEstoque(models.Model):
+    """Inventario rotativo: contagem parcial/total com divergencias.
+
+    Concluir nao altera saldo. O ajuste fisico e uma acao explicita
+    (``aplicar-ajustes``) que gera MovimentacaoEstoqueManual rastreavel.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='inventarios_estoque',
+    )
+    deposito = models.ForeignKey(
+        DepositoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='inventarios_estoque',
+    )
+    titulo = models.CharField(max_length=200)
+    status = models.CharField(
+        max_length=16, choices=StatusInventarioEstoque.choices,
+        default=StatusInventarioEstoque.ABERTO, db_index=True,
+    )
+    data_contagem = models.DateField(null=True, blank=True)
+    responsavel = models.CharField(max_length=160, blank=True)
+    observacao = models.TextField(blank=True)
+    ajustes_aplicados_em = models.DateTimeField(null=True, blank=True)
+    ajustes_aplicados_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='inventarios_estoque_ajustes_aplicados',
+    )
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='inventarios_estoque_criados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+    concluido_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Inventário de estoque'
+        verbose_name_plural = 'Inventários de estoque'
+        indexes = [models.Index(fields=['status', '-criado_em'])]
+
+    def __str__(self) -> str:
+        return f'Inventário #{self.pk} {self.titulo} [{self.status}]'
+
+
+class ItemInventarioEstoque(models.Model):
+    inventario = models.ForeignKey(
+        InventarioEstoque, on_delete=models.CASCADE, related_name='itens',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT,
+        related_name='itens_inventario_estoque',
+    )
+    corrida = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_inventario_estoque',
+    )
+    localizacao = models.ForeignKey(
+        LocalizacaoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_inventario_estoque',
+    )
+    saldo_sistema = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('0'))
+    quantidade_contada = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    observacao = models.CharField(max_length=255, blank=True)
+    contado_em = models.DateTimeField(null=True, blank=True)
+    contado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_inventario_estoque_contados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['produto__codigo_completo', 'corrida__numero', 'id']
+        verbose_name = 'Item de inventário de estoque'
+        verbose_name_plural = 'Itens de inventário de estoque'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['inventario', 'produto', 'corrida'],
+                condition=models.Q(corrida__isnull=False),
+                name='uniq_item_inventario_produto_corrida',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantidade_contada__isnull=True)
+                | models.Q(quantidade_contada__gte=0),
+                name='ck_item_inventario_contada_nao_neg',
+            ),
+        ]
+
+    @property
+    def divergencia(self):
+        if self.quantidade_contada is None:
+            return None
+        return self.quantidade_contada - self.saldo_sistema
+
+    def __str__(self) -> str:
+        return f'Item inventário #{self.pk} produto #{self.produto_id}'
+
+
+class TipoMovimentacaoEstoqueManual(models.TextChoices):
+    AJUSTE_INVENTARIO = 'AJUSTE_INVENTARIO', 'Ajuste de inventário'
+    ENTRADA_MANUAL = 'ENTRADA_MANUAL', 'Entrada manual'
+    SAIDA_MANUAL = 'SAIDA_MANUAL', 'Saída manual'
+    TRANSFERENCIA = 'TRANSFERENCIA', 'Transferência de depósito/localização'
+
+
+class MovimentacaoEstoqueManual(models.Model):
+    """Trilha rastreavel de ajuste/movimentacao manual de saldo.
+
+    Entra no kardex como natureza AJUSTE (quantidade assinada). A
+    transferencia nao muda o saldo do produto: muda a atribuicao
+    deposito/localizacao do EstoqueCorrida (quantidade assinada zero).
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque_manuais',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT,
+        related_name='movimentacoes_estoque_manuais',
+    )
+    corrida = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque_manuais',
+    )
+    deposito = models.ForeignKey(
+        DepositoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque_manuais',
+    )
+    localizacao = models.ForeignKey(
+        LocalizacaoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque_manuais',
+    )
+    inventario = models.ForeignKey(
+        InventarioEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_ajuste',
+    )
+    tipo = models.CharField(max_length=24, choices=TipoMovimentacaoEstoqueManual.choices)
+    quantidade_assinada = models.DecimalField(max_digits=14, decimal_places=3)
+    saldo_antes = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    saldo_depois = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    motivo = models.CharField(max_length=255, blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque_manuais_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Movimentação manual de estoque'
+        verbose_name_plural = 'Movimentações manuais de estoque'
+        indexes = [
+            models.Index(fields=['produto', '-criado_em']),
+            models.Index(fields=['tipo', '-criado_em']),
+        ]
+
+    def __str__(self) -> str:
+        return f'Mov. manual #{self.pk} {self.tipo} produto #{self.produto_id} {self.quantidade_assinada}'

@@ -3556,7 +3556,7 @@ export interface EstoqueSaldoItem {
 
 export interface KardexEstoqueEvento {
   id: string;
-  natureza: 'ENTRADA' | 'SAIDA' | 'ESTORNO';
+  natureza: 'ENTRADA' | 'SAIDA' | 'ESTORNO' | 'AJUSTE';
   natureza_label: string;
   quantidade: string;
   quantidade_assinada: string;
@@ -3579,6 +3579,7 @@ export interface KardexEstoqueResumo {
   entradas: string;
   saidas: string;
   estornos: string;
+  ajustes?: string;
   saldo_final: string;
   quantidade_eventos: number;
 }

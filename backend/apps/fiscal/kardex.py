@@ -9,6 +9,7 @@ from .models import (
     ItemNFeEntradaConferencia,
     ItemNFeEntradaConferenciaCorridaSplit,
     ItemNFeSaida,
+    MovimentacaoEstoqueManual,
 )
 
 
@@ -56,7 +57,12 @@ def _base_evento(
     origem: str,
     observacao: str = '',
 ) -> dict:
-    sinal = quantidade if natureza in {'ENTRADA', 'ESTORNO'} else -quantidade
+    if natureza == 'AJUSTE':
+        # quantidade ja vem assinada da movimentacao manual.
+        sinal = quantidade
+        quantidade = abs(quantidade)
+    else:
+        sinal = quantidade if natureza in {'ENTRADA', 'ESTORNO'} else -quantidade
     return {
         'id': evento_id,
         'natureza': natureza,
@@ -64,6 +70,7 @@ def _base_evento(
             'ENTRADA': 'Entrada física',
             'SAIDA': 'Saída física',
             'ESTORNO': 'Estorno de saída',
+            'AJUSTE': 'Ajuste manual',
         }[natureza],
         'quantidade': _decimal_text(quantidade),
         'quantidade_assinada': _decimal_text(sinal),
@@ -72,7 +79,7 @@ def _base_evento(
         if (movimento_em or data_documento)
         else None,
         'produto_id': produto.id,
-        'codigo': produto.codigo_completo or produto.codigo or '',
+        'codigo': produto.codigo_completo or '',
         'descricao': produto.descricao,
         'unidade': (produto.get_unidade_estoque_efetiva() or produto.unidade or 'UN').upper(),
         'corrida_id': corrida_id,
@@ -218,6 +225,38 @@ def _eventos_saida() -> list[dict]:
     return eventos
 
 
+def _eventos_manuais() -> list[dict]:
+    """Ajustes/movimentacoes manuais do estoque avancado (M7)."""
+    eventos: list[dict] = []
+    movimentacoes = (
+        MovimentacaoEstoqueManual.objects.exclude(quantidade_assinada=0)
+        .select_related('produto', 'corrida', 'inventario')
+        .order_by('criado_em', 'id')
+    )
+    for mov in movimentacoes:
+        documento = (
+            f'Inventário #{mov.inventario_id}'
+            if mov.inventario_id else mov.get_tipo_display()
+        )
+        eventos.append(
+            _base_evento(
+                evento_id=f'manual-{mov.id}',
+                natureza='AJUSTE',
+                quantidade=mov.quantidade_assinada,
+                movimento_em=mov.criado_em,
+                data_documento=mov.criado_em.date() if mov.criado_em else None,
+                produto=mov.produto,
+                corrida_id=mov.corrida_id,
+                corrida_numero=mov.corrida.numero if mov.corrida_id else '',
+                documento=documento,
+                documento_id=mov.inventario_id or mov.id,
+                origem=mov.tipo,
+                observacao=mov.motivo or '',
+            )
+        )
+    return eventos
+
+
 def _apply_filters(events: list[dict], query_params) -> list[dict]:
     produto_id = query_params.get('produto_id')
     if produto_id:
@@ -251,7 +290,7 @@ def _apply_filters(events: list[dict], query_params) -> list[dict]:
 
     natureza = (query_params.get('natureza') or '').strip().upper()
     if natureza:
-        allowed = {'ENTRADA', 'SAIDA', 'ESTORNO'}
+        allowed = {'ENTRADA', 'SAIDA', 'ESTORNO', 'AJUSTE'}
         if natureza not in allowed:
             raise ValidationError({'natureza': 'natureza inválida.'})
         events = [event for event in events if event['natureza'] == natureza]
@@ -268,12 +307,13 @@ def _apply_filters(events: list[dict], query_params) -> list[dict]:
 
 
 def build_kardex_payload(query_params) -> tuple[list[dict], dict]:
-    events = _apply_filters(_eventos_entrada() + _eventos_saida(), query_params)
+    events = _apply_filters(_eventos_entrada() + _eventos_saida() + _eventos_manuais(), query_params)
     events.sort(key=lambda event: (event['movimento_em'] or '', event['id']))
     saldo = Decimal('0')
     entrada = Decimal('0')
     saida = Decimal('0')
     estorno = Decimal('0')
+    ajuste = Decimal('0')
     for event in events:
         signed = Decimal(event['quantidade_assinada'])
         saldo += signed
@@ -283,12 +323,15 @@ def build_kardex_payload(query_params) -> tuple[list[dict], dict]:
             entrada += quantity
         elif event['natureza'] == 'SAIDA':
             saida += quantity
+        elif event['natureza'] == 'AJUSTE':
+            ajuste += signed
         else:
             estorno += quantity
     return events, {
         'entradas': _decimal_text(entrada),
         'saidas': _decimal_text(saida),
         'estornos': _decimal_text(estorno),
+        'ajustes': _decimal_text(ajuste),
         'saldo_final': _decimal_text(saldo),
         'quantidade_eventos': len(events),
     }

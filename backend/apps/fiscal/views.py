@@ -4822,7 +4822,10 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
         )
 
 
-class EstoqueKardexViewSet(viewsets.ViewSet):
+class EstoqueKardexViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    # Onda 2 M7: modulo estoque-logistica (M2). Saldo legado sem empresa
+    # nao e filtrado por empresa; o mixin aqui so aplica o RBAC.
+    rbac_modulo = 'estoque-logistica'
     """Extrato derivado e somente leitura dos efeitos físicos de estoque."""
 
     permission_classes = [IsAuthenticated]
@@ -4836,7 +4839,10 @@ class EstoqueKardexViewSet(viewsets.ViewSet):
         return paginated
 
 
-class EstoqueViewSet(viewsets.ViewSet):
+class EstoqueViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    # Onda 2 M7: modulo estoque-logistica (M2). Saldo legado sem empresa
+    # nao e filtrado por empresa; o mixin aqui so aplica o RBAC.
+    rbac_modulo = 'estoque-logistica'
     permission_classes = [IsAuthenticated]
 
     def list(self, request):
@@ -4889,7 +4895,10 @@ def _fmt_decimal(value: Decimal | None) -> str | None:
     return f'{value:.3f}'
 
 
-class EstoqueSaldosViewSet(viewsets.ViewSet):
+class EstoqueSaldosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    # Onda 2 M7: modulo estoque-logistica (M2). Saldo legado sem empresa
+    # nao e filtrado por empresa; o mixin aqui so aplica o RBAC.
+    rbac_modulo = 'estoque-logistica'
     permission_classes = [IsAuthenticated]
 
     def _serializar_dimensional(self, row):
@@ -5519,7 +5528,10 @@ class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.Ge
         return response.Response(calcular_kpis_atendimentos_operacionais(filtrar_atendimentos_operacionais(params)))
 
 
-class EstoqueSaldosConsolidadosViewSet(viewsets.ViewSet):
+class EstoqueSaldosConsolidadosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    # Onda 2 M7: modulo estoque-logistica (M2). Saldo legado sem empresa
+    # nao e filtrado por empresa; o mixin aqui so aplica o RBAC.
+    rbac_modulo = 'estoque-logistica'
     """Saldos físicos + compromissos antecipados por produto (read-only)."""
 
     permission_classes = [IsAuthenticated]

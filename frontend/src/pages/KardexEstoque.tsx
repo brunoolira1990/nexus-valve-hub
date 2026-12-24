@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { EmptyState, ErrorState } from '@/components/list/ListStates';
@@ -12,6 +13,7 @@ const resumoVazio: KardexEstoqueResumo = {
   entradas: '0.000',
   saidas: '0.000',
   estornos: '0.000',
+  ajustes: '0.000',
   saldo_final: '0.000',
   quantidade_eventos: 0,
 };
@@ -33,6 +35,7 @@ function fmtDate(value?: string | null): string {
 function eventoClasses(natureza: KardexEstoqueEvento['natureza']): string {
   if (natureza === 'ENTRADA') return 'bg-success-soft text-success-soft-foreground border-success/40';
   if (natureza === 'ESTORNO') return 'bg-warning-soft text-warning-soft-foreground border-warning/40';
+  if (natureza === 'AJUSTE') return 'bg-info-soft text-info-soft-foreground border-info/40';
   return 'bg-destructive-soft text-destructive-soft-foreground border-destructive/40';
 }
 
@@ -46,8 +49,9 @@ function ResumoCard({ label, value, tone }: { label: string; value: string; tone
 }
 
 const KardexEstoque = () => {
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [produtoId, setProdutoId] = useState('');
+  const [produtoId, setProdutoId] = useState(searchParams.get('produto_id') || '');
   const [corridaId, setCorridaId] = useState('');
   const [natureza, setNatureza] = useState('');
   const [dataInicio, setDataInicio] = useState('');
@@ -131,6 +135,7 @@ const KardexEstoque = () => {
               <option value="ENTRADA">Entradas físicas</option>
               <option value="SAIDA">Saídas físicas</option>
               <option value="ESTORNO">Estornos de saída</option>
+              <option value="AJUSTE">Ajustes manuais/inventário</option>
             </select>
           </div>
           <div>
@@ -148,10 +153,11 @@ const KardexEstoque = () => {
         </div>
       </NexusCard>
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <ResumoCard label="Entradas físicas" value={resumo.entradas} tone="text-success-soft-foreground" />
         <ResumoCard label="Saídas físicas" value={resumo.saidas} tone="text-destructive-soft-foreground" />
         <ResumoCard label="Estornos" value={resumo.estornos} tone="text-warning-soft-foreground" />
+        <ResumoCard label="Ajustes manuais" value={resumo.ajustes || '0.000'} tone="text-info-soft-foreground" />
         <ResumoCard label="Saldo do filtro" value={resumo.saldo_final} tone="text-info-soft-foreground" />
         <ResumoCard label="Eventos" value={String(resumo.quantidade_eventos)} tone="text-foreground" />
       </div>
@@ -184,7 +190,7 @@ const KardexEstoque = () => {
                   <td><div className="min-w-[180px]"><div className="font-mono text-xs">{event.codigo || '—'}</div><div className="font-medium">{event.descricao}</div></div></td>
                   <td className="font-mono">{event.corrida || '—'}</td>
                   <td><div className="min-w-[180px] text-sm">{event.documento}<div className="text-xs text-muted-foreground">{event.origem}</div></div></td>
-                  <td className="whitespace-nowrap font-semibold nexus-numeric">{event.natureza === 'SAIDA' ? '-' : '+'}{fmt(event.quantidade)} {event.unidade}</td>
+                  <td className="whitespace-nowrap font-semibold nexus-numeric">{Number(event.quantidade_assinada) < 0 ? '-' : '+'}{fmt(event.quantidade)} {event.unidade}</td>
                   <td className="whitespace-nowrap font-bold nexus-numeric">{fmt(event.saldo_acumulado)} {event.unidade}</td>
                 </tr>
               ))}
