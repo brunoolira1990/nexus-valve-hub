@@ -25,6 +25,8 @@ from rest_framework.response import Response
 
 from apps.auditoria.models import RegistroAuditoria
 from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
+from apps.relatorios.http import pdf_http_response
+from apps.relatorios.renderers import PdfBytesRenderer
 from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.core.rbac import empresas_permitidas_ids
 from apps.representacao.models import (
@@ -325,6 +327,25 @@ class ContratoRepresentacaoViewSet(
 
         contrato = self.get_object()
         return Response(gerar_termos_juridicos_contrato(contrato))
+
+    @action(
+        detail=True,
+        methods=['get'],
+        url_path='termos-juridicos/pdf',
+        renderer_classes=[PdfBytesRenderer],
+    )
+    def termos_juridicos_pdf(self, request, pk=None):
+        """PDF A4 dos termos jurídicos do contrato, para baixar/assinar."""
+        from apps.representacao.services.termos_juridicos import (
+            gerar_pdf_termos_juridicos_contrato,
+        )
+
+        contrato = self.get_object()
+        conteudo = gerar_pdf_termos_juridicos_contrato(contrato)
+        return pdf_http_response(
+            conteudo,
+            filename=f'contrato-{contrato.numero}-termos-juridicos.pdf',
+        )
 
     @action(detail=True, methods=['get'], url_path='vinculos')
     def vinculos(self, request, pk=None):

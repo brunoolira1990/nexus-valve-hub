@@ -336,6 +336,53 @@ class ContratoRepresentacaoOnda2Tests(TestCase):
         self.assertIn('São Paulo/SP', texto)
         self.assertIn('Não constitui parecer jurídico', dados['aviso'])
         self.assertEqual(len(dados['clausulas']), 11)
+        # CNPJ com máscara na qualificação das partes.
+        self.assertIn('60.701.190/0001-04', texto)
+        self.assertIn('11.222.333/0001-81', texto)
+
+    def test_termos_juridicos_pdf_baixavel(self):
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        brasil = Pais.objects.get(codigo_iso='BR')
+        self.contrato.pais = brasil
+        self.contrato.save(update_fields=['pais'])
+        self.contrato.estados.set(brasil.estados.all())
+        self.client.force_authenticate(self.admin)
+        # Accept: application/pdf (como o frontend envia) não pode dar 406.
+        resp = self.client.get(
+            f'/api/representacao/contratos/{self.contrato.id}/termos-juridicos/pdf/',
+            HTTP_ACCEPT='application/pdf',
+        )
+        self.assertEqual(resp.status_code, 200, resp.content[:200])
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertIn(
+            f'contrato-{self.contrato.numero}-termos-juridicos.pdf',
+            resp['Content-Disposition'],
+        )
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        leitor = PdfReader(BytesIO(resp.content))
+        self.assertGreaterEqual(len(leitor.pages), 2)
+        texto_pdf = '\n'.join(p.extract_text() or '' for p in leitor.pages)
+        self.assertIn(self.contrato.numero, texto_pdf)
+        self.assertIn('CONTRATO DE REPRESENTAÇÃO COMERCIAL', texto_pdf)
+        self.assertIn('FV Sistemas Hidraulicos LTDA', texto_pdf)
+        self.assertIn('60.701.190/0001-04', texto_pdf)
+        for clausula in (
+            'Cláusula 1ª', 'Cláusula 7ª', 'Cláusula 9ª', 'Cláusula 11ª',
+        ):
+            self.assertIn(clausula, texto_pdf)
+        self.assertIn('comissão de 5%', texto_pdf)
+        self.assertIn('Testemunhas', texto_pdf)
+        # Rodapé com número do contrato e paginação.
+        self.assertIn('Página 1 de', texto_pdf)
+
+    def test_termos_juridicos_pdf_exige_autenticacao(self):
+        resp = self.client.get(
+            f'/api/representacao/contratos/{self.contrato.id}/termos-juridicos/pdf/'
+        )
+        self.assertIn(resp.status_code, (401, 403))
 
     def test_busca_territorio_por_regiao(self):
         self.client.force_authenticate(self.operador)

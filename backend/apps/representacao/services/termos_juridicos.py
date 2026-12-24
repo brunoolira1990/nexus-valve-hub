@@ -32,6 +32,16 @@ def _fmt_data(valor) -> str:
     return valor.strftime('%d/%m/%Y') if valor else '____/____/________'
 
 
+def _fmt_cnpj(valor) -> str:
+    digitos = ''.join(c for c in str(valor or '') if c.isalnum()).upper()
+    if len(digitos) != 14:
+        return str(valor or '').strip() or 'a preencher'
+    return (
+        f'{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/'
+        f'{digitos[8:12]}-{digitos[12:]}'
+    )
+
+
 def _fmt_percentual(valor) -> str:
     if valor is None:
         return '____%'
@@ -95,9 +105,9 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
         (
             'Cláusula 1ª — Qualificação das partes',
             f'REPRESENTADA: {representada.razao_social}, inscrita no CNPJ sob o '
-            f'nº {representada.cnpj}, com sede em {_endereco(representada)}. '
+            f'nº {_fmt_cnpj(representada.cnpj)}, com sede em {_endereco(representada)}. '
             f'REPRESENTANTE: {empresa.razao_social}, inscrita no CNPJ sob o '
-            f'nº {empresa.cnpj}, com sede em {_endereco(empresa)}. As partes '
+            f'nº {_fmt_cnpj(empresa.cnpj)}, com sede em {_endereco(empresa)}. As partes '
             f'celebram o presente Contrato de Representação Comercial, regido '
             f'pela Lei nº 4.886, de 9 de dezembro de 1965, e alterações.',
         ),
@@ -197,9 +207,9 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
     assinatura = (
         f'E, por estarem justas e contratadas, as partes assinam o presente '
         f'instrumento em {_fmt_data(contrato.data_assinatura)}.\n\n'
-        f'REPRESENTADA: {representada.razao_social} (CNPJ {representada.cnpj})\n'
+        f'REPRESENTADA: {representada.razao_social} (CNPJ {_fmt_cnpj(representada.cnpj)})\n'
         f'Assinatura: ________________________________________\n\n'
-        f'REPRESENTANTE: {empresa.razao_social} (CNPJ {empresa.cnpj})\n'
+        f'REPRESENTANTE: {empresa.razao_social} (CNPJ {_fmt_cnpj(empresa.cnpj)})\n'
         f'Assinatura: ________________________________________\n\n'
         f'Testemunhas:\n1) ________________________________________  CPF: ________________\n'
         f'2) ________________________________________  CPF: ________________'
@@ -220,3 +230,73 @@ def gerar_termos_juridicos_contrato(contrato) -> dict:
         'assinatura': assinatura,
         'texto': texto,
     }
+
+
+def gerar_pdf_termos_juridicos_contrato(contrato) -> bytes:
+    """PDF A4 dos termos jurídicos, pronto para baixar/assinar.
+
+    Mesmo padrão dos demais PDFs do ERP (ReportLab +
+    ``build_nexus_pdf_bytes``: rodapé com número do contrato, data de
+    geração e página X de Y). Tipografia serifada e texto justificado,
+    como a página de termos; o aviso de modelo fica só na tela (a
+    versão impressa/assinada não o carrega).
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer
+
+    from apps.core.pdf.base import build_nexus_pdf_bytes
+    from apps.core.pdf.formatters import p_cell
+
+    termos = gerar_termos_juridicos_contrato(contrato)
+
+    st_titulo = ParagraphStyle(
+        'CtrTitulo', fontName='Times-Bold', fontSize=14, leading=18,
+        alignment=TA_CENTER, textColor=colors.HexColor('#0f172a'),
+    )
+    st_subtitulo = ParagraphStyle(
+        'CtrSubtitulo', fontName='Times-Italic', fontSize=10.5, leading=14,
+        alignment=TA_CENTER, textColor=colors.HexColor('#475569'),
+    )
+    st_clausula_titulo = ParagraphStyle(
+        'CtrClausulaTitulo', fontName='Times-Bold', fontSize=11.5, leading=15,
+        alignment=TA_LEFT, textColor=colors.HexColor('#0f172a'),
+        spaceBefore=5 * mm, spaceAfter=1.2 * mm, keepWithNext=True,
+    )
+    st_corpo = ParagraphStyle(
+        'CtrCorpo', fontName='Times-Roman', fontSize=11, leading=15.5,
+        alignment=TA_JUSTIFY, textColor=colors.HexColor('#111827'),
+    )
+    st_assinatura = ParagraphStyle(
+        'CtrAssinatura', fontName='Times-Roman', fontSize=11, leading=16,
+        alignment=TA_LEFT, textColor=colors.HexColor('#111827'),
+    )
+
+    def _story():
+        elementos = [
+            p_cell(termos['titulo'], st_titulo),
+            Spacer(1, 2 * mm),
+            p_cell(
+                'Representação comercial regida pela Lei nº 4.886, de 9 de '
+                'dezembro de 1965, e alterações.',
+                st_subtitulo,
+            ),
+        ]
+        for clausula in termos['clausulas']:
+            elementos.append(p_cell(clausula['titulo'], st_clausula_titulo))
+            elementos.append(p_cell(clausula['texto'], st_corpo))
+        elementos.append(Spacer(1, 8 * mm))
+        elementos.append(
+            KeepTogether([p_cell(termos['assinatura'], st_assinatura)])
+        )
+        return elementos
+
+    return build_nexus_pdf_bytes(
+        meta_title=f'Contrato de Representação Comercial {contrato.numero}',
+        meta_subject='Termos jurídicos do contrato de representação (Lei nº 4.886/65)',
+        story_builder=_story,
+        footer_document_kind=f'Contrato de Representação Comercial {contrato.numero}',
+        footer_usage_tag='termos jurídicos — Lei nº 4.886/65',
+    )

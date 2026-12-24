@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { NexusButton } from '@/components/nexus';
 import { PageHeader } from '@/components/PageHeader';
+import { downloadBlobFile } from '@/lib/downloadBlobFile';
 import { apiErrorMessage } from '@/services/api/config';
 import { contratosRepresentacaoService } from '@/services/api/representacao';
 import type { ContratoTermosJuridicos } from '@/types/representacao';
@@ -11,13 +12,15 @@ import type { ContratoTermosJuridicos } from '@/types/representacao';
 /**
  * Termos jurídicos do contrato de representação (Lei 4.886/65),
  * gerados a partir dos dados cadastrados. Página dedicada, pronta
- * para imprimir/assinar (print CSS esconde a navegação).
+ * para baixar em PDF, imprimir e assinar (print CSS esconde a
+ * navegação).
  */
 export default function ContratoTermosJuridicosPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [termos, setTermos] = useState<ContratoTermosJuridicos | null>(null);
   const [loading, setLoading] = useState(true);
+  const [baixandoPdf, setBaixandoPdf] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -27,6 +30,19 @@ export default function ContratoTermosJuridicosPage() {
       .catch((e) => toast.error(apiErrorMessage(e)))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const handleBaixarPdf = async () => {
+    if (!id || !termos) return;
+    setBaixandoPdf(true);
+    try {
+      const blob = await contratosRepresentacaoService.termosJuridicosPdf(Number(id));
+      downloadBlobFile(blob, `contrato-${termos.numero}-termos-juridicos.pdf`);
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setBaixandoPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -40,9 +56,9 @@ export default function ContratoTermosJuridicosPage() {
       <div className="no-print">
         <PageHeader
           title="Termos Jurídicos do Contrato"
-          description="Modelo de contrato de representação comercial (Lei nº 4.886/65) preenchido com os dados cadastrados, pronto para imprimir e assinar."
+          description="Modelo de contrato de representação comercial (Lei nº 4.886/65) preenchido com os dados cadastrados, pronto para baixar em PDF, imprimir e assinar."
           actions={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <NexusButton
                 variant="outline"
                 onClick={() => navigate(`/representacao/contratos/${id}`)}
@@ -50,9 +66,20 @@ export default function ContratoTermosJuridicosPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Voltar ao contrato
               </NexusButton>
-              <NexusButton onClick={() => window.print()} disabled={!termos}>
+              <NexusButton
+                variant="outline"
+                onClick={() => window.print()}
+                disabled={!termos}
+              >
                 <Printer className="mr-2 h-4 w-4" />
-                Imprimir / salvar PDF
+                Imprimir
+              </NexusButton>
+              <NexusButton
+                onClick={() => void handleBaixarPdf()}
+                disabled={!termos || baixandoPdf}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {baixandoPdf ? 'Gerando PDF…' : 'Baixar PDF'}
               </NexusButton>
             </div>
           }

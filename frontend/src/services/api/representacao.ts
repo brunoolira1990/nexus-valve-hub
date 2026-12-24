@@ -153,6 +153,13 @@ export const contratosRepresentacaoService = {
         `${BASE}/contratos/${id}/termos-juridicos/`,
       )
     ).data,
+  termosJuridicosPdf: async (id: number) =>
+    (
+      await api.get<Blob>(`${BASE}/contratos/${id}/termos-juridicos/pdf/`, {
+        responseType: 'blob',
+        headers: { Accept: 'application/pdf' },
+      })
+    ).data,
   vinculos: async (id: number) =>
     (await api.get<ContratoVinculosRepresentacao>(`${BASE}/contratos/${id}/vinculos/`))
       .data,
