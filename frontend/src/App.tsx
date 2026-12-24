@@ -175,6 +175,7 @@ import RepresentadasListPage from "./pages/representacao/RepresentadasListPage";
 import RepresentadaFormPage from "./pages/representacao/RepresentadaFormPage";
 import ContratosListPage from "./pages/representacao/ContratosListPage";
 import ContratoDetalhePage from "./pages/representacao/ContratoDetalhePage";
+import ContratoTermosJuridicosPage from "./pages/representacao/ContratoTermosJuridicosPage";
 import PedidosRepresentacaoListPage from "./pages/representacao/PedidosRepresentacaoListPage";
 import PedidoRepresentacaoDetalhePage from "./pages/representacao/PedidoRepresentacaoDetalhePage";
 import DocumentosTerceirosPage from "./pages/representacao/DocumentosTerceirosPage";
@@ -348,6 +349,7 @@ const App = () => (
         <Route path="representacao/contratos" element={<ContratosListPage />} />
         <Route path="representacao/contratos/novo" element={<ContratoDetalhePage />} />
         <Route path="representacao/contratos/:id" element={<ContratoDetalhePage />} />
+        <Route path="representacao/contratos/:id/termos" element={<ContratoTermosJuridicosPage />} />
         <Route path="representacao/contratos/:id/excluir" element={<ContratoRepresentacaoExcluirPage />} />
         <Route path="representacao/pedidos" element={<PedidosRepresentacaoListPage />} />
         <Route path="representacao/pedidos/novo" element={<PedidoRepresentacaoDetalhePage />} />

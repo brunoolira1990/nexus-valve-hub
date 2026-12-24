@@ -1134,3 +1134,34 @@ class DependenteSerializer(serializers.ModelSerializer):
         model = Dependente
         fields = '__all__'
         read_only_fields = ('criado_em', 'atualizado_em')
+
+
+class PaisSerializer(serializers.ModelSerializer):
+    total_estados = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import Pais
+
+        model = Pais
+        fields = ['id', 'nome', 'codigo_iso', 'codigo_ibge', 'ativo', 'total_estados']
+        read_only_fields = fields
+
+    def get_total_estados(self, obj) -> int:
+        estados = getattr(obj, 'estados', None)
+        if estados is None:
+            return 0
+        try:
+            return len(estados.all())
+        except Exception:
+            return estados.filter(ativo=True).count()
+
+
+class EstadoSerializer(serializers.ModelSerializer):
+    pais_nome = serializers.CharField(source='pais.nome', read_only=True)
+
+    class Meta:
+        from .models import Estado
+
+        model = Estado
+        fields = ['id', 'pais', 'pais_nome', 'nome', 'sigla', 'regiao', 'codigo_ibge', 'ativo']
+        read_only_fields = fields

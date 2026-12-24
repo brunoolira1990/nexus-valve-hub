@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Lock, Plus, Save, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Link2, Lock, Paperclip, Plus, Save, Trash2, Upload, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
@@ -23,12 +23,16 @@ import {
   contratoVersoesService,
   contratosRepresentacaoService,
   faixasComissaoService,
+  paisesEstadosService,
 } from '@/services/api/representacao';
 import type { Empresa } from '@/types';
 import type {
   BaseCalculoComissao,
   ContratoRepresentacao,
   ContratoRepresentacaoVersao,
+  ContratoVinculosRepresentacao,
+  EstadoCadastro,
+  PaisCadastro,
   EmpresaRepresentada,
   PeriodicidadeFechamento,
   ReferenciaVigencia,
@@ -72,7 +76,27 @@ const ContratoDetalhePage = () => {
     titulo: '',
     numero: '',
     observacoes: '',
+    objeto: '',
+    pais: '',
+    estados_ids: [] as number[],
+    exclusividade: false,
+    data_assinatura: '',
+    renovacao_automatica: false,
+    renovacao_prazo_meses: '',
+    aviso_previo_rescisao_dias: '',
+    condicoes_rescisao: '',
+    foro: '',
   });
+  const [vinculos, setVinculos] = useState<ContratoVinculosRepresentacao | null>(null);
+  const [paises, setPaises] = useState<PaisCadastro[]>([]);
+  const [estadosPais, setEstadosPais] = useState<EstadoCadastro[]>([]);
+  const [buscaTerritorio, setBuscaTerritorio] = useState('');
+  const [sugestoesTerritorio, setSugestoesTerritorio] = useState<
+    Array<{ chave: string; rotulo: string; detalhe: string; aplicar: () => void }>
+  >([]);
+  const [anexoArquivo, setAnexoArquivo] = useState<File | null>(null);
+  const [anexoTipo, setAnexoTipo] = useState('CONTRATO_ASSINADO');
+  const [enviandoAnexo, setEnviandoAnexo] = useState(false);
 
   const [novaVigenciaInicio, setNovaVigenciaInicio] = useState('');
   const [novaVigenciaFim, setNovaVigenciaFim] = useState('');
@@ -90,6 +114,109 @@ const ContratoDetalhePage = () => {
     uf_destino: '',
     aliquota_comissao: '',
   });
+
+  useEffect(() => {
+    paisesEstadosService
+      .listarPaises()
+      .then(setPaises)
+      .catch(() => setPaises([]));
+  }, []);
+
+  const carregarEstadosDoPais = async (paisId: number, selecionarTodos: boolean) => {
+    try {
+      const estados = await paisesEstadosService.listarEstados({ pais: paisId });
+      setEstadosPais(estados);
+      if (selecionarTodos) {
+        // Território nacional: selecionar o país marca todas as UFs dele.
+        setHeaderForm((prev) => ({ ...prev, estados_ids: estados.map((e) => e.id) }));
+      }
+      return estados;
+    } catch {
+      setEstadosPais([]);
+      return [];
+    }
+  };
+
+  const buscarTerritorio = async (termoBruto: string) => {
+    setBuscaTerritorio(termoBruto);
+    const termo = termoBruto.trim();
+    if (termo.length < 2) {
+      setSugestoesTerritorio([]);
+      return;
+    }
+    try {
+      const [paisesAchados, estadosAchados] = await Promise.all([
+        paisesEstadosService.listarPaises(termo),
+        paisesEstadosService.listarEstados({ search: termo }),
+      ]);
+      const sugestoes: Array<{
+        chave: string;
+        rotulo: string;
+        detalhe: string;
+        aplicar: () => void;
+      }> = [];
+      for (const pais of paisesAchados) {
+        sugestoes.push({
+          chave: `pais-${pais.id}`,
+          rotulo: `Território nacional — ${pais.nome}`,
+          detalhe: `Seleciona todas as ${pais.total_estados} UFs de ${pais.nome}`,
+          aplicar: () => {
+            setHeaderForm((prev) => ({ ...prev, pais: String(pais.id), estados_ids: [] }));
+            void carregarEstadosDoPais(pais.id, true);
+            setSugestoesTerritorio([]);
+            setBuscaTerritorio('');
+          },
+        });
+      }
+      const regioes = [...new Set(estadosAchados.map((e) => e.regiao).filter(Boolean))];
+      for (const regiao of regioes) {
+        const daRegiao = estadosAchados.filter((e) => e.regiao === regiao);
+        sugestoes.push({
+          chave: `regiao-${regiao}`,
+          rotulo: `Região ${regiao}`,
+          detalhe: daRegiao.map((e) => e.sigla).join(', '),
+          aplicar: () => {
+            const paisId = daRegiao[0]?.pais;
+            if (!paisId) return;
+            setHeaderForm((prev) => ({ ...prev, pais: String(paisId) }));
+            void carregarEstadosDoPais(paisId, false).then(() => {
+              setHeaderForm((prev) => ({
+                ...prev,
+                pais: String(paisId),
+                estados_ids: daRegiao.map((e) => e.id),
+              }));
+            });
+            setSugestoesTerritorio([]);
+            setBuscaTerritorio('');
+          },
+        });
+      }
+      for (const estado of estadosAchados.slice(0, 8)) {
+        sugestoes.push({
+          chave: `estado-${estado.id}`,
+          rotulo: `${estado.sigla} — ${estado.nome}`,
+          detalhe: `${estado.regiao ? `${estado.regiao} · ` : ''}${estado.pais_nome}`,
+          aplicar: () => {
+            setHeaderForm((prev) => ({ ...prev, pais: String(estado.pais) }));
+            void carregarEstadosDoPais(estado.pais, false).then(() => {
+              setHeaderForm((prev) => ({
+                ...prev,
+                pais: String(estado.pais),
+                estados_ids: prev.estados_ids.includes(estado.id)
+                  ? prev.estados_ids
+                  : [...prev.estados_ids, estado.id],
+              }));
+            });
+            setSugestoesTerritorio([]);
+            setBuscaTerritorio('');
+          },
+        });
+      }
+      setSugestoesTerritorio(sugestoes);
+    } catch {
+      setSugestoesTerritorio([]);
+    }
+  };
 
   useEffect(() => {
     if (!isNew) return;
@@ -116,6 +243,20 @@ const ContratoDetalhePage = () => {
         titulo: data.titulo,
         numero: data.numero,
         observacoes: data.observacoes || '',
+        objeto: data.objeto || '',
+        pais: data.pais ? String(data.pais) : '',
+        estados_ids: data.estados ?? [],
+        exclusividade: Boolean(data.exclusividade),
+        data_assinatura: data.data_assinatura || '',
+        renovacao_automatica: Boolean(data.renovacao_automatica),
+        renovacao_prazo_meses:
+          data.renovacao_prazo_meses != null ? String(data.renovacao_prazo_meses) : '',
+        aviso_previo_rescisao_dias:
+          data.aviso_previo_rescisao_dias != null
+            ? String(data.aviso_previo_rescisao_dias)
+            : '',
+        condicoes_rescisao: data.condicoes_rescisao || '',
+        foro: data.foro || '',
       });
       setSelectedEmpresa({
         id: data.empresa,
@@ -127,6 +268,9 @@ const ContratoDetalhePage = () => {
         razao_social: data.representada_nome || `Representada #${data.representada}`,
         cnpj: data.representada_cnpj || '',
       } as EmpresaRepresentada);
+      if (data.pais) {
+        void carregarEstadosDoPais(data.pais, false);
+      }
       const versoes = data.versoes ?? [];
       const escolhida =
         (manterVersaoId && versoes.find((v) => v.id === manterVersaoId)) ||
@@ -146,6 +290,10 @@ const ContratoDetalhePage = () => {
   useEffect(() => {
     if (contratoId) {
       void carregarContrato(contratoId);
+      contratosRepresentacaoService
+        .vinculos(contratoId)
+        .then(setVinculos)
+        .catch(() => setVinculos(null));
     } else {
       setContrato(null);
       setVersaoSelecionadaId(null);
@@ -168,6 +316,22 @@ const ContratoDetalhePage = () => {
       setError('Informe Empresa prestadora, Empresa representada e Título do contrato.');
       return;
     }
+    const termos = {
+      objeto: headerForm.objeto,
+      pais: headerForm.pais ? Number(headerForm.pais) : null,
+      estados: headerForm.estados_ids,
+      exclusividade: headerForm.exclusividade,
+      data_assinatura: headerForm.data_assinatura || null,
+      renovacao_automatica: headerForm.renovacao_automatica,
+      renovacao_prazo_meses: headerForm.renovacao_prazo_meses
+        ? Number(headerForm.renovacao_prazo_meses)
+        : null,
+      aviso_previo_rescisao_dias: headerForm.aviso_previo_rescisao_dias
+        ? Number(headerForm.aviso_previo_rescisao_dias)
+        : null,
+      condicoes_rescisao: headerForm.condicoes_rescisao,
+      foro: headerForm.foro,
+    };
     setSaving(true);
     setError(null);
     try {
@@ -175,6 +339,7 @@ const ContratoDetalhePage = () => {
         await contratosRepresentacaoService.update(contratoId, {
           titulo: headerForm.titulo.trim(),
           observacoes: headerForm.observacoes,
+          ...termos,
         });
         toast.success('Contrato atualizado.');
         setAuditReloadKey((k) => k + 1);
@@ -186,6 +351,7 @@ const ContratoDetalhePage = () => {
           titulo: headerForm.titulo.trim(),
           numero: headerForm.numero.trim() || undefined,
           observacoes: headerForm.observacoes,
+          ...termos,
         });
         toast.success(`Contrato ${criado.numero} criado.`);
         navigate(`/representacao/contratos/${criado.id}`, { replace: true });
@@ -209,6 +375,19 @@ const ContratoDetalhePage = () => {
         vigencia_inicio: novaVigenciaInicio,
         vigencia_fim: novaVigenciaFim || null,
         clonar_de_versao_id: clonarDeVersaoId ? Number(clonarDeVersaoId) : null,
+        // Padrões profissionais da representação (editáveis no rascunho):
+        // comissão 5%, fechamento mensal, pagamento dia 10 do mês seguinte.
+        ...(clonarDeVersaoId
+          ? {}
+          : {
+              tipo_fato_gerador: 'FATURAMENTO' as TipoFatoGerador,
+              base_calculo_comissao: 'VALOR_PRODUTOS' as BaseCalculoComissao,
+              aliquota_comissao_padrao: '5.0000',
+              periodicidade_fechamento: 'MENSAL' as PeriodicidadeFechamento,
+              tipo_regra_vencimento: 'DIA_FIXO_MES_SEGUINTE' as TipoRegraVencimento,
+              dia_fixo_pagamento: 10,
+              exige_nfse_para_pagamento: true,
+            }),
       });
       toast.success(`Versão v${criada.versao} criada em rascunho.`);
       setNovaVigenciaInicio('');
@@ -220,6 +399,44 @@ const ContratoDetalhePage = () => {
       toast.error(apiErrorMessage(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEnviarAnexo = async () => {
+    if (!contratoId || !anexoArquivo) {
+      toast.error('Selecione o arquivo do contrato assinado (PDF ou imagem, até 10 MB).');
+      return;
+    }
+    setEnviandoAnexo(true);
+    try {
+      await contratosRepresentacaoService.enviarAnexo(contratoId, {
+        arquivo: anexoArquivo,
+        tipo: anexoTipo,
+      });
+      toast.success('Documento do contrato anexado.');
+      setAnexoArquivo(null);
+      await carregarContrato(contratoId, versaoSelecionadaId);
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setEnviandoAnexo(false);
+    }
+  };
+
+  const handleBaixarAnexo = async (anexoId: number, nome: string) => {
+    if (!contratoId) return;
+    try {
+      const blob = await contratosRepresentacaoService.baixarAnexo(contratoId, anexoId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nome || 'contrato.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
     }
   };
 
@@ -475,6 +692,220 @@ const ContratoDetalhePage = () => {
                 />
               </div>
             </div>
+            <div className="mt-4 rounded-lg border border-border bg-muted/20 p-4">
+              <h4 className="text-sm font-semibold">Termos Comerciais do Contrato</h4>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Objeto, território, exclusividade, assinatura, renovação e rescisão.
+                Comissão, base de cálculo, vigência e dia de pagamento ficam na versão
+                contratual abaixo.
+              </p>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="space-y-1.5 md:col-span-3">
+                  <Label htmlFor="ctr-objeto">Objeto / linhas de produto</Label>
+                  <Textarea
+                    id="ctr-objeto"
+                    rows={2}
+                    value={headerForm.objeto}
+                    onChange={(e) => setHeaderForm({ ...headerForm, objeto: e.target.value })}
+                    placeholder="Ex.: válvulas e conexões hidráulicas das linhas industriais"
+                  />
+                </div>
+                <div className="space-y-1.5 md:col-span-3">
+                  <Label htmlFor="ctr-territorio-busca">Território (país, região ou UF)</Label>
+                  <Input
+                    id="ctr-territorio-busca"
+                    value={buscaTerritorio}
+                    onChange={(e) => void buscarTerritorio(e.target.value)}
+                    placeholder="Digite e selecione: Brasil (todas as UFs), Sudeste, São Paulo, SP…"
+                  />
+                  {sugestoesTerritorio.length > 0 ? (
+                    <ul className="divide-y divide-border rounded-lg border border-border bg-background">
+                      {sugestoesTerritorio.map((sugestao) => (
+                        <li key={sugestao.chave}>
+                          <button
+                            type="button"
+                            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted/40"
+                            onClick={sugestao.aplicar}
+                          >
+                            <span className="font-medium">{sugestao.rotulo}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {sugestao.detalhe}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : buscaTerritorio.trim().length >= 2 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Nenhum país, região ou UF encontrado para “{buscaTerritorio}”.
+                    </p>
+                  ) : null}
+                  {headerForm.pais ? (
+                    <p className="text-xs text-muted-foreground">
+                      País selecionado:{' '}
+                      <strong>
+                        {paises.find((pais) => String(pais.id) === headerForm.pais)?.nome ??
+                          contrato?.pais_nome ??
+                          `#${headerForm.pais}`}
+                      </strong>{' '}
+                      — selecionar o país marca todas as UFs (território nacional);
+                      desmarque UFs abaixo para território parcial.
+                    </p>
+                  ) : null}
+                </div>
+                {headerForm.pais ? (
+                  <div className="space-y-2 md:col-span-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Label>
+                        Estados / UFs do território ({headerForm.estados_ids.length} de{' '}
+                        {estadosPais.length} selecionado(s)
+                        {estadosPais.length > 0 &&
+                        headerForm.estados_ids.length === estadosPais.length
+                          ? ' — território nacional'
+                          : ''}
+                        )
+                      </Label>
+                      <NexusButton
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setHeaderForm((prev) => ({
+                            ...prev,
+                            estados_ids: estadosPais.map((e) => e.id),
+                          }))
+                        }
+                      >
+                        Marcar todas
+                      </NexusButton>
+                      <NexusButton
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setHeaderForm((prev) => ({ ...prev, estados_ids: [] }))
+                        }
+                      >
+                        Limpar
+                      </NexusButton>
+                    </div>
+                    <div className="grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-3 lg:grid-cols-4">
+                      {estadosPais.map((estado) => {
+                          const marcado = headerForm.estados_ids.includes(estado.id);
+                          return (
+                            <label
+                              key={estado.id}
+                              className="flex cursor-pointer items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={marcado}
+                                onChange={(e) =>
+                                  setHeaderForm((prev) => ({
+                                    ...prev,
+                                    estados_ids: e.target.checked
+                                      ? [...prev.estados_ids, estado.id]
+                                      : prev.estados_ids.filter((id) => id !== estado.id),
+                                  }))
+                                }
+                              />
+                              <span>
+                                <strong>{estado.sigla}</strong> — {estado.nome}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      {estadosPais.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          Nenhum estado cadastrado para este país.
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+                <div className="flex items-end gap-2 pb-1">
+                  <input
+                    id="ctr-exclusividade"
+                    type="checkbox"
+                    checked={headerForm.exclusividade}
+                    onChange={(e) =>
+                      setHeaderForm({ ...headerForm, exclusividade: e.target.checked })
+                    }
+                  />
+                  <Label htmlFor="ctr-exclusividade">Exclusividade no território</Label>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ctr-assinatura">Data de assinatura</Label>
+                  <Input
+                    id="ctr-assinatura"
+                    type="date"
+                    value={headerForm.data_assinatura}
+                    onChange={(e) =>
+                      setHeaderForm({ ...headerForm, data_assinatura: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="flex items-end gap-2 pb-1">
+                  <input
+                    id="ctr-renovacao"
+                    type="checkbox"
+                    checked={headerForm.renovacao_automatica}
+                    onChange={(e) =>
+                      setHeaderForm({ ...headerForm, renovacao_automatica: e.target.checked })
+                    }
+                  />
+                  <Label htmlFor="ctr-renovacao">Renovação automática</Label>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ctr-renovacao-meses">Prazo da renovação (meses)</Label>
+                  <Input
+                    id="ctr-renovacao-meses"
+                    type="number"
+                    min={1}
+                    value={headerForm.renovacao_prazo_meses}
+                    onChange={(e) =>
+                      setHeaderForm({ ...headerForm, renovacao_prazo_meses: e.target.value })
+                    }
+                    placeholder="12"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ctr-aviso">Aviso prévio de rescisão (dias)</Label>
+                  <Input
+                    id="ctr-aviso"
+                    type="number"
+                    min={0}
+                    value={headerForm.aviso_previo_rescisao_dias}
+                    onChange={(e) =>
+                      setHeaderForm({
+                        ...headerForm,
+                        aviso_previo_rescisao_dias: e.target.value,
+                      })
+                    }
+                    placeholder="30"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ctr-foro">Foro / comarca</Label>
+                  <Input
+                    id="ctr-foro"
+                    value={headerForm.foro}
+                    onChange={(e) => setHeaderForm({ ...headerForm, foro: e.target.value })}
+                    placeholder="São Paulo/SP"
+                  />
+                </div>
+                <div className="space-y-1.5 md:col-span-3">
+                  <Label htmlFor="ctr-rescisao">Condições de rescisão</Label>
+                  <Textarea
+                    id="ctr-rescisao"
+                    rows={2}
+                    value={headerForm.condicoes_rescisao}
+                    onChange={(e) =>
+                      setHeaderForm({ ...headerForm, condicoes_rescisao: e.target.value })
+                    }
+                    placeholder="Multa, comissões após o término, devolução de material..."
+                  />
+                </div>
+              </div>
+            </div>
             <div className="mt-4">
               <SecaoRecolhivel
                 title="Número manual e observações do contrato (opcional)"
@@ -507,6 +938,150 @@ const ContratoDetalhePage = () => {
 
           {contrato ? (
             <>
+              <NexusCard
+                title="Documentos do Contrato"
+                subtitle="Contrato assinado e aditivos (PDF ou imagem, até 10 MB)."
+                actions={
+                  <NexusButton
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(`/representacao/contratos/${contrato.id}/termos`)}
+                  >
+                    Termos jurídicos / imprimir
+                  </NexusButton>
+                }
+              >
+                {(contrato.anexos ?? []).length === 0 ? (
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    Nenhum documento anexado ainda. Anexe o contrato assinado.
+                  </p>
+                ) : (
+                  <ul className="mb-3 divide-y divide-border">
+                    {(contrato.anexos ?? []).map((anexo) => (
+                      <li key={anexo.id} className="flex items-center gap-3 py-2 text-sm">
+                        <Paperclip className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex-1">
+                          <div className="font-medium">{anexo.nome_original}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {anexo.tipo_label || anexo.tipo}
+                            {anexo.descricao ? ` · ${anexo.descricao}` : ''}
+                            {anexo.enviado_por_nome ? ` · por ${anexo.enviado_por_nome}` : ''}
+                          </div>
+                        </div>
+                        <NexusButton
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleBaixarAnexo(anexo.id, anexo.nome_original)}
+                        >
+                          <Download className="mr-1.5 h-3.5 w-3.5" />
+                          Baixar
+                        </NexusButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="space-y-1">
+                    <Label htmlFor="anexo-tipo">Tipo do documento</Label>
+                    <select
+                      id="anexo-tipo"
+                      value={anexoTipo}
+                      onChange={(e) => setAnexoTipo(e.target.value)}
+                      className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="CONTRATO_ASSINADO">Contrato assinado</option>
+                      <option value="ADITIVO">Aditivo contratual</option>
+                      <option value="OUTRO">Outro documento</option>
+                    </select>
+                  </div>
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor="anexo-arquivo">Arquivo (PDF, PNG, JPG ou WEBP)</Label>
+                    <Input
+                      id="anexo-arquivo"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp"
+                      onChange={(e) => setAnexoArquivo(e.target.files?.[0] ?? null)}
+                    />
+                  </div>
+                  <NexusButton onClick={() => void handleEnviarAnexo()} disabled={enviandoAnexo}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Anexar documento
+                  </NexusButton>
+                </div>
+              </NexusCard>
+
+              <NexusCard
+                title="Comissões e NFS-e deste Contrato"
+                subtitle="Rastreabilidade: fechamentos de comissão, NFS-e emitidas e contas a receber gerados a partir deste contrato."
+              >
+                {!vinculos ||
+                (vinculos.fechamentos.length === 0 && vinculos.nfses.length === 0) ? (
+                  <p className="text-sm text-muted-foreground">
+                    Ainda sem fechamentos ou NFS-e vinculados a este contrato.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <div>
+                      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                        <Link2 className="h-4 w-4" /> Fechamentos
+                      </h4>
+                      <ul className="space-y-1 text-sm">
+                        {vinculos.fechamentos.map((f) => (
+                          <li key={f.id}>
+                            <button
+                              type="button"
+                              className="text-primary hover:underline"
+                              onClick={() =>
+                                navigate(`/representacao/fechamentos/${f.id}`)
+                              }
+                            >
+                              {f.numero}
+                            </button>{' '}
+                            · {f.competencia_fim.slice(0, 7)} · R$ {f.valor_liquido_comissao} ·{' '}
+                            {f.status}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                        <Link2 className="h-4 w-4" /> NFS-e
+                      </h4>
+                      <ul className="space-y-1 text-sm">
+                        {vinculos.nfses.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              className="text-primary hover:underline"
+                              onClick={() => navigate('/representacao/nfse')}
+                            >
+                              {n.numero_nfse ? `NFS-e ${n.numero_nfse}` : `Rascunho #${n.id}`}
+                            </button>{' '}
+                            · {n.competencia.slice(0, 7)} · R$ {n.valor_liquido_nfse} · {n.status}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                        <Link2 className="h-4 w-4" /> A receber
+                      </h4>
+                      <ul className="space-y-1 text-sm">
+                        {vinculos.contas_receber.map((c) => (
+                          <li key={c.id}>
+                            {c.numero} · vence {c.data_vencimento} · R$ {c.valor_aberto} ·{' '}
+                            {c.status}
+                          </li>
+                        ))}
+                        {vinculos.contas_receber.length === 0 ? (
+                          <li className="text-muted-foreground">Sem contas geradas.</li>
+                        ) : null}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </NexusCard>
+
               <NexusCard
                 title="Versões Contratuais (Vigência e Imutabilidade)"
                 subtitle="Cada versão vigora em uma janela de datas sem sobreposição. Versões ativadas são imutáveis."

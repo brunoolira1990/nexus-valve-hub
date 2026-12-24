@@ -1,11 +1,20 @@
-"""Views REST para Parâmetros Tributários, Configuração de NFS-e e NFS-e de Comissões."""
+"""Views REST para Parâmetros Tributários, Configuração de NFS-e e NFS-e de Comissões.
+
+Onda 2, Módulo 6 (NFS-e Representação): as três ViewSets passam pela
+camada única de escopo de empresa (M1, ``EmpresaEscopoMixin``:
+header ``X-Empresa-Id`` / ``?empresa=`` / ``todas``) e declaram
+``rbac_modulo = 'representacao'`` (M2). As permissões granulares
+próprias da representação (``gerenciar_nfse`` etc.) continuam valendo
+em conjunto — RBAC recorta empresa/módulo/papel, não as substitui.
+"""
 
 from __future__ import annotations
 
 from datetime import date
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -14,6 +23,9 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.cadastros.models import Empresa
+from apps.comercial.models import Vendedor
+from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.rbac import empresas_permitidas_ids
 from apps.representacao.models import (
     ConfiguracaoNfseEmpresa,
     FechamentoComissao,
@@ -44,6 +56,7 @@ from apps.representacao.services.auditoria_rep import (
     snapshot_parametro_tributario,
 )
 from apps.representacao.services.nfse.nfse_service import (
+    VENDEDOR_NAO_INFORMADO,
     NfseComissaoError,
     atualizar_rascunho_nfse,
     baixar_xml_nfse_auditado,
@@ -60,31 +73,98 @@ from apps.representacao.services.tributacao_service import (
 )
 
 
-def _resolver_empresa(raw_empresa_id) -> Empresa:
+def _parse_competencia(valor: str) -> tuple[int, int]:
+    """Competência 'AAAA-MM' -> (ano, mês); inválida = 400."""
+    partes = (valor or '').strip().split('-')
+    if len(partes) != 2 or not all(p.isdigit() for p in partes):
+        raise ValidationError({'competencia': 'Competência deve estar no formato AAAA-MM.'})
+    ano, mes = int(partes[0]), int(partes[1])
+    if not (2000 <= ano <= 2100 and 1 <= mes <= 12):
+        raise ValidationError({'competencia': 'Competência deve estar no formato AAAA-MM.'})
+    return ano, mes
+
+
+def _empresa_acessivel(request, empresa_id) -> bool:
+    """True para admin/legado (todas) ou empresa dentro dos vínculos RBAC."""
+    permitidas = empresas_permitidas_ids(getattr(request, 'user', None))
+    return permitidas is None or empresa_id in permitidas
+
+
+def _contexto_empresa_id(request) -> int | None:
+    """Empresa explícita do contexto (header/query); None = sem recorte único."""
+    bruto = (
+        request.headers.get('X-Empresa-Id')
+        or request.query_params.get('empresa')
+        or request.query_params.get('empresa_id')
+        or ''
+    ).strip()
+    return int(bruto) if bruto.isdigit() else None
+
+
+def _exigir_empresa_do_registro(request, empresa_id, rotulo: str) -> None:
+    """Registro de outra empresa não entra pela porta dos fundos.
+
+    Usuário restrito sem vínculo com a empresa do registro: 403.
+    Contexto explícito de outra empresa: 400 (operação fora do escopo
+    selecionado no cabeçalho).
+    """
+    if not _empresa_acessivel(request, empresa_id):
+        raise PermissionDenied(f'Você não tem acesso à empresa deste {rotulo}.')
+    contexto = _contexto_empresa_id(request)
+    if contexto is not None and contexto != empresa_id:
+        raise ValidationError(
+            {'empresa': f'Este {rotulo} pertence a outra empresa (fora do escopo selecionado).'}
+        )
+
+
+def _resolver_vendedor(request, vendedor_id, empresa_id):
+    """Vendedor opcional (M4) validado contra a empresa emissora da NFS-e."""
+    if not vendedor_id:
+        return None
+    vendedor = Vendedor.objects.filter(pk=vendedor_id).first()
+    if vendedor is None:
+        raise ValidationError({'vendedor': 'Vendedor não encontrado.'})
+    if vendedor.empresa_id and vendedor.empresa_id != empresa_id:
+        raise ValidationError(
+            {'vendedor': 'Vendedor pertence a outra empresa (diferente da emissora da NFS-e).'}
+        )
+    return vendedor
+
+
+def _resolver_empresa(raw_empresa_id, request=None) -> Empresa:
     if raw_empresa_id:
         emp = Empresa.objects.filter(pk=raw_empresa_id).first()
         if emp is None:
             raise ValidationError({'empresa': 'Empresa prestadora não encontrada.'})
+        if request is not None and not _empresa_acessivel(request, emp.pk):
+            raise PermissionDenied('Você não tem acesso à empresa solicitada.')
         return emp
-    emp = Empresa.objects.order_by('id').first()
+    qs = Empresa.objects.order_by('id')
+    if request is not None:
+        permitidas = empresas_permitidas_ids(getattr(request, 'user', None))
+        if permitidas is not None:
+            qs = qs.filter(pk__in=permitidas)
+    emp = qs.first()
     if emp is None:
         raise ValidationError({'empresa': 'Nenhuma empresa cadastrada no sistema.'})
     return emp
 
 
-class ParametroTributarioRepresentacaoViewSet(viewsets.ModelViewSet):
+class ParametroTributarioRepresentacaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """CRUD auditado e simulação tributária de parâmetros por vigência (isolado de apps.regras_fiscais)."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
+    queryset = ParametroTributarioRepresentacao.objects.select_related(
+        'empresa', 'representada'
+    ).all()
     serializer_class = ParametroTributarioRepresentacaoSerializer
     permission_classes = [PodeParametrizarTributosRepresentacao]
 
     def get_queryset(self):
-        qs = ParametroTributarioRepresentacao.objects.select_related(
-            'empresa', 'representada'
-        ).all()
+        # Escopo de empresa (M1/RBAC) via mixin; ?empresa=/header/todas.
+        qs = super().get_queryset()
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('ativo') in ('true', 'false'):
@@ -137,8 +217,10 @@ class ParametroTributarioRepresentacaoViewSet(viewsets.ModelViewSet):
             ).first()
             if param is None:
                 raise ValidationError({'parametro_tributario': 'Parâmetro tributário não encontrado.'})
+            if not _empresa_acessivel(request, param.empresa_id):
+                raise PermissionDenied('Você não tem acesso à empresa deste parâmetro tributário.')
         else:
-            empresa = _resolver_empresa(data.get('empresa'))
+            empresa = _resolver_empresa(data.get('empresa'), request=request)
             dt_ref = data.get('data_referencia') or date.today()
             param = resolver_parametro_tributario(
                 empresa_id=empresa.pk,
@@ -173,17 +255,14 @@ class ParametroTributarioRepresentacaoViewSet(viewsets.ModelViewSet):
         return Response(payload)
 
 
-class ConfiguracaoNfseEmpresaViewSet(viewsets.ModelViewSet):
+class ConfiguracaoNfseEmpresaViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """Configuração de provedor (`MANUAL_EXTERNO` / adapters futuros) e controle de RPS/DPS por empresa."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
+    queryset = ConfiguracaoNfseEmpresa.objects.select_related('empresa').all()
     serializer_class = ConfiguracaoNfseEmpresaSerializer
     permission_classes = [PodeGerenciarNfseRepresentacao]
-
-    def get_queryset(self):
-        qs = ConfiguracaoNfseEmpresa.objects.select_related('empresa').all()
-        if self.request.query_params.get('empresa'):
-            qs = qs.filter(empresa_id=self.request.query_params['empresa'])
-        return qs
 
     def perform_create(self, serializer):
         ator = self.request.user if self.request.user.is_authenticated else None
@@ -209,38 +288,57 @@ class ConfiguracaoNfseEmpresaViewSet(viewsets.ModelViewSet):
         )
 
 
-class NfseComissaoViewSet(viewsets.ModelViewSet):
-    """Gestão completa de NFS-e de Comissões (`MANUAL_EXTERNO` + RPS/DPS + custódia XML)."""
+class NfseComissaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
+    """Gestão completa de NFS-e de Comissões (`MANUAL_EXTERNO` + RPS/DPS + custódia XML).
 
+    Onda 2, Módulo 6: escopo de empresa emissora (M1) + módulo
+    ``representacao`` (M2) via ``EmpresaEscopoMixin``; resumo por
+    competência/empresa em ``GET .../nfse/resumo/``.
+    """
+
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
+    queryset = (
+        NfseComissao.objects.select_related(
+            'empresa',
+            'representada',
+            'fechamento',
+            'vendedor',
+            'contrato',
+            'parametro_tributario',
+            'configuracao_nfse',
+            'nfse_substituida',
+            'arquivo_xml_rps',
+            'arquivo_xml_autorizado',
+            'arquivo_xml_cancelamento',
+        )
+        .prefetch_related('eventos', 'eventos__ator')
+        .all()
+    )
     permission_classes = [PodeGerenciarNfseRepresentacao]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
 
     def get_queryset(self):
-        qs = (
-            NfseComissao.objects.select_related(
-                'empresa',
-                'representada',
-                'fechamento',
-                'parametro_tributario',
-                'configuracao_nfse',
-                'nfse_substituida',
-                'arquivo_xml_rps',
-                'arquivo_xml_autorizado',
-                'arquivo_xml_cancelamento',
-            )
-            .prefetch_related('eventos', 'eventos__ator')
-            .all()
-        )
+        # Escopo de empresa (M1/RBAC) via mixin; ?empresa=/header/todas.
+        qs = super().get_queryset()
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('fechamento'):
             qs = qs.filter(fechamento_id=params['fechamento'])
         if params.get('status'):
             qs = qs.filter(status=params['status'])
+        if (params.get('vendedor') or '').isdigit():
+            qs = qs.filter(vendedor_id=int(params['vendedor']))
+        if (params.get('contrato') or '').isdigit():
+            qs = qs.filter(contrato_id=int(params['contrato']))
+        competencia = (params.get('competencia') or '').strip()
+        if competencia:
+            ano_mes = _parse_competencia(competencia)
+            qs = qs.filter(
+                competencia__year=ano_mes[0], competencia__month=ano_mes[1]
+            )
         search = (params.get('search') or '').strip()
         if search:
             qs = qs.filter(
@@ -266,6 +364,7 @@ class NfseComissaoViewSet(viewsets.ModelViewSet):
         fech = FechamentoComissao.objects.filter(pk=data['fechamento']).first()
         if fech is None:
             raise ValidationError({'fechamento': 'Fechamento de comissão não encontrado.'})
+        _exigir_empresa_do_registro(request, fech.empresa_id, 'fechamento')
 
         param = None
         if data.get('parametro_tributario'):
@@ -274,12 +373,18 @@ class NfseComissaoViewSet(viewsets.ModelViewSet):
             ).first()
             if param is None:
                 raise ValidationError({'parametro_tributario': 'Parâmetro tributário não encontrado.'})
+            if param.empresa_id != fech.empresa_id:
+                raise ValidationError(
+                    {'parametro_tributario': 'Parâmetro tributário de outra empresa.'}
+                )
+        vendedor = _resolver_vendedor(request, data.get('vendedor'), fech.empresa_id)
 
         try:
             nfse = preparar_nfse_para_fechamento(
                 fechamento=fech,
                 usuario=request.user,
                 parametro_tributario=param,
+                vendedor=vendedor,
                 discriminacao_servicos=data.get('discriminacao_servicos') or '',
                 valor_deducoes=data.get('valor_deducoes') or 0,
                 iss_retido_override=data.get('iss_retido_override'),
@@ -306,6 +411,13 @@ class NfseComissaoViewSet(viewsets.ModelViewSet):
             ).first()
             if param is None:
                 raise ValidationError({'parametro_tributario': 'Parâmetro tributário não encontrado.'})
+            if param.empresa_id != nfse.empresa_id:
+                raise ValidationError(
+                    {'parametro_tributario': 'Parâmetro tributário de outra empresa.'}
+                )
+        vendedor = VENDEDOR_NAO_INFORMADO
+        if 'vendedor' in data:
+            vendedor = _resolver_vendedor(request, data.get('vendedor'), nfse.empresa_id)
 
         try:
             atualizada = atualizar_rascunho_nfse(
@@ -316,11 +428,96 @@ class NfseComissaoViewSet(viewsets.ModelViewSet):
                 iss_retido_override=data.get('iss_retido_override'),
                 parametro_tributario=param,
                 observacoes=data.get('observacoes'),
+                vendedor=vendedor,
             )
         except (NfseComissaoError, TributacaoRepresentacaoError) as exc:
             raise ValidationError({'detail': str(exc)})
 
         return Response(NfseComissaoDetailSerializer(atualizada).data)
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        """Resumo por competência/empresa (escopo M1/RBAC aplicado).
+
+        ``?competencia=AAAA-MM`` recorta o mês; sem ela, agrupa todas
+        as competências presentes. Valores como strings decimais.
+        """
+        qs = self.aplicar_escopo_empresa(NfseComissao.objects.all())
+        params = request.query_params
+        competencia = (params.get('competencia') or '').strip()
+        if competencia:
+            ano, mes = _parse_competencia(competencia)
+            qs = qs.filter(competencia__year=ano, competencia__month=mes)
+        if (params.get('representada') or '').isdigit():
+            qs = qs.filter(representada_id=int(params['representada']))
+        if (params.get('vendedor') or '').isdigit():
+            qs = qs.filter(vendedor_id=int(params['vendedor']))
+
+        def _totais(queryset):
+            agg = queryset.aggregate(
+                total=Count('id'),
+                valor_servicos=Sum('valor_servicos'),
+                base_calculo_iss=Sum('base_calculo_iss'),
+                valor_iss=Sum('valor_iss'),
+                total_retencoes=Sum('total_retencoes'),
+                valor_liquido_nfse=Sum('valor_liquido_nfse'),
+            )
+            return {
+                chave: (valor if chave == 'total' else str(valor or 0))
+                for chave, valor in agg.items()
+            }
+
+        por_status = {
+            linha['status']: linha['total']
+            for linha in qs.values('status').annotate(total=Count('id'))
+        }
+        pendentes = sum(
+            por_status.get(s, 0)
+            for s in (
+                NfseComissao.Status.RASCUNHO,
+                NfseComissao.Status.RPS_GERADO,
+                NfseComissao.Status.AGUARDANDO_EMISSAO_EXTERNA,
+            )
+        )
+        por_empresa_competencia = []
+        linhas = (
+            qs.annotate(mes=TruncMonth('competencia'))
+            .values('mes', 'empresa_id', 'empresa__razao_social')
+            .annotate(
+                total=Count('id'),
+                valor_servicos=Sum('valor_servicos'),
+                base_calculo_iss=Sum('base_calculo_iss'),
+                valor_iss=Sum('valor_iss'),
+                total_retencoes=Sum('total_retencoes'),
+                valor_liquido_nfse=Sum('valor_liquido_nfse'),
+            )
+            .order_by('-mes', 'empresa__razao_social')
+        )
+        for linha in linhas:
+            por_empresa_competencia.append(
+                {
+                    'competencia': linha['mes'].strftime('%Y-%m') if linha['mes'] else '',
+                    'empresa': linha['empresa_id'],
+                    'empresa_nome': linha['empresa__razao_social'],
+                    'total': linha['total'],
+                    'valor_servicos': str(linha['valor_servicos'] or 0),
+                    'base_calculo_iss': str(linha['base_calculo_iss'] or 0),
+                    'valor_iss': str(linha['valor_iss'] or 0),
+                    'total_retencoes': str(linha['total_retencoes'] or 0),
+                    'valor_liquido_nfse': str(linha['valor_liquido_nfse'] or 0),
+                }
+            )
+        return Response(
+            {
+                'competencia': competencia or None,
+                'totais': _totais(qs),
+                'por_status': por_status,
+                'pendentes_emissao': pendentes,
+                'autorizadas': por_status.get(NfseComissao.Status.AUTORIZADA, 0),
+                'canceladas': por_status.get(NfseComissao.Status.CANCELADA, 0),
+                'por_empresa_competencia': por_empresa_competencia,
+            }
+        )
 
     @action(detail=True, methods=['post'], url_path='gerar-rps')
     def gerar_rps(self, request, pk=None):
@@ -393,6 +590,10 @@ class NfseComissaoViewSet(viewsets.ModelViewSet):
             param = ParametroTributarioRepresentacao.objects.filter(
                 pk=data['parametro_tributario']
             ).first()
+            if param is not None and param.empresa_id != nfse.empresa_id:
+                raise ValidationError(
+                    {'parametro_tributario': 'Parâmetro tributário de outra empresa.'}
+                )
 
         try:
             antiga, nova = substituir_nfse_comissao(

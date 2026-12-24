@@ -1,0 +1,222 @@
+"""Termos jurídicos do contrato de representação comercial (Módulo 6).
+
+Gera o texto do modelo de contrato (Lei nº 4.886/65) preenchido a
+partir dos dados cadastrados do contrato: partes, objeto,
+território/UFs, exclusividade, comissão, dia de pagamento,
+vigência/renovação, rescisão e foro.
+
+É um MODELO PADRÃO para impressão/assinatura — não é parecer
+jurídico e deve ser revisado pelo jurídico/contador antes do uso.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+AVISO_MODELO = (
+    'Modelo padrão gerado automaticamente a partir dos dados do contrato '
+    'cadastrado no ERP. Não constitui parecer jurídico; revise com '
+    'advogado/contador antes de assinar.'
+)
+
+_BASE_LABELS = {
+    'VALOR_PRODUTOS': 'valor dos produtos faturados',
+    'VALOR_TOTAL_NF': 'valor total da nota fiscal',
+    'VALOR_LIQUIDO_SEM_IPI': 'valor líquido sem IPI',
+    'VALOR_LIQUIDO_SEM_IMPOSTOS': 'valor líquido sem impostos',
+    'FORMULA_CUSTOMIZADA': 'base composta conforme parâmetros da versão contratual',
+}
+
+
+def _fmt_data(valor) -> str:
+    return valor.strftime('%d/%m/%Y') if valor else '____/____/________'
+
+
+def _fmt_percentual(valor) -> str:
+    if valor is None:
+        return '____%'
+    texto = f'{Decimal(valor):.2f}'.replace('.', ',').rstrip('0').rstrip(',')
+    return f'{texto}%'
+
+
+def _endereco(obj, *, campos=('logradouro', 'numero', 'bairro', 'cidade', 'uf', 'cep')) -> str:
+    partes = [str(getattr(obj, c, '') or '').strip() for c in campos]
+    partes = [p for p in partes if p]
+    return ', '.join(partes) if partes else 'endereço a preencher'
+
+
+def gerar_termos_juridicos_contrato(contrato) -> dict:
+    empresa = contrato.empresa
+    representada = contrato.representada
+    versao = (
+        contrato.versoes.filter(status='VIGENTE').order_by('-versao').first()
+        or contrato.versoes.order_by('-versao').first()
+    )
+    territorio = contrato.territorio_automatico or contrato.territorio or 'a definir'
+    ufs = ', '.join(sorted(contrato.estados.values_list('sigla', flat=True))) or (
+        ', '.join(contrato.ufs_atendidas or []) or 'a definir'
+    )
+    objeto = (contrato.objeto or '').strip() or 'produtos e serviços da representada'
+    exclusividade_txt = (
+        'com exclusividade no território e nas linhas do objeto, vedada a '
+        'nomeação de outro representante para a mesma área e linhas durante '
+        'a vigência'
+        if contrato.exclusividade
+        else 'sem exclusividade, podendo a representada nomear outros '
+        'representantes para o mesmo território e linhas'
+    )
+    aliquota = versao.aliquota_comissao_padrao if versao else None
+    base = _BASE_LABELS.get(
+        getattr(versao, 'base_calculo_comissao', '') or '',
+        'valor dos produtos faturados',
+    )
+    dia_pagamento = getattr(versao, 'dia_fixo_pagamento', None) or 10
+    vigencia_inicio = getattr(versao, 'vigencia_inicio', None)
+    vigencia_fim = getattr(versao, 'vigencia_fim', None)
+    if vigencia_fim:
+        prazo_txt = (
+            f'vigência de {_fmt_data(vigencia_inicio)} a {_fmt_data(vigencia_fim)}'
+        )
+    else:
+        prazo_txt = f'vigência a partir de {_fmt_data(vigencia_inicio)}, por prazo indeterminado'
+    if contrato.renovacao_automatica:
+        renovacao_txt = (
+            f' Renovação automática por períodos sucessivos de '
+            f'{contrato.renovacao_prazo_meses or "____"} meses, salvo manifestação '
+            f'contrária de qualquer das partes com a antecedência do aviso prévio.'
+        )
+    else:
+        renovacao_txt = ' Renovação somente por aditivo escrito assinado pelas partes.'
+    aviso = contrato.aviso_previo_rescisao_dias or 30
+    foro = (contrato.foro or '').strip() or 'comarca do domicílio do representante'
+    rescisao_extra = (contrato.condicoes_rescisao or '').strip()
+
+    clausulas = [
+        (
+            'Cláusula 1ª — Qualificação das partes',
+            f'REPRESENTADA: {representada.razao_social}, inscrita no CNPJ sob o '
+            f'nº {representada.cnpj}, com sede em {_endereco(representada)}. '
+            f'REPRESENTANTE: {empresa.razao_social}, inscrita no CNPJ sob o '
+            f'nº {empresa.cnpj}, com sede em {_endereco(empresa)}. As partes '
+            f'celebram o presente Contrato de Representação Comercial, regido '
+            f'pela Lei nº 4.886, de 9 de dezembro de 1965, e alterações.',
+        ),
+        (
+            'Cláusula 2ª — Objeto',
+            f'O presente contrato tem por objeto a representação comercial, '
+            f'pelo REPRESENTANTE, dos seguintes produtos e/ou serviços da '
+            f'REPRESENTADA: {objeto}. O REPRESENTANTE atuará na intermediação '
+            f'de negócios mercantis, agenciando pedidos junto a clientes, sem '
+            f'vínculo empregatício com a REPRESENTADA.',
+        ),
+        (
+            'Cláusula 3ª — Território',
+            f'A representação será exercida no seguinte território: '
+            f'{territorio} (UFs: {ufs}). Pedidos originados fora do território '
+            f'somente gerarão comissão quando expressamente aceitos pela '
+            f'REPRESENTADA.',
+        ),
+        (
+            'Cláusula 4ª — Exclusividade',
+            f'A representação é exercida {exclusividade_txt}.',
+        ),
+        (
+            'Cláusula 5ª — Obrigações do representante',
+            'Compete ao REPRESENTANTE: (a) promover os produtos/serviços da '
+            'REPRESENTADA no território, com diligência e boa-fé; (b) '
+            'transmitir os pedidos com as informações completas do cliente, '
+            'preços e condições; (c) não conceder descontos, prazos ou '
+            'condições fora dos parâmetros autorizados; (d) manter sigilo '
+            'sobre informações comerciais recebidas; (e) prestar contas das '
+            'atividades quando solicitado; (f) manter regular seu registro '
+            'profissional e sua situação fiscal.',
+        ),
+        (
+            'Cláusula 6ª — Obrigações da representada',
+            'Compete à REPRESENTADA: (a) fornecer tabelas de preços, '
+            'catálogos, amostras e informações técnicas atualizadas; (b) '
+            'manifestar-se sobre a aceitação dos pedidos nos prazos '
+            'combinados; (c) faturar e entregar os pedidos aceitos; (d) '
+            'pagar pontualmente as comissões devidas; (e) não praticar, no '
+            'território exclusivo (quando houver), vendas diretas que '
+            'frustrem a comissão do REPRESENTANTE, ressalvadas as hipóteses '
+            'legais e contratuais.',
+        ),
+        (
+            'Cláusula 7ª — Comissão e pagamento',
+            f'Pelos negócios intermediados e faturados, a REPRESENTADA pagará '
+            f'ao REPRESENTANTE comissão de {_fmt_percentual(aliquota)} sobre o '
+            f'{base}, apurada por fechamento mensal de comissões. O pagamento '
+            f'será feito até o dia {dia_pagamento} do mês seguinte ao da '
+            f'competência, mediante apresentação da nota fiscal de serviços '
+            f'(NFS-e) pelo REPRESENTANTE, observadas as retenções tributárias '
+            f'cabíveis. Devoluções e cancelamentos de pedidos faturados '
+            f'ensejarão o estorno proporcional da comissão correspondente, '
+            f'na forma da lei e dos parâmetros da versão contratual vigente.',
+        ),
+        (
+            'Cláusula 8ª — Prazo, vigência e renovação',
+            f'Este contrato tem {prazo_txt}.{renovacao_txt}',
+        ),
+        (
+            'Cláusula 9ª — Rescisão, aviso prévio e indenização',
+            f'Qualquer das partes poderá rescindir este contrato, sem justa '
+            f'causa, mediante aviso prévio escrito de {aviso} dias, observadas '
+            f'as hipóteses de rescisão por justa causa previstas nos arts. 35 '
+            f'e 36 da Lei nº 4.886/65. Na rescisão sem justo motivo, fora dos '
+            f'casos legais de exclusão, será devida ao REPRESENTANTE a '
+            f'indenização prevista no art. 34 da Lei nº 4.886/65, não '
+            f'inferior a 1/12 (um doze avos) do total da retribuição auferida '
+            f'durante o exercício da representação, além das comissões '
+            f'vencidas e das relativas a pedidos pendentes, na forma da lei.'
+            + (f' Condições específicas pactuadas: {rescisao_extra}' if rescisao_extra else ''),
+        ),
+        (
+            'Cláusula 10ª — Confidencialidade',
+            'As partes manterão sigilo sobre informações comerciais, '
+            'técnicas, preços, clientes e estratégias a que tiverem acesso '
+            'em razão deste contrato, durante sua vigência e após seu '
+            'término, bem como observarão a legislação de proteção de dados '
+            'pessoais aplicável (Lei nº 13.709/2018 — LGPD).',
+        ),
+        (
+            'Cláusula 11ª — Disposições gerais e foro',
+            'Alterações deste contrato somente terão validade por aditivo '
+            'escrito assinado pelas partes. A tolerância de uma parte quanto '
+            'ao descumprimento de obrigação da outra não implicará renúncia '
+            f'de direitos. Fica eleito o foro de {foro} para dirimir '
+            'quaisquer controvérsias oriundas deste contrato, com renúncia '
+            'a qualquer outro, por mais privilegiado que seja.',
+        ),
+    ]
+
+    titulo = (
+        f'CONTRATO DE REPRESENTAÇÃO COMERCIAL Nº {contrato.numero} — '
+        f'{representada.razao_social} x {empresa.razao_social}'
+    )
+    assinatura = (
+        f'E, por estarem justas e contratadas, as partes assinam o presente '
+        f'instrumento em {_fmt_data(contrato.data_assinatura)}.\n\n'
+        f'REPRESENTADA: {representada.razao_social} (CNPJ {representada.cnpj})\n'
+        f'Assinatura: ________________________________________\n\n'
+        f'REPRESENTANTE: {empresa.razao_social} (CNPJ {empresa.cnpj})\n'
+        f'Assinatura: ________________________________________\n\n'
+        f'Testemunhas:\n1) ________________________________________  CPF: ________________\n'
+        f'2) ________________________________________  CPF: ________________'
+    )
+    texto = '\n\n'.join(
+        [titulo, AVISO_MODELO]
+        + [f'{nome}\n{corpo}' for nome, corpo in clausulas]
+        + [assinatura]
+    )
+    return {
+        'contrato': contrato.id,
+        'numero': contrato.numero,
+        'titulo': titulo,
+        'aviso': AVISO_MODELO,
+        'clausulas': [
+            {'titulo': nome, 'texto': corpo} for nome, corpo in clausulas
+        ],
+        'assinatura': assinatura,
+        'texto': texto,
+    }

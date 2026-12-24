@@ -6,12 +6,14 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.cadastros.consulta_cnpj import consultar_cnpj_cadastral
 from apps.cadastros.consulta_ie import ConsultaIeError, consultar_inscricao_estadual
 from apps.cadastros.consulta_externa import consultar_cep_viacep, normalizar_cep_digitos
-from .models import Cliente, Empresa, Fornecedor, Transportadora
+from .models import Cliente, Empresa, Estado, Fornecedor, Pais, Transportadora
 from .utils import normalizar_cnpj
 from .serializers import (
     ClienteSerializer,
     EmpresaSerializer,
+    EstadoSerializer,
     FornecedorSerializer,
+    PaisSerializer,
     TransportadoraSerializer,
 )
 from django.db.models import Case, Q, When
@@ -303,3 +305,57 @@ def consulta_ie(request):
         return Response({'detail': exc.mensagem, 'erro_codigo': exc.codigo}, status=status.HTTP_400_BAD_REQUEST)
 
     return Response(payload)
+
+
+
+class PaisViewSet(viewsets.ReadOnlyModelViewSet):
+    """Países cadastrados (referência geográfica, somente leitura).
+
+    Busca por nome/código ao digitar (ex.: "Brasil", "BR"). Sem
+    recorte de empresa/RBAC de módulo: é dado de referência, como as
+    UFs — bloquear aqui deixava o autocomplete vazio.
+    """
+
+    queryset = Pais.objects.filter(ativo=True).prefetch_related('estados')
+    serializer_class = PaisSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(nome__icontains=search)
+                | Q(codigo_iso__icontains=search)
+                | Q(codigo_ibge__icontains=search)
+            )
+        return qs.order_by('nome')
+
+
+class EstadoViewSet(viewsets.ReadOnlyModelViewSet):
+    """Estados/UFs cadastrados, filtráveis por país e busca.
+
+    Ex.: ``?pais=<id>``, ``?search=SP``, ``?search=São Paulo``.
+    """
+
+    queryset = Estado.objects.filter(ativo=True).select_related('pais')
+    serializer_class = EstadoSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        pais = (self.request.query_params.get('pais') or '').strip()
+        if pais.isdigit():
+            qs = qs.filter(pais_id=int(pais))
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(nome__icontains=search)
+                | Q(sigla__icontains=search)
+                | Q(regiao__icontains=search)
+                | Q(codigo_ibge__icontains=search)
+                | Q(pais__nome__icontains=search)
+            )
+        return qs.order_by('pais__nome', 'nome')

@@ -381,6 +381,7 @@ const representacaoFunctions = [
       { pattern: '/representacao/contratos' },
       { pattern: '/representacao/contratos/novo', label: 'Novo contrato' },
       { pattern: '/representacao/contratos/:id', label: 'Detalhe do contrato' },
+      { pattern: '/representacao/contratos/:id/termos', label: 'Termos jurídicos' },
       { pattern: '/representacao/contratos/:id/excluir', label: 'Excluir contrato' },
     ],
   }),

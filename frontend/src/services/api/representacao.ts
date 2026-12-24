@@ -10,7 +10,13 @@ import type {
   ConfiguracaoNfseEmpresa,
   ContaReceberComissao,
   ContatoRepresentada,
+  AnexoContratoRepresentacao,
   ContratoRepresentacao,
+  ContratosResumoRepresentacao,
+  ContratoTermosJuridicos,
+  ContratoVinculosRepresentacao,
+  EstadoCadastro,
+  PaisCadastro,
   ContratoRepresentacaoVersao,
   DashboardRepresentacaoData,
   DocumentoFiscalTerceiro,
@@ -27,6 +33,7 @@ import type {
   LoteImportacaoXmlRepresentacao,
   NfseComissao,
   NfseComissaoEvento,
+  NfseResumoRepresentacao,
   OpcoesFinanceiroErpComissao,
   ParametroTributarioRepresentacao,
   PedidoRepresentacao,
@@ -99,6 +106,17 @@ export const contatosRepresentadaService = {
   },
 };
 
+export const paisesEstadosService = {
+  listarPaises: async (search?: string) =>
+    (
+      await api.get<PaisCadastro[]>('paises/', {
+        params: search ? { search } : undefined,
+      })
+    ).data,
+  listarEstados: async (params?: { pais?: number; search?: string }) =>
+    (await api.get<EstadoCadastro[]>('estados/', { params })).data,
+};
+
 export const contratosRepresentacaoService = {
   listPaginated: async (params?: ListQueryParams) => {
     const response = await api.get<PaginatedResponse<ContratoRepresentacao>>(`${BASE}/contratos/`, {
@@ -108,13 +126,49 @@ export const contratosRepresentacaoService = {
   },
   getById: async (id: number) =>
     (await api.get<ContratoRepresentacao>(`${BASE}/contratos/${id}/`)).data,
-  create: async (data: {
-    empresa: number;
-    representada: number;
-    titulo: string;
-    numero?: string;
-    observacoes?: string;
-  }) => (await api.post<ContratoRepresentacao>(`${BASE}/contratos/`, data)).data,
+  create: async (
+    data: {
+      empresa: number;
+      representada: number;
+      titulo: string;
+      numero?: string;
+      observacoes?: string;
+    } & Partial<ContratoRepresentacao>,
+  ) => (await api.post<ContratoRepresentacao>(`${BASE}/contratos/`, data)).data,
+  resumo: async () =>
+    (await api.get<ContratosResumoRepresentacao>(`${BASE}/contratos/resumo/`)).data,
+  termosJuridicos: async (id: number) =>
+    (
+      await api.get<ContratoTermosJuridicos>(
+        `${BASE}/contratos/${id}/termos-juridicos/`,
+      )
+    ).data,
+  vinculos: async (id: number) =>
+    (await api.get<ContratoVinculosRepresentacao>(`${BASE}/contratos/${id}/vinculos/`))
+      .data,
+  listarAnexos: async (id: number) =>
+    (await api.get<AnexoContratoRepresentacao[]>(`${BASE}/contratos/${id}/anexos/`))
+      .data,
+  enviarAnexo: async (
+    id: number,
+    payload: { arquivo: File; tipo?: string; descricao?: string },
+  ) => {
+    const fd = new FormData();
+    fd.append('arquivo', payload.arquivo);
+    if (payload.tipo) fd.append('tipo', payload.tipo);
+    if (payload.descricao) fd.append('descricao', payload.descricao);
+    return (
+      await api.post<AnexoContratoRepresentacao>(`${BASE}/contratos/${id}/anexos/`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    ).data;
+  },
+  baixarAnexo: async (id: number, anexoId: number) =>
+    (
+      await api.get<Blob>(`${BASE}/contratos/${id}/anexos/${anexoId}/arquivo/`, {
+        responseType: 'blob',
+      })
+    ).data,
   update: async (id: number, data: Partial<ContratoRepresentacao>) =>
     (await api.patch<ContratoRepresentacao>(`${BASE}/contratos/${id}/`, data)).data,
   delete: async (id: number) => {
@@ -631,8 +685,15 @@ export const nfseComissaoService = {
     return response.data;
   },
   getById: async (id: number) => (await api.get<NfseComissao>(`${BASE}/nfse/${id}/`)).data,
+  resumo: async (competencia?: string) =>
+    (
+      await api.get<NfseResumoRepresentacao>(`${BASE}/nfse/resumo/`, {
+        params: competencia ? { competencia } : undefined,
+      })
+    ).data,
   preparar: async (payload: {
     fechamento: number;
+    vendedor?: number | null;
     parametro_tributario?: number | null;
     discriminacao_servicos?: string;
     valor_deducoes?: string | number;
@@ -642,6 +703,7 @@ export const nfseComissaoService = {
   editarRascunho: async (
     id: number,
     payload: {
+      vendedor?: number | null;
       discriminacao_servicos?: string;
       valor_deducoes?: string | number;
       iss_retido_override?: boolean | null;

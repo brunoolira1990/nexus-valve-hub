@@ -27,6 +27,7 @@ import {
 import type {
   FechamentoComissao,
   NfseComissao,
+  NfseResumoRepresentacao,
   StatusNfseComissao,
 } from '@/types/representacao';
 
@@ -50,6 +51,24 @@ function formatCurrency(val?: string | number | null): string {
 }
 
 export default function NfseComissoesPage() {
+  // Resumo por competência/empresa (Onda 2, Módulo 6)
+  const [competenciaResumo, setCompetenciaResumo] = useState(() =>
+    new Date().toISOString().slice(0, 7),
+  );
+  const [resumo, setResumo] = useState<NfseResumoRepresentacao | null>(null);
+
+  const carregarResumo = useCallback(async (competencia: string) => {
+    try {
+      setResumo(await nfseComissaoService.resumo(competencia || undefined));
+    } catch {
+      setResumo(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregarResumo(competenciaResumo);
+  }, [carregarResumo, competenciaResumo]);
+
   const [fechamentosFechados, setFechamentosFechados] = useState<FechamentoComissao[]>([]);
   const [fechamentoIdPrep, setFechamentoIdPrep] = useState('');
   const [preparando, setPreparando] = useState(false);
@@ -239,12 +258,108 @@ export default function NfseComissoesPage() {
         title="NFS-e de Comissões (Representação Comercial)"
         description="Estruturação de RPS/DPS e registro de NFS-e emitida externamente (MANUAL_EXTERNO) com arquitetura de adapters plugáveis, custódia imutável de XML e tomador estritamente contratual."
         actions={
-          <NexusButton variant="outline" onClick={() => list.reload()}>
+          <NexusButton
+            variant="outline"
+            onClick={() => {
+              list.reload();
+              void carregarResumo(competenciaResumo);
+            }}
+          >
             <RefreshCw className="mr-2 h-4 w-4" />
             Atualizar
           </NexusButton>
         }
       />
+
+      {/* Resumo por competência/empresa (escopo da empresa ativa) */}
+      <NexusCard
+        title="Resumo por Competência e Empresa"
+        subtitle="Totais das NFS-e de comissão no escopo da empresa selecionada no cabeçalho (consolidado soma as empresas permitidas)."
+      >
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="space-y-1">
+            <Label htmlFor="competencia-resumo-nfse">Competência</Label>
+            <Input
+              id="competencia-resumo-nfse"
+              type="month"
+              value={competenciaResumo}
+              onChange={(e) => setCompetenciaResumo(e.target.value)}
+            />
+          </div>
+          {resumo && (
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+              <span>
+                NFS-e: <strong>{resumo.totais.total}</strong>
+              </span>
+              <span>
+                Autorizadas: <strong>{resumo.autorizadas}</strong>
+              </span>
+              <span>
+                Pendentes de emissão: <strong>{resumo.pendentes_emissao}</strong>
+              </span>
+              <span>
+                Canceladas: <strong>{resumo.canceladas}</strong>
+              </span>
+              <span>
+                Serviços: <strong>{formatCurrency(resumo.totais.valor_servicos)}</strong>
+              </span>
+              <span>
+                ISS: <strong>{formatCurrency(resumo.totais.valor_iss)}</strong>
+              </span>
+              <span>
+                Retenções: <strong>{formatCurrency(resumo.totais.total_retencoes)}</strong>
+              </span>
+              <span>
+                Líquido: <strong>{formatCurrency(resumo.totais.valor_liquido_nfse)}</strong>
+              </span>
+            </div>
+          )}
+        </div>
+        {resumo && resumo.por_empresa_competencia.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                  <th className="py-2 pr-3">Competência</th>
+                  <th className="py-2 pr-3">Empresa emissora</th>
+                  <th className="py-2 pr-3 text-right">NFS-e</th>
+                  <th className="py-2 pr-3 text-right">Serviços</th>
+                  <th className="py-2 pr-3 text-right">Base ISS</th>
+                  <th className="py-2 pr-3 text-right">ISS</th>
+                  <th className="py-2 pr-3 text-right">Retenções</th>
+                  <th className="py-2 text-right">Líquido</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {resumo.por_empresa_competencia.map((linha) => (
+                  <tr key={`${linha.competencia}-${linha.empresa}`}>
+                    <td className="py-2.5 pr-3">{linha.competencia}</td>
+                    <td className="py-2.5 pr-3">{linha.empresa_nome}</td>
+                    <td className="py-2.5 pr-3 text-right">{linha.total}</td>
+                    <td className="py-2.5 pr-3 text-right">
+                      {formatCurrency(linha.valor_servicos)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">
+                      {formatCurrency(linha.base_calculo_iss)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">{formatCurrency(linha.valor_iss)}</td>
+                    <td className="py-2.5 pr-3 text-right">
+                      {formatCurrency(linha.total_retencoes)}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      {formatCurrency(linha.valor_liquido_nfse)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            Nenhuma NFS-e nesta competência no escopo selecionado.
+          </div>
+        )}
+      </NexusCard>
 
       {/* Preparar NFS-e a partir de Fechamento Encerrado */}
       <NexusCard
@@ -336,6 +451,10 @@ export default function NfseComissoesPage() {
                         <div className="text-xs text-muted-foreground">
                           {n.numero_rps ? `RPS ${n.numero_rps}/${n.serie_rps}` : 'Sem RPS'} ·{' '}
                           {n.provedor_utilizado}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {n.empresa_nome} · competência {n.competencia?.slice(0, 7)}
+                          {n.vendedor_nome ? ` · vendedor ${n.vendedor_nome}` : ''}
                         </div>
                       </td>
                       <td className="py-2.5 pr-3 text-xs">{n.fechamento_numero}</td>

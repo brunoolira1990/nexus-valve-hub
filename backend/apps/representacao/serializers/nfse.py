@@ -181,6 +181,8 @@ class NfseComissaoListSerializer(serializers.ModelSerializer):
     empresa_nome = serializers.CharField(source='empresa.razao_social', read_only=True)
     representada_nome = serializers.CharField(source='representada.razao_social', read_only=True)
     fechamento_numero = serializers.CharField(source='fechamento.numero', read_only=True)
+    vendedor_nome = serializers.CharField(source='vendedor.nome', read_only=True, default='')
+    contrato_numero = serializers.CharField(source='contrato.numero', read_only=True, default='')
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     eh_editavel = serializers.BooleanField(read_only=True)
     possui_xml_rps = serializers.SerializerMethodField()
@@ -197,6 +199,10 @@ class NfseComissaoListSerializer(serializers.ModelSerializer):
             'representada_nome',
             'fechamento',
             'fechamento_numero',
+            'vendedor',
+            'vendedor_nome',
+            'contrato',
+            'contrato_numero',
             'parametro_tributario',
             'nfse_substituida',
             'provedor_utilizado',
@@ -286,6 +292,7 @@ class NfseComissaoDetailSerializer(NfseComissaoListSerializer):
 
 class PrepararNfseInputSerializer(serializers.Serializer):
     fechamento = serializers.IntegerField(required=True)
+    vendedor = serializers.IntegerField(required=False, allow_null=True)
     parametro_tributario = serializers.IntegerField(required=False, allow_null=True)
     discriminacao_servicos = serializers.CharField(required=False, allow_blank=True, default='')
     valor_deducoes = serializers.DecimalField(
@@ -296,6 +303,7 @@ class PrepararNfseInputSerializer(serializers.Serializer):
 
 
 class EditarRascunhoNfseSerializer(serializers.Serializer):
+    vendedor = serializers.IntegerField(required=False, allow_null=True)
     parametro_tributario = serializers.IntegerField(required=False, allow_null=True)
     discriminacao_servicos = serializers.CharField(required=False, allow_blank=False)
     valor_deducoes = serializers.DecimalField(

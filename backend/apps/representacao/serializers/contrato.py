@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from apps.cadastros.utils import normalizar_cnpj, validar_cnpj
 from apps.representacao.models import (
+    AnexoContratoRepresentacao,
     ContratoRepresentacao,
     ContratoRepresentacaoVersao,
     RegraComissaoFaixa,
@@ -220,7 +221,13 @@ class ContratoRepresentacaoListSerializer(serializers.ModelSerializer):
     representada_cnpj = serializers.CharField(source='representada.cnpj', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     versao_vigente_numero = serializers.SerializerMethodField()
+    versao_vigente = serializers.SerializerMethodField()
+    pais_nome = serializers.CharField(source='pais.nome', read_only=True, default='')
+    estados_detalhe = serializers.SerializerMethodField()
+    territorio_automatico = serializers.CharField(read_only=True)
+    territorio_nacional = serializers.BooleanField(read_only=True)
     total_versoes = serializers.IntegerField(read_only=True, default=0)
+    total_anexos = serializers.SerializerMethodField()
 
     class Meta:
         model = ContratoRepresentacao
@@ -233,11 +240,29 @@ class ContratoRepresentacaoListSerializer(serializers.ModelSerializer):
             'representada_nome',
             'representada_cnpj',
             'titulo',
+            'objeto',
+            'territorio',
+            'ufs_atendidas',
+            'exclusividade',
+            'data_assinatura',
+            'renovacao_automatica',
+            'renovacao_prazo_meses',
+            'aviso_previo_rescisao_dias',
+            'condicoes_rescisao',
+            'pais',
+            'estados',
+            'foro',
             'status',
             'status_label',
             'observacoes',
             'versao_vigente_numero',
+            'versao_vigente',
+            'pais_nome',
+            'estados_detalhe',
+            'territorio_automatico',
+            'territorio_nacional',
             'total_versoes',
+            'total_anexos',
             'criado_em',
             'atualizado_em',
         ]
@@ -248,17 +273,86 @@ class ContratoRepresentacaoListSerializer(serializers.ModelSerializer):
             'representada_cnpj',
             'status_label',
             'versao_vigente_numero',
+            'versao_vigente',
+            'pais_nome',
+            'estados_detalhe',
+            'territorio_automatico',
+            'territorio_nacional',
             'total_versoes',
+            'total_anexos',
             'criado_em',
             'atualizado_em',
         ]
 
-    def get_versao_vigente_numero(self, obj: ContratoRepresentacao) -> int | None:
-        vig = next(
+    def _vigente(self, obj):
+        return next(
             (v for v in obj.versoes.all() if v.status == ContratoRepresentacaoVersao.Status.VIGENTE),
             None,
         )
+
+    def get_versao_vigente_numero(self, obj: ContratoRepresentacao) -> int | None:
+        vig = self._vigente(obj)
         return vig.versao if vig else None
+
+    def get_versao_vigente(self, obj) -> dict | None:
+        vig = self._vigente(obj)
+        if vig is None:
+            return None
+        return {
+            'id': vig.id,
+            'versao': vig.versao,
+            'vigencia_inicio': vig.vigencia_inicio.isoformat() if vig.vigencia_inicio else None,
+            'vigencia_fim': vig.vigencia_fim.isoformat() if vig.vigencia_fim else None,
+            'aliquota_comissao_padrao': (
+                str(vig.aliquota_comissao_padrao)
+                if vig.aliquota_comissao_padrao is not None else None
+            ),
+            'base_calculo_comissao': vig.base_calculo_comissao,
+            'periodicidade_fechamento': vig.periodicidade_fechamento,
+            'tipo_regra_vencimento': vig.tipo_regra_vencimento,
+            'dia_fixo_pagamento': vig.dia_fixo_pagamento,
+            'exige_nfse_para_pagamento': vig.exige_nfse_para_pagamento,
+        }
+
+    def get_estados_detalhe(self, obj) -> list:
+        return [
+            {'id': e.id, 'sigla': e.sigla, 'nome': e.nome, 'pais': e.pais_id}
+            for e in obj.estados.all()
+        ]
+
+    def get_total_anexos(self, obj) -> int:
+        anexos = getattr(obj, 'anexos', None)
+        if anexos is None:
+            return 0
+        try:
+            return len(anexos.all())
+        except Exception:
+            return anexos.count()
+
+    def validate(self, attrs):
+        pais = attrs.get('pais', getattr(self.instance, 'pais', None))
+        estados = attrs.get('estados')
+        if pais is not None and estados:
+            fora = [e.sigla for e in estados if e.pais_id != pais.pk]
+            if fora:
+                raise serializers.ValidationError(
+                    {'estados': f'Estados de outro país: {", ".join(fora)}.'}
+                )
+        # Reusa a validação do modelo (UFs, renovação) no PATCH do cabeçalho.
+        instance = self.instance or ContratoRepresentacao()
+        for chave, valor in attrs.items():
+            if chave == 'estados':
+                continue  # M2M não se atribui direto; validado acima
+            setattr(instance, chave, valor)
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        try:
+            instance.clean()
+        except DjangoValidationError as exc:
+            if hasattr(exc, 'message_dict'):
+                raise serializers.ValidationError(exc.message_dict)
+            raise serializers.ValidationError({'detail': exc.messages})
+        return attrs
 
 
 class ContratoRepresentacaoCreateSerializer(serializers.ModelSerializer):
@@ -272,16 +366,82 @@ class ContratoRepresentacaoCreateSerializer(serializers.ModelSerializer):
             'empresa',
             'representada',
             'titulo',
+            'objeto',
+            'territorio',
+            'ufs_atendidas',
+            'exclusividade',
+            'data_assinatura',
+            'renovacao_automatica',
+            'renovacao_prazo_meses',
+            'aviso_previo_rescisao_dias',
+            'condicoes_rescisao',
+            'pais',
+            'estados',
+            'foro',
             'observacoes',
         ]
         read_only_fields = ['id']
 
 
+class AnexoContratoRepresentacaoSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    arquivo_url = serializers.SerializerMethodField()
+    enviado_por_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AnexoContratoRepresentacao
+        fields = [
+            'id',
+            'contrato',
+            'tipo',
+            'tipo_label',
+            'descricao',
+            'arquivo',
+            'arquivo_url',
+            'nome_original',
+            'tamanho_bytes',
+            'content_type',
+            'enviado_por',
+            'enviado_por_nome',
+            'criado_em',
+        ]
+        read_only_fields = [
+            'id', 'contrato', 'tipo_label', 'arquivo_url', 'nome_original',
+            'tamanho_bytes', 'content_type', 'enviado_por',
+            'enviado_por_nome', 'criado_em',
+        ]
+        extra_kwargs = {'arquivo': {'write_only': True}}
+
+    def get_arquivo_url(self, obj) -> str:
+        if obj.arquivo and obj.arquivo.name:
+            return f'/api/representacao/contratos/{obj.contrato_id}/anexos/{obj.pk}/arquivo/'
+        return ''
+
+    def get_enviado_por_nome(self, obj) -> str:
+        user = obj.enviado_por
+        if not user:
+            return ''
+        return user.get_full_name() or getattr(user, 'username', '') or ''
+
+    def validate_arquivo(self, arquivo):
+        # Mesmo padrão do canhoto digital (M5): PDF/imagem até 10 MB.
+        nome = str(getattr(arquivo, 'name', '') or '').lower()
+        ext = f".{nome.rsplit('.', 1)[-1]}" if '.' in nome else ''
+        if ext not in {'.pdf', '.png', '.jpg', '.jpeg', '.webp'}:
+            raise serializers.ValidationError(
+                'Formato inválido. Use PDF, PNG, JPG ou WEBP.'
+            )
+        if int(getattr(arquivo, 'size', 0) or 0) > 10 * 1024 * 1024:
+            raise serializers.ValidationError('O arquivo excede o limite de 10 MB.')
+        return arquivo
+
+
 class ContratoRepresentacaoDetailSerializer(ContratoRepresentacaoListSerializer):
     versoes = ContratoRepresentacaoVersaoSerializer(many=True, read_only=True)
+    anexos = AnexoContratoRepresentacaoSerializer(many=True, read_only=True)
 
     class Meta(ContratoRepresentacaoListSerializer.Meta):
-        fields = ContratoRepresentacaoListSerializer.Meta.fields + ['versoes']
+        fields = ContratoRepresentacaoListSerializer.Meta.fields + ['versoes', 'anexos']
 
 
 class CriarNovaVersaoSerializer(serializers.Serializer):

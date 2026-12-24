@@ -42,6 +42,10 @@ from apps.representacao.services.tributacao_service import (
 )
 
 
+# Sentinela: distingue "vendedor não informado" de "limpar vínculo" (None).
+VENDEDOR_NAO_INFORMADO = object()
+
+
 class NfseComissaoError(ValueError):
     """Erro de regra de domínio no ciclo de vida da NFS-e de comissões."""
 
@@ -172,6 +176,7 @@ def preparar_nfse_para_fechamento(
     iss_retido_override: bool | None = None,
     observacoes: str = '',
     nfse_substituida: NfseComissao | None = None,
+    vendedor=None,
 ) -> NfseComissao:
     """Cria o rascunho estruturado de NFS-e a partir de um FechamentoComissao encerrado."""
     fech = (
@@ -207,9 +212,15 @@ def preparar_nfse_para_fechamento(
 
     nfse = NfseComissao(
         empresa=fech.empresa,
+        contrato=(
+            fech.contrato_versao.contrato
+            if fech.contrato_versao_id and fech.contrato_versao
+            else None
+        ),
         representada=fech.representada,
         fechamento=fech,
         parametro_tributario=param,
+        vendedor=vendedor,
         configuracao_nfse=config,
         nfse_substituida=nfse_substituida,
         provedor_utilizado=(
@@ -277,6 +288,7 @@ def atualizar_rascunho_nfse(
     iss_retido_override: bool | None = None,
     parametro_tributario: ParametroTributarioRepresentacao | None = None,
     observacoes: str | None = None,
+    vendedor=VENDEDOR_NAO_INFORMADO,
 ) -> NfseComissao:
     nf = NfseComissao.objects.select_for_update().get(pk=nfse.pk)
     if not nf.eh_editavel:
@@ -292,6 +304,8 @@ def atualizar_rascunho_nfse(
         nf.discriminacao_servicos = disc
     if observacoes is not None:
         nf.observacoes = observacoes.strip()
+    if vendedor is not VENDEDOR_NAO_INFORMADO:
+        nf.vendedor = vendedor
 
     param = parametro_tributario or nf.parametro_tributario
     if parametro_tributario is not None:

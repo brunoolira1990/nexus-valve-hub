@@ -671,3 +671,60 @@ class Transportadora(models.Model):
     def save(self, *args, **kwargs):
         self.cnpj = normalizar_cnpj(self.cnpj)
         super().save(*args, **kwargs)
+
+
+class Pais(models.Model):
+    """País cadastrado (referência geográfica do ERP).
+
+    Onda 2, Módulo 6: base do território automático do contrato de
+    representação — selecionar o país seleciona todos os estados
+    dele. Seed inicial: Brasil (migration cadastros/0019).
+    """
+
+    nome = models.CharField(max_length=120, unique=True)
+    codigo_iso = models.CharField(max_length=3, unique=True, help_text='ISO 3166-1 alfa-2/3.')
+    codigo_ibge = models.CharField(max_length=4, blank=True)
+    ativo = models.BooleanField(default=True, db_index=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['nome']
+        verbose_name = 'País'
+        verbose_name_plural = 'Países'
+
+    def __str__(self) -> str:
+        return self.nome
+
+
+class Estado(models.Model):
+    """Estado/UF de um país cadastrado (referência geográfica)."""
+
+    pais = models.ForeignKey(Pais, on_delete=models.PROTECT, related_name='estados')
+    nome = models.CharField(max_length=120)
+    sigla = models.CharField(max_length=3, db_index=True)
+    regiao = models.CharField(
+        max_length=40, blank=True, db_index=True,
+        help_text='Região do estado (ex.: Sudeste), para busca de território.',
+    )
+    codigo_ibge = models.CharField(max_length=4, blank=True)
+    ativo = models.BooleanField(default=True, db_index=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['pais__nome', 'nome']
+        verbose_name = 'Estado (UF)'
+        verbose_name_plural = 'Estados (UFs)'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['pais', 'sigla'], name='cad_estado_pais_sigla_uniq'
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.sigla} — {self.nome}'
+
+    def save(self, *args, **kwargs):
+        self.sigla = (self.sigla or '').strip().upper()
+        super().save(*args, **kwargs)

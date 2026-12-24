@@ -147,6 +147,28 @@ class NfseComissao(models.Model):
         blank=True,
         related_name='nfses_comissao',
     )
+    contrato = models.ForeignKey(
+        'representacao.ContratoRepresentacao',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='nfses_comissao',
+        help_text=(
+            'Contrato de representação que originou a comissão/NFS-e '
+            '(rastreabilidade contrato <-> fechamento <-> NFS-e).'
+        ),
+    )
+    vendedor = models.ForeignKey(
+        'comercial.Vendedor',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='nfses_comissao_representacao',
+        help_text=(
+            'Vendedor (interno/externo, Onda 2 Módulo 4) vinculado opcionalmente '
+            'à comissão desta NFS-e; vazio = sem vínculo.'
+        ),
+    )
     configuracao_nfse = models.ForeignKey(
         ConfiguracaoNfseEmpresa,
         on_delete=models.SET_NULL,

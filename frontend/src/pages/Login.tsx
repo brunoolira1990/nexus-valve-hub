@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiErrorMessage } from '@/services/api/config';
 import { login, persistTokens } from '@/services/api/auth';
@@ -14,6 +14,17 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const navigate = useNavigate();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Enter nos campos submete o login (pedido do Bruno, 23/12/2026):
+  // handler explícito além do submit nativo do form, sem duplicar —
+  // preventDefault barra o submit nativo e requestSubmit dispara uma
+  // única vez, respeitando a validação (required) dos campos.
+  const handleEnterSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || loading) return;
+    e.preventDefault();
+    formRef.current?.requestSubmit();
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +55,7 @@ const Login = () => {
           <h1 className="nexus-heading-lg">Nexus Válvulas</h1>
           <p className="mt-1 text-sm text-muted-foreground">ERP — Sistema de Gestão Empresarial</p>
         </div>
-        <form onSubmit={handleLogin} className="nexus-card space-y-4 p-6">
+        <form ref={formRef} onSubmit={handleLogin} className="nexus-card space-y-4 p-6">
           {erro && (
             <div
               role="alert"
@@ -63,6 +74,7 @@ const Login = () => {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              onKeyDown={handleEnterSubmit}
               placeholder="mesmo usuário do Django (ex.: admin)"
               className="erp-input mt-1"
               required
@@ -78,6 +90,7 @@ const Login = () => {
               autoComplete="current-password"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
+              onKeyDown={handleEnterSubmit}
               placeholder="••••••••"
               className="erp-input mt-1"
               required

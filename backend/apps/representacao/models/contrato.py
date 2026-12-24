@@ -47,6 +47,65 @@ class ContratoRepresentacao(models.Model):
         related_name='contratos',
     )
     titulo = models.CharField(max_length=200)
+
+    # Cadastro profissional do contrato (Onda 2, Módulo 6): objeto,
+    # território, exclusividade, assinatura, renovação e rescisão.
+    # As regras de cálculo (comissão, base, dia de pagamento,
+    # vigência) continuam na versão contratual imutável.
+    objeto = models.TextField(
+        blank=True,
+        help_text='Objeto do contrato e linhas de produto representadas.',
+    )
+    territorio = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Território/região de atuação (ex.: Grande São Paulo e interior).',
+    )
+    ufs_atendidas = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='UFs atendidas (lista de siglas, ex.: ["SP", "RJ"]).',
+    )
+    exclusividade = models.BooleanField(
+        default=False,
+        help_text='Representação exclusiva no território/linhas do objeto.',
+    )
+    data_assinatura = models.DateField(null=True, blank=True)
+    renovacao_automatica = models.BooleanField(default=False)
+    renovacao_prazo_meses = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text='Prazo de cada renovação, em meses, quando automática.',
+    )
+    aviso_previo_rescisao_dias = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text='Aviso prévio para rescisão sem justa causa, em dias.',
+    )
+    condicoes_rescisao = models.TextField(
+        blank=True,
+        help_text='Condições de rescisão, multa e comissões após o término.',
+    )
+    pais = models.ForeignKey(
+        'cadastros.Pais',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='contratos_representacao',
+        help_text='País do território; selecionar o país seleciona todos os estados dele.',
+    )
+    estados = models.ManyToManyField(
+        'cadastros.Estado',
+        blank=True,
+        related_name='contratos_representacao',
+        help_text='UFs do território (todas do país = território nacional).',
+    )
+    foro = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Foro/comarca eleito para disputas do contrato.',
+    )
+
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -78,6 +137,43 @@ class ContratoRepresentacao(models.Model):
         indexes = [
             models.Index(fields=['empresa', 'representada', 'status'], name='rep_ctr_emp_rep_st_idx'),
         ]
+
+    @property
+    def territorio_nacional(self) -> bool:
+        if not self.pais_id:
+            return False
+        total_pais = self.pais.estados.filter(ativo=True).count()
+        return total_pais > 0 and self.estados.count() >= total_pais
+
+    @property
+    def territorio_automatico(self) -> str:
+        siglas = sorted(self.estados.values_list('sigla', flat=True))
+        if self.territorio_nacional:
+            return f'Território nacional ({self.pais.nome})'
+        if siglas:
+            base = ', '.join(siglas)
+            return f'{base} ({self.pais.nome})' if self.pais_id else base
+        return self.territorio or ''
+
+    def clean(self) -> None:
+        super().clean()
+        if self.ufs_atendidas:
+            if not isinstance(self.ufs_atendidas, list):
+                raise ValidationError({'ufs_atendidas': 'Informe a lista de UFs atendidas.'})
+            ufs = []
+            for uf in self.ufs_atendidas:
+                sigla = str(uf or '').strip().upper()
+                if len(sigla) != 2 or not sigla.isalpha():
+                    raise ValidationError(
+                        {'ufs_atendidas': f'UF inválida: {uf!r}. Use siglas de 2 letras.'}
+                    )
+                if sigla not in ufs:
+                    ufs.append(sigla)
+            self.ufs_atendidas = ufs
+        if self.renovacao_automatica and not self.renovacao_prazo_meses:
+            raise ValidationError(
+                {'renovacao_prazo_meses': 'Informe o prazo (meses) da renovação automática.'}
+            )
 
     def __str__(self) -> str:
         return f'{self.numero} — {self.representada.razao_social}'
@@ -428,3 +524,46 @@ class RegraComissaoFaixa(models.Model):
         if self.contrato_versao_id and not self.contrato_versao.eh_editavel:
             raise ValidationError('Não é permitido remover faixas de uma versão contratual já ativada.')
         return super().delete(*args, **kwargs)
+
+
+class AnexoContratoRepresentacao(models.Model):
+    """Documento do contrato de representação (assinado, aditivo ou outro).
+
+    Upload no padrão do canhoto digital (M5): PDF/PNG/JPG/WEBP até
+    10 MB, validação no serializer e download pela API escopada.
+    """
+
+    class Tipo(models.TextChoices):
+        CONTRATO_ASSINADO = 'CONTRATO_ASSINADO', 'Contrato assinado'
+        ADITIVO = 'ADITIVO', 'Aditivo contratual'
+        OUTRO = 'OUTRO', 'Outro documento'
+
+    contrato = models.ForeignKey(
+        ContratoRepresentacao,
+        on_delete=models.CASCADE,
+        related_name='anexos',
+    )
+    tipo = models.CharField(
+        max_length=24, choices=Tipo.choices, default=Tipo.CONTRATO_ASSINADO,
+    )
+    descricao = models.CharField(max_length=255, blank=True)
+    arquivo = models.FileField(upload_to='representacao/contratos/%Y/%m/')
+    nome_original = models.CharField(max_length=255, blank=True)
+    tamanho_bytes = models.PositiveBigIntegerField(default=0)
+    content_type = models.CharField(max_length=120, blank=True)
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='anexos_contrato_rep_enviados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Anexo de contrato de representação'
+        verbose_name_plural = 'Anexos de contratos de representação'
+
+    def __str__(self) -> str:
+        return f'{self.contrato.numero} [{self.get_tipo_display()}] {self.nome_original}'

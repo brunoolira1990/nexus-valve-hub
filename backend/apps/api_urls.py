@@ -28,7 +28,9 @@ from apps.cadastros.usuario_views import UsuarioViewSet
 from apps.cadastros.views import (
     ClienteViewSet,
     EmpresaViewSet,
+    EstadoViewSet,
     FornecedorViewSet,
+    PaisViewSet,
     TransportadoraViewSet,
 )
 from apps.comercial.views import PedidoCompraViewSet, PedidoVendaViewSet, PropostaViewSet
@@ -145,6 +147,8 @@ from apps.regras_fiscais.views import (
 
 router = DefaultRouter()
 router.register(r'empresas', EmpresaViewSet, basename='empresa')
+router.register(r'paises', PaisViewSet, basename='pais')
+router.register(r'estados', EstadoViewSet, basename='estado')
 router.register(r'rbac/acessos', UsuarioEmpresaAcessoViewSet, basename='rbac-acesso')
 router.register(r'colaboradores', ColaboradorViewSet, basename='colaborador')
 router.register(r'vinculos', VinculoViewSet, basename='vinculo')

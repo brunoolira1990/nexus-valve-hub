@@ -5,6 +5,7 @@ from .comissao import (
     LancamentoComissao,
 )
 from .contrato import (
+    AnexoContratoRepresentacao,
     ContratoRepresentacao,
     ContratoRepresentacaoVersao,
     RegraComissaoFaixa,
@@ -52,6 +53,7 @@ __all__ = [
     'FilialRepresentadaAutorizada',
     'ContatoRepresentada',
     'SequenciaRepresentacao',
+    'AnexoContratoRepresentacao',
     'ContratoRepresentacao',
     'ContratoRepresentacaoVersao',
     'RegraComissaoFaixa',

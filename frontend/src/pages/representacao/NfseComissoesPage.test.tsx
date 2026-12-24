@@ -56,18 +56,21 @@ const mockNfse = {
   eventos: [],
 };
 
-const { mockList, mockGetById, mockGerarRps, mockRegistrarExterna } = vi.hoisted(() => ({
-  mockList: vi.fn(),
-  mockGetById: vi.fn(),
-  mockGerarRps: vi.fn(),
-  mockRegistrarExterna: vi.fn(),
-}));
+const { mockList, mockGetById, mockGerarRps, mockRegistrarExterna, mockResumo } =
+  vi.hoisted(() => ({
+    mockList: vi.fn(),
+    mockGetById: vi.fn(),
+    mockGerarRps: vi.fn(),
+    mockRegistrarExterna: vi.fn(),
+    mockResumo: vi.fn(),
+  }));
 
 vi.mock('@/services/api/representacao', () => ({
   fechamentosComissaoService: {
     listPaginated: vi.fn().mockResolvedValue({ count: 0, results: [] }),
   },
   nfseComissaoService: {
+    resumo: mockResumo,
     listPaginated: mockList,
     getById: mockGetById,
     preparar: vi.fn(),
@@ -90,6 +93,34 @@ describe('NfseComissoesPage', () => {
       results: [mockNfse],
     });
     mockGetById.mockResolvedValue(mockNfse);
+    mockResumo.mockResolvedValue({
+      competencia: '2026-08',
+      totais: {
+        total: 1,
+        valor_servicos: '1000.00',
+        base_calculo_iss: '1000.00',
+        valor_iss: '20.00',
+        total_retencoes: '15.00',
+        valor_liquido_nfse: '985.00',
+      },
+      por_status: { RASCUNHO: 1 },
+      pendentes_emissao: 1,
+      autorizadas: 0,
+      canceladas: 0,
+      por_empresa_competencia: [
+        {
+          competencia: '2026-08',
+          empresa: 1,
+          empresa_nome: 'Nexus LTDA',
+          total: 1,
+          valor_servicos: '1000.00',
+          base_calculo_iss: '1000.00',
+          valor_iss: '20.00',
+          total_retencoes: '15.00',
+          valor_liquido_nfse: '985.00',
+        },
+      ],
+    });
     mockGerarRps.mockResolvedValue({
       ...mockNfse,
       numero_rps: '10',
@@ -115,6 +146,10 @@ describe('NfseComissoesPage', () => {
     );
 
     expect(await screen.findByText('Fabricante Contratante LTDA')).toBeInTheDocument();
+    // Resumo por competência/empresa (Módulo 6)
+    expect(await screen.findByText('Resumo por Competência e Empresa')).toBeInTheDocument();
+    expect((await screen.findAllByText(/Nexus LTDA/)).length).toBeGreaterThan(0);
+    expect(mockResumo).toHaveBeenCalled();
     expect(screen.getByText(/04252011000110 \(REPRESENTADA\)/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Gerenciar/i }));

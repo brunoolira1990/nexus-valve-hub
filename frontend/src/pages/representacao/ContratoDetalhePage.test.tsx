@@ -17,6 +17,45 @@ vi.mock('@/services/api/representacao', () => ({
     create: vi.fn(),
     update: vi.fn(),
     criarNovaVersao: vi.fn(),
+    vinculos: vi.fn().mockResolvedValue({
+      contrato: 7,
+      numero: 'CTR-20261202-0001',
+      fechamentos: [],
+      nfses: [],
+      contas_receber: [],
+    }),
+    enviarAnexo: vi.fn(),
+    baixarAnexo: vi.fn(),
+  },
+  paisesEstadosService: {
+    listarPaises: vi.fn(async (search?: string) =>
+      !search || 'brasil'.includes(search.toLowerCase())
+        ? [
+            {
+              id: 1,
+              nome: 'Brasil',
+              codigo_iso: 'BR',
+              codigo_ibge: '1058',
+              ativo: true,
+              total_estados: 27,
+            },
+          ]
+        : [],
+    ),
+    listarEstados: vi.fn(async (params?: { pais?: number; search?: string }) => {
+      const todos = [
+        { id: 25, pais: 1, pais_nome: 'Brasil', nome: 'São Paulo', sigla: 'SP', regiao: 'Sudeste', codigo_ibge: '35', ativo: true },
+        { id: 19, pais: 1, pais_nome: 'Brasil', nome: 'Rio de Janeiro', sigla: 'RJ', regiao: 'Sudeste', codigo_ibge: '33', ativo: true },
+      ];
+      if (!params?.search) return todos;
+      const termo = params.search.toLowerCase();
+      return todos.filter(
+        (e) =>
+          e.sigla.toLowerCase().includes(termo) ||
+          e.nome.toLowerCase().includes(termo) ||
+          e.regiao.toLowerCase().includes(termo),
+      );
+    }),
   },
   contratoVersoesService: {
     update: vi.fn(),
@@ -59,6 +98,16 @@ describe('ContratoDetalhePage — Tomador NFS-e explícito e imutabilidade', () 
       representada_nome: 'Representada Teste LTDA',
       representada_cnpj: '04252011000110',
       titulo: 'Contrato Geral',
+      objeto: 'Válvulas industriais',
+      territorio: 'SP (Brasil)',
+      ufs_atendidas: ['SP'],
+      pais: 1,
+      pais_nome: 'Brasil',
+      estados: [25],
+      territorio_automatico: 'SP (Brasil)',
+      territorio_nacional: false,
+      exclusividade: true,
+      anexos: [],
       status: 'RASCUNHO',
       status_label: 'Rascunho',
       observacoes: '',
@@ -129,6 +178,39 @@ describe('ContratoDetalhePage — Tomador NFS-e explícito e imutabilidade', () 
       await screen.findByText(/Tomador do Serviço na NFS-e de Comissão/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Tomador efetivo resolvido:/i)).toBeInTheDocument();
+
+    // Termos comerciais profissionais + documentos/vínculos (Módulo 6)
+    expect(await screen.findByText('Termos Comerciais do Contrato')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Objeto \/ linhas de produto/i)).toHaveValue(
+      'Válvulas industriais',
+    );
+    // Campo único de território/país (sem busca+select duplicados)
+    expect(screen.queryByLabelText(/Buscar país/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/País do território/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/País selecionado:/i)).toBeInTheDocument();
+    // Busca de território ao digitar: "Sudeste" sugere a região
+    fireEvent.change(screen.getByLabelText(/Território \(país, região ou UF\)/i), {
+      target: { value: 'Sudeste' },
+    });
+    expect(await screen.findByText('Região Sudeste')).toBeInTheDocument();
+    // Busca de UF ao digitar: "SP" sugere São Paulo
+    fireEvent.change(screen.getByLabelText(/Território \(país, região ou UF\)/i), {
+      target: { value: 'SP' },
+    });
+    expect(
+      await screen.findByRole('button', { name: /SP — São Paulo/ }),
+    ).toBeInTheDocument();
+    // Selecionar o país no mesmo campo preenche todas as UFs dele
+    fireEvent.change(screen.getByLabelText(/Território \(país, região ou UF\)/i), {
+      target: { value: 'Brasil' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Território nacional — Brasil/ }),
+    );
+    expect(await screen.findByText(/território nacional/i)).toBeInTheDocument();
+    expect(await screen.findByText(/— São Paulo/)).toBeInTheDocument();
+    expect(screen.getByText('Documentos do Contrato')).toBeInTheDocument();
+    expect(screen.getByText('Comissões e NFS-e deste Contrato')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Tomador da NFS-e/i), {
       target: { value: 'TOMADOR_CONTRATUAL_CUSTOMIZADO' },

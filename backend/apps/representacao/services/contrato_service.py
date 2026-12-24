@@ -84,6 +84,33 @@ def _intervalos_sobrepoem(
     return cond_a and cond_b
 
 
+def sincronizar_territorio_contrato(contrato) -> None:
+    """Território automático a partir de país/estados cadastrados.
+
+    Mantém os campos legados (`territorio`, `ufs_atendidas`) em
+    sincronia com o vínculo M2M para relatórios/filtros existentes.
+    """
+    siglas = sorted(contrato.estados.values_list('sigla', flat=True))
+    if siglas:
+        contrato.ufs_atendidas = siglas
+        contrato.territorio = contrato.territorio_automatico
+        contrato.save(update_fields=['territorio', 'ufs_atendidas', 'atualizado_em'])
+
+
+CAMPOS_CADASTRO_CONTRATO = (
+    'objeto',
+    'territorio',
+    'ufs_atendidas',
+    'exclusividade',
+    'data_assinatura',
+    'renovacao_automatica',
+    'renovacao_prazo_meses',
+    'aviso_previo_rescisao_dias',
+    'condicoes_rescisao',
+    'foro',
+)
+
+
 @transaction.atomic
 def criar_contrato_representacao(
     *,
@@ -93,20 +120,46 @@ def criar_contrato_representacao(
     numero: str = '',
     observacoes: str = '',
     usuario=None,
+    **cadastro,
 ) -> ContratoRepresentacao:
     num = (numero or '').strip()
     if not num:
         num = alocar_numero_representacao(SequenciaRepresentacao.Tipo.CONTRATO)
-    contrato = ContratoRepresentacao.objects.create(
+    pais = cadastro.pop('pais', None)
+    estados = cadastro.pop('estados', None)
+    extras = {k: v for k, v in cadastro.items() if k in CAMPOS_CADASTRO_CONTRATO}
+    if pais is not None:
+        extras['pais'] = pais
+    contrato = ContratoRepresentacao(
         numero=num,
         empresa_id=empresa_id,
         representada_id=representada_id,
         titulo=(titulo or '').strip(),
         status=ContratoRepresentacao.Status.RASCUNHO,
         observacoes=observacoes or '',
+        **extras,
         criado_por=usuario if getattr(usuario, 'is_authenticated', False) else None,
         atualizado_por=usuario if getattr(usuario, 'is_authenticated', False) else None,
     )
+    try:
+        contrato.full_clean(exclude=['numero'])
+    except DjangoValidationError as exc:
+        raise ContratoRepresentacaoError('; '.join(exc.messages)) from exc
+    contrato.save()
+    if estados is not None:
+        estado_ids = [getattr(e, 'pk', e) for e in estados]
+        if contrato.pais_id and estado_ids:
+            from apps.cadastros.models import Estado
+
+            fora = Estado.objects.filter(pk__in=estado_ids).exclude(
+                pais_id=contrato.pais_id
+            )
+            if fora.exists():
+                raise ContratoRepresentacaoError(
+                    'Estados selecionados pertencem a outro país.'
+                )
+        contrato.estados.set(estado_ids)
+        sincronizar_territorio_contrato(contrato)
     auditar_contrato(
         usuario=usuario,
         contrato=contrato,

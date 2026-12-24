@@ -12,6 +12,7 @@ from .comissao import (
     TransicaoObservacaoSerializer,
 )
 from .contrato import (
+    AnexoContratoRepresentacaoSerializer,
     AtivarVersaoSerializer,
     ContratoRepresentacaoCreateSerializer,
     ContratoRepresentacaoDetailSerializer,

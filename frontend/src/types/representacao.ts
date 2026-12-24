@@ -189,6 +189,53 @@ export interface ContratoRepresentacaoVersao {
   atualizado_em?: string;
 }
 
+export interface PaisCadastro {
+  id: number;
+  nome: string;
+  codigo_iso: string;
+  codigo_ibge: string;
+  ativo: boolean;
+  total_estados: number;
+}
+
+export interface EstadoCadastro {
+  id: number;
+  pais: number;
+  pais_nome: string;
+  nome: string;
+  sigla: string;
+  regiao?: string;
+  codigo_ibge: string;
+  ativo: boolean;
+}
+
+export interface ContratoVersaoVigenteResumo {
+  id: number;
+  versao: number;
+  vigencia_inicio: string | null;
+  vigencia_fim: string | null;
+  aliquota_comissao_padrao: string | null;
+  base_calculo_comissao: string;
+  periodicidade_fechamento: string;
+  tipo_regra_vencimento: string;
+  dia_fixo_pagamento: number | null;
+  exige_nfse_para_pagamento: boolean;
+}
+
+export interface AnexoContratoRepresentacao {
+  id: number;
+  contrato: number;
+  tipo: 'CONTRATO_ASSINADO' | 'ADITIVO' | 'OUTRO';
+  tipo_label?: string;
+  descricao: string;
+  arquivo_url: string;
+  nome_original: string;
+  tamanho_bytes: number;
+  content_type: string;
+  enviado_por_nome?: string;
+  criado_em: string;
+}
+
 export interface ContratoRepresentacao {
   id: number;
   numero: string;
@@ -198,14 +245,89 @@ export interface ContratoRepresentacao {
   representada_nome?: string;
   representada_cnpj?: string;
   titulo: string;
+  objeto?: string;
+  territorio?: string;
+  ufs_atendidas?: string[];
+  exclusividade?: boolean;
+  data_assinatura?: string | null;
+  renovacao_automatica?: boolean;
+  renovacao_prazo_meses?: number | null;
+  aviso_previo_rescisao_dias?: number | null;
+  condicoes_rescisao?: string;
+  pais?: number | null;
+  pais_nome?: string;
+  estados?: number[];
+  estados_detalhe?: Array<{ id: number; sigla: string; nome: string; pais: number }>;
+  territorio_automatico?: string;
+  territorio_nacional?: boolean;
+  foro?: string;
   status: ContratoRepresentacaoStatus;
   status_label?: string;
   observacoes: string;
   versao_vigente_numero?: number | null;
+  versao_vigente?: ContratoVersaoVigenteResumo | null;
   total_versoes?: number;
+  total_anexos?: number;
   versoes?: ContratoRepresentacaoVersao[];
+  anexos?: AnexoContratoRepresentacao[];
   criado_em?: string;
   atualizado_em?: string;
+}
+
+export interface ContratoTermosJuridicos {
+  contrato: number;
+  numero: string;
+  titulo: string;
+  aviso: string;
+  clausulas: Array<{ titulo: string; texto: string }>;
+  assinatura: string;
+  texto: string;
+}
+
+export interface ContratosResumoRepresentacao {
+  contratos_total: number;
+  por_status: Record<string, number>;
+  contratos_vigentes: number;
+  versoes_vigentes: number;
+  vencendo_90_dias: number;
+  exclusivos: number;
+  competencia_mes: string;
+  comissao_mes: string;
+  a_receber: string;
+  vencido: string;
+  proximo_pagamento: string | null;
+  dias_pagamento: number[];
+}
+
+export interface ContratoVinculosRepresentacao {
+  contrato: number;
+  numero: string;
+  fechamentos: Array<{
+    id: number;
+    numero: string;
+    competencia_inicio: string;
+    competencia_fim: string;
+    valor_liquido_comissao: string;
+    status: string;
+  }>;
+  nfses: Array<{
+    id: number;
+    numero_nfse: string;
+    numero_rps: string;
+    competencia: string;
+    valor_servicos: string;
+    valor_liquido_nfse: string;
+    status: string;
+    fechamento: number;
+    fechamento_numero: string;
+  }>;
+  contas_receber: Array<{
+    id: number;
+    numero: string;
+    data_vencimento: string;
+    valor_aberto: string;
+    status: string;
+  }>;
 }
 
 export type PedidoRepresentacaoStatus =
@@ -965,6 +1087,10 @@ export interface NfseComissao {
   representada_nome: string;
   fechamento: number;
   fechamento_numero: string;
+  vendedor?: number | null;
+  vendedor_nome?: string;
+  contrato?: number | null;
+  contrato_numero?: string;
   parametro_tributario: number | null;
   nfse_substituida: number | null;
   provedor_utilizado: ProvedorNfse;
@@ -1023,6 +1149,35 @@ export interface NfseComissao {
   eventos?: NfseComissaoEvento[];
   criado_em?: string;
   atualizado_em?: string;
+}
+
+export interface NfseResumoEmpresaCompetencia {
+  competencia: string;
+  empresa: number;
+  empresa_nome: string;
+  total: number;
+  valor_servicos: string;
+  base_calculo_iss: string;
+  valor_iss: string;
+  total_retencoes: string;
+  valor_liquido_nfse: string;
+}
+
+export interface NfseResumoRepresentacao {
+  competencia: string | null;
+  totais: {
+    total: number;
+    valor_servicos: string;
+    base_calculo_iss: string;
+    valor_iss: string;
+    total_retencoes: string;
+    valor_liquido_nfse: string;
+  };
+  por_status: Record<string, number>;
+  pendentes_emissao: number;
+  autorizadas: number;
+  canceladas: number;
+  por_empresa_competencia: NfseResumoEmpresaCompetencia[];
 }
 
 export type StatusContaReceberComissao =
