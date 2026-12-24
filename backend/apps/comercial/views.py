@@ -64,9 +64,11 @@ class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin,
     rbac_modulo = 'comercial'
     queryset = (
         Proposta.objects.select_related(
-            'cliente', 'oportunidade', 'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
+            'cliente', 'oportunidade', 'oportunidade__lead',
+            'empresa_emitente', 'cenario_fiscal_saida', 'vendedor_ref',
         )
         .prefetch_related(
+            'atividades_crm__responsavel',
             'itens__produto',
             'itens__proposta__cenario_fiscal_saida',
             'itens__itens_pedido_venda__pedido',

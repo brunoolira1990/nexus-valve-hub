@@ -31,6 +31,7 @@ import CRMOportunidadeDetalhe from "./pages/crm/CRMOportunidadeDetalhe";
 import CRMAtividades from "./pages/crm/CRMAtividades";
 import CRMAtividadeDetalhe from "./pages/crm/CRMAtividadeDetalhe";
 import CRMContaDetalhe from "./pages/crm/CRMContaDetalhe";
+import CRMPonte from "./pages/crm/CRMPonte";
 import {
   CRMAtividadeExcluirPage,
   CRMLeadExcluirPage,
@@ -263,6 +264,7 @@ const App = () => (
         <Route path="crm/oportunidades/:id/excluir" element={<CRMOportunidadeExcluirPage />} />
         <Route path="crm/atividades/:id/excluir" element={<CRMAtividadeExcluirPage />} />
         <Route path="crm/contas/:clienteId" element={<CRMContaDetalhe />} />
+        <Route path="crm/ponte" element={<CRMPonte />} />
         <Route path="notificacoes" element={<Notificacoes />} />
         <Route path="auditoria" element={<AuditoriaEventosPage />} />
         <Route path="auditoria/eventos/:id" element={<AuditoriaEventoDetalhePage />} />

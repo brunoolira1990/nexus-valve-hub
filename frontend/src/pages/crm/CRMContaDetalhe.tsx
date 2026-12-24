@@ -21,6 +21,21 @@ import { calcularReceitaPonderada, classificarAtividadePendente } from '@/lib/cr
 const formatBrl = (valor: number) =>
   `R$ ${Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
 
+const mascararCnpj = (cnpj: string) => {
+  const digitos = (cnpj || '').replace(/\D/g, '');
+  if (digitos.length !== 14) return cnpj;
+  return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`;
+};
+
+const CATEGORIA_LABEL: Record<string, string> = {
+  CRM: 'CRM',
+  ATIVIDADE: 'Follow-up',
+  PROPOSTA: 'Proposta',
+  PEDIDO: 'Pedido',
+  NFE: 'NF-e',
+  CONVERSAO: 'Conversão',
+};
+
 const formatDateBr = (iso: string | null | undefined) => {
   if (!iso) return '—';
   const limpa = iso.slice(0, 10);
@@ -52,10 +67,30 @@ const CRMContaDetalhe = () => {
     let active = true;
     setLoading(true);
     setLoadError(null);
-    crmService.contas.resumo(Number(clienteId)).then(
-      (data) => {
+    const id = Number(clienteId);
+    const historicoPromise =
+      typeof crmService.contas.historico === 'function'
+        ? crmService.contas.historico(id, { limite: 60 }).catch(() => null)
+        : Promise.resolve(null);
+    Promise.all([crmService.contas.resumo(id), historicoPromise]).then(
+      ([data, historico]) => {
         if (!active) return;
-        setResumo(data);
+        setResumo(
+          historico
+            ? {
+                ...data,
+                nfes: historico.nfes,
+                conversoes: historico.conversoes,
+                historico_unificado: historico.eventos,
+                resumo_comercial: {
+                  ...data.resumo_comercial,
+                  nfes_total: historico.resumo?.nfes_total,
+                  valor_nfes: historico.resumo?.valor_nfes,
+                  conversoes_total: historico.resumo?.conversoes_total,
+                },
+              }
+            : data,
+        );
         setLoading(false);
       },
       () => {
@@ -102,7 +137,7 @@ const CRMContaDetalhe = () => {
         description={
           [
             cliente.nome_fantasia ? `Fantasia: ${cliente.nome_fantasia}` : '',
-            cliente.cnpj ? `CNPJ: ${cliente.cnpj}` : '',
+            cliente.cnpj ? `CNPJ: ${mascararCnpj(cliente.cnpj)}` : '',
             cliente.cidade || cliente.uf ? `${cliente.cidade || ''}${cliente.uf ? `/${cliente.uf}` : ''}` : '',
           ]
             .filter(Boolean)
@@ -461,7 +496,9 @@ const CRMContaDetalhe = () => {
                         ) : null}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {atv.oportunidade_titulo || atv.lead_nome || '—'}
+                        {atv.proposta_numero
+                          ? `Proposta ${atv.proposta_numero}`
+                          : atv.oportunidade_titulo || atv.lead_nome || '—'}
                         {atv.responsavel_nome ? ` · ${atv.responsavel_nome}` : ''}
                       </div>
                     </div>
@@ -487,12 +524,117 @@ const CRMContaDetalhe = () => {
                     className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-primary hover:border-primary/40 hover:underline"
                   >
                     <span>{lead.nome}</span>
-                    <span className="text-[10px] text-muted-foreground">({lead.status})</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      ({lead.status}
+                      {lead.origem_label ? ` · ${lead.origem_label}` : ''})
+                    </span>
                   </Link>
                 ))}
               </div>
             </div>
           ) : null}
+        </NexusCard>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <NexusCard>
+          <h2 className="mb-3 text-sm font-semibold text-foreground">
+            NF-e da conta
+            {kpi.nfes_total != null ? (
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {kpi.nfes_total} nota(s) · {formatBrl(kpi.valor_nfes ?? 0)}
+              </span>
+            ) : null}
+          </h2>
+          {!resumo.nfes || resumo.nfes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma NF-e registrada para esta conta.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {resumo.nfes.map((nfe) => (
+                <li
+                  key={nfe.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/15 px-3 py-2 text-xs"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">NF-e {nfe.numero}</span>
+                      <StatusBadge status={nfe.status || '—'} />
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {formatDateBr(nfe.data)}
+                      {nfe.pedido_venda_numero
+                        ? ` · Pedido ${nfe.pedido_venda_numero}`
+                        : ''}
+                    </div>
+                  </div>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatBrl(nfe.valor_total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </NexusCard>
+
+        <NexusCard>
+          <h2 className="mb-3 text-sm font-semibold text-foreground">
+            Histórico unificado do cliente
+          </h2>
+          {!resumo.historico_unificado || resumo.historico_unificado.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhum evento de CRM, proposta, pedido ou NF-e para esta conta ainda.
+            </p>
+          ) : (
+            <ol className="max-h-[480px] space-y-2 overflow-y-auto pr-1">
+              {resumo.historico_unificado.map((evento, indice) => {
+                const destino = evento.pedido_venda_id
+                  ? `/pedidos-venda/${evento.pedido_venda_id}`
+                  : evento.proposta_id
+                    ? `/propostas/${evento.proposta_id}`
+                    : evento.oportunidade_id
+                      ? `/crm/oportunidades/${evento.oportunidade_id}`
+                      : evento.atividade_id
+                        ? `/crm/atividades/${evento.atividade_id}`
+                        : evento.lead_id
+                          ? `/crm/leads/${evento.lead_id}`
+                          : null;
+                const conteudo = (
+                  <>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        {CATEGORIA_LABEL[evento.categoria] || evento.categoria}
+                      </span>
+                      <span className="font-medium text-foreground">{evento.titulo}</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {formatDateBr(evento.quando)}
+                      </span>
+                    </span>
+                    {evento.descricao ? (
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        {evento.descricao}
+                      </span>
+                    ) : null}
+                  </>
+                );
+                return (
+                  <li
+                    key={`${evento.categoria}-${evento.quando}-${indice}`}
+                    className="rounded-md border border-border bg-muted/15 px-3 py-2 text-xs"
+                  >
+                    {destino ? (
+                      <Link to={destino} className="block hover:text-primary">
+                        {conteudo}
+                      </Link>
+                    ) : (
+                      conteudo
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </NexusCard>
       </div>
     </div>

@@ -14,6 +14,7 @@ import {
   type CrmOportunidade,
   type CrmOportunidadeItemEscopo,
   type CrmOportunidadePayload,
+  type CrmRastreabilidade,
   type CrmStakeholderOportunidade,
 } from '@/services/api/crm';
 import {
@@ -177,6 +178,8 @@ const CRMOportunidadeDetalhe = () => {
   const [notaDescricao, setNotaDescricao] = useState('');
   const [salvandoNota, setSalvandoNota] = useState(false);
   const [notaErro, setNotaErro] = useState<string | null>(null);
+  const [gerandoProposta, setGerandoProposta] = useState(false);
+  const [rastreabilidade, setRastreabilidade] = useState<CrmRastreabilidade | null>(null);
 
   const loadAtividades = useCallback((oportunidadeId: number) => {
     const listFn = crmService.atividades?.listPaginated;
@@ -258,6 +261,16 @@ const CRMOportunidadeDetalhe = () => {
         setLoading(false);
         loadAtividades(loaded.id);
         loadHistorico(loaded.id, '', '');
+        if (typeof crmService.oportunidades?.rastreabilidade === 'function') {
+          crmService.oportunidades
+            .rastreabilidade(loaded.id)
+            .then((data) => {
+              if (active) setRastreabilidade(data);
+            })
+            .catch(() => {
+              if (active) setRastreabilidade(null);
+            });
+        }
       },
       () => {
         if (!active) return;
@@ -269,6 +282,22 @@ const CRMOportunidadeDetalhe = () => {
       active = false;
     };
   }, [id, isNova, idValido, attempt, leadIdInicial, clienteIdInicial, responsavelIdInicial, loadAtividades, loadHistorico]);
+
+  const gerarPropostaDireto = async () => {
+    if (!oportunidade || gerandoProposta) return;
+    setGerandoProposta(true);
+    try {
+      const resultado = await crmService.oportunidades.gerarProposta(oportunidade.id);
+      toast.success(
+        `Proposta ${resultado.proposta_numero} gerada com ${resultado.itens} item(ns) do escopo.`,
+      );
+      navigate(`/propostas/${resultado.proposta_id}`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setGerandoProposta(false);
+    }
+  };
 
   const concluirAtividade = async (atividade: CrmAtividade) => {
     if (!oportunidade || typeof crmService.atividades?.update !== 'function') return;
@@ -635,6 +664,18 @@ const CRMOportunidadeDetalhe = () => {
                 <span>Gerar proposta</span>
               </button>
             ) : null}
+            {!isNova && oportunidade ? (
+              <button
+                type="button"
+                className="erp-btn-primary inline-flex items-center gap-1.5"
+                onClick={() => void gerarPropostaDireto()}
+                disabled={gerandoProposta}
+                title="Cria a proposta já com cliente e itens do escopo, sem redigitar"
+              >
+                <FilePlus2 className="h-4 w-4" />
+                <span>{gerandoProposta ? 'Gerando...' : 'Gerar com itens do escopo'}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               className="erp-btn-primary inline-flex items-center gap-1.5"
@@ -709,6 +750,11 @@ const CRMOportunidadeDetalhe = () => {
             <span className="block font-medium text-foreground">
               {oportunidade.propostas_count ?? propostas.length} proposta(s) · {pedidos.length} pedido(s)
             </span>
+            {oportunidade.origem_label ? (
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Origem do lead: {oportunidade.origem_label}
+              </span>
+            ) : null}
             {oportunidade.proxima_acao ? (
               <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <span>Próx. ação: {new Date(`${oportunidade.proxima_acao}T12:00:00`).toLocaleDateString('pt-BR')}</span>
@@ -1287,6 +1333,74 @@ const CRMOportunidadeDetalhe = () => {
               ))}
             </ul>
           )}
+
+          {rastreabilidade ? (
+            <div className="mt-4 border-t border-border pt-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Rastreabilidade da ponte
+              </h3>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                {rastreabilidade.lead ? (
+                  <>
+                    <Link
+                      to={`/crm/leads/${rastreabilidade.lead.id}`}
+                      className="rounded-md border border-border bg-card px-2 py-1 font-medium hover:text-primary"
+                    >
+                      Lead {rastreabilidade.lead.nome}
+                      {rastreabilidade.lead.origem_label
+                        ? ` (${rastreabilidade.lead.origem_label})`
+                        : ''}
+                    </Link>
+                    <span aria-hidden="true">→</span>
+                  </>
+                ) : null}
+                <span className="rounded-md border border-primary/40 bg-primary/5 px-2 py-1 font-medium">
+                  Oportunidade
+                </span>
+                {rastreabilidade.propostas.map((proposta) => (
+                  <span key={proposta.id} className="contents">
+                    <span aria-hidden="true">→</span>
+                    <Link
+                      to={`/propostas/${proposta.id}`}
+                      className="rounded-md border border-border bg-card px-2 py-1 font-medium hover:text-primary"
+                    >
+                      {proposta.numero}
+                    </Link>
+                    {proposta.pedidos.map((pedido) => (
+                      <span key={pedido.id} className="contents">
+                        <span aria-hidden="true">→</span>
+                        <Link
+                          to={`/pedidos-venda/${pedido.id}`}
+                          className="rounded-md border border-border bg-card px-2 py-1 font-medium hover:text-primary"
+                        >
+                          Pedido {pedido.numero}
+                        </Link>
+                        {pedido.nfes.map((nfe) => (
+                          <span key={nfe.id} className="contents">
+                            <span aria-hidden="true">→</span>
+                            <span className="rounded-md border border-border bg-muted/40 px-2 py-1 font-medium">
+                              NF-e {nfe.numero}
+                              {nfe.status ? ` (${nfe.status})` : ''}
+                            </span>
+                          </span>
+                        ))}
+                      </span>
+                    ))}
+                  </span>
+                ))}
+              </div>
+              {rastreabilidade.conversoes.length > 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {rastreabilidade.conversoes
+                    .map(
+                      (c) =>
+                        `${c.tipo_label}${c.usuario_nome ? ` por ${c.usuario_nome}` : ''} em ${formatDateTime(c.criado_em)}`,
+                    )
+                    .join(' · ')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {pedidos.length > 0 ? (
             <div className="mt-4 border-t border-border pt-3">

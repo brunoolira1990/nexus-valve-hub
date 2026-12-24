@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Clock3, Pencil, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { NexusCard } from '@/components/nexus/NexusCard';
@@ -20,6 +20,8 @@ const fetchLeadsPage = (params: ListQueryParams) =>
 
 const CRMLeads = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const origemInicial = searchParams.get('origem') || '';
   const {
     items,
     count,
@@ -35,7 +37,10 @@ const CRMLeads = () => {
     loading,
     error,
     reload,
-  } = usePaginatedList<CrmLead>({ fetchPage: fetchLeadsPage });
+  } = usePaginatedList<CrmLead>({
+    fetchPage: fetchLeadsPage,
+    initialFilters: origemInicial ? { origem: origemInicial } : {},
+  });
 
   const openNew = () => {
     navigate('/crm/leads/novo');

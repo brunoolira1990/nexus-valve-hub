@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
@@ -47,6 +47,8 @@ const formatDateTime = (value: string | null) => {
 
 const CRMAtividades = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const somentePropostaInicial = searchParams.get('somente_proposta') || '';
   const {
     items,
     count,
@@ -62,7 +64,12 @@ const CRMAtividades = () => {
     loading,
     error,
     reload,
-  } = usePaginatedList<CrmAtividade>({ fetchPage: fetchActivitiesPage });
+  } = usePaginatedList<CrmAtividade>({
+    fetchPage: fetchActivitiesPage,
+    initialFilters: somentePropostaInicial
+      ? { somente_proposta: somentePropostaInicial }
+      : {},
+  });
 
   const openNew = () => {
     navigate('/crm/atividades/nova');
@@ -144,6 +151,15 @@ const CRMAtividades = () => {
             <option value="">Todos os tipos</option>
             {activityTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          <select
+            className="erp-select h-9 w-full text-sm sm:w-auto sm:min-w-[12rem]"
+            value={filters.somente_proposta || ''}
+            onChange={(event) => setFilter('somente_proposta', event.target.value)}
+            aria-label="Vínculo da atividade"
+          >
+            <option value="">Todos os vínculos</option>
+            <option value="1">Somente follow-up de proposta</option>
+          </select>
         </div>
       </NexusCard>
 
@@ -194,6 +210,21 @@ const CRMAtividades = () => {
                           'Sem Lead'
                         )}
                       </div>
+                      {atividade.proposta_id ? (
+                        <div className="text-xs">
+                          <Link
+                            to={`/propostas/${atividade.proposta_id}`}
+                            className="font-medium text-primary hover:underline"
+                          >
+                            Proposta {atividade.proposta_numero || `#${atividade.proposta_id}`}
+                          </Link>
+                          {atividade.proposta_cliente_nome ? (
+                            <span className="text-muted-foreground">
+                              {' '}· {atividade.proposta_cliente_nome}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                       <div className="text-xs text-muted-foreground">
                         {atividade.oportunidade_id ? (
                           <Link

@@ -54,6 +54,14 @@ class Lead(models.Model):
         blank=True,
         related_name='leads_crm',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='leads_crm',
+        help_text='Empresa do lead (escopo Multiempresa M1/M8); vazio = legado.',
+    )
     observacoes = models.TextField(blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -123,6 +131,21 @@ class Oportunidade(models.Model):
         blank=True,
         related_name='oportunidades_crm',
     )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='oportunidades_crm',
+        help_text='Empresa da oportunidade (escopo Multiempresa M1/M8); vazio = legado.',
+    )
+    origem = models.CharField(
+        max_length=20,
+        choices=Lead.Origem.choices,
+        blank=True,
+        default='',
+        help_text='Origem do lead (snapshot na conversão, M8); vazio herda do lead.',
+    )
     valor_estimado = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     probabilidade = models.PositiveSmallIntegerField(default=0)
     previsao_fechamento = models.DateField(null=True, blank=True)
@@ -148,6 +171,14 @@ class Oportunidade(models.Model):
                 name='crm_opp_probability_0_100',
             ),
         ]
+
+    @property
+    def origem_efetiva(self) -> str:
+        if self.origem:
+            return self.origem
+        if self.lead_id and self.lead:
+            return self.lead.origem or ''
+        return ''
 
     def __str__(self):
         return self.titulo
@@ -186,6 +217,22 @@ class Atividade(models.Model):
         blank=True,
         related_name='atividades',
     )
+    proposta = models.ForeignKey(
+        'comercial.Proposta',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='atividades_crm',
+        help_text='Follow-up ligado à proposta comercial (M8).',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='atividades_crm',
+        help_text='Empresa da atividade (escopo Multiempresa M1/M8); vazio = legado.',
+    )
     responsavel = models.ForeignKey(
         Colaborador,
         on_delete=models.SET_NULL,
@@ -207,10 +254,15 @@ class Atividade(models.Model):
             models.Index(fields=['lead', 'status', 'agendada_para'], name='crm_activity_lead_due_idx'),
             models.Index(fields=['oportunidade', 'status', 'agendada_para'], name='crm_activity_opp_due_idx'),
             models.Index(fields=['responsavel', 'status', 'agendada_para'], name='crm_activity_resp_due_idx'),
+            models.Index(fields=['proposta', 'status', 'agendada_para'], name='crm_activity_prop_due_idx'),
         ]
         constraints = [
             models.CheckConstraint(
-                condition=Q(lead__isnull=False) | Q(oportunidade__isnull=False),
+                condition=(
+                    Q(lead__isnull=False)
+                    | Q(oportunidade__isnull=False)
+                    | Q(proposta__isnull=False)
+                ),
                 name='crm_activity_lead_or_opp_required',
             ),
         ]
@@ -433,3 +485,86 @@ class StakeholderOportunidade(models.Model):
 
     def __str__(self):
         return f'{self.nome} ({self.get_papel_display()})'
+
+
+class ConversaoCrmComercial(models.Model):
+    """Registro de conversão da ponte CRM↔Comercial (Onda 2, Módulo 8).
+
+    Quem converteu, quando e de qual origem — para cada salto da cadeia
+    lead → oportunidade → proposta → pedido. Idempotente por destino:
+    uma proposta gera no máximo um registro de conversão da oportunidade
+    e um pedido, um registro de conversão da proposta.
+    """
+
+    class Tipo(models.TextChoices):
+        LEAD_OPORTUNIDADE = 'LEAD_OPORTUNIDADE', 'Lead → Oportunidade'
+        OPORTUNIDADE_PROPOSTA = 'OPORTUNIDADE_PROPOSTA', 'Oportunidade → Proposta'
+        PROPOSTA_PEDIDO = 'PROPOSTA_PEDIDO', 'Proposta → Pedido de venda'
+
+    tipo = models.CharField(max_length=24, choices=Tipo.choices, db_index=True)
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='conversoes_crm_comercial',
+    )
+    lead = models.ForeignKey(
+        Lead, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conversoes_ponte',
+    )
+    oportunidade = models.ForeignKey(
+        Oportunidade, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conversoes_ponte',
+    )
+    proposta = models.ForeignKey(
+        'comercial.Proposta', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conversoes_ponte',
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conversoes_ponte',
+    )
+    origem_lead = models.CharField(
+        max_length=20, choices=Lead.Origem.choices, blank=True, default='',
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='conversoes_crm_comercial',
+    )
+    valor = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    dados = models.JSONField(default=dict, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Conversão CRM↔Comercial'
+        verbose_name_plural = 'Conversões CRM↔Comercial'
+        indexes = [
+            models.Index(fields=['tipo', '-criado_em'], name='crm_conv_tipo_created_idx'),
+            models.Index(fields=['oportunidade', '-criado_em'], name='crm_conv_opp_created_idx'),
+            models.Index(fields=['lead', '-criado_em'], name='crm_conv_lead_created_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['proposta'],
+                condition=Q(tipo='OPORTUNIDADE_PROPOSTA', proposta__isnull=False),
+                name='crm_conv_opp_proposta_unica',
+            ),
+            models.UniqueConstraint(
+                fields=['pedido_venda'],
+                condition=Q(tipo='PROPOSTA_PEDIDO', pedido_venda__isnull=False),
+                name='crm_conv_proposta_pedido_unico',
+            ),
+            models.UniqueConstraint(
+                fields=['oportunidade'],
+                condition=Q(tipo='LEAD_OPORTUNIDADE', oportunidade__isnull=False),
+                name='crm_conv_lead_opp_unica',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} (#{self.pk})'

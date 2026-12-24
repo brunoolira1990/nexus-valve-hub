@@ -3,13 +3,15 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.cadastros.models import Cliente, Colaborador
+from apps.cadastros.models import Cliente, Colaborador, Empresa
 from apps.cadastros.utils import normalizar_cnpj
 from apps.core.usuario_exibicao import resolver_nome_exibicao_usuario
+from apps.comercial.models import Proposta
 from apps.produtos.models import Produto
 
 from .models import (
     Atividade,
+    ConversaoCrmComercial,
     HistoricoLead,
     HistoricoOportunidade,
     ItemOportunidade,
@@ -17,6 +19,23 @@ from .models import (
     Oportunidade,
     StakeholderOportunidade,
 )
+
+
+def _validar_empresa_do_request(serializer, empresa):
+    """RBAC M2: empresa informada no corpo precisa ser permitida ao usuário."""
+    if empresa is None:
+        return
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None) if request is not None else None
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return
+    from apps.core.rbac import empresas_permitidas_ids
+
+    permitidas = empresas_permitidas_ids(user)
+    if permitidas is not None and empresa.pk not in permitidas:
+        raise serializers.ValidationError(
+            {'empresa_id': 'Você não tem acesso à empresa informada.'}
+        )
 
 
 class AtividadeSerializer(serializers.ModelSerializer):
@@ -38,9 +57,23 @@ class AtividadeSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    proposta_id = serializers.PrimaryKeyRelatedField(
+        source='proposta',
+        queryset=Proposta.objects.select_related('oportunidade', 'cliente').all(),
+        allow_null=True,
+        required=False,
+    )
+    empresa_id = serializers.PrimaryKeyRelatedField(
+        source='empresa',
+        queryset=Empresa.objects.all(),
+        allow_null=True,
+        required=False,
+    )
     responsavel_nome = serializers.SerializerMethodField()
     lead_nome = serializers.SerializerMethodField()
     oportunidade_titulo = serializers.SerializerMethodField()
+    proposta_numero = serializers.SerializerMethodField()
+    proposta_cliente_nome = serializers.SerializerMethodField()
 
     class Meta:
         model = Atividade
@@ -53,6 +86,10 @@ class AtividadeSerializer(serializers.ModelSerializer):
             'lead_nome',
             'oportunidade_id',
             'oportunidade_titulo',
+            'proposta_id',
+            'proposta_numero',
+            'proposta_cliente_nome',
+            'empresa_id',
             'responsavel_id',
             'responsavel_nome',
             'descricao',
@@ -65,6 +102,8 @@ class AtividadeSerializer(serializers.ModelSerializer):
             'id',
             'lead_nome',
             'oportunidade_titulo',
+            'proposta_numero',
+            'proposta_cliente_nome',
             'responsavel_nome',
             'criado_em',
             'atualizado_em',
@@ -74,15 +113,25 @@ class AtividadeSerializer(serializers.ModelSerializer):
         instance = self.instance
         lead = attrs.get('lead', instance.lead if instance else None)
         oportunidade = attrs.get('oportunidade', instance.oportunidade if instance else None)
+        proposta = attrs.get('proposta', instance.proposta if instance else None)
+        _validar_empresa_do_request(
+            self, attrs.get('empresa', instance.empresa if instance else None),
+        )
         status = attrs.get('status', instance.status if instance else Atividade.Status.PENDENTE)
         titulo = attrs.get('titulo', instance.titulo if instance else '')
         errors = {}
         if not str(titulo or '').strip():
             errors['titulo'] = 'Informe o título da atividade.'
-        if not lead and not oportunidade:
-            errors['lead_id'] = 'Informe um lead ou uma oportunidade para a atividade.'
+        if not lead and not oportunidade and not proposta:
+            errors['lead_id'] = 'Informe um lead, uma oportunidade ou uma proposta para a atividade.'
         if lead and oportunidade and oportunidade.lead_id and oportunidade.lead_id != lead.id:
             errors['oportunidade_id'] = 'A oportunidade deve pertencer ao lead informado.'
+        if (
+            proposta and oportunidade
+            and proposta.oportunidade_id
+            and proposta.oportunidade_id != oportunidade.id
+        ):
+            errors['proposta_id'] = 'A proposta deve pertencer à oportunidade informada.'
         if errors:
             raise serializers.ValidationError(errors)
         if status == Atividade.Status.CONCLUIDA and not attrs.get('concluida_em') and not getattr(instance, 'concluida_em', None):
@@ -91,6 +140,15 @@ class AtividadeSerializer(serializers.ModelSerializer):
             attrs['concluida_em'] = timezone.now()
         if status != Atividade.Status.CONCLUIDA and 'status' in attrs:
             attrs['concluida_em'] = None
+        # Follow-up de proposta herda oportunidade/lead/empresa da proposta.
+        if proposta is not None:
+            if not oportunidade and proposta.oportunidade_id:
+                attrs['oportunidade'] = proposta.oportunidade
+                oportunidade = proposta.oportunidade
+            if not lead and oportunidade is not None and oportunidade.lead_id:
+                attrs['lead'] = oportunidade.lead
+            if not attrs.get('empresa') and not getattr(instance, 'empresa_id', None):
+                attrs['empresa'] = proposta.empresa_emitente
         return attrs
 
     def get_responsavel_nome(self, obj):
@@ -101,6 +159,16 @@ class AtividadeSerializer(serializers.ModelSerializer):
 
     def get_oportunidade_titulo(self, obj):
         return obj.oportunidade.titulo if obj.oportunidade else ''
+
+    def get_proposta_numero(self, obj):
+        return obj.proposta.numero if obj.proposta_id and obj.proposta else ''
+
+    def get_proposta_cliente_nome(self, obj):
+        if obj.proposta_id and obj.proposta:
+            if obj.proposta.cliente_id and obj.proposta.cliente:
+                return obj.proposta.cliente.razao_social
+            return obj.proposta.cliente_avulso_nome or ''
+        return ''
 
 
 class HistoricoLeadSerializer(serializers.ModelSerializer):
@@ -329,6 +397,12 @@ class LeadSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    empresa_id = serializers.PrimaryKeyRelatedField(
+        source='empresa',
+        queryset=Empresa.objects.all(),
+        allow_null=True,
+        required=False,
+    )
     responsavel_nome = serializers.SerializerMethodField()
     cliente_nome = serializers.SerializerMethodField()
     oportunidades_count = serializers.SerializerMethodField()
@@ -359,6 +433,7 @@ class LeadSerializer(serializers.ModelSerializer):
             'responsavel_nome',
             'cliente_id',
             'cliente_nome',
+            'empresa_id',
             'observacoes',
             'oportunidades_count',
             'oportunidades_resumo',
@@ -375,6 +450,12 @@ class LeadSerializer(serializers.ModelSerializer):
             'criado_em',
             'atualizado_em',
         )
+
+    def validate(self, attrs):
+        _validar_empresa_do_request(
+            self, attrs.get('empresa', self.instance.empresa if self.instance else None),
+        )
+        return attrs
 
     def validate_cnpj(self, value):
         return normalizar_cnpj(value or '')
@@ -429,6 +510,13 @@ class OportunidadeSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    empresa_id = serializers.PrimaryKeyRelatedField(
+        source='empresa',
+        queryset=Empresa.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+    origem_label = serializers.SerializerMethodField()
     responsavel_nome = serializers.SerializerMethodField()
     cliente_nome = serializers.SerializerMethodField()
     lead_nome = serializers.SerializerMethodField()
@@ -465,6 +553,9 @@ class OportunidadeSerializer(serializers.ModelSerializer):
             'cliente_nome',
             'responsavel_id',
             'responsavel_nome',
+            'empresa_id',
+            'origem',
+            'origem_label',
             'vendedor_sugerido_id',
             'vendedor_sugerido_nome',
             'valor_estimado',
@@ -495,6 +586,7 @@ class OportunidadeSerializer(serializers.ModelSerializer):
             'lead_cliente_nome',
             'cliente_nome',
             'responsavel_nome',
+            'origem_label',
             'vendedor_sugerido_id',
             'vendedor_sugerido_nome',
             'propostas_count',
@@ -525,7 +617,25 @@ class OportunidadeSerializer(serializers.ModelSerializer):
             errors['motivo_perda'] = 'Informe o motivo da perda.'
         if errors:
             raise serializers.ValidationError(errors)
+        _validar_empresa_do_request(
+            self, attrs.get('empresa', instance.empresa if instance else None),
+        )
+        # Origem: snapshot do lead quando não informada (M8).
+        origem_atual = attrs.get('origem', instance.origem if instance else '')
+        if not origem_atual and lead is not None:
+            attrs['origem'] = lead.origem or ''
+        if not attrs.get('empresa') and not getattr(instance, 'empresa_id', None) and lead is not None and lead.empresa_id:
+            attrs['empresa'] = lead.empresa
         return attrs
+
+    def get_origem_label(self, obj):
+        origem = obj.origem_efetiva
+        return dict(Lead.Origem.choices).get(origem, '') if origem else ''
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['origem'] = instance.origem_efetiva
+        return data
 
     def get_responsavel_nome(self, obj):
         return obj.responsavel.nome if obj.responsavel else ''
@@ -682,6 +792,47 @@ class OportunidadeSerializer(serializers.ModelSerializer):
         if obj.status != Oportunidade.Status.ABERTA:
             return False
         return self.get_dias_sem_movimentacao(obj) >= self._dias_estagnacao_limite()
+
+
+class ConversaoCrmComercialSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    origem_lead_label = serializers.SerializerMethodField()
+    lead_nome = serializers.SerializerMethodField()
+    oportunidade_titulo = serializers.SerializerMethodField()
+    proposta_numero = serializers.SerializerMethodField()
+    pedido_venda_numero = serializers.SerializerMethodField()
+    usuario_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ConversaoCrmComercial
+        fields = (
+            'id', 'tipo', 'tipo_label', 'empresa_id', 'lead_id', 'lead_nome',
+            'oportunidade_id', 'oportunidade_titulo', 'proposta_id',
+            'proposta_numero', 'pedido_venda_id', 'pedido_venda_numero',
+            'origem_lead', 'origem_lead_label', 'usuario_id', 'usuario_nome',
+            'valor', 'dados', 'criado_em',
+        )
+        read_only_fields = fields
+
+    def get_origem_lead_label(self, obj):
+        return obj.get_origem_lead_display() if obj.origem_lead else ''
+
+    def get_lead_nome(self, obj):
+        return obj.lead.nome if obj.lead_id and obj.lead else ''
+
+    def get_oportunidade_titulo(self, obj):
+        return obj.oportunidade.titulo if obj.oportunidade_id and obj.oportunidade else ''
+
+    def get_proposta_numero(self, obj):
+        return obj.proposta.numero if obj.proposta_id and obj.proposta else ''
+
+    def get_pedido_venda_numero(self, obj):
+        return obj.pedido_venda.numero if obj.pedido_venda_id and obj.pedido_venda else ''
+
+    def get_usuario_nome(self, obj):
+        if obj.usuario_id and obj.usuario:
+            return obj.usuario.get_full_name().strip() or getattr(obj.usuario, 'username', '')
+        return ''
 
 
 class SiteLeadCaptureSerializer(serializers.Serializer):

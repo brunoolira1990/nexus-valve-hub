@@ -33,6 +33,7 @@ type ActivityForm = {
   status: string;
   lead_id: string;
   oportunidade_id: string;
+  proposta_id: string;
   responsavel_id: string;
   agendada_para: string;
   descricao: string;
@@ -44,6 +45,7 @@ const emptyForm: ActivityForm = {
   status: 'PENDENTE',
   lead_id: '',
   oportunidade_id: '',
+  proposta_id: '',
   responsavel_id: '',
   agendada_para: '',
   descricao: '',
@@ -74,6 +76,7 @@ function activityToForm(atividade: CrmAtividade): ActivityForm {
     status: atividade.status || 'PENDENTE',
     lead_id: atividade.lead_id ? String(atividade.lead_id) : '',
     oportunidade_id: atividade.oportunidade_id ? String(atividade.oportunidade_id) : '',
+    proposta_id: atividade.proposta_id ? String(atividade.proposta_id) : '',
     responsavel_id: atividade.responsavel_id ? String(atividade.responsavel_id) : '',
     agendada_para: toDateTimeInput(atividade.agendada_para),
     descricao: atividade.descricao || '',
@@ -86,8 +89,10 @@ const CRMAtividadeDetalhe = () => {
   const [searchParams] = useSearchParams();
   const rawLeadId = searchParams.get('lead_id');
   const rawOportunidadeId = searchParams.get('oportunidade_id');
+  const rawPropostaId = searchParams.get('proposta_id');
   const leadIdInicial = rawLeadId && /^[1-9]\d*$/.test(rawLeadId) ? rawLeadId : '';
   const oportunidadeIdInicial = rawOportunidadeId && /^[1-9]\d*$/.test(rawOportunidadeId) ? rawOportunidadeId : '';
+  const propostaIdInicial = rawPropostaId && /^[1-9]\d*$/.test(rawPropostaId) ? rawPropostaId : '';
 
   const isNova = id === undefined || id === 'nova';
   const idValido = !isNova && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
@@ -97,6 +102,7 @@ const CRMAtividadeDetalhe = () => {
     ...emptyForm,
     lead_id: leadIdInicial,
     oportunidade_id: oportunidadeIdInicial,
+    proposta_id: propostaIdInicial,
   });
   const [loading, setLoading] = useState(!isNova && idValido);
   const [loadError, setLoadError] = useState<string | null>(
@@ -134,6 +140,7 @@ const CRMAtividadeDetalhe = () => {
         ...emptyForm,
         lead_id: leadIdInicial,
         oportunidade_id: oportunidadeIdInicial,
+        proposta_id: propostaIdInicial,
       });
       setLoadError(null);
       setFormError(null);
@@ -166,7 +173,7 @@ const CRMAtividadeDetalhe = () => {
     return () => {
       active = false;
     };
-  }, [id, isNova, idValido, attempt, leadIdInicial, oportunidadeIdInicial]);
+  }, [id, isNova, idValido, attempt, leadIdInicial, oportunidadeIdInicial, propostaIdInicial]);
 
   const field = (key: keyof ActivityForm, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -176,8 +183,8 @@ const CRMAtividadeDetalhe = () => {
       setFormError('Informe o título da atividade.');
       return;
     }
-    if (!form.lead_id && !form.oportunidade_id) {
-      setFormError('Vincule a atividade a um Lead ou a uma Oportunidade.');
+    if (!form.lead_id && !form.oportunidade_id && !form.proposta_id) {
+      setFormError('Vincule a atividade a um Lead, a uma Oportunidade ou a uma Proposta.');
       return;
     }
     setSaving(true);
@@ -189,6 +196,7 @@ const CRMAtividadeDetalhe = () => {
         status: form.status,
         lead_id: form.lead_id ? Number(form.lead_id) : null,
         oportunidade_id: form.oportunidade_id ? Number(form.oportunidade_id) : null,
+        proposta_id: form.proposta_id ? Number(form.proposta_id) : null,
         responsavel_id: form.responsavel_id ? Number(form.responsavel_id) : null,
         agendada_para: form.agendada_para || null,
         descricao: form.descricao.trim(),
@@ -309,7 +317,7 @@ const CRMAtividadeDetalhe = () => {
       />
 
       {!isNova && atividade ? (
-        <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/15 px-4 py-2.5 text-sm lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/15 px-4 py-2.5 text-sm lg:grid-cols-5">
           <div>
             <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Status</span>
             <div className="mt-0.5">
@@ -342,6 +350,20 @@ const CRMAtividadeDetalhe = () => {
               </Link>
             ) : (
               <span className="text-muted-foreground">Sem oportunidade</span>
+            )}
+          </div>
+          <div>
+            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Proposta</span>
+            {atividade.proposta_id ? (
+              <Link
+                to={`/propostas/${atividade.proposta_id}`}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                <span>{atividade.proposta_numero || `Proposta #${atividade.proposta_id}`}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">Sem proposta</span>
             )}
           </div>
           <div>
@@ -438,6 +460,26 @@ const CRMAtividadeDetalhe = () => {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="text-sm font-medium">
+            Proposta (ID)
+            <input
+              className="erp-input mt-1 w-full"
+              inputMode="numeric"
+              placeholder="ID da proposta (follow-up comercial)"
+              value={form.proposta_id}
+              onChange={(event) =>
+                field('proposta_id', event.target.value.replace(/[^0-9]/g, ''))
+              }
+            />
+            {atividade?.proposta_numero ? (
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {atividade.proposta_numero}
+                {atividade.proposta_cliente_nome
+                  ? ` · ${atividade.proposta_cliente_nome}`
+                  : ''}
+              </span>
+            ) : null}
           </label>
           <label className="text-sm font-medium">
             Agendada para

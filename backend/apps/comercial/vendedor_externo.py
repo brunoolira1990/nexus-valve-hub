@@ -24,21 +24,81 @@ from django.db.models import Sum
 from .models import FaturamentoPedidoVenda, Vendedor
 
 
+_CACHE_ATTR = '_vendedor_externo_cache'
+_CACHE_AUSENTE = object()
+
+
 def vendedor_externo_do_usuario(user) -> Vendedor | None:
-    """Vendedor externo ativo do usuário, ou None se sem recorte."""
+    """Vendedor externo ativo do usuário, ou None se sem recorte.
+
+    Memoizado na instância do usuário (mesmo padrão do RBAC, M2): numa
+    requisição real custa no máximo 1 query; signals mantêm o atributo
+    quando usuário/vendedor mudam na mesma instância (testes).
+    """
     if user is None or not getattr(user, 'is_authenticated', False):
         return None
+    cache = getattr(user, _CACHE_ATTR, _CACHE_AUSENTE)
+    if cache is not _CACHE_AUSENTE:
+        return cache
     from apps.core.rbac import usuario_eh_admin_global
 
     if usuario_eh_admin_global(user):
-        return None
-    return (
-        Vendedor.objects.filter(
-            usuario=user, ativo=True, tipo=Vendedor.Tipo.EXTERNO,
+        vendedor = None
+    else:
+        vendedor = (
+            Vendedor.objects.filter(
+                usuario=user, ativo=True, tipo=Vendedor.Tipo.EXTERNO,
+            )
+            .order_by('pk')
+            .first()
         )
-        .order_by('pk')
-        .first()
-    )
+    try:
+        setattr(user, _CACHE_ATTR, vendedor)
+    except Exception:
+        pass
+    return vendedor
+
+
+def registrar_signals_vendedor_externo() -> None:
+    """Mantém o cache do vendedor externo coerente na mesma instância."""
+    from django.contrib.auth import get_user_model
+    from django.db.models.signals import post_delete, post_save
+
+    User = get_user_model()
+
+    def _usuario_criado(sender, instance, created=False, **kwargs):
+        if created:
+            # Usuário novo nasce sem vínculo de vendedor externo.
+            try:
+                setattr(instance, _CACHE_ATTR, None)
+            except Exception:
+                pass
+
+    def _vendedor_mudou(sender, instance, **kwargs):
+        usuario = instance._state.fields_cache.get('usuario')
+        if usuario is None:
+            return
+        if (
+            kwargs.get('signal') is post_save
+            and instance.ativo
+            and instance.tipo == Vendedor.Tipo.EXTERNO
+        ):
+            valor = instance
+        else:
+            # Desativado/interno/excluído: recalcula na próxima leitura
+            # apenas se o cache apontava para este vendedor.
+            atual = getattr(usuario, _CACHE_ATTR, _CACHE_AUSENTE)
+            if atual is _CACHE_AUSENTE or getattr(atual, 'pk', None) != instance.pk:
+                return
+            valor = None
+        try:
+            setattr(usuario, _CACHE_ATTR, valor)
+        except Exception:
+            pass
+
+    post_save.connect(_usuario_criado, sender=User, dispatch_uid='ve_usuario_save')
+    post_save.connect(_vendedor_mudou, sender=Vendedor, dispatch_uid='ve_vendedor_save')
+    post_delete.connect(_vendedor_mudou, sender=Vendedor, dispatch_uid='ve_vendedor_delete')
 
 
 def restringir_ao_vendedor_externo(qs, user):

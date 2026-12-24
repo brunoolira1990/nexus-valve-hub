@@ -38,6 +38,7 @@ export type CrmLead = {
   responsavel_nome: string;
   cliente_id: number | null;
   cliente_nome: string;
+  empresa_id?: number | null;
   observacoes: string;
   oportunidades_count?: number;
   oportunidades_resumo?: CrmLeadOportunidadeResumo[];
@@ -154,6 +155,10 @@ export type CrmConta360Resumo = {
     pedidos_venda_total: number;
     valor_pedidos_venda: number;
     atividades_pendentes: number;
+    nfes_total?: number;
+    valor_nfes?: number;
+    followups_proposta_pendentes?: number;
+    conversoes_total?: number;
   };
   contatos_cadastro: Array<{
     id: number;
@@ -218,6 +223,8 @@ export type CrmConta360Resumo = {
     oportunidade_titulo: string;
     lead_id: number | null;
     lead_nome: string;
+    proposta_id?: number | null;
+    proposta_numero?: string;
     responsavel_nome: string;
   }>;
   leads: Array<{
@@ -225,8 +232,108 @@ export type CrmConta360Resumo = {
     nome: string;
     status: string;
     origem: string;
+    origem_label?: string;
     responsavel_nome: string;
   }>;
+  nfes?: Array<{
+    id: number;
+    numero: string;
+    status: string;
+    data: string | null;
+    valor_total: number;
+    pedido_venda_id: number | null;
+    pedido_venda_numero: string;
+  }>;
+  conversoes?: CrmConversao[];
+  historico_unificado?: CrmEventoHistoricoCliente[];
+};
+
+export type CrmConversao = {
+  id: number;
+  tipo: string;
+  tipo_label: string;
+  empresa_id: number | null;
+  lead_id: number | null;
+  lead_nome: string;
+  oportunidade_id: number | null;
+  oportunidade_titulo: string;
+  proposta_id: number | null;
+  proposta_numero: string;
+  pedido_venda_id: number | null;
+  pedido_venda_numero: string;
+  origem_lead: string;
+  origem_lead_label: string;
+  usuario_id: number | null;
+  usuario_nome: string;
+  valor: number | string;
+  criado_em: string;
+};
+
+export type CrmEventoHistoricoCliente = {
+  categoria: 'CRM' | 'ATIVIDADE' | 'PROPOSTA' | 'PEDIDO' | 'NFE' | 'CONVERSAO' | string;
+  quando: string;
+  titulo: string;
+  descricao: string;
+  lead_id?: number | null;
+  oportunidade_id?: number | null;
+  oportunidade_titulo?: string;
+  proposta_id?: number | null;
+  proposta_numero?: string;
+  pedido_venda_id?: number | null;
+  pedido_venda_numero?: string;
+  nfe_id?: number | null;
+  nfe_numero?: string;
+  atividade_id?: number | null;
+  status?: string;
+  valor?: number;
+  responsavel_nome?: string;
+};
+
+export type CrmRastreabilidade = {
+  lead: {
+    id: number;
+    nome: string;
+    status: string;
+    origem: string;
+    origem_label: string;
+    cliente_id: number | null;
+    criado_em: string | null;
+  } | null;
+  oportunidade: {
+    id: number;
+    titulo: string;
+    status: string;
+    etapa: string;
+    origem: string;
+    cliente_id: number | null;
+    valor_estimado: number;
+    criado_em: string | null;
+  };
+  propostas: Array<{
+    id: number;
+    numero: string;
+    status: string;
+    data: string | null;
+    validade: string | null;
+    valor_total: number;
+    vendedor_nome: string;
+    pedidos: Array<{
+      id: number;
+      numero: string;
+      status: string;
+      data: string | null;
+      valor_total: number;
+      nfes: Array<{
+        id: number;
+        numero: string;
+        status: string;
+        data: string | null;
+        valor_total: number;
+        pedido_venda_id: number | null;
+      }>;
+    }>;
+  }>;
+  conversoes: CrmConversao[];
 };
 
 export type CrmDashboardParams = {
@@ -270,6 +377,41 @@ export type CrmDashboardResponse = {
     valor_total: number | null;
   }>;
   pipeline_por_etapa: CrmFunilEtapaResumo[];
+  taxas_conversao?: {
+    lead_oportunidade: number;
+    oportunidade_proposta: number;
+    proposta_pedido: number;
+    oportunidade_pedido: number;
+    leads_com_oportunidade: number;
+    oportunidades_com_proposta: number;
+    propostas_com_pedido: number;
+  };
+  por_origem?: Array<{
+    origem: string;
+    label: string;
+    leads: number;
+    oportunidades: number;
+    propostas: number;
+    pedidos: number;
+    valor_propostas: number;
+    valor_pedidos: number;
+    taxa_lead_pedido: number;
+  }>;
+  followups_proposta?: {
+    pendentes: number;
+    vencidos: number;
+    hoje: number;
+    proximos: Array<{
+      id: number;
+      titulo: string;
+      tipo: string;
+      agendada_para: string | null;
+      proposta_id: number | null;
+      proposta_numero: string;
+      responsavel_nome: string;
+      vencida: boolean;
+    }>;
+  };
   carteira_responsaveis: Array<{
     responsavel_id: number | null;
     responsavel_nome: string;
@@ -297,6 +439,8 @@ export type CrmDashboardResponse = {
       urgencia: 'VENCIDA' | 'HOJE' | 'FUTURA' | 'SEM_DATA';
       oportunidade_id: number | null;
       oportunidade_titulo: string;
+      proposta_id?: number | null;
+      proposta_numero?: string;
       lead_id: number | null;
       lead_nome: string;
       responsavel_nome: string;
@@ -335,6 +479,9 @@ export type CrmOportunidade = {
   cliente_nome: string;
   responsavel_id: number | null;
   responsavel_nome: string;
+  empresa_id?: number | null;
+  origem?: string;
+  origem_label?: string;
   vendedor_sugerido_id?: number | null;
   vendedor_sugerido_nome?: string;
   valor_estimado: string;
@@ -381,6 +528,7 @@ export type CrmOportunidadePayload = Partial<
     | 'lead_cliente_nome'
     | 'cliente_nome'
     | 'responsavel_nome'
+    | 'origem_label'
     | 'vendedor_sugerido_id'
     | 'vendedor_sugerido_nome'
     | 'propostas_count'
@@ -408,6 +556,10 @@ export type CrmAtividade = {
   lead_nome: string;
   oportunidade_id: number | null;
   oportunidade_titulo: string;
+  proposta_id?: number | null;
+  proposta_numero?: string;
+  proposta_cliente_nome?: string;
+  empresa_id?: number | null;
   responsavel_id: number | null;
   responsavel_nome: string;
   descricao: string;
@@ -417,7 +569,7 @@ export type CrmAtividade = {
   atualizado_em: string;
 };
 
-export type CrmAtividadePayload = Partial<Omit<CrmAtividade, 'id' | 'lead_nome' | 'oportunidade_titulo' | 'responsavel_nome' | 'criado_em' | 'atualizado_em'>>;
+export type CrmAtividadePayload = Partial<Omit<CrmAtividade, 'id' | 'lead_nome' | 'oportunidade_titulo' | 'proposta_numero' | 'proposta_cliente_nome' | 'responsavel_nome' | 'criado_em' | 'atualizado_em'>>;
 
 export type CrmHistoricoLead = {
   id: number;
@@ -521,7 +673,18 @@ export type CrmAtividadeListParams = ListQueryParams & {
   tipo?: string;
   lead_id?: number | string;
   oportunidade_id?: number | string;
+  proposta_id?: number | string;
   responsavel_id?: number | string;
+  vencidas?: boolean | string;
+  somente_proposta?: boolean | string;
+};
+
+export type CrmConversaoListParams = ListQueryParams & {
+  tipo?: string;
+  origem_lead?: string;
+  lead_id?: number | string;
+  oportunidade_id?: number | string;
+  proposta_id?: number | string;
 };
 
 export type CrmHistoricoLeadListParams = ListQueryParams & {
@@ -548,6 +711,27 @@ export const crmService = {
     delete: async (id: number) => {
       await api.delete(`${leadsPath}${id}/`);
     },
+    converterOportunidade: async (id: number, payload?: { titulo?: string; forcar?: boolean }) =>
+      (
+        await api.post<{
+          oportunidade_id: number;
+          oportunidade_titulo: string;
+          criada: boolean;
+          lead_id: number;
+          origem: string;
+        }>(`${leadsPath}${id}/converter-oportunidade/`, payload ?? {})
+      ).data,
+    gerarProposta: async (id: number, payload?: { validade_dias?: number }) =>
+      (
+        await api.post<{
+          proposta_id: number;
+          proposta_numero: string;
+          oportunidade_id: number;
+          lead_id: number;
+          origem: string;
+          valor_total: number;
+        }>(`${leadsPath}${id}/gerar-proposta/`, payload ?? {})
+      ).data,
   },
   atividades: {
     listPaginated: async (params?: CrmAtividadeListParams) =>
@@ -621,6 +805,20 @@ export const crmService = {
           params: options?.atualizar_valor_estimado ? { atualizar_valor_estimado: '1' } : undefined,
         })
       ).data,
+    gerarProposta: async (id: number, payload?: { validade_dias?: number }) =>
+      (
+        await api.post<{
+          proposta_id: number;
+          proposta_numero: string;
+          oportunidade_id: number;
+          lead_id: number | null;
+          origem: string;
+          valor_total: number;
+          itens: number;
+        }>(`${oportunidadesPath}${id}/gerar-proposta/`, payload ?? {})
+      ).data,
+    rastreabilidade: async (id: number) =>
+      (await api.get<CrmRastreabilidade>(`${oportunidadesPath}${id}/rastreabilidade/`)).data,
     aplicarValorEscopo: async (id: number) =>
       (
         await api.post<{
@@ -671,6 +869,24 @@ export const crmService = {
   contas: {
     resumo: async (clienteId: number) =>
       (await api.get<CrmConta360Resumo>(`crm/contas/${clienteId}/resumo/`)).data,
+    historico: async (clienteId: number, params?: { limite?: number; tipo?: string }) =>
+      (
+        await api.get<{
+          cliente_id: number;
+          eventos: CrmEventoHistoricoCliente[];
+          nfes: NonNullable<CrmConta360Resumo['nfes']>;
+          conversoes: CrmConversao[];
+          resumo: { nfes_total: number; valor_nfes: number; conversoes_total: number };
+        }>(`crm/contas/${clienteId}/historico/`, { params })
+      ).data,
+  },
+  conversoes: {
+    listPaginated: async (params?: CrmConversaoListParams) =>
+      (
+        await api.get<PaginatedResponse<CrmConversao>>('crm/conversoes/', {
+          params: buildListParams(params),
+        })
+      ).data,
   },
   dashboard: {
     get: async (params?: CrmDashboardParams) =>

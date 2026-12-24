@@ -13,6 +13,20 @@ from nexus_erp.pagination import NexusPageNumberPagination
 
 from apps.cadastros.models import Cliente, Colaborador
 from apps.comercial.models import PedidoVenda, Proposta
+from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.crm.services.ponte import (
+    aplicar_escopo_empresa_qs,
+    cliente_visivel_ao_vendedor_externo,
+    converter_lead_em_oportunidade,
+    gerar_proposta_da_oportunidade,
+    historico_unificado_cliente,
+    rastreabilidade_oportunidade,
+    restringir_atividades_ao_vendedor_externo,
+    restringir_conversoes_ao_vendedor_externo,
+    restringir_leads_ao_vendedor_externo,
+    restringir_oportunidades_ao_vendedor_externo,
+    serializar_conversao,
+)
 from apps.notificacoes.events import notificar_atividade_vencida
 from apps.crm.services.ciclo_comercial import (
     registrar_historico_oportunidade,
@@ -21,6 +35,7 @@ from apps.crm.services.ciclo_comercial import (
 
 from .models import (
     Atividade,
+    ConversaoCrmComercial,
     HistoricoLead,
     HistoricoOportunidade,
     ItemOportunidade,
@@ -30,6 +45,7 @@ from .models import (
 )
 from .serializers import (
     AtividadeSerializer,
+    ConversaoCrmComercialSerializer,
     HistoricoLeadSerializer,
     HistoricoOportunidadeSerializer,
     ItemOportunidadeSerializer,
@@ -38,6 +54,18 @@ from .serializers import (
     OportunidadeSerializer,
     StakeholderOportunidadeSerializer,
 )
+
+
+def _exigir_modulo_crm(request):
+    """RBAC M2 nas function views do CRM (dashboard/conta)."""
+    from apps.core.rbac import modulos_do_usuario
+
+    if 'crm' not in modulos_do_usuario(request.user):
+        return Response(
+            {'detail': 'Você não tem permissão para acessar este módulo.'},
+            status=drf_status.HTTP_403_FORBIDDEN,
+        )
+    return None
 
 
 def registrar_historico_lead(*, lead, evento, titulo, descricao='', atividade=None, realizado_por=None, dados=None):
@@ -54,8 +82,9 @@ def registrar_historico_lead(*, lead, evento, titulo, descricao='', atividade=No
     )
 
 
-class LeadViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
-    queryset = Lead.objects.select_related('responsavel', 'cliente').prefetch_related('oportunidades').all()
+class LeadViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'crm'
+    queryset = Lead.objects.select_related('responsavel', 'cliente', 'empresa').prefetch_related('oportunidades').all()
     serializer_class = LeadSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = NexusPageNumberPagination
@@ -73,7 +102,9 @@ class LeadViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = restringir_leads_ao_vendedor_externo(
+            super().get_queryset(), self.request.user,
+        )
         params = self.request.query_params
         status = params.get('status')
         origem = params.get('origem')
@@ -101,7 +132,11 @@ class LeadViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        lead = serializer.save()
+        if not serializer.validated_data.get('empresa'):
+            empresa = self.empresa_ativa_da_requisicao()
+            lead = serializer.save(empresa=empresa) if empresa else serializer.save()
+        else:
+            lead = serializer.save()
         registrar_historico_lead(
             lead=lead,
             evento=HistoricoLead.Evento.CRIADO,
@@ -161,6 +196,57 @@ class LeadViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
             )
 
 
+    @action(detail=True, methods=['post'], url_path='converter-oportunidade')
+    def converter_oportunidade(self, request, pk=None):
+        """Ponte M8: lead → oportunidade sem redigitar (idempotente)."""
+        lead = self.get_object()
+        dados = request.data if isinstance(request.data, dict) else {}
+        oportunidade, criada = converter_lead_em_oportunidade(
+            lead, usuario=request.user, dados=dados,
+            forcar=_flag_verdadeira(dados.get('forcar')),
+        )
+        return Response(
+            {
+                'oportunidade_id': oportunidade.pk,
+                'oportunidade_titulo': oportunidade.titulo,
+                'criada': criada,
+                'lead_id': lead.pk,
+                'origem': lead.origem,
+            },
+            status=drf_status.HTTP_201_CREATED if criada else drf_status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='gerar-proposta')
+    def gerar_proposta(self, request, pk=None):
+        """Ponte M8: lead → oportunidade → proposta numa ação só."""
+        lead = self.get_object()
+        dados = request.data if isinstance(request.data, dict) else {}
+        oportunidade, _criada = converter_lead_em_oportunidade(
+            lead, usuario=request.user, dados=dados,
+        )
+        try:
+            proposta = gerar_proposta_da_oportunidade(
+                oportunidade, usuario=request.user, request=request, dados=dados,
+            )
+        except Exception as exc:  # ValidationError do serializer da proposta
+            detalhe = getattr(exc, 'detail', None)
+            return Response(
+                detalhe if isinstance(detalhe, dict) else {'detail': str(exc)},
+                status=drf_status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {
+                'proposta_id': proposta.pk,
+                'proposta_numero': proposta.numero,
+                'oportunidade_id': oportunidade.pk,
+                'lead_id': lead.pk,
+                'origem': lead.origem,
+                'valor_total': float(proposta.valor_total or 0),
+            },
+            status=drf_status.HTTP_201_CREATED,
+        )
+
+
 def _parse_dias_estagnacao(raw, default: int = 14) -> int:
     try:
         valor = int(str(raw).strip())
@@ -199,9 +285,10 @@ def _flag_verdadeira(raw) -> bool:
     return (str(raw or '')).strip().lower() in ('1', 'true', 'sim', 'yes')
 
 
-class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class OportunidadeViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'crm'
     queryset = (
-        Oportunidade.objects.select_related('lead', 'lead__cliente', 'cliente', 'responsavel')
+        Oportunidade.objects.select_related('lead', 'lead__cliente', 'cliente', 'responsavel', 'empresa')
         .annotate(
             ultima_atividade_em=Max('atividades__atualizado_em'),
             ultimo_historico_em=Max('historicos__criado_em'),
@@ -239,7 +326,9 @@ class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = restringir_oportunidades_ao_vendedor_externo(
+            super().get_queryset(), self.request.user,
+        )
         if self.action in ('retrieve', 'update', 'partial_update'):
             queryset = queryset.prefetch_related(
                 Prefetch(
@@ -267,6 +356,9 @@ class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(cliente_id=cliente_id)
         if lead_id:
             queryset = queryset.filter(lead_id=lead_id)
+        origem = params.get('origem')
+        if origem:
+            queryset = queryset.filter(Q(origem=origem) | Q(origem='', lead__origem=origem))
         previsao_inicio = _parse_iso_date(params.get('previsao_inicio'))
         if previsao_inicio is not None:
             queryset = queryset.filter(previsao_fechamento__gte=previsao_inicio)
@@ -309,7 +401,13 @@ class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        oportunidade = serializer.save()
+        if not serializer.validated_data.get('empresa'):
+            empresa = self.empresa_ativa_da_requisicao()
+            oportunidade = (
+                serializer.save(empresa=empresa) if empresa else serializer.save()
+            )
+        else:
+            oportunidade = serializer.save()
         sincronizar_criacao_oportunidade_no_crm(oportunidade, usuario=self.request.user)
         registrar_historico_oportunidade(
             oportunidade_id=oportunidade.pk,
@@ -624,6 +722,40 @@ class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
             status=drf_status.HTTP_200_OK,
         )
 
+    @action(detail=True, methods=['post'], url_path='gerar-proposta')
+    def gerar_proposta(self, request, pk=None):
+        """Ponte M8: oportunidade → proposta com cliente/itens do escopo."""
+        oportunidade = self.get_object()
+        dados = request.data if isinstance(request.data, dict) else {}
+        try:
+            proposta = gerar_proposta_da_oportunidade(
+                oportunidade, usuario=request.user, request=request, dados=dados,
+            )
+        except Exception as exc:
+            detalhe = getattr(exc, 'detail', None)
+            return Response(
+                detalhe if isinstance(detalhe, dict) else {'detail': str(exc)},
+                status=drf_status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {
+                'proposta_id': proposta.pk,
+                'proposta_numero': proposta.numero,
+                'oportunidade_id': oportunidade.pk,
+                'lead_id': oportunidade.lead_id,
+                'origem': oportunidade.origem_efetiva,
+                'valor_total': float(proposta.valor_total or 0),
+                'itens': proposta.itens.count(),
+            },
+            status=drf_status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['get'], url_path='rastreabilidade')
+    def rastreabilidade(self, request, pk=None):
+        """Cadeia lead → oportunidade → propostas → pedidos → NF-e."""
+        oportunidade = self.get_object()
+        return Response(rastreabilidade_oportunidade(oportunidade))
+
     @action(detail=False, methods=['get'], url_path='resumo-funil')
     def resumo_funil(self, request):
         """Resumo de funil por etapa, receita ponderada, forecast, responsáveis e estagnação."""
@@ -828,8 +960,9 @@ class OportunidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         )
 
 
-class AtividadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
-    queryset = Atividade.objects.select_related('lead', 'oportunidade', 'responsavel').all()
+class AtividadeViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'crm'
+    queryset = Atividade.objects.select_related('lead', 'oportunidade', 'proposta', 'proposta__cliente', 'responsavel', 'empresa').all()
     serializer_class = AtividadeSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = NexusPageNumberPagination
@@ -851,12 +984,20 @@ class AtividadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = restringir_atividades_ao_vendedor_externo(
+            super().get_queryset(), self.request.user,
+        )
         params = self.request.query_params
-        for field in ('lead_id', 'oportunidade_id', 'responsavel_id', 'status', 'tipo'):
+        for field in ('lead_id', 'oportunidade_id', 'proposta_id', 'responsavel_id', 'status', 'tipo'):
             value = params.get(field)
             if value:
                 queryset = queryset.filter(**{field: value})
+        if _flag_verdadeira(params.get('vencidas')):
+            queryset = queryset.filter(
+                status=Atividade.Status.PENDENTE, agendada_para__lt=timezone.now(),
+            )
+        if _flag_verdadeira(params.get('somente_proposta')):
+            queryset = queryset.filter(proposta__isnull=False)
         search = (params.get('search') or '').strip()
         if search:
             queryset = queryset.filter(
@@ -864,11 +1005,16 @@ class AtividadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
                 | Q(descricao__icontains=search)
                 | Q(lead__nome__icontains=search)
                 | Q(oportunidade__titulo__icontains=search)
+                | Q(proposta__numero__icontains=search)
             )
         return aplicar_ordering(queryset, params.get('ordering'), self.ordering_map, 'agendada_para')
 
     def perform_create(self, serializer):
-        atividade = serializer.save()
+        if not serializer.validated_data.get('empresa'):
+            empresa = self.empresa_ativa_da_requisicao()
+            atividade = serializer.save(empresa=empresa) if empresa else serializer.save()
+        else:
+            atividade = serializer.save()
         lead = atividade.lead or getattr(atividade.oportunidade, 'lead', None)
         registrar_historico_lead(
             lead=lead,
@@ -894,6 +1040,23 @@ class AtividadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
                     'status': atividade.status,
                 },
             )
+        if atividade.proposta_id and not atividade.oportunidade_id:
+            proposta = atividade.proposta
+            if proposta is not None and proposta.oportunidade_id:
+                registrar_historico_oportunidade(
+                    oportunidade_id=proposta.oportunidade_id,
+                    tipo=HistoricoOportunidade.Tipo.ATIVIDADE,
+                    titulo=f'Follow-up da proposta {proposta.numero}: {atividade.titulo}',
+                    descricao=atividade.descricao or f'Tipo: {atividade.tipo} · Status: {atividade.status}',
+                    usuario=self.request.user,
+                    chave_idempotencia=f'atividade_proposta_criada:{atividade.pk}',
+                    dados={
+                        'atividade_id': atividade.pk,
+                        'proposta_id': proposta.pk,
+                        'proposta_numero': proposta.numero,
+                        'acao': 'CRIADA',
+                    },
+                )
         notificar_atividade_vencida(atividade)
 
     def perform_update(self, serializer):
@@ -935,7 +1098,9 @@ class AtividadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         notificar_atividade_vencida(atividade)
 
 
-class HistoricoLeadViewSet(viewsets.ReadOnlyModelViewSet):
+class HistoricoLeadViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'crm'
+    empresa_campo = 'lead__empresa'
     queryset = HistoricoLead.objects.select_related('lead', 'atividade', 'realizado_por').all()
     serializer_class = HistoricoLeadSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -953,11 +1118,21 @@ class HistoricoLeadViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        from apps.comercial.vendedor_externo import vendedor_externo_do_usuario
+
+        if vendedor_externo_do_usuario(self.request.user) is not None:
+            leads_visiveis = restringir_leads_ao_vendedor_externo(
+                Lead.objects.all(), self.request.user,
+            ).values_list('pk', flat=True)
+            queryset = queryset.filter(lead_id__in=list(leads_visiveis))
         params = self.request.query_params
         lead_id = params.get('lead_id')
         evento = params.get('evento')
         if lead_id:
             queryset = queryset.filter(lead_id=lead_id)
+        origem = params.get('origem')
+        if origem:
+            queryset = queryset.filter(Q(origem=origem) | Q(origem='', lead__origem=origem))
         if evento:
             queryset = queryset.filter(evento=evento)
         search = (params.get('search') or '').strip()
@@ -970,17 +1145,63 @@ class HistoricoLeadViewSet(viewsets.ReadOnlyModelViewSet):
         return aplicar_ordering(queryset, params.get('ordering'), self.ordering_map, '-criado_em')
 
 
+class ConversaoCrmComercialViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
+    """Conversões da ponte CRM↔Comercial (quem, quando, origem)."""
+
+    rbac_modulo = 'crm'
+    queryset = ConversaoCrmComercial.objects.select_related(
+        'lead', 'oportunidade', 'proposta', 'pedido_venda', 'usuario', 'empresa',
+    ).all()
+    serializer_class = ConversaoCrmComercialSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = NexusPageNumberPagination
+
+    def get_queryset(self):
+        queryset = restringir_conversoes_ao_vendedor_externo(
+            super().get_queryset(), self.request.user,
+        )
+        params = self.request.query_params
+        for field in ('tipo', 'origem_lead', 'lead_id', 'oportunidade_id',
+                      'proposta_id', 'pedido_venda_id'):
+            value = params.get(field)
+            if value:
+                queryset = queryset.filter(**{field: value})
+        search = (params.get('search') or '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(lead__nome__icontains=search)
+                | Q(oportunidade__titulo__icontains=search)
+                | Q(proposta__numero__icontains=search)
+                | Q(pedido_venda__numero__icontains=search)
+            )
+        return queryset.order_by('-criado_em', '-id')
+
+
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def conta_crm_resumo(request, cliente_id: int):
     """Visão Conta 360° read-only consolidada por cliente (sem N+1)."""
+    negado = _exigir_modulo_crm(request)
+    if negado is not None:
+        return negado
     cliente = get_object_or_404(Cliente.objects.prefetch_related('contatos'), pk=cliente_id)
+    if not cliente_visivel_ao_vendedor_externo(cliente.pk, request.user):
+        return Response(
+            {'detail': 'Conta não encontrada.'},
+            status=drf_status.HTTP_404_NOT_FOUND,
+        )
     centavo = Decimal('0.01')
     cem = Decimal('100')
 
     oportunidades = list(
-        Oportunidade.objects.filter(
-            Q(cliente_id=cliente.pk) | Q(lead__cliente_id=cliente.pk),
+        aplicar_escopo_empresa_qs(
+            restringir_oportunidades_ao_vendedor_externo(
+                Oportunidade.objects.filter(
+                    Q(cliente_id=cliente.pk) | Q(lead__cliente_id=cliente.pk),
+                ),
+                request.user,
+            ),
+            request,
         )
         .select_related('responsavel', 'lead')
         .prefetch_related(
@@ -992,26 +1213,44 @@ def conta_crm_resumo(request, cliente_id: int):
         .order_by('-atualizado_em', '-id'),
     )
     propostas = list(
-        Proposta.objects.filter(cliente_id=cliente.pk)
+        aplicar_escopo_empresa_qs(
+            Proposta.objects.filter(cliente_id=cliente.pk), request,
+            campo='empresa_emitente',
+        )
         .select_related('oportunidade', 'vendedor_ref')
         .order_by('-data', '-id')[:50],
     )
     pedidos_venda = list(
-        PedidoVenda.objects.filter(cliente_id=cliente.pk)
+        aplicar_escopo_empresa_qs(
+            PedidoVenda.objects.filter(cliente_id=cliente.pk), request,
+            campo='empresa_emitente',
+        )
         .select_related('proposta')
         .order_by('-data', '-id')[:50],
     )
     atividades = list(
-        Atividade.objects.filter(
-            Q(oportunidade__cliente_id=cliente.pk)
-            | Q(oportunidade__lead__cliente_id=cliente.pk)
-            | Q(lead__cliente_id=cliente.pk),
+        aplicar_escopo_empresa_qs(
+            restringir_atividades_ao_vendedor_externo(
+                Atividade.objects.filter(
+                    Q(oportunidade__cliente_id=cliente.pk)
+                    | Q(oportunidade__lead__cliente_id=cliente.pk)
+                    | Q(lead__cliente_id=cliente.pk)
+                    | Q(proposta__cliente_id=cliente.pk),
+                ),
+                request.user,
+            ),
+            request,
         )
-        .select_related('oportunidade', 'lead', 'responsavel')
+        .select_related('oportunidade', 'lead', 'proposta', 'responsavel')
         .order_by('status', 'agendada_para', '-criado_em')[:30],
     )
     leads = list(
-        Lead.objects.filter(cliente_id=cliente.pk)
+        aplicar_escopo_empresa_qs(
+            restringir_leads_ao_vendedor_externo(
+                Lead.objects.filter(cliente_id=cliente.pk), request.user,
+            ),
+            request,
+        )
         .select_related('responsavel')
         .order_by('-atualizado_em', '-id')[:20],
     )
@@ -1100,6 +1339,10 @@ def conta_crm_resumo(request, cliente_id: int):
                 'pedidos_venda_total': len(pedidos_venda),
                 'valor_pedidos_venda': float(valor_pedidos_venda.quantize(centavo, rounding=ROUND_HALF_UP)),
                 'atividades_pendentes': atividades_pendentes,
+                'followups_proposta_pendentes': sum(
+                    1 for a in atividades
+                    if a.proposta_id and a.status == Atividade.Status.PENDENTE
+                ),
             },
             'contatos_cadastro': contatos_cadastro,
             'stakeholders_oportunidades': stakeholders_oportunidades,
@@ -1154,6 +1397,8 @@ def conta_crm_resumo(request, cliente_id: int):
                     'oportunidade_titulo': a.oportunidade.titulo if a.oportunidade else '',
                     'lead_id': a.lead_id,
                     'lead_nome': a.lead.nome if a.lead else '',
+                    'proposta_id': a.proposta_id,
+                    'proposta_numero': a.proposta.numero if a.proposta_id and a.proposta else '',
                     'responsavel_nome': a.responsavel.nome if a.responsavel else '',
                 }
                 for a in atividades
@@ -1164,6 +1409,7 @@ def conta_crm_resumo(request, cliente_id: int):
                     'nome': lead.nome,
                     'status': lead.status,
                     'origem': lead.origem,
+                    'origem_label': lead.get_origem_display(),
                     'responsavel_nome': lead.responsavel.nome if lead.responsavel else '',
                 }
                 for lead in leads
@@ -1175,8 +1421,91 @@ def conta_crm_resumo(request, cliente_id: int):
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
+def conta_crm_historico(request, cliente_id: int):
+    """Linha do tempo unificada do cliente (CRM + comercial + NF-e)."""
+    negado = _exigir_modulo_crm(request)
+    if negado is not None:
+        return negado
+    cliente = get_object_or_404(Cliente.objects.only('id'), pk=cliente_id)
+    if not cliente_visivel_ao_vendedor_externo(cliente.pk, request.user):
+        return Response(
+            {'detail': 'Conta não encontrada.'},
+            status=drf_status.HTTP_404_NOT_FOUND,
+        )
+    try:
+        limite = min(200, max(1, int(request.query_params.get('limite') or 100)))
+    except (TypeError, ValueError):
+        limite = 100
+    tipo = (request.query_params.get('tipo') or '').strip()
+    centavo = Decimal('0.01')
+
+    from apps.fiscal.models import NFeSaida
+
+    nfes = list(
+        NFeSaida.objects.filter(cliente_id=cliente.pk)
+        .select_related('pedido_venda')
+        .order_by('-data', '-id')[:50],
+    )
+    conversoes = list(
+        aplicar_escopo_empresa_qs(
+            restringir_conversoes_ao_vendedor_externo(
+                ConversaoCrmComercial.objects.filter(
+                    Q(lead__cliente_id=cliente.pk)
+                    | Q(oportunidade__cliente_id=cliente.pk)
+                    | Q(proposta__cliente_id=cliente.pk)
+                    | Q(pedido_venda__cliente_id=cliente.pk),
+                ),
+                request.user,
+            ),
+            request,
+        )
+        .select_related('lead', 'oportunidade', 'proposta', 'pedido_venda', 'usuario')
+        .order_by('-criado_em', '-id')[:50],
+    )
+    return Response(
+        {
+            'cliente_id': cliente.pk,
+            'eventos': historico_unificado_cliente(cliente.pk, limite=limite, tipo=tipo),
+            'nfes': [
+                {
+                    'id': n.pk,
+                    'numero': n.numero,
+                    'status': n.status,
+                    'data': n.data.isoformat() if n.data else None,
+                    'valor_total': float(
+                        Decimal(str(n.valor_total or 0)).quantize(
+                            centavo, rounding=ROUND_HALF_UP,
+                        )
+                    ),
+                    'pedido_venda_id': n.pedido_venda_id,
+                    'pedido_venda_numero': (
+                        n.pedido_venda.numero if n.pedido_venda_id and n.pedido_venda else ''
+                    ),
+                }
+                for n in nfes
+            ],
+            'conversoes': [serializar_conversao(c) for c in conversoes],
+            'resumo': {
+                'nfes_total': len(nfes),
+                'valor_nfes': float(
+                    sum(
+                        (Decimal(str(n.valor_total or 0)) for n in nfes),
+                        Decimal('0.00'),
+                    ).quantize(centavo, rounding=ROUND_HALF_UP)
+                ),
+                'conversoes_total': len(conversoes),
+            },
+        },
+    )
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
 def crm_dashboard(request):
     """Hub gerencial e operacional de cadência comercial do CRM (read-only, sem N+1)."""
+    negado = _exigir_modulo_crm(request)
+    if negado is not None:
+        return negado
     hoje = timezone.localdate()
     agora = timezone.now()
     centavo = Decimal('0.01')
@@ -1189,10 +1518,12 @@ def crm_dashboard(request):
         responsavel_id = int(raw_resp)
 
     # 1) Leads (1 query)
-    leads_qs = Lead.objects.all()
+    leads_qs = aplicar_escopo_empresa_qs(
+        restringir_leads_ao_vendedor_externo(Lead.objects.all(), request.user), request,
+    )
     if responsavel_id is not None:
         leads_qs = leads_qs.filter(responsavel_id=responsavel_id)
-    leads_rows = list(leads_qs.values('status'))
+    leads_rows = list(leads_qs.values('status', 'origem'))
     leads_total = len(leads_rows)
     leads_novos = sum(1 for r in leads_rows if r['status'] == Lead.Status.NOVO)
     leads_qualificando = sum(1 for r in leads_rows if r['status'] == Lead.Status.QUALIFICANDO)
@@ -1200,9 +1531,15 @@ def crm_dashboard(request):
     leads_descartados = sum(1 for r in leads_rows if r['status'] == Lead.Status.DESCARTADO)
 
     # 2) Oportunidades com timestamps de atividade/histórico (1 query)
-    opps_qs = Oportunidade.objects.annotate(
-        ultima_atividade_em=Max('atividades__atualizado_em'),
-        ultimo_historico_em=Max('historicos__criado_em'),
+    opps_qs = aplicar_escopo_empresa_qs(
+        restringir_oportunidades_ao_vendedor_externo(
+            Oportunidade.objects.annotate(
+                ultima_atividade_em=Max('atividades__atualizado_em'),
+                ultimo_historico_em=Max('historicos__criado_em'),
+            ),
+            request.user,
+        ),
+        request,
     )
     if responsavel_id is not None:
         opps_qs = opps_qs.filter(responsavel_id=responsavel_id)
@@ -1218,6 +1555,8 @@ def crm_dashboard(request):
             'cliente__razao_social',
             'lead_id',
             'lead__nome',
+            'origem',
+            'lead__origem',
             'valor_estimado',
             'probabilidade',
             'previsao_fechamento',
@@ -1230,32 +1569,66 @@ def crm_dashboard(request):
     )
 
     # 3) Propostas vinculadas a oportunidades (1 query)
-    propostas_qs = Proposta.objects.filter(oportunidade__isnull=False)
+    propostas_qs = aplicar_escopo_empresa_qs(
+        Proposta.objects.filter(oportunidade__isnull=False), request,
+        campo='empresa_emitente',
+    )
+    from apps.comercial.vendedor_externo import restringir_ao_vendedor_externo
+
+    propostas_qs = restringir_ao_vendedor_externo(propostas_qs, request.user)
     if responsavel_id is not None:
         propostas_qs = propostas_qs.filter(oportunidade__responsavel_id=responsavel_id)
-    propostas_agg = propostas_qs.aggregate(total=Count('id'), valor_total=Sum('valor_total'))
-    propostas_vinculadas = int(propostas_agg.get('total') or 0)
-    valor_propostas_vinculadas = Decimal(str(propostas_agg.get('valor_total') or 0)).quantize(
-        centavo,
-        rounding=ROUND_HALF_UP,
+    # Agrupado por origem na mesma query (taxas/origem da ponte, M8).
+    propostas_origem_rows = list(
+        propostas_qs.values(
+            'oportunidade__origem', 'oportunidade__lead__origem',
+        ).annotate(
+            total=Count('id'),
+            valor_total=Sum('valor_total'),
+            oportunidades_distintas=Count('oportunidade', distinct=True),
+        )
     )
+    propostas_vinculadas = sum(int(r['total'] or 0) for r in propostas_origem_rows)
+    valor_propostas_vinculadas = sum(
+        (Decimal(str(r['valor_total'] or 0)) for r in propostas_origem_rows),
+        Decimal('0'),
+    ).quantize(centavo, rounding=ROUND_HALF_UP)
 
     # 4) Pedidos de venda derivados de propostas de oportunidades (1 query)
-    pedidos_qs = PedidoVenda.objects.filter(proposta__oportunidade__isnull=False)
+    pedidos_qs = restringir_ao_vendedor_externo(
+        aplicar_escopo_empresa_qs(
+            PedidoVenda.objects.filter(proposta__oportunidade__isnull=False),
+            request, campo='empresa_emitente',
+        ),
+        request.user,
+    )
     if responsavel_id is not None:
         pedidos_qs = pedidos_qs.filter(proposta__oportunidade__responsavel_id=responsavel_id)
-    pedidos_agg = pedidos_qs.aggregate(total=Count('id'), valor_total=Sum('valor_total'))
-    pedidos_derivados = int(pedidos_agg.get('total') or 0)
-    valor_pedidos_derivados = Decimal(str(pedidos_agg.get('valor_total') or 0)).quantize(
-        centavo,
-        rounding=ROUND_HALF_UP,
+    pedidos_origem_rows = list(
+        pedidos_qs.values(
+            'proposta__oportunidade__origem',
+            'proposta__oportunidade__lead__origem',
+        ).annotate(
+            total=Count('id'),
+            valor_total=Sum('valor_total'),
+            propostas_distintas=Count('proposta', distinct=True),
+        )
     )
+    pedidos_derivados = sum(int(r['total'] or 0) for r in pedidos_origem_rows)
+    valor_pedidos_derivados = sum(
+        (Decimal(str(r['valor_total'] or 0)) for r in pedidos_origem_rows),
+        Decimal('0'),
+    ).quantize(centavo, rounding=ROUND_HALF_UP)
 
     # 5) Atividades pendentes (1 query)
-    atividades_qs = (
-        Atividade.objects.filter(status=Atividade.Status.PENDENTE)
-        .select_related('oportunidade', 'lead', 'responsavel')
-        .order_by('agendada_para', '-criado_em', '-id')
+    atividades_qs = aplicar_escopo_empresa_qs(
+        restringir_atividades_ao_vendedor_externo(
+            Atividade.objects.filter(status=Atividade.Status.PENDENTE)
+            .select_related('oportunidade', 'lead', 'proposta', 'responsavel')
+            .order_by('agendada_para', '-criado_em', '-id'),
+            request.user,
+        ),
+        request,
     )
     if responsavel_id is not None:
         atividades_qs = atividades_qs.filter(responsavel_id=responsavel_id)
@@ -1444,6 +1817,8 @@ def crm_dashboard(request):
                     'urgencia': urgencia,
                     'oportunidade_id': atv.oportunidade_id,
                     'oportunidade_titulo': atv.oportunidade.titulo if atv.oportunidade else '',
+                    'proposta_id': atv.proposta_id,
+                    'proposta_numero': atv.proposta.numero if atv.proposta_id and atv.proposta else '',
                     'lead_id': atv.lead_id,
                     'lead_nome': atv.lead.nome if atv.lead else '',
                     'responsavel_nome': atv.responsavel.nome if atv.responsavel else '',
@@ -1515,6 +1890,122 @@ def crm_dashboard(request):
         )
     ]
 
+
+    # --- Ponte CRM↔Comercial (M8): taxas, origem, follow-up de proposta ---
+    def _taxa(numerador, denominador):
+        if not denominador:
+            return 0.0
+        return float(
+            (Decimal(numerador) * cem / Decimal(denominador)).quantize(
+                centavo, rounding=ROUND_HALF_UP,
+            )
+        )
+
+    opps_com_proposta = sum(
+        int(r['oportunidades_distintas'] or 0) for r in propostas_origem_rows
+    )
+    propostas_com_pedido = sum(
+        int(r['propostas_distintas'] or 0) for r in pedidos_origem_rows
+    )
+    leads_com_oportunidade = len(
+        {r['lead_id'] for r in opps_rows if r.get('lead_id')}
+    )
+    taxas_conversao = {
+        'lead_oportunidade': _taxa(leads_com_oportunidade, leads_total),
+        'oportunidade_proposta': _taxa(opps_com_proposta, len(opps_rows)),
+        'proposta_pedido': _taxa(propostas_com_pedido, propostas_vinculadas),
+        'oportunidade_pedido': _taxa(propostas_com_pedido, len(opps_rows)),
+        'leads_com_oportunidade': leads_com_oportunidade,
+        'oportunidades_com_proposta': opps_com_proposta,
+        'propostas_com_pedido': propostas_com_pedido,
+    }
+
+    por_origem_map = {
+        codigo: {
+            'origem': codigo, 'label': label, 'leads': 0, 'oportunidades': 0,
+            'propostas': 0, 'pedidos': 0,
+            'valor_propostas': Decimal('0.00'), 'valor_pedidos': Decimal('0.00'),
+        }
+        for codigo, label in Lead.Origem.choices
+    }
+    por_origem_map[''] = {
+        'origem': '', 'label': 'Sem origem', 'leads': 0, 'oportunidades': 0,
+        'propostas': 0, 'pedidos': 0,
+        'valor_propostas': Decimal('0.00'), 'valor_pedidos': Decimal('0.00'),
+    }
+
+    def _bucket(origem):
+        return por_origem_map.get(origem or '')
+
+    for row in leads_rows:
+        bucket = _bucket(row.get('origem'))
+        if bucket is not None:
+            bucket['leads'] += 1
+    for row in opps_rows:
+        bucket = _bucket(row.get('origem') or row.get('lead__origem'))
+        if bucket is not None:
+            bucket['oportunidades'] += 1
+    for row in propostas_origem_rows:
+        bucket = _bucket(
+            row['oportunidade__origem'] or row['oportunidade__lead__origem'],
+        )
+        if bucket is not None:
+            bucket['propostas'] += int(row['total'] or 0)
+            bucket['valor_propostas'] += Decimal(str(row['valor_total'] or 0))
+    for row in pedidos_origem_rows:
+        bucket = _bucket(
+            row['proposta__oportunidade__origem']
+            or row['proposta__oportunidade__lead__origem'],
+        )
+        if bucket is not None:
+            bucket['pedidos'] += int(row['total'] or 0)
+            bucket['valor_pedidos'] += Decimal(str(row['valor_total'] or 0))
+    por_origem = [
+        {
+            'origem': item['origem'],
+            'label': item['label'],
+            'leads': item['leads'],
+            'oportunidades': item['oportunidades'],
+            'propostas': item['propostas'],
+            'pedidos': item['pedidos'],
+            'valor_propostas': float(item['valor_propostas'].quantize(centavo, rounding=ROUND_HALF_UP)),
+            'valor_pedidos': float(item['valor_pedidos'].quantize(centavo, rounding=ROUND_HALF_UP)),
+            'taxa_lead_pedido': _taxa(item['pedidos'], item['leads']),
+        }
+        for item in por_origem_map.values()
+        if item['leads'] or item['oportunidades'] or item['propostas'] or item['pedidos']
+    ]
+    por_origem.sort(key=lambda r: (-r['valor_pedidos'], -r['leads'], r['label']))
+
+    followups_proposta = [
+        atv for atv in atividades_pendentes_list if atv.proposta_id
+    ]
+    followups_proposta_resumo = {
+        'pendentes': len(followups_proposta),
+        'vencidos': sum(
+            1 for atv in followups_proposta
+            if atv.agendada_para is not None and atv.agendada_para < agora
+        ),
+        'hoje': sum(
+            1 for atv in followups_proposta
+            if atv.agendada_para is not None
+            and timezone.localtime(atv.agendada_para).date() == hoje
+        ),
+        'proximos': [
+            {
+                'id': atv.pk,
+                'titulo': atv.titulo,
+                'tipo': atv.tipo,
+                'agendada_para': atv.agendada_para.isoformat() if atv.agendada_para else None,
+                'proposta_id': atv.proposta_id,
+                'proposta_numero': atv.proposta.numero if atv.proposta else '',
+                'responsavel_nome': atv.responsavel.nome if atv.responsavel else '',
+                'vencida': bool(atv.agendada_para is not None and atv.agendada_para < agora),
+            }
+            for atv in followups_proposta[:15]
+        ],
+    }
+
     return Response(
         {
             'filtro': {
@@ -1572,6 +2063,9 @@ def crm_dashboard(request):
                 },
             ],
             'pipeline_por_etapa': pipeline_por_etapa,
+            'taxas_conversao': taxas_conversao,
+            'por_origem': por_origem,
+            'followups_proposta': followups_proposta_resumo,
             'carteira_responsaveis': carteira_responsaveis,
             'motivos_perda': motivos_perda,
             'fila_prioritaria': {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarPlus, CheckCircle2, Clock3, ExternalLink, KanbanSquare, RotateCcw, Save, Trash2, XCircle } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, CheckCircle2, Clock3, ExternalLink, FilePlus2, KanbanSquare, RotateCcw, Save, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
 import { NexusCard } from '@/components/nexus/NexusCard';
@@ -97,6 +97,7 @@ const CRMLeadDetalhe = () => {
   );
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [convertendo, setConvertendo] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -294,6 +295,38 @@ const CRMLeadDetalhe = () => {
     navigate(`/crm/oportunidades/nova?${params.toString()}`);
   };
 
+  const converterOportunidade = async () => {
+    if (!lead || convertendo) return;
+    setConvertendo(true);
+    try {
+      const resultado = await crmService.leads.converterOportunidade(lead.id);
+      toast.success(
+        resultado.criada
+          ? 'Lead convertido em oportunidade.'
+          : 'Este lead já tem uma oportunidade aberta.',
+      );
+      navigate(`/crm/oportunidades/${resultado.oportunidade_id}`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setConvertendo(false);
+    }
+  };
+
+  const gerarPropostaDireto = async () => {
+    if (!lead || convertendo) return;
+    setConvertendo(true);
+    try {
+      const resultado = await crmService.leads.gerarProposta(lead.id);
+      toast.success(`Proposta ${resultado.proposta_numero} gerada a partir do lead.`);
+      navigate(`/propostas/${resultado.proposta_id}`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setConvertendo(false);
+    }
+  };
+
   const remove = () => {
     if (!lead) return;
     navigate(`/crm/leads/${lead.id}/excluir`, { state: { voltar: `/crm/leads/${lead.id}` } });
@@ -348,6 +381,30 @@ const CRMLeadDetalhe = () => {
               >
                 <KanbanSquare className="h-4 w-4" />
                 <span>Nova oportunidade</span>
+              </button>
+            ) : null}
+            {!isNovo && lead ? (
+              <button
+                type="button"
+                className="erp-btn-outline inline-flex items-center gap-1.5"
+                onClick={() => void converterOportunidade()}
+                disabled={convertendo}
+                title="Cria a oportunidade herdando cliente, responsável e origem do lead"
+              >
+                <KanbanSquare className="h-4 w-4" />
+                <span>{convertendo ? 'Convertendo...' : 'Converter direto'}</span>
+              </button>
+            ) : null}
+            {!isNovo && lead ? (
+              <button
+                type="button"
+                className="erp-btn-primary inline-flex items-center gap-1.5"
+                onClick={() => void gerarPropostaDireto()}
+                disabled={convertendo}
+                title="Lead → oportunidade → proposta numa ação só"
+              >
+                <FilePlus2 className="h-4 w-4" />
+                <span>Gerar proposta</span>
               </button>
             ) : null}
             <button

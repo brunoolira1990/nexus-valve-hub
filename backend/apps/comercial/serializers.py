@@ -793,6 +793,12 @@ class PropostaSerializer(serializers.ModelSerializer):
     oportunidade_titulo = serializers.SerializerMethodField(read_only=True)
     oportunidade_status = serializers.SerializerMethodField(read_only=True)
     oportunidade_etapa = serializers.SerializerMethodField(read_only=True)
+    lead_id = serializers.SerializerMethodField(read_only=True)
+    lead_nome = serializers.SerializerMethodField(read_only=True)
+    origem_lead = serializers.SerializerMethodField(read_only=True)
+    origem_lead_label = serializers.SerializerMethodField(read_only=True)
+    proximo_followup = serializers.SerializerMethodField(read_only=True)
+    followups_pendentes = serializers.SerializerMethodField(read_only=True)
     empresa_emitente_id = serializers.PrimaryKeyRelatedField(
         queryset=Empresa.objects.all(),
         source='empresa_emitente',
@@ -840,6 +846,12 @@ class PropostaSerializer(serializers.ModelSerializer):
             'oportunidade_titulo',
             'oportunidade_status',
             'oportunidade_etapa',
+            'lead_id',
+            'lead_nome',
+            'origem_lead',
+            'origem_lead_label',
+            'proximo_followup',
+            'followups_pendentes',
             'empresa_emitente_id',
             'empresa_emitente_nome',
             'usar_cenario_fiscal_saida',
@@ -907,6 +919,66 @@ class PropostaSerializer(serializers.ModelSerializer):
         if obj.oportunidade_id and obj.oportunidade:
             return obj.oportunidade.etapa
         return ''
+
+    def _lead_da_oportunidade(self, obj):
+        if obj.oportunidade_id and obj.oportunidade and obj.oportunidade.lead_id:
+            return obj.oportunidade.lead
+        return None
+
+    def get_lead_id(self, obj):
+        lead = self._lead_da_oportunidade(obj)
+        return lead.pk if lead else None
+
+    def get_lead_nome(self, obj):
+        lead = self._lead_da_oportunidade(obj)
+        return lead.nome if lead else ''
+
+    def get_origem_lead(self, obj):
+        if obj.oportunidade_id and obj.oportunidade:
+            return obj.oportunidade.origem_efetiva
+        return ''
+
+    def get_origem_lead_label(self, obj):
+        origem = self.get_origem_lead(obj)
+        if not origem:
+            return ''
+        from apps.crm.models import Lead
+
+        return dict(Lead.Origem.choices).get(origem, origem)
+
+    def _followups_pendentes_qs(self, obj):
+        cache = getattr(obj, '_prefetched_objects_cache', None) or {}
+        if 'atividades_crm' in cache:
+            pendentes = [
+                a for a in cache['atividades_crm'] if a.status == 'PENDENTE'
+            ]
+            pendentes.sort(key=lambda a: (a.agendada_para is None, a.agendada_para, a.pk))
+            return pendentes
+        return list(
+            obj.atividades_crm.filter(status='PENDENTE')
+            .select_related('responsavel')
+            .order_by('agendada_para', 'id')
+        )
+
+    def get_followups_pendentes(self, obj):
+        if not obj.pk:
+            return 0
+        return len(self._followups_pendentes_qs(obj))
+
+    def get_proximo_followup(self, obj):
+        if not obj.pk:
+            return None
+        pendentes = self._followups_pendentes_qs(obj)
+        if not pendentes:
+            return None
+        atv = pendentes[0]
+        return {
+            'id': atv.pk,
+            'titulo': atv.titulo,
+            'tipo': atv.tipo,
+            'agendada_para': atv.agendada_para.isoformat() if atv.agendada_para else None,
+            'responsavel_nome': atv.responsavel.nome if atv.responsavel_id and atv.responsavel else '',
+        }
 
     def get_empresa_emitente_nome(self, obj):
         if obj.empresa_emitente_id:
@@ -1380,6 +1452,23 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
         data['proposta_id'] = instance.proposta_id
         data['vendedor_id'] = instance.vendedor_ref_id
         data['vendedor_nome'] = nome_vendedor_exibicao(instance)
+        # Ponte CRM↔Comercial (M8): rastreabilidade reversa do pedido.
+        oportunidade = None
+        if instance.proposta_id and instance.proposta and instance.proposta.oportunidade_id:
+            oportunidade = instance.proposta.oportunidade
+        data['oportunidade_id'] = oportunidade.pk if oportunidade else None
+        data['oportunidade_titulo'] = oportunidade.titulo if oportunidade else ''
+        lead = oportunidade.lead if oportunidade and oportunidade.lead_id else None
+        data['lead_id'] = lead.pk if lead else None
+        data['lead_nome'] = lead.nome if lead else ''
+        origem = oportunidade.origem_efetiva if oportunidade else ''
+        data['origem_lead'] = origem
+        if origem:
+            from apps.crm.models import Lead
+
+            data['origem_lead_label'] = dict(Lead.Origem.choices).get(origem, origem)
+        else:
+            data['origem_lead_label'] = ''
         return data
 
     def validate(self, attrs):

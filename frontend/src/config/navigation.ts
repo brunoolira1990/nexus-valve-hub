@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowDownCircle,
+  ArrowRightLeft,
   ArrowUpCircle,
   BadgePercent,
   BarChart3,
@@ -188,6 +189,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'crm-leads': { icon: Users, color: '#2563EB' },
   'crm-conta': { icon: Building2, color: '#475569' },
   'crm-atividades': { icon: CalendarClock, color: '#0F766E' },
+  'crm-ponte': { icon: ArrowRightLeft, color: '#7C3AED' },
   'folha-rh-geral': { icon: UserCircle, color: '#0F766E' },
   'contabil-plano': { icon: BookOpen, color: '#334155' },
   'contabil-balancete': { icon: Scale, color: '#475569' },
@@ -442,6 +444,10 @@ const crmFunctions = [
       { pattern: '/crm/atividades/:id', label: 'Detalhe da atividade' },
       { pattern: '/crm/atividades/:id/excluir', label: 'Excluir atividade' },
     ],
+  }),
+  fn({
+    id: 'crm-ponte', label: 'Ponte CRM ↔ Comercial', path: '/crm/ponte', description: 'Funil de conversão, origem do lead, follow-up de proposta e rastreabilidade.', group: 'CRM',
+    routes: [{ pattern: '/crm/ponte' }],
   }),
   fn({
     id: 'crm-conta', label: 'Conta do cliente', path: '/crm/leads', description: 'Visão consolidada da conta.', group: 'CRM', tabId: 'crm-leads', showInHub: false,

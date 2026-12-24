@@ -15,7 +15,13 @@ from typing import Any
 
 from django.db import IntegrityError, transaction
 
-from apps.crm.models import HistoricoLead, HistoricoOportunidade, Lead, Oportunidade
+from apps.crm.models import (
+    ConversaoCrmComercial,
+    HistoricoLead,
+    HistoricoOportunidade,
+    Lead,
+    Oportunidade,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +163,16 @@ def sincronizar_criacao_oportunidade_no_crm(oportunidade: Oportunidade, *, usuar
                 )
                 historico_criado = True
 
+            from apps.crm.services.ponte import registrar_conversao
+
+            registrar_conversao(
+                tipo=ConversaoCrmComercial.Tipo.LEAD_OPORTUNIDADE,
+                lead=lead,
+                oportunidade=oportunidade,
+                usuario=usuario,
+                valor=oportunidade.valor_estimado,
+                dados={'via': 'sincronizacao_ciclo'},
+            )
             return {
                 'sincronizado': True,
                 'lead_id': lead.pk,
@@ -254,6 +270,17 @@ def sincronizar_proposta_no_crm(proposta, *, usuario=None) -> dict[str, Any]:
                 },
             )
 
+            from apps.crm.services.ponte import registrar_conversao
+
+            registrar_conversao(
+                tipo=ConversaoCrmComercial.Tipo.OPORTUNIDADE_PROPOSTA,
+                lead=oportunidade.lead if oportunidade.lead_id else None,
+                oportunidade=oportunidade,
+                proposta=proposta,
+                usuario=usuario,
+                valor=getattr(proposta, 'valor_total', None),
+                dados={'via': 'sincronizacao_ciclo'},
+            )
             return {
                 'sincronizado': True,
                 'oportunidade_id': oportunidade.pk,
@@ -390,6 +417,22 @@ def sincronizar_conversao_proposta_no_crm(
                 },
             )
 
+            from apps.crm.services.ponte import registrar_conversao
+
+            registrar_conversao(
+                tipo=ConversaoCrmComercial.Tipo.PROPOSTA_PEDIDO,
+                lead=oportunidade.lead if oportunidade.lead_id else None,
+                oportunidade=oportunidade,
+                proposta=proposta,
+                pedido_venda=pedido,
+                usuario=usuario,
+                valor=getattr(pedido, 'valor_total', None),
+                dados={
+                    'via': 'sincronizacao_ciclo',
+                    'parcial': bool(parcial),
+                    'totalmente_convertida': totalmente_convertida,
+                },
+            )
             return {
                 'sincronizado': True,
                 'oportunidade_id': oportunidade.pk,

@@ -38,9 +38,11 @@ from apps.comercial.cotacao_fornecedor_views import CotacaoFornecedorViewSet
 from apps.crm.public_views import site_lead_capture
 from apps.crm.views import (
     AtividadeViewSet,
+    ConversaoCrmComercialViewSet,
     HistoricoLeadViewSet,
     LeadViewSet,
     OportunidadeViewSet,
+    conta_crm_historico,
     conta_crm_resumo,
     crm_dashboard,
 )
@@ -252,6 +254,7 @@ router.register(r'crm/leads', LeadViewSet, basename='crm-lead')
 router.register(r'crm/oportunidades', OportunidadeViewSet, basename='crm-oportunidade')
 router.register(r'crm/atividades', AtividadeViewSet, basename='crm-atividade')
 router.register(r'crm/historico-leads', HistoricoLeadViewSet, basename='crm-historico-lead')
+router.register(r'crm/conversoes', ConversaoCrmComercialViewSet, basename='crm-conversao')
 router.register(r'notificacoes', NotificacaoViewSet, basename='notificacao')
 router.register(r'nf-entradas', NFeEntradaViewSet, basename='nfentrada')
 router.register(r'nf-saidas', NFeSaidaViewSet, basename='nfsaida')
@@ -333,6 +336,11 @@ urlpatterns = [
         'crm/dashboard/',
         crm_dashboard,
         name='crm-dashboard',
+    ),
+    path(
+        'crm/contas/<int:cliente_id>/historico/',
+        conta_crm_historico,
+        name='crm-conta-historico',
     ),
     # Rotas explícitas: garantem endpoints críticos mesmo com runserver --noreload (Docker).
     # Após alterar apps/api_urls.py ou views, reinicie: docker compose restart backend
