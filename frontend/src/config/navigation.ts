@@ -153,6 +153,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'estoque-avancado': { icon: Gauge, color: '#0F766E' },
   'estoque-reservas': { icon: PackageSearch, color: '#B45309' },
   'estoque-inventario': { icon: ClipboardList, color: '#7C3AED' },
+  'estoque-montagem': { icon: Factory, color: '#9A3412' },
   expedicao: { icon: PackageCheck, color: '#B45309' },
   canhotos: { icon: FileCheck2, color: '#0F766E' },
   'atendimentos-estoque': { icon: ClipboardCheck, color: '#15803D' },
@@ -461,6 +462,13 @@ const estoqueFunctions = [
   fn({ id: 'estoque-avancado', label: 'Estoque avançado', path: '/estoque/avancado', description: 'Reposição, curva ABC, giro, depósitos e parâmetros.', group: 'Estoque' }),
   fn({ id: 'estoque-reservas', label: 'Reservas de estoque', path: '/estoque/reservas', description: 'Saldo reservado para pedidos de venda.', group: 'Estoque' }),
   fn({ id: 'estoque-inventario', label: 'Inventário rotativo', path: '/estoque/inventario', description: 'Contagem, divergências e ajustes rastreáveis.', group: 'Estoque' }),
+  fn({
+    id: 'estoque-montagem', label: 'Ordens de Montagem', path: '/estoque/montagem', description: 'Montar conjuntos pela composição: reserva, apontamento, baixa e custo.', group: 'Estoque',
+    routes: [
+      { pattern: '/estoque/montagem' },
+      { pattern: '/estoque/montagem/:id', label: 'Detalhe da ordem' },
+    ],
+  }),
   fn({ id: 'atendimentos-estoque', label: 'Atendimentos Operacionais', path: '/atendimentos-estoque', description: 'Reservas e atendimentos de material.', group: 'Logística' }),
   fn({
     id: 'expedicao', label: 'Expedição', path: '/expedicao', description: 'Separação, conferência e embarque.', group: 'Logística',

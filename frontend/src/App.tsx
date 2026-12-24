@@ -11,6 +11,8 @@ import CanhotosPage from "./pages/expedicao/CanhotosPage";
 import EstoqueAvancadoPage from "./pages/estoque/EstoqueAvancadoPage";
 import ReservasEstoquePage from "./pages/estoque/ReservasEstoquePage";
 import InventarioEstoquePage from "./pages/estoque/InventarioEstoquePage";
+import OrdensMontagemPage from "./pages/estoque/OrdensMontagemPage";
+import OrdemMontagemDetalhePage from "./pages/estoque/OrdemMontagemDetalhePage";
 import BuscaPage from "./pages/BuscaPage";
 import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
@@ -406,6 +408,8 @@ const App = () => (
         <Route path="estoque/avancado" element={<EstoqueAvancadoPage />} />
         <Route path="estoque/reservas" element={<ReservasEstoquePage />} />
         <Route path="estoque/inventario" element={<InventarioEstoquePage />} />
+        <Route path="estoque/montagem" element={<OrdensMontagemPage />} />
+        <Route path="estoque/montagem/:id" element={<OrdemMontagemDetalhePage />} />
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
         <Route path="expedicao/canhotos" element={<CanhotosPage />} />

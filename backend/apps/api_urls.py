@@ -84,6 +84,7 @@ from apps.financeiro.views import (
     financeiro_resumo_operacional,
 )
 from apps.expedicao.canhoto_views import CanhotoEntregaViewSet
+from apps.fiscal.ordem_montagem_views import OrdemMontagemViewSet
 from apps.fiscal.estoque_avancado_views import (
     DepositoEstoqueViewSet,
     InventarioEstoqueViewSet,
@@ -195,6 +196,7 @@ router.register(r'estoque-avancado/parametros', ParametroEstoqueProdutoViewSet, 
 router.register(r'estoque-avancado/reservas', ReservaEstoqueViewSet, basename='estoque-avancado-reserva')
 router.register(r'estoque-avancado/inventarios', InventarioEstoqueViewSet, basename='estoque-avancado-inventario')
 router.register(r'estoque-avancado/movimentacoes', MovimentacaoEstoqueManualViewSet, basename='estoque-avancado-movimentacao')
+router.register(r'ordens-montagem', OrdemMontagemViewSet, basename='ordem-montagem')
 router.register(r'corridas', CorridaViewSet, basename='corrida')
 router.register(r'regras-fiscais', RegraFiscalViewSet, basename='regrafiscal')
 router.register(r'regras-fiscais-entrada', RegraFiscalEntradaViewSet, basename='regrafiscal-entrada')

@@ -2932,6 +2932,11 @@ class ReservaEstoque(models.Model):
         'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='reservas_estoque',
     )
+    # Ordem de Montagem (Onda 2, Modulo 9): reserva de componente.
+    ordem_montagem = models.ForeignKey(
+        'fiscal.OrdemMontagem', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reservas_componentes',
+    )
     quantidade = models.DecimalField(max_digits=14, decimal_places=3)
     status = models.CharField(
         max_length=16, choices=StatusReservaEstoque.choices,
@@ -3081,6 +3086,10 @@ class TipoMovimentacaoEstoqueManual(models.TextChoices):
     ENTRADA_MANUAL = 'ENTRADA_MANUAL', 'Entrada manual'
     SAIDA_MANUAL = 'SAIDA_MANUAL', 'Saída manual'
     TRANSFERENCIA = 'TRANSFERENCIA', 'Transferência de depósito/localização'
+    # Ordem de Montagem (Onda 2, Modulo 9): baixa de componente e
+    # entrada do produto montado, sempre com ordem_montagem vinculada.
+    BAIXA_MONTAGEM = 'BAIXA_MONTAGEM', 'Baixa de componente (montagem)'
+    ENTRADA_MONTAGEM = 'ENTRADA_MONTAGEM', 'Entrada de produto montado'
 
 
 class MovimentacaoEstoqueManual(models.Model):
@@ -3115,6 +3124,10 @@ class MovimentacaoEstoqueManual(models.Model):
         InventarioEstoque, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='movimentacoes_ajuste',
     )
+    ordem_montagem = models.ForeignKey(
+        'fiscal.OrdemMontagem', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='movimentacoes_estoque',
+    )
     tipo = models.CharField(max_length=24, choices=TipoMovimentacaoEstoqueManual.choices)
     quantidade_assinada = models.DecimalField(max_digits=14, decimal_places=3)
     saldo_antes = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
@@ -3137,3 +3150,264 @@ class MovimentacaoEstoqueManual(models.Model):
 
     def __str__(self) -> str:
         return f'Mov. manual #{self.pk} {self.tipo} produto #{self.produto_id} {self.quantidade_assinada}'
+
+
+# ---------------------------------------------------------------------------
+# Ordem de Montagem (Onda 2, Modulo 9)
+#
+# Camada de EXECUCAO sobre a composicao/BOM que ja existia
+# (produtos.ProdutoComposicao + itens + ProcessoMontagem, cadastro
+# informativo "nao executa estoque"). A ordem snapshotta os componentes,
+# reserva pelo ReservaEstoque (M7), baixa o saldo fisico por corrida
+# (FIFO) e da entrada no produto montado numa corrida propria da ordem,
+# tudo com trilha em MovimentacaoEstoqueManual (kardex).
+# ---------------------------------------------------------------------------
+
+
+class StatusOrdemMontagem(models.TextChoices):
+    ABERTA = 'ABERTA', 'Aberta'
+    EM_MONTAGEM = 'EM_MONTAGEM', 'Em montagem'
+    CONCLUIDA = 'CONCLUIDA', 'Concluída'
+    CANCELADA = 'CANCELADA', 'Cancelada'
+
+
+class OrigemOrdemMontagem(models.TextChoices):
+    PEDIDO_VENDA = 'PEDIDO_VENDA', 'Pedido de venda'
+    AVULSA = 'AVULSA', 'Avulsa (estoque)'
+
+
+class OrdemMontagem(models.Model):
+    """Ordem para montar conjunto/kit (valvula + conexoes + flanges...).
+
+    Nasce de um item de pedido de venda ou avulsa para estoque. Os
+    componentes vem da composicao (BOM) do produto final — snapshot em
+    ``ItemOrdemMontagem`` — ou de lista manual informada na criacao.
+    """
+
+    numero = models.CharField(max_length=32, unique=True, db_index=True)
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem',
+    )
+    produto_final = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT,
+        related_name='ordens_montagem',
+    )
+    composicao = models.ForeignKey(
+        'produtos.ProdutoComposicao', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='ordens_montagem',
+    )
+    origem = models.CharField(
+        max_length=16, choices=OrigemOrdemMontagem.choices,
+        default=OrigemOrdemMontagem.AVULSA,
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='ordens_montagem',
+    )
+    item_pedido_venda = models.ForeignKey(
+        'comercial.ItemPedidoVenda', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='ordens_montagem',
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem',
+    )
+    deposito = models.ForeignKey(
+        DepositoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem',
+    )
+    localizacao = models.ForeignKey(
+        LocalizacaoEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem',
+    )
+    quantidade_planejada = models.DecimalField(max_digits=14, decimal_places=3)
+    quantidade_produzida = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    status = models.CharField(
+        max_length=16, choices=StatusOrdemMontagem.choices,
+        default=StatusOrdemMontagem.ABERTA, db_index=True,
+    )
+    responsavel = models.CharField(max_length=160, blank=True)
+    data_prevista = models.DateField(null=True, blank=True)
+    iniciada_em = models.DateTimeField(null=True, blank=True)
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+    motivo_cancelamento = models.CharField(max_length=255, blank=True)
+    # Custos acumulados das conclusoes (parciais somam).
+    custo_componentes = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    custo_mao_obra = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    custo_outros = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    custo_total = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    custo_unitario_montado = models.DecimalField(
+        max_digits=14, decimal_places=4, default=Decimal('0'),
+    )
+    # Corrida gerada para o produto montado (rastreabilidade da entrada).
+    corrida_produto_montado = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem_produto_montado',
+    )
+    observacao = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_montagem_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Ordem de montagem'
+        verbose_name_plural = 'Ordens de montagem'
+        indexes = [
+            models.Index(fields=['status', '-criado_em']),
+            models.Index(fields=['empresa', 'status']),
+            models.Index(fields=['produto_final', 'status']),
+            models.Index(fields=['pedido_venda', 'status']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantidade_planejada__gt=0),
+                name='ck_ordem_montagem_qtd_planejada_pos',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantidade_produzida__gte=0),
+                name='ck_ordem_montagem_qtd_produzida_nao_neg',
+            ),
+        ]
+
+    @property
+    def quantidade_restante(self):
+        restante = self.quantidade_planejada - self.quantidade_produzida
+        return restante if restante > 0 else Decimal('0')
+
+    @property
+    def percentual_produzido(self):
+        if not self.quantidade_planejada:
+            return Decimal('0')
+        return (self.quantidade_produzida / self.quantidade_planejada) * Decimal('100')
+
+    def __str__(self) -> str:
+        return f'{self.numero} produto #{self.produto_final_id} [{self.status}]'
+
+
+class ItemOrdemMontagem(models.Model):
+    """Componente da ordem (snapshot da BOM na criacao).
+
+    ``quantidade_necessaria`` ja inclui a perda percentual da BOM.
+    ``quantidade_baixada`` acumula as baixas das conclusoes parciais.
+    """
+
+    ordem = models.ForeignKey(
+        OrdemMontagem, on_delete=models.CASCADE, related_name='componentes',
+    )
+    componente_produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT,
+        related_name='itens_ordem_montagem',
+    )
+    composicao_item = models.ForeignKey(
+        'produtos.ProdutoComposicaoItem', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='itens_ordem_montagem',
+    )
+    quantidade_por_unidade = models.DecimalField(
+        max_digits=14, decimal_places=4, default=Decimal('1'),
+    )
+    perda_percentual = models.DecimalField(
+        max_digits=7, decimal_places=4, null=True, blank=True,
+    )
+    quantidade_necessaria = models.DecimalField(max_digits=14, decimal_places=3)
+    quantidade_reservada = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_baixada = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    custo_unitario_snapshot = models.DecimalField(
+        max_digits=14, decimal_places=4, default=Decimal('0'),
+    )
+    obrigatorio = models.BooleanField(default=True)
+    reserva = models.ForeignKey(
+        ReservaEstoque, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_ordem_montagem',
+    )
+    observacao = models.CharField(max_length=255, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['ordem_id', 'id']
+        verbose_name = 'Componente da ordem de montagem'
+        verbose_name_plural = 'Componentes da ordem de montagem'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['ordem', 'componente_produto'],
+                name='uniq_item_ordem_montagem_componente',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantidade_necessaria__gt=0),
+                name='ck_item_ordem_montagem_qtd_necessaria_pos',
+            ),
+        ]
+
+    @property
+    def quantidade_faltante_baixar(self):
+        faltante = self.quantidade_necessaria - self.quantidade_baixada
+        return faltante if faltante > 0 else Decimal('0')
+
+    @property
+    def custo_estimado(self):
+        return self.quantidade_necessaria * self.custo_unitario_snapshot
+
+    @property
+    def custo_baixado(self):
+        return self.quantidade_baixada * self.custo_unitario_snapshot
+
+    def __str__(self) -> str:
+        return f'OM #{self.ordem_id} componente #{self.componente_produto_id}'
+
+
+class TipoApontamentoMontagem(models.TextChoices):
+    INICIO = 'INICIO', 'Início da montagem'
+    REGISTRO = 'REGISTRO', 'Registro / andamento'
+    CONCLUSAO_PARCIAL = 'CONCLUSAO_PARCIAL', 'Conclusão parcial'
+    CONCLUSAO = 'CONCLUSAO', 'Conclusão'
+    CANCELAMENTO = 'CANCELAMENTO', 'Cancelamento'
+
+
+class ApontamentoMontagem(models.Model):
+    """Apontamento de montagem: quem, quando, quanto produziu."""
+
+    ordem = models.ForeignKey(
+        OrdemMontagem, on_delete=models.CASCADE, related_name='apontamentos',
+    )
+    tipo = models.CharField(
+        max_length=20, choices=TipoApontamentoMontagem.choices,
+        default=TipoApontamentoMontagem.REGISTRO,
+    )
+    responsavel = models.CharField(max_length=160, blank=True)
+    quantidade_produzida = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+    )
+    observacao = models.TextField(blank=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='apontamentos_montagem',
+    )
+    registrado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['registrado_em', 'id']
+        verbose_name = 'Apontamento de montagem'
+        verbose_name_plural = 'Apontamentos de montagem'
+
+    def __str__(self) -> str:
+        return f'Apontamento {self.tipo} OM #{self.ordem_id}'
