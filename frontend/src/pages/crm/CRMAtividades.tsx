@@ -49,6 +49,7 @@ const CRMAtividades = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const somentePropostaInicial = searchParams.get('somente_proposta') || '';
+  const clienteIdInicial = searchParams.get('cliente_id') || '';
   const {
     items,
     count,
@@ -66,9 +67,12 @@ const CRMAtividades = () => {
     reload,
   } = usePaginatedList<CrmAtividade>({
     fetchPage: fetchActivitiesPage,
-    initialFilters: somentePropostaInicial
-      ? { somente_proposta: somentePropostaInicial }
-      : {},
+    initialFilters: {
+      ...(somentePropostaInicial
+        ? { somente_proposta: somentePropostaInicial }
+        : {}),
+      ...(clienteIdInicial ? { cliente_id: clienteIdInicial } : {}),
+    },
   });
 
   const openNew = () => {

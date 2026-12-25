@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { DataTable } from '@/components/nexus/DataTable';
 import { NexusButton } from '@/components/nexus';
@@ -23,13 +24,15 @@ const OPCOES_STATUS = ['PROGRAMADA', 'APROVADA', 'GOZADA', 'CANCELADA'].map((v) 
 
 /** Férias: lista, programar em seção dedicada e aprovar. */
 export default function RhFeriasPage() {
+  const [searchParams] = useSearchParams();
+  const vinculoUrl = searchParams.get('vinculo') || '';
   const [programando, setProgramando] = useState(false);
   const [vinculos, setVinculos] = useState<VinculoRh[]>([]);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState({
-    vinculo: '',
+    vinculo: vinculoUrl,
     periodo_aquisitivo_inicio: '',
     periodo_aquisitivo_fim: '',
     inicio: '',
@@ -41,7 +44,7 @@ export default function RhFeriasPage() {
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
     setPage, setPageSize, filters, setFilter, loading, error, reload,
-  } = usePaginatedList<Ferias>({ fetchPage: fetchFerias });
+  } = usePaginatedList<Ferias>({ fetchPage: fetchFerias, initialFilters: vinculoUrl ? { vinculo: vinculoUrl } : {} });
 
   useEffect(() => {
     rhService.vinculosParaSelect().then(setVinculos).catch(() => setVinculos([]));

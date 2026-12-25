@@ -217,7 +217,7 @@ const CRMContaDetalhe = () => {
           <span className="mt-1 block text-lg font-bold tabular-nums text-foreground">
             {kpi.atividades_pendentes}
           </span>
-          <Link to="/crm/atividades" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+          <Link to={`/crm/atividades?cliente_id=${clienteId}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
             <CalendarClock className="h-3.5 w-3.5" />
             <span>Ver agenda</span>
           </Link>

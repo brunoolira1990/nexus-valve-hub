@@ -998,6 +998,12 @@ class AtividadeViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewse
             )
         if _flag_verdadeira(params.get('somente_proposta')):
             queryset = queryset.filter(proposta__isnull=False)
+        cliente_id = (params.get('cliente_id') or '').strip()
+        if cliente_id.isdigit():
+            queryset = queryset.filter(
+                Q(oportunidade__cliente_id=int(cliente_id))
+                | Q(proposta__cliente_id=int(cliente_id))
+            )
         search = (params.get('search') or '').strip()
         if search:
             queryset = queryset.filter(

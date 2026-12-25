@@ -461,8 +461,8 @@ export default function FechamentoComissaoDetalhePage() {
                         {it.pedido_numero ? (
                           <>
                             {' · '}
-                            {it.pedido ? (
-                              <Link className="text-primary hover:underline" to={`/representacao/pedidos/${it.pedido}`}>
+                            {it.pedido_id ? (
+                              <Link className="text-primary hover:underline" to={`/representacao/pedidos/${it.pedido_id}`}>
                                 {it.pedido_numero}
                               </Link>
                             ) : (

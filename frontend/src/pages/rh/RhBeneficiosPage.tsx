@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Pencil, Plus } from 'lucide-react';
 import { DataTable } from '@/components/nexus/DataTable';
 import { NexusButton } from '@/components/nexus';
@@ -39,17 +40,19 @@ const FORM_VAZIO = {
 
 /** Benefícios: lista + novo/editar em seção dedicada. */
 export default function RhBeneficiosPage() {
+  const [searchParams] = useSearchParams();
+  const vinculoUrl = searchParams.get('vinculo') || '';
   const [editando, setEditando] = useState<Beneficio | 'novo' | null>(null);
   const [vinculos, setVinculos] = useState<VinculoRh[]>([]);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [form, setForm] = useState(FORM_VAZIO);
+  const [form, setForm] = useState(() => ({ ...FORM_VAZIO, vinculo: vinculoUrl }));
 
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
     setPage, setPageSize, filters, setFilter, loading, error, reload,
-  } = usePaginatedList<Beneficio>({ fetchPage: fetchBeneficios });
+  } = usePaginatedList<Beneficio>({ fetchPage: fetchBeneficios, initialFilters: vinculoUrl ? { vinculo: vinculoUrl } : {} });
 
   useEffect(() => {
     rhService.vinculosParaSelect().then(setVinculos).catch(() => setVinculos([]));

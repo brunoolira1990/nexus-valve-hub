@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { DataTable } from '@/components/nexus/DataTable';
@@ -31,6 +32,8 @@ const fetchFolhas = (params: ListQueryParams) => rhService.listarFolhas(params);
 
 /** Folhas por competência/tipo/status com totais; criar em seção dedicada. */
 export default function RhFolhasPage() {
+  const [searchParams] = useSearchParams();
+  const vinculoUrl = searchParams.get('vinculo') || '';
   const navigate = useNavigate();
   const atual = competenciaAtual();
   const [criando, setCriando] = useState(false);
@@ -48,7 +51,7 @@ export default function RhFolhasPage() {
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
     setPage, setPageSize, filters, setFilter, loading, error, reload,
-  } = usePaginatedList<Folha>({ fetchPage: fetchFolhas });
+  } = usePaginatedList<Folha>({ fetchPage: fetchFolhas, initialFilters: vinculoUrl ? { vinculo: vinculoUrl } : {} });
 
   useEffect(() => {
     empresasService

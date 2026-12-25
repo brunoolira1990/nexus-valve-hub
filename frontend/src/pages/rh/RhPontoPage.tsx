@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Upload } from 'lucide-react';
 import { DataTable } from '@/components/nexus/DataTable';
 import { NexusButton } from '@/components/nexus';
@@ -30,6 +31,8 @@ const EXEMPLO_CSV = `matricula;data;entrada;saida_almoco;retorno_almoco;saida
 /** Ponto: lista por mês/vínculo, lançamento manual, importação CSV colada
  * e resumo do banco de horas do vínculo selecionado. */
 export default function RhPontoPage() {
+  const [searchParams] = useSearchParams();
+  const vinculoUrl = searchParams.get('vinculo') || '';
   const atual = competenciaAtual();
   const [secao, setSecao] = useState<'lancar' | 'importar' | null>(null);
   const [vinculos, setVinculos] = useState<VinculoRh[]>([]);
@@ -43,7 +46,7 @@ export default function RhPontoPage() {
   const [errosImportacao, setErrosImportacao] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState({
-    vinculo: '',
+    vinculo: vinculoUrl,
     data: '',
     entrada: '',
     saida_almoco: '',
@@ -65,7 +68,7 @@ export default function RhPontoPage() {
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
     setPage, setPageSize, loading, error, reload,
-  } = usePaginatedList<Ponto>({ fetchPage: fetchPonto });
+  } = usePaginatedList<Ponto>({ fetchPage: fetchPonto, initialFilters: vinculoUrl ? { vinculo: vinculoUrl } : {} });
 
   useEffect(() => {
     void reload();

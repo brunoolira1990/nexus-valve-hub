@@ -211,7 +211,7 @@ export default function RhColaboradorDetalhePage() {
                 : 'Períodos aquisitivos e vencimento do concessivo.'
             }
             acoes={
-              <Link to="/rh/ferias" className="text-sm font-semibold text-primary hover:underline">
+              <Link to={`/rh/ferias?vinculo=${v.id}`} className="text-sm font-semibold text-primary hover:underline">
                 Programar
               </Link>
             }
@@ -251,7 +251,7 @@ export default function RhColaboradorDetalhePage() {
             ) : (
               <p className="text-sm text-muted-foreground">
                 Sem apuração neste mês. Lance ou importe o ponto em{' '}
-                <Link to="/rh/ponto" className="font-semibold text-primary hover:underline">
+                <Link to={`/rh/ponto?vinculo=${v.id}`} className="font-semibold text-primary hover:underline">
                   Ponto
                 </Link>
                 .
@@ -262,7 +262,7 @@ export default function RhColaboradorDetalhePage() {
           <SecaoCard
             titulo="Benefícios"
             acoes={
-              <Link to="/rh/beneficios" className="text-sm font-semibold text-primary hover:underline">
+              <Link to={`/rh/beneficios?vinculo=${v.id}`} className="text-sm font-semibold text-primary hover:underline">
                 Gerenciar
               </Link>
             }
@@ -295,7 +295,7 @@ export default function RhColaboradorDetalhePage() {
               title="Holerites ficam na folha da competência."
               message="Abra a folha do mês para ver o holerite deste colaborador, os itens e baixar o PDF."
               actionLabel="Ir para folhas"
-              onAction={() => navigate('/rh/folhas')}
+              onAction={() => navigate(`/rh/folhas?vinculo=${v.id}`)}
             />
           </SecaoCard>
         </div>

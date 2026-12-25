@@ -74,6 +74,13 @@ export function TituloFinanceiroDetalhePanel({
   const [estornoBaixaId, setEstornoBaixaId] = useState<number | null>(null);
   const [estornoBaixaTipo, setEstornoBaixaTipo] = useState<string | null>(null);
   const [acaoLoading, setAcaoLoading] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [editForm, setEditForm] = useState({
+    descricao: '',
+    data_vencimento: '',
+    valor_original: '',
+    observacoes: '',
+  });
 
   const load = async (id: number) => {
     setLoading(true);
@@ -167,6 +174,31 @@ export function TituloFinanceiroDetalhePanel({
   const operational = titulo ? getTituloFinanceiroOperationalMessages(titulo, modo) : null;
   const acoes = titulo ? getTituloFinanceiroAcoes(titulo, modo) : [];
 
+  const salvarEdicao = async () => {
+    if (!titulo) return;
+    setAcaoLoading(true);
+    try {
+      const payload = {
+        descricao: editForm.descricao,
+        data_vencimento: editForm.data_vencimento,
+        valor_original: editForm.valor_original,
+        observacoes: editForm.observacoes,
+      } as Partial<TituloFinanceiro>;
+      const atualizado =
+        modo === 'RECEBER'
+          ? await financeiroService.patchContaReceber(titulo.id, payload)
+          : await financeiroService.patchContaPagar(titulo.id, payload);
+      setTitulo(atualizado);
+      onUpdated(atualizado);
+      setEditando(false);
+      toast.success('Título atualizado.');
+    } catch (e) {
+      toast.error(apiErrorMessage(e, { fallback: 'Não foi possível salvar o título.' }));
+    } finally {
+      setAcaoLoading(false);
+    }
+  };
+
   const executarAcao = (id: (typeof acoes)[number]['id']) => {
     if (!titulo) return;
     switch (id) {
@@ -175,7 +207,15 @@ export function TituloFinanceiroDetalhePanel({
         break;
       case 'editar':
         if (onEditar) onEditar(titulo);
-        else toast.info('Edição de título disponível em breve.');
+        else {
+          setEditForm({
+            descricao: titulo.descricao || '',
+            data_vencimento: titulo.data_vencimento || '',
+            valor_original: String(titulo.valor_original ?? ''),
+            observacoes: titulo.observacoes || '',
+          });
+          setEditando(true);
+        }
         break;
       case 'excluir':
         setExcluirOpen(true);
@@ -221,6 +261,67 @@ export function TituloFinanceiroDetalhePanel({
             </div>
             {titulo ? <StatusBadge status={statusBadgeFinanceiro(titulo)} /> : null}
           </div>
+
+          {editando ? (
+            <section className="nexus-card mb-4 space-y-4 p-5" data-testid="titulo-editar-secao">
+              <h2 className="font-display text-[15px] font-semibold text-nexus-petrol">
+                Editar título
+              </h2>
+              <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                <label className="block text-sm font-medium">
+                  Descrição
+                  <input
+                    className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2"
+                    value={editForm.descricao}
+                    onChange={(e) => setEditForm((f) => ({ ...f, descricao: e.target.value }))}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Vencimento
+                  <input
+                    type="date"
+                    className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2"
+                    value={editForm.data_vencimento}
+                    onChange={(e) => setEditForm((f) => ({ ...f, data_vencimento: e.target.value }))}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Valor original
+                  <input
+                    inputMode="decimal"
+                    className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2"
+                    value={editForm.valor_original}
+                    onChange={(e) => setEditForm((f) => ({ ...f, valor_original: e.target.value }))}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Observações
+                  <input
+                    className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2"
+                    value={editForm.observacoes}
+                    onChange={(e) => setEditForm((f) => ({ ...f, observacoes: e.target.value }))}
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="erp-btn-primary erp-btn-sm"
+                  disabled={acaoLoading}
+                  onClick={() => void salvarEdicao()}
+                >
+                  Salvar título
+                </button>
+                <button
+                  type="button"
+                  className="erp-btn-outline erp-btn-sm"
+                  onClick={() => setEditando(false)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           <div className="nexus-detail-grid">
           <div className="nexus-card space-y-6 p-5">
