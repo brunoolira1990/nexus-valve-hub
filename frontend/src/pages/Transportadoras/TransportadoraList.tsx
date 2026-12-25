@@ -10,7 +10,7 @@ import { NexusButton } from '@/components/nexus';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import {
-  CadastroAvatar,
+  CadastroIdentidade,
   CadastroKpi,
   CadastroStatusFiltro,
   numeroResumo,
@@ -82,24 +82,18 @@ const TransportadoraList = () => {
               onClick={() => navigate(`/transportadoras/${t.id}/edit`)}
             >
               <td>
-                <div className="flex items-center gap-3">
-                  <CadastroAvatar nome={t.razao_social} />
-                  <div>
-                    <div className="text-[14.5px] font-semibold text-nexus-petrol">{t.razao_social}</div>
-                    {t.nome_fantasia ? <div className="text-xs text-muted-foreground">{t.nome_fantasia}</div> : null}
-                  </div>
-                </div>
+                <CadastroIdentidade nome={t.razao_social} detalhe={t.nome_fantasia || null} />
               </td>
-              <td className="tabular-nums">{formatCnpj(t.cnpj) || '—'}</td>
-              <td>{[t.cidade, t.uf].filter(Boolean).join('/') || '—'}</td>
-              <td className="tabular-nums">{[t.placa_padrao, t.uf_placa].filter(Boolean).join('/') || '—'}</td>
-              <td>
-                <div>{t.contato || '—'}</div>
-                <div className="text-xs tabular-nums text-muted-foreground">
+              <td className="whitespace-nowrap tabular-nums">{formatCnpj(t.cnpj) || '—'}</td>
+              <td className="whitespace-nowrap">{[t.cidade, t.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="whitespace-nowrap tabular-nums">{[t.placa_padrao, t.uf_placa].filter(Boolean).join('/') || '—'}</td>
+              <td className="max-w-[200px]">
+                <div className="truncate whitespace-nowrap" title={t.contato || undefined}>{t.contato || '—'}</div>
+                <div className="truncate text-xs tabular-nums text-muted-foreground">
                   {formatTelefone(t.telefone || t.celular) || t.email || ''}
                 </div>
               </td>
-              <td className="tabular-nums">{Number(t.valor_km) > 0 ? formatMoneyBRL(t.valor_km) : '—'}</td>
+              <td className="whitespace-nowrap tabular-nums">{Number(t.valor_km) > 0 ? formatMoneyBRL(t.valor_km) : '—'}</td>
               <td>
                 <StatusBadge status={t.ativo ? 'Ativo' : 'Inativo'} tooltip={t.motivo_inativacao || undefined} />
               </td>

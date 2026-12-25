@@ -108,3 +108,86 @@ export function CadastroAvatar({ nome }: { nome: string }) {
     </span>
   );
 }
+
+/**
+ * Identidade da primeira coluna (correção visual 2026-12-25): avatar +
+ * nome em UMA linha (trunca com reticências, nome completo no title) e
+ * detalhe discreto em segunda linha. Sem isso, listas com muitas colunas
+ * quebravam o nome em 3 linhas e a linha ficava gigante.
+ */
+export function CadastroIdentidade({
+  nome,
+  detalhe,
+  comAvatar = true,
+}: {
+  nome: string;
+  detalhe?: string | null;
+  comAvatar?: boolean;
+}) {
+  return (
+    <div className="flex min-w-[230px] max-w-[340px] items-center gap-3">
+      {comAvatar ? <CadastroAvatar nome={nome} /> : null}
+      <div className="min-w-0">
+        <div
+          className="truncate whitespace-nowrap text-[14.5px] font-semibold text-nexus-petrol"
+          title={nome}
+        >
+          {nome}
+        </div>
+        {detalhe ? (
+          <div className="truncate text-xs text-muted-foreground" title={detalhe}>
+            {detalhe}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Código de colaborador pode conter documento pessoal (CPF digitado no
+ * campo livre): em lista, código longo nunca aparece inteiro — só os
+ * dois últimos caracteres. Código curto de matrícula aparece normal.
+ */
+export function mascararCodigoColaborador(codigo?: string | null): string {
+  const limpo = (codigo || '').trim();
+  if (!limpo) return '';
+  const alfanumerico = limpo.replace(/[^0-9A-Za-z]/g, '');
+  if (alfanumerico.length >= 9) return `cód. •••${alfanumerico.slice(-2)}`;
+  return `cód. ${limpo}`;
+}
+
+/** Badges resumidos: no máximo `max` visíveis + "+N" (lista completa no title). */
+export function CadastroBadgesResumo({
+  rotulos,
+  max = 2,
+}: {
+  rotulos: string[];
+  max?: number;
+}) {
+  if (rotulos.length === 0) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+  const visiveis = rotulos.slice(0, max);
+  const restantes = rotulos.length - visiveis.length;
+  return (
+    <div
+      className="flex flex-nowrap items-center gap-1 whitespace-nowrap"
+      title={rotulos.join(', ')}
+    >
+      {visiveis.map((rotulo) => (
+        <span
+          key={rotulo}
+          className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary"
+        >
+          {rotulo}
+        </span>
+      ))}
+      {restantes > 0 ? (
+        <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+          +{restantes}
+        </span>
+      ) : null}
+    </div>
+  );
+}

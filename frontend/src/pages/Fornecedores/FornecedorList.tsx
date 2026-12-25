@@ -10,7 +10,7 @@ import { NexusButton } from '@/components/nexus';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import {
-  CadastroAvatar,
+  CadastroIdentidade,
   CadastroKpi,
   CadastroStatusFiltro,
   numeroResumo,
@@ -81,27 +81,19 @@ const FornecedorList = () => {
               onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
             >
               <td>
-                <div className="flex items-center gap-3">
-                  <CadastroAvatar nome={fornecedor.razao_social} />
-                  <div>
-                    <div className="text-[14.5px] font-semibold text-nexus-petrol">{fornecedor.razao_social}</div>
-                {fornecedor.nome_fantasia ? (
-                  <div className="text-xs text-muted-foreground">{fornecedor.nome_fantasia}</div>
-                ) : null}
-                </div>
-              </div>
-            </td>
-              <td className="tabular-nums">{formatCnpj(fornecedor.cnpj) || '—'}</td>
-              <td>{[fornecedor.cidade, fornecedor.uf].filter(Boolean).join('/') || '—'}</td>
-              <td>
-                <div>{fornecedor.contato_responsavel || '—'}</div>
-                <div className="text-xs tabular-nums text-muted-foreground">
+                <CadastroIdentidade nome={fornecedor.razao_social} detalhe={fornecedor.nome_fantasia || null} />
+              </td>
+              <td className="whitespace-nowrap tabular-nums">{formatCnpj(fornecedor.cnpj) || '—'}</td>
+              <td className="whitespace-nowrap">{[fornecedor.cidade, fornecedor.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="max-w-[200px]">
+                <div className="truncate whitespace-nowrap" title={fornecedor.contato_responsavel || undefined}>{fornecedor.contato_responsavel || '—'}</div>
+                <div className="truncate text-xs tabular-nums text-muted-foreground">
                   {formatTelefone(fornecedor.telefone || fornecedor.celular) || fornecedor.email || ''}
                 </div>
               </td>
-              <td>
-                <div>{fornecedor.prazo_entrega ? `${fornecedor.prazo_entrega} dias` : '—'}</div>
-                <div className="text-xs text-muted-foreground">{fornecedor.condicao_pagamento_texto || ''}</div>
+              <td className="max-w-[190px]">
+                <div className="whitespace-nowrap">{fornecedor.prazo_entrega ? `${fornecedor.prazo_entrega} dias` : '—'}</div>
+                <div className="truncate text-xs text-muted-foreground" title={fornecedor.condicao_pagamento_texto || undefined}>{fornecedor.condicao_pagamento_texto || ''}</div>
               </td>
               <td>
                 {fornecedor.avaliacao_media ? (
@@ -111,7 +103,7 @@ const FornecedorList = () => {
                     <span className="text-xs font-normal text-muted-foreground">({fornecedor.avaliacoes_count ?? 0})</span>
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Sem avaliação</span>
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">Sem avaliação</span>
                 )}
               </td>
               <td>

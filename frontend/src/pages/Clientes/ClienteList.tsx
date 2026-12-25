@@ -10,7 +10,7 @@ import { NexusButton } from '@/components/nexus';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import {
-  CadastroAvatar,
+  CadastroIdentidade,
   CadastroKpi,
   CadastroStatusFiltro,
   numeroResumo,
@@ -82,27 +82,19 @@ const ClienteList = () => {
               onClick={() => navigate(`/clientes/${cliente.id}/edit`)}
             >
               <td>
-                <div className="flex items-center gap-3">
-                  <CadastroAvatar nome={cliente.razao_social} />
-                  <div>
-                    <div className="text-[14.5px] font-semibold text-nexus-petrol">{cliente.razao_social}</div>
-                {cliente.nome_fantasia ? (
-                  <div className="text-xs text-muted-foreground">{cliente.nome_fantasia}</div>
-                ) : null}
-                </div>
-              </div>
-            </td>
-              <td className="tabular-nums">{formatCnpj(cliente.cnpj) || '—'}</td>
-              <td>{[cliente.cidade, cliente.uf].filter(Boolean).join('/') || '—'}</td>
-              <td>
-                <div>{cliente.contato_responsavel || '—'}</div>
-                <div className="text-xs tabular-nums text-muted-foreground">
+                <CadastroIdentidade nome={cliente.razao_social} detalhe={cliente.nome_fantasia || null} />
+              </td>
+              <td className="whitespace-nowrap tabular-nums">{formatCnpj(cliente.cnpj) || '—'}</td>
+              <td className="whitespace-nowrap">{[cliente.cidade, cliente.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="max-w-[200px]">
+                <div className="truncate whitespace-nowrap" title={cliente.contato_responsavel || undefined}>{cliente.contato_responsavel || '—'}</div>
+                <div className="truncate text-xs tabular-nums text-muted-foreground">
                   {formatTelefone(cliente.telefone || cliente.celular) || cliente.email || ''}
                 </div>
               </td>
-              <td>
-                <div className="tabular-nums">{Number(cliente.limite_credito) > 0 ? formatMoneyBRL(cliente.limite_credito) : 'Sem limite'}</div>
-                <div className="text-xs text-muted-foreground">{cliente.condicao_pagamento_texto || ''}</div>
+              <td className="max-w-[190px]">
+                <div className="whitespace-nowrap tabular-nums">{Number(cliente.limite_credito) > 0 ? formatMoneyBRL(cliente.limite_credito) : 'Sem limite'}</div>
+                <div className="truncate text-xs text-muted-foreground" title={cliente.condicao_pagamento_texto || undefined}>{cliente.condicao_pagamento_texto || ''}</div>
               </td>
               <td>
                 {cliente.bloqueado ? (

@@ -126,3 +126,24 @@ Não foram enfraquecidos nem ajustados nesta entrega: o redesenho não mudou
 o comportamento deliberado que eles contestam. Seguem aguardando a decisão
 do Bruno registrada desde 2026-12-19 (conferir no gate desta entrega se a
 contagem se mantém).
+
+## Correção visual das listas (2026-12-25, print do Bruno em /colaboradores)
+
+O padrão de lista tinha um furo: em telas com muitas colunas o nome
+quebrava em 3 linhas, os badges de função empilhavam (7 numa linha
+gigante) e a coluna Código do colaborador expunha número longo com
+cara de CPF. Correção aplicada nas 6 listas (colaboradores, clientes,
+fornecedores, transportadoras, empresas, produtos):
+
+- `CadastroIdentidade`: avatar + nome em **uma linha** (trunca com
+  reticências, nome completo no title) + detalhe discreto (fantasia/
+  e-mail) em segunda linha; largura mínima garantida na 1ª coluna.
+- Colaboradores: colunas Código e E-mail saíram; e-mail vira detalhe
+  sob o nome e código longo é mascarado (`cód. •••43` — documento
+  pessoal nunca inteiro em lista; código curto de matrícula aparece).
+  Funções resumidas em 2 badges + `+N` (lista completa no title).
+- CNPJ, cidade/UF, placa, NCM, preço e datas com `whitespace-nowrap`;
+  contato/condição/material truncam; descrição do produto em no
+  máximo 2 linhas. Linhas reais medidas no dev: 68–76px uniformes.
+- Backend dev reiniciado: estava com código anterior ao commit
+  (`--noreload`), por isso os KPIs de resumo davam 404 e apareciam "—".

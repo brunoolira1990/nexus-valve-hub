@@ -147,20 +147,20 @@ const Produtos = () => {
                     title="Abrir produto"
                     onClick={() => navigate(`/produtos/${e.id}/editar`)}
                   >
-                    <td className="font-mono text-xs">{e.codigo_completo}</td>
-                    <td className="font-medium">{e.descricao}</td>
-                    <td className="text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap font-mono text-xs">{e.codigo_completo}</td>
+                    <td className="min-w-[260px] max-w-[420px] font-medium"><div className="line-clamp-2" title={e.descricao}>{e.descricao}</div></td>
+                    <td className="whitespace-nowrap text-xs text-muted-foreground">
                       {ROTULO_MODO_CODIGO[e.modo_codigo || 'LEGADO']}
                     </td>
-                    <td>{formatProdutoMaterial(e)}</td>
-                    <td>
+                    <td className="max-w-[180px] truncate whitespace-nowrap" title={formatProdutoMaterial(e)}>{formatProdutoMaterial(e)}</td>
+                    <td className="whitespace-nowrap">
                       <div>{e.unidade_estoque || e.unidade_efetiva || e.unidade || '—'}{e.unidade_venda_padrao && e.unidade_venda_padrao !== (e.unidade_estoque || e.unidade) ? ` → venda ${e.unidade_venda_padrao}` : ''}</div>
                       <div className="text-xs tabular-nums text-muted-foreground">
                         {e.peso_por_metro_kg ? `${e.peso_por_metro_kg} kg/m` : e.peso_por_peca_kg ? `${e.peso_por_peca_kg} kg/pç` : e.peso_por_chapa_kg ? `${e.peso_por_chapa_kg} kg/chapa` : ''}
                       </div>
                     </td>
-                    <td>{e.ncm_efetivo?.codigo || e.ncm || '—'}</td>
-                    <td>{formatMoneyBRL(e.preco_venda)}</td>
+                    <td className="whitespace-nowrap tabular-nums">{e.ncm_efetivo?.codigo || e.ncm || '—'}</td>
+                    <td className="whitespace-nowrap tabular-nums">{formatMoneyBRL(e.preco_venda)}</td>
                     <td>
                       <div className="flex gap-1" onClick={(ev) => ev.stopPropagation()}>
                         <button

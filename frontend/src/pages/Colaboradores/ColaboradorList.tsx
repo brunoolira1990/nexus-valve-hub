@@ -8,7 +8,14 @@ import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { NexusButton } from '@/components/nexus';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { FilterBar } from '@/components/list/FilterBar';
-import { CadastroKpi, numeroResumo, useCadastroResumo } from '@/components/cadastros/CadastroResumo';
+import {
+  CadastroBadgesResumo,
+  CadastroIdentidade,
+  CadastroKpi,
+  mascararCodigoColaborador,
+  numeroResumo,
+  useCadastroResumo,
+} from '@/components/cadastros/CadastroResumo';
 import { badgeAcessoListagem, acessoColaboradorTooltip, badgeAcessoVariant } from '@/lib/colaboradorAcesso';
 import type { ListQueryParams } from '@/lib/apiList';
 
@@ -105,10 +112,8 @@ export default function ColaboradorList() {
       <DataTable mobileMode="cards">
         <thead>
           <tr>
-            <th>Nome</th>
+            <th>Colaborador</th>
             <th>Cargo / departamento</th>
-            <th>Código</th>
-            <th>E-mail</th>
             <th>Funções</th>
             <th>Acesso</th>
             <th>Status</th>
@@ -126,32 +131,21 @@ export default function ColaboradorList() {
                 title="Abrir colaborador"
                 onClick={() => navigate(`/colaboradores/${c.id}`)}
               >
-                <td className="font-medium">{c.nome}</td>
                 <td>
-                  <div>{c.cargo || '—'}</div>
-                  <div className="text-xs text-muted-foreground">{c.departamento || ''}</div>
+                  <CadastroIdentidade nome={c.nome} detalhe={c.email || null} />
                 </td>
-                <td className="tabular-nums">{c.codigo || '—'}</td>
-                <td>{c.email || '—'}</td>
-                <td>
-                  <div className="flex flex-wrap gap-1 max-w-md">
-                    {funcoes.length ? (
-                      funcoes.map((label) => (
-                        <span
-                          key={label}
-                          className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary"
-                        >
-                          {label}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
+                <td className="max-w-[220px]">
+                  <div className="truncate whitespace-nowrap" title={c.cargo || undefined}>{c.cargo || '—'}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {[c.departamento, mascararCodigoColaborador(c.codigo)].filter(Boolean).join(' · ')}
                   </div>
                 </td>
                 <td>
+                  <CadastroBadgesResumo rotulos={funcoes} max={2} />
+                </td>
+                <td>
                   <span
-                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                    className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
                       acessoVariant === 'destructive'
                         ? 'bg-destructive/15 text-destructive'
                         : acessoVariant === 'warning'

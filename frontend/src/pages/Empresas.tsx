@@ -77,28 +77,31 @@ const Empresas = () => {
               onClick={() => navigate(`/empresas/${empresa.id}/editar`)}
             >
               <td>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-[250px] max-w-[380px] items-center gap-2">
                   <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className={empresa.eh_filial ? 'pl-4 font-medium' : 'text-[14.5px] font-semibold text-nexus-petrol'}>
+                  <span
+                    className={`min-w-0 truncate whitespace-nowrap ${empresa.eh_filial ? 'pl-4 font-medium' : 'text-[14.5px] font-semibold text-nexus-petrol'}`}
+                    title={empresa.razao_social}
+                  >
                     {empresa.razao_social}
                   </span>
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
                     {empresa.eh_filial ? 'Filial' : 'Matriz'}
                   </span>
                   {empresa.filiais_count ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                       {empresa.filiais_count} filial(is)
                     </span>
                   ) : null}
                 </div>
                 {empresa.nome_fantasia ? (
-                  <div className="pl-6 text-xs text-muted-foreground">{empresa.nome_fantasia}</div>
+                  <div className="max-w-[380px] truncate pl-6 text-xs text-muted-foreground" title={empresa.nome_fantasia}>{empresa.nome_fantasia}</div>
                 ) : null}
               </td>
-              <td className="tabular-nums">{formatCnpj(empresa.cnpj ?? '') || '—'}</td>
-              <td>{[empresa.cidade, empresa.uf].filter(Boolean).join('/') || '—'}</td>
-              <td>{empresa.regime_tributario || '—'}</td>
-              <td className="tabular-nums">
+              <td className="whitespace-nowrap tabular-nums">{formatCnpj(empresa.cnpj ?? '') || '—'}</td>
+              <td className="whitespace-nowrap">{[empresa.cidade, empresa.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="max-w-[180px] truncate whitespace-nowrap" title={empresa.regime_tributario || undefined}>{empresa.regime_tributario || '—'}</td>
+              <td className="whitespace-nowrap tabular-nums">
                 {empresa.certificado_validade
                   ? new Date(`${empresa.certificado_validade}T12:00:00`).toLocaleDateString('pt-BR')
                   : '—'}
