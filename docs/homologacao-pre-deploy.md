@@ -67,7 +67,7 @@ com prova (ver seção final).
     cliente — só lista notas autorizadas antigas.
 
 Commits: `835c36a` (nomes claros + NF-e rascunho com empresa emitente) e
-a leva final desta homologação (ver git log). Gates finais: testes de
+`516de0d` (leva final). Gates finais: testes de
 navegação/nomes/empresa ativa, typecheck limpo e testes do servidor das
 áreas tocadas (pedido de compra, férias, cotação, vendedor).
 
@@ -186,6 +186,24 @@ estoque e vive de comissão protegida.
 11. Decisões já registradas nos docs de cada módulo (comissões, folha,
     representação 24 meses, etc.) e em `docs/auditoria-pontas-abertas.md`.
 
-## Dados de teste apagados
+## Dados de teste apagados (prova)
 
-A completar ao final, com a lista e a prova de que sumiram.
+Apagados do banco do dev em transação única: **107 registros** — usuários
+20/21, clientes 69/70, fornecedor 46, colaborador 7 e vínculo 4, filial
+17, proposta 79, pedido 92, faturamento 101, NF-e rascunho 108, títulos
+152–158 (com parcelas/baixa/eventos), cotação 2, pedido de compra 59,
+expedições 21/22 com canhotos e eventos, meta 3/faixa 2/fechamento de
+comissão do vendedor 1, folha 2 com holerite e lançamento contábil 4,
+representada 3, contrato 3 com versão, pedido de representação 1,
+documentos de terceiros 1/2 com lotes/logs/vínculo, lançamento de
+comissão 1, fechamentos 1/2, nota de serviço manual 1, conta a receber 1
+e caixa de e-mail de teste 1. Os 2 arquivos XML de custódia da
+representação (imutáveis pela tela) saíram por SQL direto, só os ids de
+teste.
+
+Prova depois de apagar: busca por `[TESTE]` em todos os campos de texto
+de todos os modelos retornou **só o contrato CTR-20261224-0002** (teste
+anterior, da FV, que fica para o Bruno olhar/apagar); todos os ids acima
+retornam 0. Arquivos da homologação apagados: 60 scripts/credencial/
+resultados e a pasta de capturas com 135 imagens. Arquivos antigos de
+gate/m10 que já estavam no notebook não foram tocados.
