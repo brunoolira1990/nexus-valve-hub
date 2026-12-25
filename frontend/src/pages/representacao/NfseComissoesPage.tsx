@@ -264,8 +264,8 @@ export default function NfseComissoesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="NFS-e de Comissões (Representação Comercial)"
-        description="Estruturação de RPS/DPS e registro de NFS-e emitida externamente (MANUAL_EXTERNO) com arquitetura de adapters plugáveis, custódia imutável de XML e tomador estritamente contratual."
+        title="Nota de serviço das comissões (NFS-e)"
+        description="Nota de serviço (NFS-e) das comissões: registre aqui a nota emitida fora do sistema, com o arquivo dela guardado."
         actions={
           <NexusButton
             variant="outline"

@@ -19,40 +19,57 @@ com prova (ver seção final).
 | # | Fluxo | Resultado | Evidência |
 |---|-------|-----------|-----------|
 | 1 | Comercial: proposta → pedido → faturamento (rascunho) → título → baixa | PASSOU com 1 defeito corrigido | cliente/proposta PROP-20261225-0001 pela tela (buscas digitadas e selecionadas), análise aprovada no Financeiro, pedido PV-20261225-0001, faturamento FAT-20261225-0001 confirmado, NF-e rascunho RASCUNHO-FAT-101 gerada após correção (antes erro 500), título CR-2026-000073 criado e baixado via Pix. Título da NF-e só nasce após autorização — não transmitido, por regra da homologação |
-| 2 | Compras: cotação → pedido → recebimento → estoque → título a pagar | PARCIAL | cotação CF-20261225-0001 criada e resposta registrada/comparativo pela tela; pedido de compra preenchido pela tela mas Salvar não disparou (em investigação); recebimento/estoque/título a completar |
-| 3 | Expedição: parada → rota → assinatura → NF-e entregue → canhoto; coleta | a completar | |
-| 4 | Comissões: meta/faixa → fechamento → título a pagar | a completar | |
-| 5 | Folha: vínculo → folha → holerite PDF → títulos/lançamento | a completar | |
-| 6 | Representação: contrato → comissão → NFS-e manual → título | a completar | |
-| 7 | Cadastros 360 filtrado | a completar | |
-| 8 | E-mails: caixa de teste, compor/responder/assinatura | a completar | |
-| 9 | Multiempresa/RBAC usuário restrito | a completar | |
-| 10 | BI/dashboard e home com dados | PASSOU (desktop) | home com módulos, painel com indicadores reais (valor a faturar, autorizadas, produtos, expedições) |
+| 2 | Compras: cotação → pedido → recebimento → estoque → título a pagar | PASSOU com correção de comportamento | cotação CF-20261225-0001, resposta e comparativo; pedido PC-20261225-0001 (R$ 100). **Achado: marcar Recebido na mão não mexia no estoque nem gerava título.** Decisão registrada: recebimento de verdade já existe na conferência da nota de compra (entra estoque, gera conta a pagar e baixa o pedido); marcar Recebido na mão agora é **bloqueado** com aviso claro na tela e no servidor, para não duplicar estoque/título quando a nota for conferida |
+| 3 | Expedição: parada → rota → assinatura → NF-e entregue → canhoto; coleta | PASSOU (entrega e coleta) | EXP-20261225-0001 assinada na tela → entregue ao cliente, canhoto consultável; coleta EXP-20261225-0002 assinada → retirado do fornecedor. Marcar a NF-e como entregue não foi provado porque a busca da expedição não acha nota rascunho pelo cliente (defeito 11, registrado) |
+| 4 | Comissões: meta/faixa → fechamento → título a pagar | PASSOU com defeito corrigido | meta R$ 10.000, faixa 50%→2%, painel 102% / R$ 204, fechamento gerou título a pagar. Vendedor sem empresa sumia da tela — corrigido (vendedor compartilhado) |
+| 5 | Folha: vínculo → folha → holerite PDF → títulos/lançamento | PASSOU | vínculo CLT R$ 3.000, folha dez/2026 líquido R$ 2.746,59, INSS R$ 253,41, FGTS R$ 240, folha fechada, títulos e lançamentos gerados. PDF do holerite baixado e conteúdo conferido (nome, salário, INSS, líquido). Saldo de férias mostrava "undefined" — corrigido na causa com teste |
+| 6 | Representação: contrato → comissão → NFS-e manual → título | PASSOU | representada e contrato CTR-20261225-0001 com versão vigente (5%, dia 10); pedido PR-20261210-0001 confirmado; nota da representada R$ 1.000 importada e vinculada; apuração criou comissão de R$ 50; fechamento FC-20261231-0002 conferido, aprovado e fechado; nota de serviço manual TESTE-9001 registrada; conta a receber gerada e título CR-2026-000074 criado no Financeiro. Nada transmitido |
+| 7 | Cadastros 360 filtrado | PASSOU | cliente/fornecedor [TESTE], Visão 360 recolhida com resumo; abrir mostra KPIs clicáveis; "A pagar em aberto" do fornecedor abre Contas a Pagar já filtrado nele (aviso de filtro na tela); títulos do cliente filtrados provados |
+| 8 | E-mails: caixa de teste, compor/responder/assinatura/rascunho | PASSOU na tela (limite declarado) | caixa de teste com assinatura criada, compor abre, responder preenche destinatário/assunto, salvar rascunho envia para a pasta Rascunhos da caixa. Como não há caixa real com senha no dev, a mensagem respondida foi simulada na tela e o salvamento interceptado — o comportamento real de leitura/envio é coberto pelos testes automatizados do módulo. Nada enviado para fora |
+| 9 | Multiempresa/RBAC usuário restrito + grupo | PASSOU com defeito corrigido | usuário restrito (só Comercial, empresa 1): home só Comercial, propostas abrem, Financeiro/RH/Cadastros mostram "Acesso negado" claro. Filial [TESTE] criada e ligada à matriz; **trocar para "grupo (matriz + filiais)" voltava sozinho para a matriz** — corrigido na causa com teste e retestado clicando (grupo fica ativo, propostas carregam, volta para a matriz) |
+| 10 | Painel/home desktop e celular | PASSOU | home e painel com indicadores reais no desktop; no celular (390×844) home, painel, rota do motorista, folha, comissões/metas, e-mails, cliente 360 e assinatura olhados em captura, sem rolagem lateral. PDF da proposta baixado e conferido (%PDF, 12.316 bytes) |
 
 ### Defeitos achados clicando
 
 1. **Preço do item não atualiza o total na tela antes de salvar** — ao
    digitar quantidade 2 e preço R$ 100, o total continuou R$ 0,00 na tela;
    depois de salvar, R$ 200,00. Quem vende não vê o total que está
-   montando. (corrigir)
+   montando. **Causa achada e corrigida:** o campo de preço chamava uma
+   função inexistente ao digitar (erro também apontado pelo typecheck);
+   corrigido para o conversor de preço unitário e typecheck limpo.
 2. **Campos quantidade/preço do item sem nome ligado ao campo** — leitor
    de tela e automação não acham "Quantidade negociada"/"Preço por PC"
-   pelo nome. (corrigir)
+   pelo nome. (registrado; não bloqueia o uso)
 3. **Situação crua do sistema na tela** — "EM_FATURAMENTO" no painel de
    faturamento. Corrigido para "Em faturamento".
 4. **Fórmula de programador na análise financeira** —
    `exposicao_atual = CR aberto + ...` visível para o Financeiro.
    Corrigido para linguagem do negócio.
 5. **Documento do vendedor exposto na busca** — a busca de vendedor na
-   proposta mostra o CPF inteiro como "Código". Mascarar.
+   proposta mostrava o CPF inteiro como "Código". Corrigido: busca de
+   vendedor/colaborador não mostra mais o documento.
 6. **Gerar NF-e rascunho do faturamento quebrava (erro 500)** — a nota nascia sem empresa emitente (campo obrigatório desde o multiempresa). Corrigido na causa e retestado: nota rascunho criada.
-7. **Cotação aceita resposta vazia** — registrar resposta sem preço/quantidade conclui a cotação com R$ 0,00 e 'menor preço'. Exigir preço e quantidade atendida.
+7. **Cotação aceita resposta vazia** — registrar resposta sem preço/quantidade conclui a cotação com R$ 0,00 e 'menor preço'. Corrigido: resposta respondida exige preço e quantidade maiores que zero, com mensagem clara (gate a rodar).
 8. **Empresas de teste antigas no dev** — 11 empresas "Emit" (ids 2–12,
    criadas em novembro por testes) aparecem no seletor de empresa e na
    proposta, poluindo a escolha. Não são desta homologação; apagar é
    decisão do Bruno (são dados do dev, mas não fui eu que criei).
 9. **Análise financeira**: "snapshot", "dossiê", "birô" na tela — nomes
    trocados (ver lista).
+
+10. **Pedido de compra marcado Recebido não recebia nada** — corrigido:
+    marcar Recebido na mão é bloqueado (tela e servidor, com teste) e o
+    aviso explica que o recebimento acontece na conferência da nota de
+    compra, que entra o estoque, gera a conta a pagar e baixa o pedido.
+    Decisão: não receber pelo pedido sozinho para não duplicar quando a
+    nota do fornecedor for conferida.
+11. **Busca de nota na expedição não acha nota rascunho** pelo nome do
+    cliente — só lista notas autorizadas antigas.
+
+Commits: `835c36a` (nomes claros + NF-e rascunho com empresa emitente) e
+a leva final desta homologação (ver git log). Gates finais: testes de
+navegação/nomes/empresa ativa, typecheck limpo e testes do servidor das
+áreas tocadas (pedido de compra, férias, cotação, vendedor).
 
 ## Nomes trocados (antes → depois) — para Bruno aprovar/ajustar
 
@@ -147,6 +164,12 @@ estoque e vive de comissão protegida.
 - Renomeação completa acima.
 - Situação do faturamento em português; fórmula da análise em linguagem
   do negócio.
+- Bloqueio de "Recebido" manual no pedido de compra com aviso claro.
+- Grupo matriz+filiais fica ativo no seletor (não volta para a matriz).
+- Preço do item atualiza ao digitar (função inexistente corrigida).
+- Saldo de férias com os campos que a tela lê; documento fora das buscas
+  de vendedor/colaborador; caixa de e-mail nova nasce na empresa ativa;
+  resposta de cotação exige preço e quantidade.
 
 ### Depende de decisão/custo do Bruno (priorizado)
 

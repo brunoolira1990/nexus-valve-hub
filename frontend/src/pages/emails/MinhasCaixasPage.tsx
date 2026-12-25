@@ -5,6 +5,7 @@ import { emailsService, type CaixaEmail } from '@/services/api/emails';
 import { empresasService } from '@/services/api/empresas';
 import type { Empresa } from '@/types';
 import { mensagemErroApi } from '../estoque/shared';
+import { getEmpresaAtivaAtual } from '@/lib/empresaAtiva';
 import { botaoPrimario, botaoSecundario, inputClass, labelClass } from './emailsShared';
 
 type FormCaixa = {
@@ -57,9 +58,12 @@ const MinhasCaixasPage = () => {
     ]);
     setCaixas(lista);
     setEmpresas(listaEmpresas);
+    const ativa = Number(getEmpresaAtivaAtual());
+    const padrao =
+      listaEmpresas.find((e) => e.id === ativa)?.id || listaEmpresas[0]?.id || 0;
     setForm((atual) => ({
       ...atual,
-      empresa: atual.empresa || listaEmpresas[0]?.id || 0,
+      empresa: atual.empresa || padrao,
     }));
   }, []);
 
@@ -118,7 +122,7 @@ const MinhasCaixasPage = () => {
         setAviso('Caixa atualizada.');
       } else {
         await emailsService.criarCaixa(payload);
-        setAviso('Caixa cadastrada. Use “Testar” para conferir IMAP e SMTP.');
+        setAviso('Caixa cadastrada. Use “Testar” para conferir se recebe e envia.');
       }
       setForm({ ...FORM_VAZIO, empresa: form.empresa });
       await carregar();
@@ -159,7 +163,7 @@ const MinhasCaixasPage = () => {
       <h1 className="nexus-heading-xl mt-4">Minhas caixas de e-mail</h1>
       <p className="mt-1.5 max-w-[860px] text-[15.5px] text-muted-foreground">
         Cadastre quantas caixas quiser — Nexus, Vex ou de outra empresa — cada uma com
-        assinatura própria. A senha fica criptografada e ninguém vê a caixa de outro usuário.
+        assinatura própria. A senha fica guardada com segurança e ninguém vê a caixa de outro usuário.
         Para caixa da Vex, troque os servidores para <strong>mail.vexsteel.com.br</strong>.
       </p>
 
@@ -257,19 +261,19 @@ const MinhasCaixasPage = () => {
             />
           </label>
           <label className={labelClass}>
-            Servidor IMAP (receber)
+            Servidor de recebimento (IMAP)
             <input className={inputClass} value={form.imap_host} onChange={(e) => setForm({ ...form, imap_host: e.target.value })} />
           </label>
           <label className={labelClass}>
-            Porta IMAP (SSL)
+            Porta de recebimento
             <input type="number" className={inputClass} value={form.imap_porta} onChange={(e) => setForm({ ...form, imap_porta: Number(e.target.value) })} />
           </label>
           <label className={labelClass}>
-            Servidor SMTP (enviar)
+            Servidor de envio (SMTP)
             <input className={inputClass} value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} />
           </label>
           <label className={labelClass}>
-            Porta SMTP (STARTTLS)
+            Porta de envio
             <input type="number" className={inputClass} value={form.smtp_porta} onChange={(e) => setForm({ ...form, smtp_porta: Number(e.target.value) })} />
           </label>
         </div>

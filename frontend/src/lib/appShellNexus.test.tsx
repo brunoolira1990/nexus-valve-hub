@@ -238,10 +238,10 @@ describe('App shell 3.8 — título duplicado virou h1 acessível', () => {
     expect(document.querySelector('h1')?.className).toBe('nexus-heading-xl');
   });
 
-  it('Dashboard e os 7 painéis BI pedem o título invisível', () => {
+  it('Painel de indicadores e os 7 painéis BI pedem o título invisível', () => {
     const home = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/DashboardHome.tsx'), 'utf8');
     const modulo = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/DashboardModuloView.tsx'), 'utf8');
-    expect(home).toMatch(/title="Dashboard"\s*\n\s*titleVisible=\{false\}/);
+    expect(home).toMatch(/title="Painel de indicadores"\s*\n\s*titleVisible=\{false\}/);
     // um call site no ramo de erro + um no ramo normal = as 8 rotas /dashboard*
     expect(modulo.match(/titleVisible=\{false\}/g)).toHaveLength(2);
     expect(modulo).toMatch(/title=\{`BI \$\{MODULO_LABELS\[modulo\]\}`\}\s*\n\s*titleVisible=\{false\}/);

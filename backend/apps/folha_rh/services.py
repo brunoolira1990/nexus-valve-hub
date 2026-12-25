@@ -1080,6 +1080,8 @@ def saldo_ferias(vinculo: VinculoEmprego, ate: date | None = None) -> dict:
             'completo': completo,
             'dias_direito': dias_direito,
             'concessivo_fim': concessivo_fim.isoformat(),
+            'vencimento_concessivo': concessivo_fim.isoformat(),
+            'saldo_dias': dias_direito if completo else 0,
             'vencido': completo and concessivo_fim < ate,
         })
         ano += 1
@@ -1102,6 +1104,7 @@ def saldo_ferias(vinculo: VinculoEmprego, ate: date | None = None) -> dict:
         'dias_vencidos': dias_vencidos,
         'avos_proporcionais': avos_proporcionais,
         'saldo_dias': saldo,
+        'saldo_total': saldo,
     }
 
 

@@ -884,8 +884,14 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
                 <select className="erp-select mt-1 w-full" value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}>
                   <option>Pendente</option>
                   <option>Aprovado</option>
-                  <option>Recebido</option>
+                  {form.status === 'Recebido' || form.status === 'Parcialmente recebido' ? (
+                    <option value={form.status}>{form.status}</option>
+                  ) : null}
                 </select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Recebido não se marca aqui: o recebimento acontece na conferência da nota de
+                  compra, que dá entrada no estoque, gera a conta a pagar e baixa este pedido.
+                </p>
               </div>
             </div>
 

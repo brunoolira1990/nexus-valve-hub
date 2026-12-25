@@ -575,8 +575,7 @@ export const ClienteForm = forwardRef<ClienteFormHandle, Props>(function Cliente
             </>
           ) : (
             <p className="text-sm text-muted-foreground md:col-span-2">
-              Cliente marcado como isento de IE. O perfil fiscal da NF-e usará indIEDest=2 (contribuinte
-              isento).
+              Cliente isento de inscrição estadual. Na nota fiscal ele entra como contribuinte isento.
             </p>
           )}
           <div className="md:col-span-2 flex flex-col items-stretch gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">

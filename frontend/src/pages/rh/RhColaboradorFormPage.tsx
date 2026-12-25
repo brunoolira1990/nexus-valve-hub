@@ -204,7 +204,6 @@ export default function RhColaboradorFormPage() {
                 {colaboradores.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nome}
-                    {c.codigo ? ` · ${c.codigo}` : ''}
                   </option>
                 ))}
                 {editando && form.colaborador && !colaboradores.some((c) => String(c.id) === form.colaborador) ? (

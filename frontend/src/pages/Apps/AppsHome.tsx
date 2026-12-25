@@ -131,7 +131,7 @@ export const AppsHome = () => {
         )}
       </h1>
       <p className="mt-1.5 max-w-[640px] text-[15.5px] text-muted-foreground">
-        Escolha um módulo para começar — ou vá direto por um favorito. Sem menu lateral: tudo fica a
+        Escolha um módulo para começar — ou vá direto por um favorito. Tudo fica a
         um clique daqui.
       </p>
 

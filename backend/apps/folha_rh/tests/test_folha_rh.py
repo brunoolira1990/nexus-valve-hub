@@ -472,3 +472,17 @@ class ApiRhTest(_BaseFolhaTest):
         registro = RegistroPonto.objects.get(vinculo=self.vinculo)
         self.assertEqual(registro.horas_extras, D('2.00'))
         self.assertEqual(registro.origem, 'IMPORTACAO')
+
+
+class SaldoFeriasCamposTelaTest(_BaseFolhaTest):
+    def test_saldo_total_e_periodos_com_campos_da_tela(self):
+        # Homologacao 25/12: tela lia saldo_total/vencimento_concessivo e
+        # o servico devolvia saldo_dias/concessivo_fim (undefined na tela).
+        info = services.saldo_ferias(self.vinculo, ate=date(2026, 1, 10))
+        self.assertEqual(info['saldo_total'], info['saldo_dias'])
+        self.assertTrue(info['periodos'])
+        periodo = info['periodos'][0]
+        self.assertEqual(
+            periodo['vencimento_concessivo'], periodo['concessivo_fim'],
+        )
+        self.assertIn('saldo_dias', periodo)

@@ -153,7 +153,7 @@ export function UnitPriceInput({ value, onChange, className, readOnly, min = 0 }
         setFocused(true);
         e.target.select();
       }}
-      onChange={(e) => { setText(e.target.value); const parsed = parseInput(e.target.value.trim()); if (Number.isFinite(parsed)) onChange(Math.max(min, parsed)); }}
+      onChange={(e) => { setText(e.target.value); const parsed = parseValorUnitarioInput(e.target.value.trim()); if (Number.isFinite(parsed)) onChange(Math.max(min, parsed)); }}
       onBlur={() => {
         setFocused(false);
         const raw = text.trim();

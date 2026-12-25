@@ -892,7 +892,7 @@ const ExpedicaoDetalhe = () => {
     <div className="space-y-4">
       <PageHeader
         title={isNova ? 'Nova expedição' : `Expedição ${expedicao?.codigo || ''}`}
-        description="Vínculos referenciais assistidos — sem movimentação automática de estoque, financeiro ou fiscal."
+        description="Documentos ligados a esta expedição. Ligar um documento aqui não mexe sozinho em estoque, contas ou nota fiscal."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {returnTo ? (
@@ -1096,7 +1096,7 @@ const ExpedicaoDetalhe = () => {
       ) : null}
 
       <NexusCard>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">Vínculos Operacionais Assistidos</h2>
+        <h2 className="mb-3 text-sm font-semibold text-foreground">Documentos ligados</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="erp-label">NF-e de saída (produção/rascunho)</label>
@@ -1540,7 +1540,7 @@ const ExpedicaoDetalhe = () => {
                 <span>Itens &amp; Conferência de Separação</span>
               </h2>
               <p className="text-xs text-muted-foreground">
-                Checklist operacional referencial — não movimenta saldos, reservas ou kardex de estoque.
+                Lista de conferência da separação. Conferir aqui não mexe no saldo do estoque.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">

@@ -236,7 +236,7 @@ export default function RhColaboradorDetalhePage() {
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhum período aquisitivo com saldo (ou saldo ainda não calculado pelo backend).
+                Nenhum período de férias com saldo para gozar.
               </p>
             )}
           </SecaoCard>

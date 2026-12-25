@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { EmpresaAtualBadge } from '@/components/header/EmpresaAtualBadge';
 import {
   EMPRESA_CONSOLIDADO,
+  empresaAtivaValida,
   getEmpresaAtivaAtual,
   getEmpresaAtivaDoUsuario,
   setEmpresaAtiva,
@@ -58,6 +59,20 @@ describe('Multiempresa — seletor de empresa ativa', () => {
     ).toBeInTheDocument();
     fireEvent.change(seletor, { target: { value: EMPRESA_CONSOLIDADO } });
     expect(onTrocar).toHaveBeenCalledWith('todas');
+  });
+
+  it('grupo matriz+filiais e valor valido (nao volta para a matriz)', () => {
+    const empresas = [
+      { id: 1, empresa_pai_id: null },
+      { id: 17, empresa_pai_id: 1 },
+      { id: 2, empresa_pai_id: null },
+    ];
+    expect(empresaAtivaValida('grupo:1', empresas)).toBe(true);
+    expect(empresaAtivaValida('grupo:2', empresas)).toBe(false);
+    expect(empresaAtivaValida('todas', empresas)).toBe(true);
+    expect(empresaAtivaValida('17', empresas)).toBe(true);
+    expect(empresaAtivaValida('99', empresas)).toBe(false);
+    expect(empresaAtivaValida(null, empresas)).toBe(false);
   });
 
   it('persistência é por usuário e espelha a chave atual', () => {

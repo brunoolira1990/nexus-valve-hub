@@ -105,7 +105,7 @@ export default function BuscaPage() {
       </Link>
       <PageHeader
         title="Buscar no sistema"
-        description="Ache qualquer tela pelo nome — o atalho que substitui caçar no menu lateral."
+        description="Ache qualquer tela pelo nome, sem caçar módulo por módulo."
       />
       <form onSubmit={submit} role="search" className="mb-3.5 flex gap-2.5">
         <label className="relative min-w-0 flex-1">

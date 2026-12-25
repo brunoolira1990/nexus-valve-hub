@@ -187,7 +187,7 @@ export default function FechamentosComissaoListPage() {
       {/* Bloco de Apuração / Prévia / Novo Fechamento */}
       <NexusCard
         title="Apuração e Novo Fechamento por Competência"
-        subtitle="Aplica as regras da versão contratual vigente (base, flags, faixas e fato gerador) sem recalcular fechamentos encerrados."
+        subtitle="Usa as regras do contrato vigente (sobre o que a comissão incide, faixas e quando ela nasce), sem mexer em fechamentos já encerrados."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
@@ -433,7 +433,7 @@ export default function FechamentosComissaoListPage() {
       {aba === 'lancamentos' && (
         <NexusCard
           title="Lançamentos Individuais de Comissão"
-          subtitle="Clique em Memória para auditar a fórmula, flags contratuais, faixas e chave de idempotência."
+          subtitle="Clique em Memória para conferir a conta, as regras do contrato e as faixas aplicadas."
         >
           {listLancamentos.loading ? (
             <div className="py-8 text-center text-sm text-muted-foreground">

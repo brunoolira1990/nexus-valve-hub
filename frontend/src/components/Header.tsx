@@ -5,6 +5,7 @@ import type { BreadcrumbItem } from '@/config/navigation';
 import { EmpresaAtualBadge } from './header/EmpresaAtualBadge';
 import { AmbienteBadge } from './header/AmbienteBadge';
 import {
+  empresaAtivaValida,
   getEmpresaAtivaAtual,
   getEmpresaAtivaDoUsuario,
   setEmpresaAtiva,
@@ -31,11 +32,9 @@ export const Header = ({ mostraSelos = true, breadcrumbs = [] }: HeaderProps) =>
   useEffect(() => {
     if (loading || !contexto.empresa) return;
     const salva = (usuarioId ? getEmpresaAtivaDoUsuario(usuarioId) : null) ?? getEmpresaAtivaAtual();
-    const valida =
-      salva &&
-      (salva === 'todas' || empresas.some((item) => String(item.id) === salva))
-        ? salva
-        : String(contexto.empresa.id);
+    const valida = empresaAtivaValida(salva, empresas)
+      ? (salva as string)
+      : String(contexto.empresa.id);
     setEmpresaAtivaValor(valida);
     if (getEmpresaAtivaAtual() !== valida) setEmpresaAtiva(usuarioId, valida);
     // eslint-disable-next-line react-hooks/exhaustive-deps

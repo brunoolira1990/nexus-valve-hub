@@ -30,6 +30,28 @@ export function getEmpresaAtivaDoUsuario(usuarioId: number): string | null {
   }
 }
 
+/**
+ * Valor salvo continua valido? Aceita empresa, 'todas' (consolidado) e
+ * 'grupo:<matriz>' (matriz + filiais). Homologacao 25/12: sem o grupo
+ * aqui, trocar para grupo voltava sozinho para a matriz ao recarregar.
+ */
+export function empresaAtivaValida(
+  valor: string | null,
+  empresas: { id: number; empresa_pai_id?: number | null }[],
+): boolean {
+  if (!valor) return false;
+  if (valor === EMPRESA_CONSOLIDADO) return true;
+  if (valor.startsWith('grupo:')) {
+    const matrizId = valor.slice('grupo:'.length);
+    return empresas.some(
+      (item) =>
+        String(item.id) === matrizId &&
+        empresas.some((filial) => filial.empresa_pai_id === item.id),
+    );
+  }
+  return empresas.some((item) => String(item.id) === valor);
+}
+
 export function setEmpresaAtiva(usuarioId: number | null, valor: string): void {
   try {
     localStorage.setItem(CHAVE_ATUAL, valor);

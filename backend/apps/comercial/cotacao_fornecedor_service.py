@@ -202,8 +202,12 @@ def registrar_resposta(*, participante, cotacao_item, dados, usuario=None):
     if participante.cotacao.status == CotacaoFornecedor.Status.CANCELADA:
         raise ValueError('Cotação cancelada não aceita respostas.')
     status_item = dados.get('status_item', CotacaoFornecedorRespostaItem.StatusItem.RESPONDIDO)
-    if status_item == CotacaoFornecedorRespostaItem.StatusItem.RESPONDIDO and dados.get('preco_unitario') is None:
-        raise ValueError('Resposta respondida exige preço unitário.')
+    if status_item == CotacaoFornecedorRespostaItem.StatusItem.RESPONDIDO:
+        preco = dados.get('preco_unitario')
+        if preco is None or Decimal(str(preco)) <= 0:
+            raise ValueError('Informe o preço que o fornecedor passou (maior que zero).')
+        if Decimal(str(dados.get('quantidade_atendida') or 0)) <= 0:
+            raise ValueError('Informe quantas peças o fornecedor atende (maior que zero).')
     if Decimal(str(dados.get('quantidade_atendida') or 0)) < 0:
         raise ValueError('Quantidade atendida não pode ser negativa.')
     defaults = {

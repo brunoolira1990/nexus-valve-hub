@@ -1345,7 +1345,7 @@ const ContratoDetalhePage = () => {
                           <option value="VALOR_TOTAL_NF">Valor total da NF-e</option>
                           <option value="VALOR_LIQUIDO_SEM_IPI">Valor líquido sem IPI</option>
                           <option value="VALOR_LIQUIDO_SEM_IMPOSTOS">Valor líquido sem impostos</option>
-                          <option value="FORMULA_CUSTOMIZADA">Composição customizada por flags</option>
+                          <option value="FORMULA_CUSTOMIZADA">Composição montada pelas regras do contrato</option>
                         </select>
                       </div>
                       <div className="space-y-1.5">

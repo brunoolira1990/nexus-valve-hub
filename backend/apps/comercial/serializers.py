@@ -1723,7 +1723,7 @@ class ItemPedidoCompraSerializer(serializers.ModelSerializer):
         attrs = super().validate(attrs)
         normalize_operational_fields(attrs, {'unidade_negociada'})
 
-        # Validacao: nao pode ter desconto no item E desconto no cabecalho ao mesmo tempo
+        # Validacao: não pode ter desconto no item E desconto no cabecalho ao mesmo tempo
         pedido_cabecalho_desc = Decimal('0')
         if 'pedido' in self.context and self.context['pedido'] is not None:
             pedido = self.context['pedido']
@@ -1868,6 +1868,25 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
             'resumo_financeiro_pedido',
         )
 
+    def validate_status(self, valor):
+        # Recebimento de verdade e pela conferência da nota de compra
+        # (entra estoque, gera conta a pagar e baixa o pedido). Marcar
+        # Recebido na mão nao recebe nada e engana quem compra.
+        if (valor or '').strip().lower() == 'recebido':
+            atual = getattr(self.instance, 'status', '') or ''
+            itens = list(self.instance.itens.all()) if self.instance else []
+            completo = bool(itens) and all(
+                _dec(i.quantidade_recebida) >= (_dec(i.quantidade_negociada) or _dec(i.quantidade))
+                for i in itens
+            )
+            if atual.strip().lower() != 'recebido' and not completo:
+                raise serializers.ValidationError(
+                    'Pedido não pode ser marcado Recebido na mão: o recebimento '
+                    'acontece na conferência da nota de compra, que dá entrada '
+                    'no estoque, gera a conta a pagar e baixa este pedido.'
+                )
+        return valor
+
     def get_fornecedor_nome(self, obj):
         return obj.fornecedor.razao_social
 
@@ -1952,7 +1971,7 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
         attrs['vencimentos_previstos'] = compute_due_dates(data_base, dias)
         itens = attrs.get('itens')
         
-        # Validacao: nao pode ter desconto no cabecalho E desconto em item ao mesmo tempo
+        # Validacao: não pode ter desconto no cabecalho E desconto em item ao mesmo tempo
         desc_cabecalho = _dec(attrs.get('desconto_cabecalho', self.instance.desconto_cabecalho if self.instance else Decimal('0')) or Decimal('0'))
         tem_desconto_cabecalho = desc_cabecalho > Decimal('0')
         tem_desconto_em_item = any(

@@ -34,7 +34,11 @@ class VendedorViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
         return vendedor_externo_do_usuario(getattr(self.request, 'user', None))
 
     def get_queryset(self):
-        qs = super().get_queryset().order_by('nome')
+        # Vendedor sem empresa definida vale para todas (cadastro antigo):
+        # sem isto ele some da tela de comissões com uma empresa ativa.
+        qs = self.aplicar_escopo_empresa_compartilhado(
+            Vendedor.objects.select_related('usuario', 'empresa').all()
+        ).order_by('nome')
         externo = self._externo()
         if externo is not None:
             return qs.filter(pk=externo.pk)

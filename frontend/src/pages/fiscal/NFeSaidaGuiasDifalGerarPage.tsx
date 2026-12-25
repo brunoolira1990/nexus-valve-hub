@@ -154,7 +154,7 @@ export default function NFeSaidaGuiasDifalGerarPage() {
                 <dd className="break-all font-mono text-xs">
                   {assistidos?.nfe?.chave_acesso || '—'}
                 </dd>
-                <dt className="font-semibold text-muted-foreground">indFinal / indIEDest</dt>
+                <dt className="font-semibold text-muted-foreground">Tipo de comprador na nota</dt>
                 <dd>
                   {assistidos?.nfe?.ind_final || '—'} / {assistidos?.nfe?.ind_ie_dest || '—'}
                 </dd>
