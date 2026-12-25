@@ -279,3 +279,97 @@ class NotificacaoApiTests(TestCase):
         self.assertTrue(self.notificacao.arquivada)
         self.assertIsNotNone(self.notificacao.arquivada_em)
         self.assertEqual(self.client.get('/api/notificacoes/').data['count'], 1)
+
+
+class NotificacaoResumoLimpezaTests(TestCase):
+    """Item 8 da auditoria Onda 2: KPIs/agrupamento por tipo e empresa,
+    limpar antigas sem tocar não lidas nem notificações de outro usuário."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='notif.resumo', password='<redacted>')
+        self.outro = User.objects.create_user(username='notif.resumo.outro', password='<redacted>')
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        from apps.cadastros.models import Empresa
+
+        self.empresa = Empresa.objects.create(
+            razao_social='Nexus Teste LTDA', nome_fantasia='Nexus Teste', cnpj='11222333000181'
+        )
+        self.alta = Notificacao.objects.create(
+            destinatario=self.user,
+            empresa=self.empresa,
+            modulo=Notificacao.Modulo.FISCAL,
+            tipo=Notificacao.Tipo.DOCUMENTO_FISCAL,
+            prioridade=Notificacao.Prioridade.CRITICA,
+            titulo='Documento fiscal',
+            mensagem='Aguardando análise.',
+        )
+        self.sem_empresa = Notificacao.objects.create(
+            destinatario=self.user,
+            modulo=Notificacao.Modulo.CRM,
+            tipo=Notificacao.Tipo.NOVO_LEAD,
+            titulo='Novo lead',
+            mensagem='Lead recebido.',
+            lida=True,
+        )
+        Notificacao.objects.create(
+            destinatario=self.outro,
+            empresa=self.empresa,
+            modulo=Notificacao.Modulo.FISCAL,
+            tipo=Notificacao.Tipo.DOCUMENTO_FISCAL,
+            prioridade=Notificacao.Prioridade.CRITICA,
+            titulo='De outro usuário',
+            mensagem='Não entra no resumo.',
+        )
+
+    def test_resumo_kpis_e_agrupamentos_isolados_por_usuario(self):
+        response = self.client.get('/api/notificacoes/resumo/')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['total'], 2)
+        self.assertEqual(response.data['nao_lidas'], 1)
+        self.assertEqual(response.data['alta_prioridade'], 1)
+        self.assertEqual(response.data['hoje'], 2)
+        por_tipo = {linha['valor']: linha for linha in response.data['por_tipo']}
+        self.assertEqual(por_tipo['DOCUMENTO_FISCAL']['nao_lidas'], 1)
+        por_empresa = {linha['empresa_nome']: linha for linha in response.data['por_empresa']}
+        self.assertEqual(por_empresa['Nexus Teste']['total'], 1)
+        self.assertEqual(por_empresa['Sem empresa vinculada']['total'], 1)
+
+    def test_filtro_por_empresa_e_sem_empresa(self):
+        com_empresa = self.client.get(f'/api/notificacoes/?empresa={self.empresa.pk}')
+        self.assertEqual(com_empresa.data['count'], 1)
+        self.assertEqual(com_empresa.data['results'][0]['empresa_nome'], 'Nexus Teste')
+        sem_empresa = self.client.get('/api/notificacoes/?empresa=sem-empresa')
+        self.assertEqual(sem_empresa.data['count'], 1)
+        self.assertEqual(sem_empresa.data['results'][0]['id'], self.sem_empresa.id)
+
+    def test_limpar_antigas_arquiva_so_lidas_antigas_do_usuario(self):
+        antiga_lida = Notificacao.objects.create(
+            destinatario=self.user,
+            modulo=Notificacao.Modulo.SISTEMA,
+            tipo=Notificacao.Tipo.SISTEMA,
+            titulo='Antiga lida',
+            mensagem='Pode arquivar.',
+            lida=True,
+        )
+        antiga_nao_lida = Notificacao.objects.create(
+            destinatario=self.user,
+            modulo=Notificacao.Modulo.SISTEMA,
+            tipo=Notificacao.Tipo.SISTEMA,
+            titulo='Antiga não lida',
+            mensagem='Não pode arquivar.',
+        )
+        velha = timezone.now() - timedelta(days=45)
+        Notificacao.objects.filter(pk__in=[antiga_lida.pk, antiga_nao_lida.pk]).update(
+            criado_em=velha
+        )
+        response = self.client.post('/api/notificacoes/limpar-antigas/', {'dias': 30}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['arquivadas'], 1)
+        antiga_lida.refresh_from_db()
+        antiga_nao_lida.refresh_from_db()
+        self.assertTrue(antiga_lida.arquivada)
+        self.assertFalse(antiga_nao_lida.arquivada)
+        invalido = self.client.post('/api/notificacoes/limpar-antigas/', {'dias': 0}, format='json')
+        self.assertEqual(invalido.status_code, 400)

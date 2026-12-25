@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.cadastros.models import Colaborador
+from apps.cadastros.models import Colaborador, Empresa
 
 from .models import Notificacao
 
@@ -66,6 +66,7 @@ def criar_notificacao(
     objeto_tipo: str = '',
     objeto_id: str | int | None = None,
     chave_idempotencia: str = '',
+    empresa=None,
 ) -> tuple[Notificacao | None, bool]:
     """Cria uma notificação sem duplicar o mesmo evento para o mesmo usuário."""
     if not _usuario_ativo(destinatario):
@@ -80,6 +81,8 @@ def criar_notificacao(
         'url_destino': url_destino or '',
         'objeto_tipo': objeto_tipo or '',
         'objeto_id': '' if objeto_id is None else str(objeto_id),
+        # documento legado/fake pode trazer empresa_id sem cadastro: FK só se existir
+        'empresa_id': (lambda eid: eid if eid and Empresa.objects.filter(pk=eid).exists() else None)(getattr(empresa, 'pk', empresa)),
     }
 
     if not chave_idempotencia:
@@ -117,6 +120,7 @@ def notificar_destinatarios(
     objeto_tipo: str = '',
     objeto_id: str | int | None = None,
     chave_idempotencia: str = '',
+    empresa=None,
 ) -> list[Notificacao]:
     """Cria a mesma notificação para vários usuários, retornando apenas criações."""
     criadas = []
@@ -133,6 +137,7 @@ def notificar_destinatarios(
             objeto_tipo=objeto_tipo,
             objeto_id=objeto_id,
             chave_idempotencia=chave_usuario,
+            empresa=empresa,
         )
         if criada and notificacao is not None:
             criadas.append(notificacao)

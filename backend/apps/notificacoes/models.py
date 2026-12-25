@@ -39,6 +39,15 @@ class Notificacao(models.Model):
         on_delete=models.CASCADE,
         related_name='notificacoes',
     )
+    # Empresa de origem do evento (multiempresa): nula quando o evento não
+    # pertence a uma empresa específica (ex.: estoque compartilhado).
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='notificacoes',
+    )
     modulo = models.CharField(max_length=20, choices=Modulo.choices, default=Modulo.SISTEMA, db_index=True)
     tipo = models.CharField(max_length=32, choices=Tipo.choices, default=Tipo.SISTEMA, db_index=True)
     prioridade = models.CharField(

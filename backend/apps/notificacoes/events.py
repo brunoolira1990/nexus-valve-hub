@@ -69,6 +69,7 @@ def notificar_atividade_vencida(atividade: Atividade, *, agora: datetime | None 
         objeto_tipo='crm.atividade',
         objeto_id=atividade.pk,
         chave_idempotencia=chave,
+        empresa=getattr(atividade, 'empresa_id', None),
     )
 
 
@@ -102,6 +103,7 @@ def notificar_titulo_vencido(titulo: TituloFinanceiro, *, hoje=None):
         objeto_tipo='financeiro.titulo',
         objeto_id=titulo.pk,
         chave_idempotencia=chave,
+        empresa=getattr(titulo, 'empresa_id', None),
     )
 
 
@@ -152,6 +154,7 @@ def notificar_proposta_aguardando_acao(proposta: Proposta):
         objeto_tipo='comercial.proposta',
         objeto_id=proposta.pk,
         chave_idempotencia=chave,
+        empresa=getattr(proposta, 'empresa_id', None),
     )
 
 
@@ -185,6 +188,7 @@ def notificar_falha_captura_dfe(empresa_id: int, resultado: dict):
         objeto_tipo='fiscal.captura_dfe',
         objeto_id=empresa_id,
         chave_idempotencia=chave,
+        empresa=empresa_id,
     )
 
 
@@ -227,6 +231,7 @@ def notificar_pendencia_captura_dfe(empresa_id: int, resultado: dict):
         objeto_tipo='fiscal.captura_dfe',
         objeto_id=empresa_id,
         chave_idempotencia=chave,
+        empresa=empresa_id,
     )
 
 
@@ -271,6 +276,7 @@ def notificar_documento_central_dfe(documento: DocumentoCentralDfe):
         objeto_tipo=f'fiscal.{documento.tipo_documento.lower()}',
         objeto_id=documento.chave_acesso,
         chave_idempotencia=chave,
+        empresa=documento.empresa_id or None,
     )
 
 
