@@ -164,6 +164,8 @@ class TituloFinanceiro(models.Model):
         GUIA_DIFAL_FCP = 'GUIA_DIFAL_FCP', 'Guia DIFAL/FCP (NF-e saída)'
         REP_COMISSAO = 'REP_COMISSAO', 'Representação comercial (comissão)'
         COMISSAO_VENDEDOR = 'COMISSAO_VENDEDOR', 'Comissão de vendedor'
+        FOLHA_PAGAMENTO = 'FOLHA_PAGAMENTO', 'Folha de pagamento (líquido)'
+        ENCARGO_RH = 'ENCARGO_RH', 'Encargo de RH (guia)'
 
     class TipoLancamentoPagar(models.TextChoices):
         FORNECEDOR = 'FORNECEDOR', 'Fornecedor'

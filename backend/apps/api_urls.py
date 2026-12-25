@@ -406,6 +406,7 @@ urlpatterns = [
     path('auditoria/', include('apps.auditoria.urls')),
     path('chatter/', include('apps.chatter.urls')),
     path('representacao/', include('apps.representacao.urls')),
+    path('rh/', include('apps.folha_rh.urls')),
     path('emails/', include('apps.emails.urls')),
     path(
         'central-dfe/',

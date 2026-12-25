@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'apps.chatter',
     'apps.representacao',
     'apps.emails',
+    'apps.folha_rh',
 ]
 
 MIDDLEWARE = [

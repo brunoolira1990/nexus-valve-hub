@@ -30,7 +30,6 @@ import DashboardExpedicao from "./pages/dashboard/DashboardExpedicao";
 import DashboardCompras from "./pages/dashboard/DashboardCompras";
 import DashboardQualidade from "./pages/dashboard/DashboardQualidade";
 import DashboardFinanceiro from "./pages/dashboard/DashboardFinanceiro";
-import ModuloEmBreve from "./pages/modulos/ModuloEmBreve";
 import CRM from "./pages/crm/CRM";
 import CRMLeads from "./pages/crm/CRMLeads";
 import CRMLeadDetalhe from "./pages/crm/CRMLeadDetalhe";
@@ -51,6 +50,18 @@ import EmailsPage from "./pages/emails/EmailsPage";
 import ComporEmailPage from "./pages/emails/ComporEmailPage";
 import MinhasCaixasPage from "./pages/emails/MinhasCaixasPage";
 import AdminEmailsPage from "./pages/emails/AdminEmailsPage";
+import RhPainelPage from "./pages/rh/RhPainelPage";
+import RhColaboradoresPage from "./pages/rh/RhColaboradoresPage";
+import RhColaboradorFormPage from "./pages/rh/RhColaboradorFormPage";
+import RhColaboradorDetalhePage from "./pages/rh/RhColaboradorDetalhePage";
+import RhFolhasPage from "./pages/rh/RhFolhasPage";
+import RhFolhaDetalhePage from "./pages/rh/RhFolhaDetalhePage";
+import RhFeriasPage from "./pages/rh/RhFeriasPage";
+import RhPontoPage from "./pages/rh/RhPontoPage";
+import RhBeneficiosPage from "./pages/rh/RhBeneficiosPage";
+import RhTabelasPage from "./pages/rh/RhTabelasPage";
+import RhObrigacoesPage from "./pages/rh/RhObrigacoesPage";
+import RhMeusHoleritesPage from "./pages/rh/RhMeusHoleritesPage";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -279,7 +290,20 @@ const App = () => (
         <Route path="gestao-resultado" element={<GestaoResultadoPage />} />
         <Route path="gestao-resultado/margem" element={<MargemRentabilidadePage />} />
         <Route path="modulos/gestao-resultado" element={<Navigate to="/gestao-resultado" replace />} />
-        <Route path="modulos/folha-rh" element={<ModuloEmBreve moduloKey="folha-rh" />} />
+        <Route path="modulos/folha-rh" element={<Navigate to="/rh" replace />} />
+        <Route path="rh" element={<RhPainelPage />} />
+        <Route path="rh/colaboradores" element={<RhColaboradoresPage />} />
+        <Route path="rh/colaboradores/novo" element={<RhColaboradorFormPage />} />
+        <Route path="rh/colaboradores/:id/editar" element={<RhColaboradorFormPage />} />
+        <Route path="rh/colaboradores/:id" element={<RhColaboradorDetalhePage />} />
+        <Route path="rh/folhas" element={<RhFolhasPage />} />
+        <Route path="rh/folhas/:id" element={<RhFolhaDetalhePage />} />
+        <Route path="rh/ferias" element={<RhFeriasPage />} />
+        <Route path="rh/ponto" element={<RhPontoPage />} />
+        <Route path="rh/beneficios" element={<RhBeneficiosPage />} />
+        <Route path="rh/tabelas" element={<RhTabelasPage />} />
+        <Route path="rh/obrigacoes" element={<RhObrigacoesPage />} />
+        <Route path="rh/meus-holerites" element={<RhMeusHoleritesPage />} />
         <Route path="modulos/:modulo" element={<ModuleHubPage />} />
         <Route path="crm" element={<CRM />} />
         <Route path="crm/leads" element={<CRMLeads />} />

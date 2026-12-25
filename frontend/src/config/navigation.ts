@@ -212,7 +212,15 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'crm-conta': { icon: Building2, color: '#475569' },
   'crm-atividades': { icon: CalendarClock, color: '#0F766E' },
   'crm-ponte': { icon: ArrowRightLeft, color: '#7C3AED' },
-  'folha-rh-geral': { icon: UserCircle, color: '#0F766E' },
+  'folha-rh-painel': { icon: Gauge, color: '#0F766E' },
+  'folha-rh-colaboradores': { icon: ContactRound, color: '#0F766E' },
+  'folha-rh-folhas': { icon: Receipt, color: '#15803D' },
+  'folha-rh-ferias': { icon: CalendarClock, color: '#0369A1' },
+  'folha-rh-ponto': { icon: ClipboardList, color: '#B45309' },
+  'folha-rh-beneficios': { icon: Wallet, color: '#9D174D' },
+  'folha-rh-tabelas': { icon: Scale, color: '#334155' },
+  'folha-rh-obrigacoes': { icon: ClipboardCheck, color: '#B91C1C' },
+  'folha-rh-meus-holerites': { icon: FileText, color: '#1F3552' },
   'contabil-plano': { icon: BookOpen, color: '#334155' },
   'contabil-balancete': { icon: Scale, color: '#475569' },
   'contabil-painel': { icon: Gauge, color: '#0F766E' },
@@ -722,6 +730,32 @@ const contadorFunctions = [
   fn({ id: 'contador-historico', label: 'Histórico de envios', path: '/contador/historico', description: 'Downloads e envios ao contador com hash.', group: 'Contador' }),
 ];
 
+const folhaRhFunctions = [
+  fn({ id: 'folha-rh-painel', label: 'Painel RH', path: '/rh', description: 'Ativos, custo da folha, férias e obrigações.', group: 'Folha / RH' }),
+  fn({
+    id: 'folha-rh-colaboradores', label: 'Colaboradores', path: '/rh/colaboradores', description: 'Vínculos, cargos, salários e desligamento.', group: 'Folha / RH',
+    routes: [
+      { pattern: '/rh/colaboradores' },
+      { pattern: '/rh/colaboradores/novo', label: 'Novo vínculo' },
+      { pattern: '/rh/colaboradores/:id/editar', label: 'Editar vínculo' },
+      { pattern: '/rh/colaboradores/:id', label: 'Detalhe do colaborador' },
+    ],
+  }),
+  fn({
+    id: 'folha-rh-folhas', label: 'Folhas de pagamento', path: '/rh/folhas', description: 'Calcular, fechar, títulos, lançamentos e holerites.', group: 'Folha / RH',
+    routes: [
+      { pattern: '/rh/folhas' },
+      { pattern: '/rh/folhas/:id', label: 'Detalhe da folha' },
+    ],
+  }),
+  fn({ id: 'folha-rh-ferias', label: 'Férias', path: '/rh/ferias', description: 'Programação, aprovação e valores.', group: 'Folha / RH' }),
+  fn({ id: 'folha-rh-ponto', label: 'Ponto', path: '/rh/ponto', description: 'Registros, importação CSV e banco de horas.', group: 'Folha / RH' }),
+  fn({ id: 'folha-rh-beneficios', label: 'Benefícios', path: '/rh/beneficios', description: 'VT, VR, plano de saúde e outros.', group: 'Folha / RH' }),
+  fn({ id: 'folha-rh-tabelas', label: 'Tabelas legais', path: '/rh/tabelas', description: 'INSS, IRRF, FGTS e rubricas por vigência.', group: 'Folha / RH' }),
+  fn({ id: 'folha-rh-obrigacoes', label: 'Obrigações', path: '/rh/obrigacoes', description: 'Prazos, conferência e provisões do mês.', group: 'Folha / RH' }),
+  fn({ id: 'folha-rh-meus-holerites', label: 'Meus holerites', path: '/rh/meus-holerites', description: 'Demonstrativos do colaborador logado.', group: 'Folha / RH' }),
+];
+
 const emailsFunctions = [
   fn({ id: 'emails-inbox', label: 'Caixa de entrada', path: '/emails', description: 'Entrada unificada ou por conta, pastas e busca.', group: 'E-mails' }),
   fn({ id: 'emails-compor', label: 'Novo e-mail', path: '/emails/compor', description: 'Enviar como qualquer caixa sua, com assinatura.', group: 'E-mails' }),
@@ -815,10 +849,9 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     tabs: tabsFromFunctions(gestaoResultadoFunctions), showTabs: false,
   },
   {
-    id: 'folha-rh', label: 'Folha / RH', description: 'Funcionários, folha e encargos.', icon: UserCircle, color: '#0F766E',
-    homePath: '/modulos/folha-rh', hubPath: '/modulos/folha-rh',
-    functions: [fn({ id: 'folha-rh-geral', label: 'Visão geral', path: '/modulos/folha-rh', description: 'Módulo em desenvolvimento.', group: 'Folha / RH' })],
-    tabs: [],
+    id: 'folha-rh', label: 'Folha / RH', description: 'Colaboradores, folha, férias, ponto e obrigações.', icon: UserCircle, color: '#0F766E',
+    homePath: '/rh', hubPath: '/modulos/folha-rh', functions: folhaRhFunctions,
+    tabs: tabsFromFunctions(folhaRhFunctions), showTabs: false,
   },
   {
     id: 'contabil', label: 'Contábil', description: 'Lançamentos, balancete e plano de contas.', icon: BookOpen, color: '#334155',

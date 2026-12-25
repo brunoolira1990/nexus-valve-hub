@@ -101,6 +101,7 @@ class LancamentoContabil(models.Model):
         FINANCEIRO = 'FINANCEIRO', 'Financeiro (baixa)'
         APURACAO = 'APURACAO', 'Apuração fiscal'
         ESTORNO = 'ESTORNO', 'Estorno'
+        FOLHA_RH = 'FOLHA_RH', 'Folha / RH'
 
     class Status(models.TextChoices):
         RASCUNHO = 'RASCUNHO', 'Rascunho'
