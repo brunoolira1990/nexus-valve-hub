@@ -8,6 +8,8 @@ import AppsHome from "./pages/Apps/AppsHome";
 import AcessosPage from "./pages/administracao/AcessosPage";
 import VendedoresExternosPage from "./pages/comercial/VendedoresExternosPage";
 import CanhotosPage from "./pages/expedicao/CanhotosPage";
+import MotoristaPage from "./pages/expedicao/MotoristaPage";
+import AssinaturaEntregaPage from "./pages/expedicao/AssinaturaEntregaPage";
 import EstoqueAvancadoPage from "./pages/estoque/EstoqueAvancadoPage";
 import ReservasEstoquePage from "./pages/estoque/ReservasEstoquePage";
 import InventarioEstoquePage from "./pages/estoque/InventarioEstoquePage";
@@ -443,6 +445,8 @@ const App = () => (
         <Route path="atendimentos-estoque" element={<AtendimentosEstoque />} />
         <Route path="expedicao" element={<Expedicao />} />
         <Route path="expedicao/canhotos" element={<CanhotosPage />} />
+        <Route path="expedicao/motorista" element={<MotoristaPage />} />
+        <Route path="expedicao/motorista/:id/assinar" element={<AssinaturaEntregaPage />} />
         <Route path="expedicao/nova" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id/status" element={<ExpedicaoStatusPage />} />

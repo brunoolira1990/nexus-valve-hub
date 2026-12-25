@@ -14,6 +14,7 @@ export const STATUS_EXPEDICAO = [
   'AGUARDANDO_SEPARACAO',
   'AGUARDANDO_RETIRADA_FORNECEDOR',
   'MOTORISTA_ENVIADO',
+  'CHEGOU_LOCAL',
   'RETIRADO_FORNECEDOR',
   'EM_TRANSITO',
   'ENTREGUE_TRANSPORTADORA',
@@ -42,6 +43,15 @@ export type ExpedicaoItem = {
   motorista_documento: string;
   telefone_motorista: string;
   placa_veiculo: string;
+  motorista_usuario?: number | null;
+  motorista_usuario_nome?: string;
+  destino_tipo?: DestinoExpedicao | '';
+  destino_tipo_label?: string;
+  rota_data?: string | null;
+  rota_ordem?: number;
+  saiu_em?: string | null;
+  chegou_em?: string | null;
+  nfe_entregue_em?: string | null;
   volumes: number;
   peso_bruto: string | null;
   peso_liquido: string | null;
@@ -97,6 +107,13 @@ export type ExpedicaoResumo = {
   ocorrencia: number;
   cancelado: number;
   atrasadas?: number;
+  rota_hoje?: number;
+  coletas_hoje?: number;
+  entregues_hoje?: number;
+  canhotos_pendentes?: number;
+  sem_motorista?: number;
+  chegou_local?: number;
+  entregue_transportadora?: number;
   por_status?: Record<string, number>;
 };
 
@@ -218,6 +235,15 @@ export type ExpedicaoPrefillOrigem = {
   transportadora: number | null;
   transportadora_nome: string;
   placa_veiculo: string;
+  motorista_usuario?: number | null;
+  motorista_usuario_nome?: string;
+  destino_tipo?: DestinoExpedicao | '';
+  destino_tipo_label?: string;
+  rota_data?: string | null;
+  rota_ordem?: number;
+  saiu_em?: string | null;
+  chegou_em?: string | null;
+  nfe_entregue_em?: string | null;
   volumes: number;
   peso_bruto: string | null;
   peso_liquido: string | null;
@@ -284,3 +310,65 @@ export type ExpedicaoPayload = Partial<
   tipo_operacao: TipoOperacaoExpedicao;
   status: StatusExpedicao;
 };
+
+
+export type DestinoExpedicao = 'CLIENTE' | 'TRANSPORTADORA' | 'FORNECEDOR';
+
+export type ParadaRota = {
+  id: number;
+  codigo: string;
+  empresa_id: number;
+  empresa_nome: string;
+  status: StatusExpedicao;
+  status_label: string;
+  destino_tipo: DestinoExpedicao;
+  eh_coleta: boolean;
+  destino_nome: string;
+  endereco: string;
+  cidade: string;
+  uf: string;
+  cep: string;
+  telefone: string;
+  contato: string;
+  cliente_nome: string;
+  fornecedor_nome: string;
+  transportadora_nome: string;
+  motorista_usuario: number | null;
+  motorista_nome: string;
+  placa_veiculo: string;
+  volumes: number;
+  peso_bruto: string | null;
+  rota_data: string | null;
+  rota_ordem: number;
+  saiu_em: string | null;
+  chegou_em: string | null;
+  data_hora_entrega_real: string | null;
+  pedido_compra_numero: string;
+  pedido_venda_numero: string;
+  nfe_saida_numero: string;
+  nfe_entregue_em: string | null;
+  observacoes: string;
+  ocorrencia_descricao: string;
+  itens_total: number;
+  itens_conferidos: number;
+  itens: Array<{
+    descricao: string;
+    quantidade_prevista: string;
+    unidade: string;
+    lote_corrida: string;
+    conferido: boolean;
+  }>;
+};
+
+export type RotaMotorista = {
+  data: string;
+  motorista: string;
+  total_paradas: number;
+  concluidas: number;
+  pendentes: number;
+  coletas: number;
+  entregas: number;
+  paradas: ParadaRota[];
+};
+
+export type OpcaoMotorista = { id: number; nome: string; username: string };

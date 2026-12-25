@@ -31,12 +31,19 @@ class StatusExpedicao(models.TextChoices):
     AGUARDANDO_SEPARACAO = 'AGUARDANDO_SEPARACAO', 'Aguardando separação'
     AGUARDANDO_RETIRADA_FORNECEDOR = 'AGUARDANDO_RETIRADA_FORNECEDOR', 'Aguardando retirada fornecedor'
     MOTORISTA_ENVIADO = 'MOTORISTA_ENVIADO', 'Motorista enviado'
+    CHEGOU_LOCAL = 'CHEGOU_LOCAL', 'Chegou ao local'
     RETIRADO_FORNECEDOR = 'RETIRADO_FORNECEDOR', 'Retirado fornecedor'
     EM_TRANSITO = 'EM_TRANSITO', 'Em trânsito'
     ENTREGUE_TRANSPORTADORA = 'ENTREGUE_TRANSPORTADORA', 'Entregue transportadora'
     ENTREGUE_CLIENTE = 'ENTREGUE_CLIENTE', 'Entregue cliente'
     OCORRENCIA = 'OCORRENCIA', 'Ocorrência'
     CANCELADO = 'CANCELADO', 'Cancelado'
+
+
+class DestinoExpedicao(models.TextChoices):
+    CLIENTE = 'CLIENTE', 'Cliente'
+    TRANSPORTADORA = 'TRANSPORTADORA', 'Transportadora'
+    FORNECEDOR = 'FORNECEDOR', 'Fornecedor (coleta)'
 
 
 class Expedicao(models.Model):
@@ -85,6 +92,26 @@ class Expedicao(models.Model):
     motorista_documento = models.CharField(max_length=32, blank=True)
     telefone_motorista = models.CharField(max_length=32, blank=True)
     placa_veiculo = models.CharField(max_length=16, blank=True)
+    # App do motorista (Onda 2): usuário que executa a rota; vê só a dele.
+    motorista_usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='expedicoes_motorista',
+    )
+    destino_tipo = models.CharField(
+        max_length=16,
+        choices=DestinoExpedicao.choices,
+        blank=True,
+        help_text='Onde a entrega/coleta acontece; vazio = inferir dos vínculos.',
+    )
+    rota_data = models.DateField(null=True, blank=True, db_index=True)
+    rota_ordem = models.PositiveIntegerField(default=0)
+    saiu_em = models.DateTimeField(null=True, blank=True)
+    chegou_em = models.DateTimeField(null=True, blank=True)
+    ultima_latitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
+    ultima_longitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
 
     volumes = models.PositiveIntegerField(default=0)
     peso_bruto = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
@@ -211,6 +238,10 @@ class TipoEventoExpedicao(models.TextChoices):
     ITENS_CARREGADOS = 'ITENS_CARREGADOS', 'Itens carregados da origem'
     ITEM_CONFERIDO = 'ITEM_CONFERIDO', 'Conferência de item atualizada'
     CANHOTO_REGISTRADO = 'CANHOTO_REGISTRADO', 'Canhoto / comprovante registrado'
+    MOTORISTA_SAIU = 'MOTORISTA_SAIU', 'Motorista saiu'
+    MOTORISTA_CHEGOU = 'MOTORISTA_CHEGOU', 'Motorista chegou ao local'
+    COLETA_REALIZADA = 'COLETA_REALIZADA', 'Coleta realizada'
+    ENTREGA_ASSINADA = 'ENTREGA_ASSINADA', 'Entrega assinada na tela'
 
 
 class ExpedicaoEvento(models.Model):
@@ -340,6 +371,12 @@ class ItemExpedicao(models.Model):
         return f'{self.descricao[:60]} (Expedição #{self.expedicao_id})'
 
 
+class MetodoCanhoto(models.TextChoices):
+    TELA = 'TELA', 'Assinatura na tela'
+    UPLOAD = 'UPLOAD', 'Upload de arquivo'
+    MANUAL = 'MANUAL', 'Registro manual'
+
+
 class StatusCanhoto(models.TextChoices):
     PENDENTE = 'PENDENTE', 'Pendente'
     RECEBIDO = 'RECEBIDO', 'Recebido'
@@ -415,6 +452,22 @@ class CanhotoEntrega(models.Model):
         null=True,
         blank=True,
     )
+    # Canhoto assinado na tela do entregador (Onda 2): assinatura PNG,
+    # foto opcional da entrega e localização de quem recebeu.
+    metodo = models.CharField(
+        max_length=8, choices=MetodoCanhoto.choices, default=MetodoCanhoto.MANUAL, db_index=True,
+    )
+    local_tipo = models.CharField(
+        max_length=16, choices=DestinoExpedicao.choices, blank=True,
+    )
+    assinatura = models.FileField(
+        upload_to='expedicao/canhotos/assinaturas/%Y/%m/', null=True, blank=True,
+    )
+    foto = models.FileField(
+        upload_to='expedicao/canhotos/fotos/%Y/%m/', null=True, blank=True,
+    )
+    latitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True)
 
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,

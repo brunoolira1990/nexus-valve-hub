@@ -641,6 +641,16 @@ class NFeSaida(models.Model):
         help_text='tpEmis do XML oficial: 1 normal, 4 EPEC, 6 SVC-AN, 7 SVC-RS.',
     )
 
+    # Entrega física comprovada pelo canhoto assinado (Onda 2, Expedição):
+    # vale para entrega no cliente ou na transportadora.
+    entregue_em = models.DateTimeField(null=True, blank=True, db_index=True)
+    entrega_local_tipo = models.CharField(
+        max_length=16,
+        blank=True,
+        choices=(('CLIENTE', 'Cliente'), ('TRANSPORTADORA', 'Transportadora')),
+    )
+    entrega_recebedor_nome = models.CharField(max_length=120, blank=True)
+
     class Meta:
         ordering = ['-data', 'numero']
         verbose_name = 'NF saída'

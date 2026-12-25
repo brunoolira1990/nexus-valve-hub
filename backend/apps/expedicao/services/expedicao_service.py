@@ -42,6 +42,7 @@ TRANSICOES_STATUS_VALIDAS: dict[str, tuple[str, ...]] = {
         StatusExpedicao.AGUARDANDO_SEPARACAO,
         StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
         StatusExpedicao.MOTORISTA_ENVIADO,
+        StatusExpedicao.CHEGOU_LOCAL,
         StatusExpedicao.EM_TRANSITO,
         StatusExpedicao.OCORRENCIA,
         StatusExpedicao.CANCELADO,
@@ -49,6 +50,7 @@ TRANSICOES_STATUS_VALIDAS: dict[str, tuple[str, ...]] = {
     StatusExpedicao.AGUARDANDO_SEPARACAO: (
         StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
         StatusExpedicao.MOTORISTA_ENVIADO,
+        StatusExpedicao.CHEGOU_LOCAL,
         StatusExpedicao.EM_TRANSITO,
         StatusExpedicao.ENTREGUE_TRANSPORTADORA,
         StatusExpedicao.ENTREGUE_CLIENTE,
@@ -57,12 +59,22 @@ TRANSICOES_STATUS_VALIDAS: dict[str, tuple[str, ...]] = {
     ),
     StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR: (
         StatusExpedicao.MOTORISTA_ENVIADO,
+        StatusExpedicao.CHEGOU_LOCAL,
         StatusExpedicao.RETIRADO_FORNECEDOR,
         StatusExpedicao.EM_TRANSITO,
         StatusExpedicao.OCORRENCIA,
         StatusExpedicao.CANCELADO,
     ),
     StatusExpedicao.MOTORISTA_ENVIADO: (
+        StatusExpedicao.CHEGOU_LOCAL,
+        StatusExpedicao.RETIRADO_FORNECEDOR,
+        StatusExpedicao.EM_TRANSITO,
+        StatusExpedicao.ENTREGUE_TRANSPORTADORA,
+        StatusExpedicao.ENTREGUE_CLIENTE,
+        StatusExpedicao.OCORRENCIA,
+        StatusExpedicao.CANCELADO,
+    ),
+    StatusExpedicao.CHEGOU_LOCAL: (
         StatusExpedicao.RETIRADO_FORNECEDOR,
         StatusExpedicao.EM_TRANSITO,
         StatusExpedicao.ENTREGUE_TRANSPORTADORA,
@@ -78,6 +90,7 @@ TRANSICOES_STATUS_VALIDAS: dict[str, tuple[str, ...]] = {
         StatusExpedicao.CANCELADO,
     ),
     StatusExpedicao.EM_TRANSITO: (
+        StatusExpedicao.CHEGOU_LOCAL,
         StatusExpedicao.ENTREGUE_TRANSPORTADORA,
         StatusExpedicao.ENTREGUE_CLIENTE,
         StatusExpedicao.OCORRENCIA,
@@ -93,6 +106,7 @@ TRANSICOES_STATUS_VALIDAS: dict[str, tuple[str, ...]] = {
         StatusExpedicao.AGUARDANDO_SEPARACAO,
         StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
         StatusExpedicao.MOTORISTA_ENVIADO,
+        StatusExpedicao.CHEGOU_LOCAL,
         StatusExpedicao.RETIRADO_FORNECEDOR,
         StatusExpedicao.EM_TRANSITO,
         StatusExpedicao.ENTREGUE_TRANSPORTADORA,
@@ -243,6 +257,7 @@ _FK_FIELDS = frozenset(
         'alocacao_atendimento',
         'nfe_entrada',
         'cte_entrada',
+        'motorista_usuario',
     },
 )
 
@@ -772,12 +787,38 @@ def resumo_expedicoes_por_status(empresas_ids=None) -> dict[str, Any]:
         base = base.filter(empresa_id__in=tuple(empresas_ids))
     contagem = base.values('status').annotate(total=Count('id'))
     por_status = {row['status']: row['total'] for row in contagem}
+    hoje = timezone.localdate()
     atrasadas = (
-        base.filter(data_prevista_entrega__lt=timezone.localdate())
+        base.filter(data_prevista_entrega__lt=hoje)
         .exclude(status__in=_STATUS_TERMINAIS)
         .count()
     )
+    ativas = base.exclude(status__in=_STATUS_TERMINAIS)
+    rota_hoje = ativas.filter(rota_data=hoje).count()
+    coletas_hoje = ativas.filter(
+        rota_data=hoje, pedido_compra__isnull=False,
+    ).count()
+    entregues_hoje = base.filter(data_hora_entrega_real__date=hoje).count()
+    canhotos_pendentes = CanhotoEntrega.objects.filter(
+        status=StatusCanhoto.PENDENTE,
+    )
+    if empresas_ids is not None:
+        canhotos_pendentes = canhotos_pendentes.filter(
+            empresa_id__in=tuple(empresas_ids),
+        )
+    sem_motorista = ativas.filter(motorista_usuario__isnull=True).exclude(
+        status__in=(StatusExpedicao.RASCUNHO,),
+    ).count()
     return {
+        'rota_hoje': rota_hoje,
+        'coletas_hoje': coletas_hoje,
+        'entregues_hoje': entregues_hoje,
+        'canhotos_pendentes': canhotos_pendentes.count(),
+        'sem_motorista': sem_motorista,
+        'chegou_local': por_status.get(StatusExpedicao.CHEGOU_LOCAL, 0),
+        'entregue_transportadora': por_status.get(
+            StatusExpedicao.ENTREGUE_TRANSPORTADORA, 0,
+        ),
         'total': sum(por_status.values()),
         'aguardando_separacao': por_status.get(StatusExpedicao.AGUARDANDO_SEPARACAO, 0),
         'aguardando_retirada_fornecedor': por_status.get(StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR, 0),
@@ -1655,8 +1696,14 @@ def registrar_canhoto_expedicao(
             raise ExpedicaoErro('O arquivo de comprovante excede o limite de 10 MB.')
 
     status_anterior = expedicao.status
-    if marcar_entregue and status_anterior != StatusExpedicao.ENTREGUE_CLIENTE:
-        validar_transicao_status(status_anterior, StatusExpedicao.ENTREGUE_CLIENTE)
+    destino = (expedicao.destino_tipo or '').strip().upper()
+    status_entrega = (
+        StatusExpedicao.ENTREGUE_TRANSPORTADORA
+        if destino == 'TRANSPORTADORA'
+        else StatusExpedicao.ENTREGUE_CLIENTE
+    )
+    if marcar_entregue and status_anterior != status_entrega:
+        validar_transicao_status(status_anterior, status_entrega)
 
     estado_anterior = snapshot_expedicao(expedicao)
     ator = _usuario_autenticado(usuario)
@@ -1673,8 +1720,8 @@ def registrar_canhoto_expedicao(
         expedicao.data_hora_entrega_real = data_hora_entrega_real
     elif marcar_entregue and not expedicao.data_hora_entrega_real:
         expedicao.data_hora_entrega_real = agora
-    if marcar_entregue and status_anterior != StatusExpedicao.ENTREGUE_CLIENTE:
-        expedicao.status = StatusExpedicao.ENTREGUE_CLIENTE
+    if marcar_entregue and status_anterior != status_entrega:
+        expedicao.status = status_entrega
 
     if ator:
         expedicao.atualizado_por = ator
@@ -1693,6 +1740,8 @@ def registrar_canhoto_expedicao(
         or getattr(expedicao.nfe_saida, 'empresa_emitente_id', None)
         or getattr(expedicao.pedido_venda, 'empresa_emitente_id', None),
         status=StatusCanhoto.RECEBIDO,
+        metodo='UPLOAD' if arquivo is not None else 'MANUAL',
+        local_tipo=destino if destino in ('CLIENTE', 'TRANSPORTADORA') else '',
         recebedor_nome=expedicao.recebedor_nome,
         recebedor_documento=expedicao.recebedor_documento,
         data_hora_entrega=expedicao.data_hora_entrega_real or agora,
@@ -1701,11 +1750,21 @@ def registrar_canhoto_expedicao(
         registrado_por=ator,
     )
 
+    if marcar_entregue and expedicao.nfe_saida_id:
+        expedicao.nfe_saida.entregue_em = expedicao.data_hora_entrega_real or agora
+        expedicao.nfe_saida.entrega_local_tipo = (
+            'TRANSPORTADORA' if destino == 'TRANSPORTADORA' else 'CLIENTE'
+        )
+        expedicao.nfe_saida.entrega_recebedor_nome = expedicao.recebedor_nome
+        expedicao.nfe_saida.save(update_fields=[
+            'entregue_em', 'entrega_local_tipo', 'entrega_recebedor_nome',
+        ])
+
     desc = f'Canhoto registrado — recebedor: {expedicao.recebedor_nome}.'
     if arquivo is not None:
         desc += ' Comprovante anexado.'
-    if marcar_entregue and status_anterior != StatusExpedicao.ENTREGUE_CLIENTE:
-        desc += f' Status atualizado: {status_anterior} → {StatusExpedicao.ENTREGUE_CLIENTE}.'
+    if marcar_entregue and status_anterior != status_entrega:
+        desc += f' Status atualizado: {status_anterior} → {status_entrega}.'
 
     _registrar_evento(
         expedicao=expedicao,

@@ -49,6 +49,11 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
     canhoto_arquivo_url = serializers.SerializerMethodField()
     possui_canhoto = serializers.SerializerMethodField()
     em_atraso = serializers.SerializerMethodField()
+    motorista_usuario_nome = serializers.SerializerMethodField()
+    destino_tipo_label = serializers.CharField(
+        source='get_destino_tipo_display', read_only=True, default='',
+    )
+    nfe_entregue_em = serializers.SerializerMethodField()
 
     class Meta:
         model = Expedicao
@@ -72,6 +77,15 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
             'motorista_documento',
             'telefone_motorista',
             'placa_veiculo',
+            'motorista_usuario',
+            'motorista_usuario_nome',
+            'destino_tipo',
+            'destino_tipo_label',
+            'rota_data',
+            'rota_ordem',
+            'saiu_em',
+            'chegou_em',
+            'nfe_entregue_em',
             'volumes',
             'peso_bruto',
             'peso_liquido',
@@ -246,6 +260,16 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
             return False
         return prev < timezone.localdate()
 
+    def get_motorista_usuario_nome(self, obj: Expedicao) -> str:
+        if not obj.motorista_usuario_id:
+            return ''
+        return resolver_nome_exibicao_usuario(obj.motorista_usuario, None)
+
+    def get_nfe_entregue_em(self, obj: Expedicao):
+        if obj.nfe_saida_id and obj.nfe_saida.entregue_em:
+            return obj.nfe_saida.entregue_em
+        return None
+
     def validate(self, attrs):
         normalize_operational_fields(attrs, {'tipo_operacao', 'status', 'placa_veiculo'})
         status = attrs.get('status')
@@ -391,6 +415,12 @@ class CanhotoEntregaSerializer(serializers.ModelSerializer):
     arquivo_nome = serializers.SerializerMethodField()
     arquivo_url = serializers.SerializerMethodField()
     registrado_por_nome = serializers.SerializerMethodField()
+    metodo_label = serializers.CharField(source='get_metodo_display', read_only=True)
+    local_tipo_label = serializers.CharField(
+        source='get_local_tipo_display', read_only=True, default='',
+    )
+    assinatura_url = serializers.SerializerMethodField()
+    foto_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CanhotoEntrega
@@ -400,6 +430,8 @@ class CanhotoEntregaSerializer(serializers.ModelSerializer):
             'nfe_saida', 'nfe_saida_numero', 'status', 'status_label',
             'recebedor_nome', 'recebedor_documento', 'data_hora_entrega',
             'observacao', 'arquivo', 'arquivo_nome', 'arquivo_url',
+            'metodo', 'metodo_label', 'local_tipo', 'local_tipo_label',
+            'assinatura_url', 'foto_url', 'latitude', 'longitude',
             'registrado_por', 'registrado_por_nome', 'criado_em', 'atualizado_em',
         ]
         read_only_fields = ['id', 'registrado_por', 'criado_em', 'atualizado_em']
@@ -412,6 +444,16 @@ class CanhotoEntregaSerializer(serializers.ModelSerializer):
     def get_arquivo_url(self, obj: CanhotoEntrega) -> str:
         if obj.arquivo and obj.arquivo.name:
             return f'/api/canhotos/{obj.pk}/arquivo/'
+        return ''
+
+    def get_assinatura_url(self, obj: CanhotoEntrega) -> str:
+        if obj.assinatura and obj.assinatura.name:
+            return f'/api/canhotos/{obj.pk}/assinatura/'
+        return ''
+
+    def get_foto_url(self, obj: CanhotoEntrega) -> str:
+        if obj.foto and obj.foto.name:
+            return f'/api/canhotos/{obj.pk}/foto/'
         return ''
 
     def get_registrado_por_nome(self, obj: CanhotoEntrega) -> str:

@@ -21,14 +21,14 @@ import {
 } from '@/lib/expedicaoUi';
 
 const KPI_CARDS: { key: Exclude<keyof ExpedicaoResumo, 'por_status'>; label: string; filter?: { status: StatusExpedicao } }[] = [
-  { key: 'total', label: 'Total' },
+  { key: 'rota_hoje', label: 'Paradas na rota de hoje' },
+  { key: 'coletas_hoje', label: 'Coletas hoje' },
   { key: 'aguardando_separacao', label: 'Aguard. separação', filter: { status: 'AGUARDANDO_SEPARACAO' } },
-  { key: 'aguardando_retirada_fornecedor', label: 'Aguard. retirada fornec.', filter: { status: 'AGUARDANDO_RETIRADA_FORNECEDOR' } },
-  { key: 'motorista_enviado', label: 'Motorista enviado', filter: { status: 'MOTORISTA_ENVIADO' } },
-  { key: 'em_transito', label: 'Em trânsito', filter: { status: 'EM_TRANSITO' } },
-  { key: 'entregue_cliente', label: 'Entregue cliente', filter: { status: 'ENTREGUE_CLIENTE' } },
+  { key: 'motorista_enviado', label: 'Motorista na rua', filter: { status: 'MOTORISTA_ENVIADO' } },
+  { key: 'chegou_local', label: 'Chegou ao local', filter: { status: 'CHEGOU_LOCAL' } },
+  { key: 'entregues_hoje', label: 'Entregues hoje' },
+  { key: 'canhotos_pendentes', label: 'Canhotos pendentes' },
   { key: 'ocorrencia', label: 'Ocorrências', filter: { status: 'OCORRENCIA' } },
-  { key: 'cancelado', label: 'Canceladas', filter: { status: 'CANCELADO' } },
 ];
 
 function parseStatusParam(raw: string | null): StatusExpedicao | '' {
@@ -309,7 +309,7 @@ const Expedicao = () => {
   return (
     <ListPageShell
       title="Expedição / Logística"
-      description="Controle operacional manual de entregas, retiradas, motorista e transportadora. Vínculos referenciais apenas — sem movimentação de estoque, financeiro ou fiscal."
+      description="Separação, conferência, rota do motorista (coleta com pedido de compra, entrega com NF-e na transportadora ou no cliente) e canhoto assinado na tela."
       onAdd={openCreate}
       addLabel="Nova expedição"
       searchValue={search}
@@ -324,6 +324,20 @@ const Expedicao = () => {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       filters={
         <>
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Link to="/expedicao/motorista" className="inline-flex min-h-[44px] items-center rounded-[10px] bg-nexus-orange px-4 text-[14px] font-bold text-white">
+          Rota do motorista
+        </Link>
+        <Link to="/expedicao/canhotos" className="inline-flex min-h-[44px] items-center rounded-[10px] border border-border bg-card px-4 text-[14px] font-semibold">
+          Canhotos assinados
+        </Link>
+        {resumo && (resumo.sem_motorista ?? 0) > 0 ? (
+          <span className="inline-flex min-h-[44px] items-center rounded-[10px] bg-amber-50 px-3 text-[13.5px] font-semibold text-amber-800">
+            {resumo.sem_motorista} expedição(ões) ativa(s) sem motorista atribuído
+          </span>
+        ) : null}
+      </div>
 
       {resumo ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">

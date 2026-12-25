@@ -29,6 +29,7 @@ import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { expedicaoService } from '@/services/api/expedicao';
+import { motoristaService } from '@/services/api/motorista';
 import { apiErrorMessage } from '@/services/api/config';
 import { PopupBlockedError, visualizarPdfEmNovaAba } from '@/lib/downloadBlobFile';
 import type { Cliente, Fornecedor, Transportadora } from '@/types';
@@ -60,6 +61,10 @@ type FormState = {
   motorista_documento: string;
   telefone_motorista: string;
   placa_veiculo: string;
+  motorista_usuario: string;
+  destino_tipo: string;
+  rota_data: string;
+  rota_ordem: string;
   volumes: string;
   peso_bruto: string;
   peso_liquido: string;
@@ -78,6 +83,10 @@ const emptyForm = (): FormState => ({
   motorista_documento: '',
   telefone_motorista: '',
   placa_veiculo: '',
+  motorista_usuario: '',
+  destino_tipo: '',
+  rota_data: '',
+  rota_ordem: '',
   volumes: '',
   peso_bruto: '',
   peso_liquido: '',
@@ -143,6 +152,10 @@ function formFromItem(item: ExpedicaoItem): FormState {
     motorista_documento: item.motorista_documento || '',
     telefone_motorista: item.telefone_motorista || '',
     placa_veiculo: item.placa_veiculo || '',
+    motorista_usuario: item.motorista_usuario ? String(item.motorista_usuario) : '',
+    destino_tipo: item.destino_tipo || '',
+    rota_data: item.rota_data || '',
+    rota_ordem: item.rota_ordem ? String(item.rota_ordem) : '',
     volumes: item.volumes != null ? String(item.volumes) : '',
     peso_bruto: item.peso_bruto ?? '',
     peso_liquido: item.peso_liquido ?? '',
@@ -168,6 +181,11 @@ const ExpedicaoDetalhe = () => {
   const returnTo = safeReturnToParam(searchParams.get('return_to'));
 
   const [expedicao, setExpedicao] = useState<ExpedicaoItem | null>(null);
+  const [opcoesMotorista, setOpcoesMotorista] = useState<Array<{ id: number; nome: string }>>([]);
+
+  useEffect(() => {
+    motoristaService.opcoes().then(setOpcoesMotorista).catch(() => setOpcoesMotorista([]));
+  }, []);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [loading, setLoading] = useState(!isNova && idValido);
   const [loadError, setLoadError] = useState<string | null>(
@@ -576,6 +594,10 @@ const ExpedicaoDetalhe = () => {
         motorista_documento: form.motorista_documento.trim(),
         telefone_motorista: form.telefone_motorista.trim(),
         placa_veiculo: form.placa_veiculo.trim(),
+        motorista_usuario: form.motorista_usuario ? Number(form.motorista_usuario) : null,
+        destino_tipo: (form.destino_tipo || '') as ExpedicaoPayload['destino_tipo'],
+        rota_data: form.rota_data || null,
+        rota_ordem: parseVolumes(form.rota_ordem),
         volumes: parseVolumes(form.volumes),
         peso_bruto: parseDecimalField(form.peso_bruto),
         peso_liquido: parseDecimalField(form.peso_liquido),
@@ -1380,6 +1402,63 @@ const ExpedicaoDetalhe = () => {
               value={form.placa_veiculo}
               disabled={terminal}
               onChange={(e) => setForm((p) => ({ ...p, placa_veiculo: e.target.value }))}
+            />
+          </label>
+
+          <label className="text-sm font-medium">
+            Motorista da rota (usuário do app)
+            <select
+              aria-label="Motorista da rota"
+              className="erp-select mt-1 w-full"
+              value={form.motorista_usuario}
+              disabled={terminal}
+              onChange={(e) => setForm((p) => ({ ...p, motorista_usuario: e.target.value }))}
+            >
+              <option value="">Sem motorista atribuído</option>
+              {opcoesMotorista.map((o) => (
+                <option key={o.id} value={o.id}>{o.nome}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm font-medium">
+            Destino da entrega/coleta
+            <select
+              aria-label="Destino da entrega ou coleta"
+              className="erp-select mt-1 w-full"
+              value={form.destino_tipo}
+              disabled={terminal}
+              onChange={(e) => setForm((p) => ({ ...p, destino_tipo: e.target.value }))}
+            >
+              <option value="">Automático pelos vínculos</option>
+              <option value="CLIENTE">Cliente</option>
+              <option value="TRANSPORTADORA">Transportadora</option>
+              <option value="FORNECEDOR">Fornecedor (coleta)</option>
+            </select>
+          </label>
+
+          <label className="text-sm font-medium">
+            Data da rota
+            <input
+              type="date"
+              aria-label="Data da rota"
+              className="erp-input mt-1 w-full"
+              value={form.rota_data}
+              disabled={terminal}
+              onChange={(e) => setForm((p) => ({ ...p, rota_data: e.target.value }))}
+            />
+          </label>
+
+          <label className="text-sm font-medium">
+            Ordem na rota
+            <input
+              type="number"
+              min="0"
+              aria-label="Ordem na rota"
+              className="erp-input mt-1 w-full"
+              value={form.rota_ordem}
+              disabled={terminal}
+              onChange={(e) => setForm((p) => ({ ...p, rota_ordem: e.target.value }))}
             />
           </label>
 

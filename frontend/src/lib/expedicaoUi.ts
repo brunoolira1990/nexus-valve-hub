@@ -14,6 +14,7 @@ export const LABEL_STATUS_EXPEDICAO: Record<StatusExpedicao, string> = {
   AGUARDANDO_SEPARACAO: 'Aguardando separação',
   AGUARDANDO_RETIRADA_FORNECEDOR: 'Aguardando retirada fornecedor',
   MOTORISTA_ENVIADO: 'Motorista enviado',
+  CHEGOU_LOCAL: 'Chegou ao local',
   RETIRADO_FORNECEDOR: 'Retirado fornecedor',
   EM_TRANSITO: 'Em trânsito',
   ENTREGUE_TRANSPORTADORA: 'Entregue transportadora',
@@ -53,6 +54,15 @@ export const TRANSICOES_STATUS_EXPEDICAO: Record<StatusExpedicao, readonly Statu
     'CANCELADO',
   ],
   MOTORISTA_ENVIADO: [
+    'CHEGOU_LOCAL',
+    'RETIRADO_FORNECEDOR',
+    'EM_TRANSITO',
+    'ENTREGUE_TRANSPORTADORA',
+    'ENTREGUE_CLIENTE',
+    'OCORRENCIA',
+    'CANCELADO',
+  ],
+  CHEGOU_LOCAL: [
     'RETIRADO_FORNECEDOR',
     'EM_TRANSITO',
     'ENTREGUE_TRANSPORTADORA',
@@ -111,7 +121,7 @@ export function badgeStatusExpedicao(status: StatusExpedicao): string {
   if (status === 'ENTREGUE_CLIENTE') return 'success';
   if (status === 'OCORRENCIA') return 'warning';
   if (status === 'CANCELADO') return 'muted';
-  if (status === 'EM_TRANSITO' || status === 'MOTORISTA_ENVIADO') return 'info';
+  if (status === 'EM_TRANSITO' || status === 'MOTORISTA_ENVIADO' || status === 'CHEGOU_LOCAL') return 'info';
   return 'default';
 }
 

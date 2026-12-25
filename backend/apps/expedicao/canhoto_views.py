@@ -117,6 +117,36 @@ class CanhotoEntregaViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
         resp['Content-Disposition'] = f'inline; filename="{nome}"'
         return resp
 
+    def _servir_arquivo(self, campo, rotulo):
+        canhoto = self.get_object()
+        arquivo = getattr(canhoto, campo)
+        if not arquivo or not arquivo.name:
+            return Response(
+                {'ok': False, 'mensagem': f'Nenhum(a) {rotulo} neste canhoto.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            with arquivo.open('rb') as fh:
+                conteudo = fh.read()
+        except OSError:
+            return Response(
+                {'ok': False, 'mensagem': 'Arquivo indisponível no armazenamento.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        nome = arquivo.name.rsplit('/', 1)[-1]
+        ctype, _ = mimetypes.guess_type(nome)
+        resp = HttpResponse(conteudo, content_type=ctype or 'application/octet-stream')
+        resp['Content-Disposition'] = f'inline; filename="{nome}"'
+        return resp
+
+    @action(detail=True, methods=['get'], url_path='assinatura')
+    def assinatura(self, request, pk=None):
+        return self._servir_arquivo('assinatura', 'assinatura')
+
+    @action(detail=True, methods=['get'], url_path='foto')
+    def foto(self, request, pk=None):
+        return self._servir_arquivo('foto', 'foto')
+
     @action(detail=False, methods=['get'], url_path='resumo')
     def resumo(self, request):
         contagens = {

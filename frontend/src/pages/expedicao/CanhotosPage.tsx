@@ -125,7 +125,7 @@ export const CanhotosPage = () => {
     <div className="w-full">
       <h1 className="nexus-heading-xl">Canhotos de entrega</h1>
       <p className="mt-1.5 max-w-[760px] text-[15.5px] text-muted-foreground">
-        Comprovante de entrega com foto do canhoto assinado, quem recebeu e
+        Comprovante de entrega com assinatura na tela do entregador (ou foto do canhoto), quem recebeu e
         quando. Busque por NF-e, pedido, cliente ou recebedor e acompanhe
         pendências e divergências.
       </p>
@@ -249,9 +249,23 @@ export const CanhotosPage = () => {
                     {canhoto.expedicao_codigo ? `Expedição ${canhoto.expedicao_codigo} · ` : ''}
                     Recebeu: {canhoto.recebedor_nome || '—'} ·{' '}
                     {formatarDataHora(canhoto.data_hora_entrega)}
+                    {canhoto.metodo_label ? ` · ${canhoto.metodo_label}` : ''}
+                    {canhoto.local_tipo_label ? ` · ${canhoto.local_tipo_label}` : ''}
                     {canhoto.observacao ? ` · ${canhoto.observacao}` : ''}
                   </p>
                 </div>
+                {canhoto.assinatura_url ? (
+                  <a href={canhoto.assinatura_url} target="_blank" rel="noreferrer"
+                    className="rounded-[10px] border border-border px-3 py-1.5 text-[13px] font-semibold">
+                    Ver assinatura
+                  </a>
+                ) : null}
+                {canhoto.foto_url ? (
+                  <a href={canhoto.foto_url} target="_blank" rel="noreferrer"
+                    className="rounded-[10px] border border-border px-3 py-1.5 text-[13px] font-semibold">
+                    Ver foto da entrega
+                  </a>
+                ) : null}
                 {canhoto.arquivo_url ? (
                   <a href={canhoto.arquivo_url} target="_blank" rel="noreferrer"
                     className="rounded-[10px] border border-border px-3 py-1.5 text-[13px] font-semibold">

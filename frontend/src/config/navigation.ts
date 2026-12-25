@@ -493,6 +493,8 @@ const estoqueFunctions = [
     routes: [
       { pattern: '/expedicao' },
       { pattern: '/expedicao/nova', label: 'Nova expedição' },
+      { pattern: '/expedicao/motorista', label: 'Rota do motorista' },
+      { pattern: '/expedicao/motorista/:id/assinar', label: 'Assinatura da entrega' },
       { pattern: '/expedicao/:id', label: 'Detalhe da expedição' },
       { pattern: '/expedicao/:id/status', label: 'Alterar status' },
       { pattern: '/expedicao/:id/cancelar', label: 'Cancelar expedição' },
@@ -503,6 +505,14 @@ const estoqueFunctions = [
     id: 'canhotos', label: 'Canhotos de Entrega', path: '/expedicao/canhotos',
     description: 'Comprovante de entrega, foto do canhoto e divergências.', group: 'Logística',
     routes: [{ pattern: '/expedicao/canhotos' }],
+  }),
+  fn({
+    id: 'rota-motorista', label: 'Rota do Motorista', path: '/expedicao/motorista',
+    description: 'Coleta e entrega com assinatura na tela.', group: 'Logística',
+    routes: [
+      { pattern: '/expedicao/motorista' },
+      { pattern: '/expedicao/motorista/:id/assinar', label: 'Assinatura da entrega' },
+    ],
   }),
 ];
 

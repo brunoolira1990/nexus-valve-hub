@@ -110,6 +110,13 @@ from apps.financeiro.views import (
     financeiro_resumo_operacional,
 )
 from apps.expedicao.canhoto_views import CanhotoEntregaViewSet
+from apps.expedicao.motorista_views import (
+    AcaoMotoristaView,
+    ConcluirParadaView,
+    OpcoesMotoristaView,
+    ReordenarRotaView,
+    RotaMotoristaView,
+)
 from apps.fiscal.ordem_montagem_views import OrdemMontagemViewSet
 from apps.fiscal.estoque_avancado_views import (
     DepositoEstoqueViewSet,
@@ -491,6 +498,11 @@ urlpatterns = [
     path('dashboard/fiscal/', dashboard_fiscal, name='dashboard-fiscal'),
     path('dashboard/estoque/', dashboard_estoque, name='dashboard-estoque'),
     path('dashboard/expedicao/', dashboard_expedicao, name='dashboard-expedicao'),
+    path('motorista/rota/', RotaMotoristaView.as_view(), name='motorista-rota'),
+    path('motorista/opcoes/', OpcoesMotoristaView.as_view(), name='motorista-opcoes'),
+    path('motorista/rota/reordenar/', ReordenarRotaView.as_view(), name='motorista-rota-reordenar'),
+    path('motorista/paradas/<int:pk>/acao/', AcaoMotoristaView.as_view(), name='motorista-parada-acao'),
+    path('motorista/paradas/<int:pk>/concluir/', ConcluirParadaView.as_view(), name='motorista-parada-concluir'),
     path('dashboard/compras/', dashboard_compras, name='dashboard-compras'),
     path('dashboard/qualidade/', dashboard_qualidade, name='dashboard-qualidade'),
     path('dashboard/financeiro/', dashboard_financeiro, name='dashboard-financeiro'),

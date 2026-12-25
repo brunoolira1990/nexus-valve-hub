@@ -4122,6 +4122,14 @@ export interface CanhotoEntrega {
   arquivo: string | null;
   arquivo_nome: string;
   arquivo_url: string;
+  metodo?: 'TELA' | 'UPLOAD' | 'MANUAL';
+  metodo_label?: string;
+  local_tipo?: string;
+  local_tipo_label?: string;
+  assinatura_url?: string;
+  foto_url?: string;
+  latitude?: string | null;
+  longitude?: string | null;
   registrado_por: number | null;
   registrado_por_nome: string;
   criado_em: string;
