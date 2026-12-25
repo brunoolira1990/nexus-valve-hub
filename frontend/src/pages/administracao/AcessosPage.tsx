@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppContexto } from '@/hooks/useAppContexto';
 import {
   rbacService,
@@ -29,8 +30,11 @@ export const AcessosPage = () => {
   const [confirmandoRemocao, setConfirmandoRemocao] = useState<number | null>(null);
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
-  const [usuarioId, setUsuarioId] = useState('');
-  const [empresaId, setEmpresaId] = useState('');
+  const [searchParams] = useSearchParams();
+  const empresaFiltro = searchParams.get('empresa') || '';
+  const usuarioFiltro = searchParams.get('usuario') || '';
+  const [usuarioId, setUsuarioId] = useState(usuarioFiltro);
+  const [empresaId, setEmpresaId] = useState(empresaFiltro);
   const [papel, setPapel] = useState('operador');
   const [modulos, setModulos] = useState<string[]>([]);
 
@@ -55,6 +59,12 @@ export const AcessosPage = () => {
   if (!loading && !podeGerenciar) {
     return <AcessoNegado moduloLabel="Administração de acessos" />;
   }
+
+  const usuariosFiltrados = usuarios.filter(
+    (u) =>
+      (!usuarioFiltro || String(u.id) === usuarioFiltro) &&
+      (!empresaFiltro || u.acessos.some((a) => String(a.empresa) === empresaFiltro)),
+  );
 
   const limparFormulario = () => {
     setEditandoId(null);
@@ -160,7 +170,7 @@ export const AcessosPage = () => {
               onChange={(event) => setUsuarioId(event.target.value)}
             >
               <option value="">Selecione…</option>
-              {usuarios.map((usuario) => (
+              {usuariosFiltrados.map((usuario) => (
                 <option key={usuario.id} value={usuario.id}>
                   {usuario.nome} ({usuario.username})
                 </option>
@@ -251,7 +261,7 @@ export const AcessosPage = () => {
           Usuários
         </h2>
         <div className="mt-3 grid gap-3">
-          {usuarios.map((usuario) => (
+          {usuariosFiltrados.map((usuario) => (
             <article key={usuario.id} className="nexus-card p-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <b className="text-[15px] text-nexus-ink">{usuario.nome}</b>

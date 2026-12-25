@@ -13,6 +13,8 @@ export type TituloFiltrosState = {
   com_saldo_aberto: string;
   sem_categoria: string;
   sem_conta_prevista: string;
+  cliente: string;
+  fornecedor: string;
 };
 
 const EMPTY: TituloFiltrosState = {
@@ -27,6 +29,8 @@ const EMPTY: TituloFiltrosState = {
   com_saldo_aberto: '',
   sem_categoria: '',
   sem_conta_prevista: '',
+  cliente: '',
+  fornecedor: '',
 };
 
 type Props = {
@@ -92,6 +96,21 @@ export function TituloFinanceiroFiltrosPanel({
           </button>
         ) : null}
       </div>
+
+      {(filtros.cliente || filtros.fornecedor) && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="filtro-entidade-chip">
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+            Filtrado por {filtros.cliente ? 'cliente' : 'fornecedor'} do cadastro
+          </span>
+          <button
+            type="button"
+            className="text-sm font-medium text-primary hover:underline"
+            onClick={() => patch(filtros.cliente ? 'cliente' : 'fornecedor', '')}
+          >
+            Limpar filtro
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <select

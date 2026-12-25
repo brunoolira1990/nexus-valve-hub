@@ -44,7 +44,7 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   // Multiempresa: escopo por empresa ativa ('todas' = consolidado).
   const empresaAtiva = getEmpresaAtivaAtual();
-  if (empresaAtiva) config.headers['X-Empresa-Id'] = empresaAtiva;
+  if (empresaAtiva && !config.headers['X-Empresa-Id']) config.headers['X-Empresa-Id'] = empresaAtiva;
   return config;
 });
 

@@ -42,7 +42,12 @@ const NFeEntrada = () => {
     loading,
     error,
     reload,
-  } = usePaginatedList<NFeEntrada>({ fetchPage: nfeEntradasService.listPaginated });
+  } = usePaginatedList<NFeEntrada>({
+    fetchPage: nfeEntradasService.listPaginated,
+    initialFilters: searchParams.get('fornecedor_id')
+      ? { fornecedor_id: searchParams.get('fornecedor_id') as string }
+      : {},
+  });
   const [secaoFormAberta, setSecaoFormAberta] = useState(false);
   const [secaoImportAberta, setSecaoImportAberta] = useState(false);
   const [importBusy, setImportBusy] = useState(false);

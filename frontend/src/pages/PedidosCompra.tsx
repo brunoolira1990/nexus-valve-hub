@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Pencil, Trash2, FileDown, Download } from 'lucide-react';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { pedidosCompraService } from '@/services/api/comercial';
@@ -26,6 +26,8 @@ function numSeguro(v: unknown): number {
 
 const PedidosCompra = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const fornecedorIdUrl = searchParams.get('fornecedor_id') || '';
   const resumo = useResumoLista('pedidos-compra/');
   const {
     items,
@@ -40,7 +42,10 @@ const PedidosCompra = () => {
     loading: loadingList,
     error: loadError,
     reload: reloadList,
-  } = usePaginatedList<PedidoCompra>({ fetchPage: pedidosCompraService.listPaginated });
+  } = usePaginatedList<PedidoCompra>({
+    fetchPage: pedidosCompraService.listPaginated,
+    initialFilters: fornecedorIdUrl ? { fornecedor_id: fornecedorIdUrl } : {},
+  });
 
   const handleNovo = useCallback(() => {
     navigate('/pedidos-compra/novo');

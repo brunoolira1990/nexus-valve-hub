@@ -119,7 +119,9 @@ const CTeHistoricoImportado = () => {
 
   const [transportadoras, setTransportadoras] = useState<Transportadora[]>([]);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
-  const [transportadoraId, setTransportadoraId] = useState('');
+  const [transportadoraId, setTransportadoraId] = useState(
+    () => new URLSearchParams(window.location.search).get('transportadora_id') || '',
+  );
   const [empresaTomadoraId, setEmpresaTomadoraId] = useState('');
   const [incluirCancelados, setIncluirCancelados] = useState(false);
   const [modalFiltro, setModalFiltro] = useState('');

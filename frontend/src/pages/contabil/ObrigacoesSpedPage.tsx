@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -32,6 +33,8 @@ import {
  */
 const ObrigacoesSpedPage = () => {
   const agora = new Date();
+  const [searchParams] = useSearchParams();
+  const empresaFiltro = searchParams.get('empresa') || undefined;
   const [obrigacoes, setObrigacoes] = useState<ObrigacaoSped[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -49,14 +52,14 @@ const ObrigacoesSpedPage = () => {
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
-      setObrigacoes(await contabilOnda2Service.listObrigacoes());
+      setObrigacoes(await contabilOnda2Service.listObrigacoes(empresaFiltro));
       setErro('');
     } catch {
       setErro('Não foi possível carregar as obrigações SPED. Tente recarregar a página.');
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [empresaFiltro]);
 
   useEffect(() => {
     void carregar();

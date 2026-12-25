@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { NexusButton } from '@/components/nexus';
@@ -68,6 +69,16 @@ export function ListPageShell({
   children,
   className,
 }: ListPageShellProps) {
+  // Bruno 25/12: lista aberta a partir de um cadastro chega filtrada na
+  // entidade — o chip mostra o filtro e permite limpar.
+  const location = useLocation();
+  const paramsEntidade = new URLSearchParams(location.search);
+  const filtroEntidade =
+    (paramsEntidade.get('cliente_id') && 'Cliente') ||
+    (paramsEntidade.get('fornecedor_id') && 'Fornecedor') ||
+    (paramsEntidade.get('transportadora_id') && 'Transportadora') ||
+    null;
+
   const headerActions = actions ?? (onAdd ? (
     <NexusButton type="button" variant="primary" onClick={onAdd} className="shrink-0">
       <Plus className="h-4 w-4" aria-hidden />
@@ -78,6 +89,16 @@ export function ListPageShell({
   return (
     <div className={className}>
       <PageHeader title={title} description={description} actions={headerActions} />
+      {filtroEntidade ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="filtro-entidade-chip">
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+            Filtrado por {filtroEntidade.toLowerCase()} do cadastro
+          </span>
+          <Link to={location.pathname} className="text-sm font-medium text-primary hover:underline">
+            Limpar filtro
+          </Link>
+        </div>
+      ) : null}
 
       {summary ? <div className="mb-3.5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">{summary}</div> : null}
 

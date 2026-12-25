@@ -56,10 +56,11 @@ def _endereco(obj) -> str:
     return ' · '.join(p for p in partes if p) or '—'
 
 
-def _kpi(rotulo, valor, detalhe='', formato='numero'):
+def _kpi(rotulo, valor, detalhe='', formato='numero', rota=None):
+    # Bruno 25/12: tudo ligado — KPI clicável abre o destino já filtrado.
     return {
         'rotulo': rotulo, 'valor': valor,
-        'detalhe': detalhe, 'formato': formato,
+        'detalhe': detalhe, 'formato': formato, 'rota': rota,
     }
 
 
@@ -193,9 +194,11 @@ def _cliente_360(request, cliente: Cliente) -> dict:
 
     kpis = [
         _kpi('A receber em aberto', _moeda(fin['aberto']),
-             f"{fin['aberto_qtd']} título(s)", 'moeda'),
+             f"{fin['aberto_qtd']} título(s)", 'moeda',
+             f'/financeiro/contas-receber?cliente={cliente.pk}&com_saldo_aberto=1'),
         _kpi('Vencido', _moeda(fin['vencido']),
-             f"{fin['vencido_qtd']} título(s) vencido(s)", 'moeda'),
+             f"{fin['vencido_qtd']} título(s) vencido(s)", 'moeda',
+             f'/financeiro/contas-receber?cliente={cliente.pk}&vencimento=vencidos'),
         _kpi(
             'Limite de crédito',
             _moeda(limite) if limite > 0 else 'Sem limite definido',
@@ -207,26 +210,28 @@ def _cliente_360(request, cliente: Cliente) -> dict:
             'moeda' if limite > 0 else 'texto',
         ),
         _kpi('Total vendido (NF-e autorizada)', _moeda(total_vendido),
-             f"{nfes.count()} NF-e de saída", 'moeda'),
+             f"{nfes.count()} NF-e de saída", 'moeda',
+             f'/nfe-saida?cliente_id={cliente.pk}'),
         _kpi('Última NF-e', _data(ultima_nfe.data) if ultima_nfe else '—',
              f"NF-e {ultima_nfe.numero_nfe or ultima_nfe.numero}" if ultima_nfe else 'nenhuma NF-e',
              'data'),
         _kpi('Propostas / pedidos', f"{propostas.count()} / {pedidos.count()}",
-             'propostas e pedidos de venda', 'texto'),
+             'propostas e pedidos de venda', 'texto',
+             f'/pedidos-venda?cliente_id={cliente.pk}'),
     ]
 
     listas = [
-        {'titulo': 'Propostas recentes', 'linhas': [
+        {'titulo': 'Propostas recentes', 'rota_todas': f'/propostas?cliente_id={cliente.pk}', 'linhas': [
             _linha(f"Proposta {p.numero}", p.status, p.valor_total, p.data,
                    p.status, f'/propostas/{p.pk}')
             for p in propostas.order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'Pedidos de venda recentes', 'linhas': [
+        {'titulo': 'Pedidos de venda recentes', 'rota_todas': f'/pedidos-venda?cliente_id={cliente.pk}', 'linhas': [
             _linha(f"Pedido {p.numero}", p.status, p.valor_total, p.data,
                    p.status, f'/pedidos-venda/{p.pk}')
             for p in pedidos.order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'NF-e de saída recentes', 'linhas': [
+        {'titulo': 'NF-e de saída recentes', 'rota_todas': f'/nfe-saida?cliente_id={cliente.pk}', 'linhas': [
             _linha(
                 f"NF-e {n.numero_nfe or n.numero}",
                 n.status_emissao_sefaz or n.status or '',
@@ -235,10 +240,10 @@ def _cliente_360(request, cliente: Cliente) -> dict:
             )
             for n in nfes.order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'Títulos a receber recentes', 'linhas': [
+        {'titulo': 'Títulos a receber recentes', 'rota_todas': f'/financeiro/contas-receber?cliente={cliente.pk}', 'linhas': [
             _linha(f"Título {t.numero}", t.descricao or t.origem_descricao or '',
                    t.valor_aberto, t.data_vencimento, t.status,
-                   '/financeiro/contas-receber')
+                   f'/financeiro/titulos/{t.pk}?tipo=RECEBER')
             for t in titulos.order_by('-data_vencimento', '-id')[:5]
         ]},
         {'titulo': 'Contatos', 'linhas': [
@@ -293,34 +298,38 @@ def _fornecedor_360(request, fornecedor: Fornecedor) -> dict:
 
     kpis = [
         _kpi('A pagar em aberto', _moeda(fin['aberto']),
-             f"{fin['aberto_qtd']} título(s)", 'moeda'),
+             f"{fin['aberto_qtd']} título(s)", 'moeda',
+             f'/financeiro/contas-pagar?fornecedor={fornecedor.pk}&com_saldo_aberto=1'),
         _kpi('Vencido', _moeda(fin['vencido']),
-             f"{fin['vencido_qtd']} título(s) vencido(s)", 'moeda'),
+             f"{fin['vencido_qtd']} título(s) vencido(s)", 'moeda',
+             f'/financeiro/contas-pagar?fornecedor={fornecedor.pk}&vencimento=vencidos'),
         _kpi('Total comprado (NF-e entrada)', _moeda(total_comprado),
-             f"{entradas.count()} NF-e de entrada", 'moeda'),
+             f"{entradas.count()} NF-e de entrada", 'moeda',
+             f'/nfe-entrada?fornecedor_id={fornecedor.pk}'),
         _kpi('Última compra', _data(ultima.data) if ultima else '—',
              f"NF-e {ultima.numero}" if ultima else 'nenhuma entrada', 'data'),
         _kpi('Pedidos de compra', compras.count(),
-             f"prazo {fornecedor.prazo_entrega} dia(s)" if fornecedor.prazo_entrega else 'sem prazo definido'),
+             f"prazo {fornecedor.prazo_entrega} dia(s)" if fornecedor.prazo_entrega else 'sem prazo definido',
+             'numero', f'/pedidos-compra?fornecedor_id={fornecedor.pk}'),
         _kpi('Avaliação', f'{media:.1f}' if media is not None else 'Sem avaliação',
              f"{avaliacoes.count()} avaliação(ões)", 'texto'),
     ]
     listas = [
-        {'titulo': 'Pedidos de compra recentes', 'linhas': [
+        {'titulo': 'Pedidos de compra recentes', 'rota_todas': f'/pedidos-compra?fornecedor_id={fornecedor.pk}', 'linhas': [
             _linha(f"Pedido {p.numero}", p.status, p.valor_total, p.data,
                    p.status, f'/pedidos-compra/{p.pk}')
             for p in compras.order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'NF-e de entrada recentes', 'linhas': [
+        {'titulo': 'NF-e de entrada recentes', 'rota_todas': f'/nfe-entrada?fornecedor_id={fornecedor.pk}', 'linhas': [
             _linha(f"NF-e {n.numero}", n.status_operacional or '',
                    n.valor_total, n.data, n.status_operacional or '',
                    f'/nfe-entrada/{n.pk}/conferencia')
             for n in entradas.order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'Títulos a pagar recentes', 'linhas': [
+        {'titulo': 'Títulos a pagar recentes', 'rota_todas': f'/financeiro/contas-pagar?fornecedor={fornecedor.pk}', 'linhas': [
             _linha(f"Título {t.numero}", t.descricao or '',
                    t.valor_aberto, t.data_vencimento, t.status,
-                   '/financeiro/contas-pagar')
+                   f'/financeiro/titulos/{t.pk}?tipo=PAGAR')
             for t in titulos.order_by('-data_vencimento', '-id')[:5]
         ]},
         {'titulo': 'Avaliações', 'linhas': [
@@ -361,8 +370,10 @@ def _transportadora_360(request, transp: Transportadora) -> dict:
 
     kpis = [
         _kpi('NF-e transportadas', nfes.count(),
-             f"última em {_data(ultima.data)}" if ultima else 'nenhuma NF-e'),
-        _kpi('CT-e vinculados', ctes.count(), 'base importada'),
+             f"última em {_data(ultima.data)}" if ultima else 'nenhuma NF-e',
+             'numero', f'/nfe-saida?transportadora_id={transp.pk}'),
+        _kpi('CT-e vinculados', ctes.count(), 'base importada', 'numero',
+             f'/cte-historico-importado?transportadora_id={transp.pk}'),
         _kpi('Frete em CT-e', _moeda(frete_cte), 'soma dos CT-e', 'moeda'),
         _kpi('Valor/km', _moeda(transp.valor_km) if transp.valor_km else '—',
              'padrão do cadastro', 'moeda' if transp.valor_km else 'texto'),
@@ -375,18 +386,19 @@ def _transportadora_360(request, transp: Transportadora) -> dict:
              'clientes + fornecedores'),
     ]
     listas = [
-        {'titulo': 'NF-e recentes transportadas', 'linhas': [
+        {'titulo': 'NF-e recentes transportadas', 'rota_todas': f'/nfe-saida?transportadora_id={transp.pk}', 'linhas': [
             _linha(f"NF-e {n.numero_nfe or n.numero}",
                    n.cliente.razao_social if n.cliente_id else '',
                    n.valor_total, n.data, n.status_emissao_sefaz or '',
                    f'/nfe-saida/{n.pk}')
             for n in nfes.select_related('cliente').order_by('-data', '-id')[:5]
         ]},
-        {'titulo': 'CT-e recentes', 'linhas': [
+        {'titulo': 'CT-e recentes', 'rota_todas': f'/cte-historico-importado?transportadora_id={transp.pk}', 'linhas': [
             _linha(f"CT-e {c.numero}", c.status_documento or '',
                    c.valor_total_servico,
                    c.dh_emissao.date() if c.dh_emissao else None,
-                   c.status_documento or '')
+                   c.status_documento or '',
+                   f'/cte-historico-importado?id={c.pk}')
             for c in ctes.order_by('-dh_emissao', '-id')[:5]
         ]},
     ]
@@ -432,13 +444,16 @@ def _empresa_360(request, empresa: Empresa) -> dict:
               else 'confira o certificado'),
              'data'),
         _kpi('A receber em aberto', _moeda(receber['aberto']),
-             f"{receber['vencido_qtd']} vencido(s)", 'moeda'),
+             f"{receber['vencido_qtd']} vencido(s)", 'moeda',
+             '/financeiro/contas-receber?com_saldo_aberto=1'),
         _kpi('A pagar em aberto', _moeda(pagar['aberto']),
-             f"{pagar['vencido_qtd']} vencido(s)", 'moeda'),
+             f"{pagar['vencido_qtd']} vencido(s)", 'moeda',
+             '/financeiro/contas-pagar?com_saldo_aberto=1'),
         _kpi('NF-e saída / entrada', f"{saidas.count()} / {entradas.count()}",
              'documentos da empresa', 'texto'),
         _kpi('Obrigações SPED pendentes', obrigacoes_pendentes.count(),
-             f"{obrigacoes_pendentes.filter(prazo__lt=hoje).count()} vencida(s)"),
+             f"{obrigacoes_pendentes.filter(prazo__lt=hoje).count()} vencida(s)",
+             'numero', f'/contabil/sped?empresa={empresa.pk}'),
     ]
     listas = [
         {'titulo': 'Filiais', 'linhas': [
@@ -447,23 +462,23 @@ def _empresa_360(request, empresa: Empresa) -> dict:
                    f'/empresas/{f.pk}/editar')
             for f in filiais.order_by('cnpj')[:20]
         ]},
-        {'titulo': 'Usuários com acesso', 'linhas': [
+        {'titulo': 'Usuários com acesso', 'rota_todas': f'/administracao/acessos?empresa={empresa.pk}', 'linhas': [
             _linha(
                 a.usuario.get_full_name() or a.usuario.username,
                 f"{a.papel} · {', '.join(a.modulos or []) or 'módulos do grupo'}",
                 None, None, 'Ativo' if a.ativo else 'Inativo',
-                '/administracao/acessos',
+                f'/administracao/acessos?empresa={empresa.pk}&usuario={a.usuario_id}',
             )
             for a in UsuarioEmpresaAcesso.objects.filter(empresa=empresa)
             .select_related('usuario')[:20]
         ]},
-        {'titulo': 'Obrigações SPED recentes', 'linhas': [
+        {'titulo': 'Obrigações SPED recentes', 'rota_todas': f'/contabil/sped?empresa={empresa.pk}', 'linhas': [
             _linha(o.get_tipo_display(), o.competencia, None, o.prazo,
-                   o.get_status_display(), '/contabil/sped')
+                   o.get_status_display(), f'/contabil/sped?empresa={empresa.pk}')
             for o in ObrigacaoSped.objects.filter(empresa=empresa)
             .order_by('-ano', '-mes')[:5]
         ]},
-        {'titulo': 'Lançamentos contábeis recentes', 'linhas': [
+        {'titulo': 'Lançamentos contábeis recentes', 'rota_todas': '/contabil/lancamentos', 'linhas': [
             _linha(l.historico, l.numero, l.valor_total, l.data,
                    l.get_status_display(), f'/contabil/lancamentos/{l.pk}')
             for l in LancamentoContabil.objects.filter(empresa=empresa)

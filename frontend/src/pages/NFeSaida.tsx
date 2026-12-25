@@ -157,6 +157,8 @@ const NFeSaida = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const statusEmissaoUrl = searchParams.get('status_emissao') || searchParams.get('status') || '';
+  const clienteIdUrl = searchParams.get('cliente_id') || '';
+  const transportadoraIdUrl = searchParams.get('transportadora_id') || '';
   const {
     items,
     count,
@@ -174,7 +176,11 @@ const NFeSaida = () => {
     reload: load,
   } = usePaginatedList<NFeSaidaListItem>({
     fetchPage: nfeSaidasService.listPaginated,
-    initialFilters: statusEmissaoUrl ? { status_emissao: statusEmissaoUrl } : {},
+    initialFilters: {
+      ...(statusEmissaoUrl ? { status_emissao: statusEmissaoUrl } : {}),
+      ...(clienteIdUrl ? { cliente_id: clienteIdUrl } : {}),
+      ...(transportadoraIdUrl ? { transportadora_id: transportadoraIdUrl } : {}),
+    },
   });
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [checklistNfeId, setChecklistNfeId] = useState<number | null>(null);

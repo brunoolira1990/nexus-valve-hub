@@ -34,6 +34,7 @@ const PedidosVenda = () => {
   const resumo = useResumoLista('pedidos-venda/');
   const statusUrl = searchParams.get('status') || '';
   const pedidoDeepLink = searchParams.get('pedido');
+  const clienteIdUrl = searchParams.get('cliente_id') || '';
 
   const {
     items,
@@ -52,7 +53,10 @@ const PedidosVenda = () => {
     reload: load,
   } = usePaginatedList<PedidoVenda>({
     fetchPage: pedidosVendaService.listPaginated,
-    initialFilters: statusUrl ? { status: statusUrl } : {},
+    initialFilters: {
+      ...(statusUrl ? { status: statusUrl } : {}),
+      ...(clienteIdUrl ? { cliente_id: clienteIdUrl } : {}),
+    },
   });
 
   useEffect(() => {

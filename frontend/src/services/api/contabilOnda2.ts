@@ -158,10 +158,14 @@ export const contabilOnda2Service = {
   seedPlano: async () =>
     (await api.post<SeedPlanoResultado>('contabil/plano/seed/', {})).data,
 
-  listObrigacoes: async () =>
+  listObrigacoes: async (empresaId?: string) =>
     unwrapList(
-      (await api.get<ListResponse<ObrigacaoSped>>('contabil/obrigacoes-sped/'))
-        .data,
+      (
+        await api.get<ListResponse<ObrigacaoSped>>('contabil/obrigacoes-sped/', {
+          params: empresaId ? { empresa: empresaId } : undefined,
+          headers: empresaId ? { 'X-Empresa-Id': empresaId } : undefined,
+        })
+      ).data,
     ).map(normalizeObrigacao),
 
   createObrigacao: async (dados: ObrigacaoSpedPayload) =>

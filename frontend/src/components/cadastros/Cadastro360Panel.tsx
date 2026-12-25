@@ -4,12 +4,12 @@ import api from '@/services/api/config';
 import { formatMoneyBRL } from '@/lib/numberFields';
 import { CadastroKpi } from './CadastroResumo';
 
-type Kpi360 = { rotulo: string; valor: string | number; detalhe?: string; formato?: string };
+type Kpi360 = { rotulo: string; valor: string | number; detalhe?: string; formato?: string; rota?: string | null };
 type Linha360 = {
   titulo: string; detalhe?: string; valor?: string | null;
   data?: string | null; status?: string; rota?: string | null;
 };
-type Lista360 = { titulo: string; linhas: Linha360[] };
+type Lista360 = { titulo: string; linhas: Linha360[]; rota_todas?: string | null };
 type Secao360 = { titulo: string; itens: { rotulo: string; valor: string }[] };
 type Vinculo360 = Record<string, unknown> & {
   id: number; empresa_razao_social?: string; empresa_cnpj?: string;
@@ -104,15 +104,37 @@ export function Cadastro360Panel({
       </summary>
       <div className="space-y-4 border-t border-border px-6 py-6 md:px-8">
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {dados.kpis.map((kpi) => (
-          <CadastroKpi
-            key={kpi.rotulo}
-            rotulo={kpi.rotulo}
-            valor={fmtKpi(kpi)}
-            detalhe={kpi.detalhe}
-          />
-        ))}
+        {dados.kpis.map((kpi) =>
+          kpi.rota ? (
+            <button
+              key={kpi.rotulo}
+              type="button"
+              className="text-left transition-shadow hover:shadow-md"
+              title={`Abrir ${kpi.rotulo.toLowerCase()} já filtrado`}
+              onClick={() => navigate(kpi.rota as string)}
+            >
+              <CadastroKpi rotulo={kpi.rotulo} valor={fmtKpi(kpi)} detalhe={kpi.detalhe} />
+            </button>
+          ) : (
+            <CadastroKpi
+              key={kpi.rotulo}
+              rotulo={kpi.rotulo}
+              valor={fmtKpi(kpi)}
+              detalhe={kpi.detalhe}
+            />
+          ),
+        )}
       </div>
+
+      {dados.relacoes.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Ligado a:{' '}
+          {dados.relacoes
+            .slice(0, 8)
+            .map((r) => `${r.rotulo} (${r.total})`)
+            .join(' · ')}
+        </p>
+      ) : null}
 
       {dados.vinculos_empresa.length > 0 ? (
         <div className="nexus-card p-5">
@@ -122,7 +144,16 @@ export function Cadastro360Panel({
           <ul className="mt-2 divide-y divide-border">
             {dados.vinculos_empresa.map((v) => (
               <li key={v.id} className="flex flex-wrap items-baseline gap-x-3 py-2 text-sm">
-                <span className="font-semibold">{v.empresa_razao_social}</span>
+                <button
+                  type="button"
+                  className="font-semibold text-primary hover:underline"
+                  onClick={() => {
+                    const empresaId = (v as { empresa?: number }).empresa;
+                    if (empresaId) navigate(`/empresas/${empresaId}/editar`);
+                  }}
+                >
+                  {v.empresa_razao_social}
+                </button>
                 <span className="text-muted-foreground">{detalheVinculo(v)}</span>
               </li>
             ))}
@@ -134,7 +165,18 @@ export function Cadastro360Panel({
         <div className="grid gap-4 lg:grid-cols-2">
           {dados.listas.map((lista) => (
             <div key={lista.titulo} className="nexus-card p-5">
-              <h2 className="text-base font-semibold text-nexus-petrol">{lista.titulo}</h2>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-base font-semibold text-nexus-petrol">{lista.titulo}</h2>
+                {lista.rota_todas ? (
+                  <button
+                    type="button"
+                    className="shrink-0 text-sm font-medium text-primary hover:underline"
+                    onClick={() => navigate(lista.rota_todas as string)}
+                  >
+                    Ver todos
+                  </button>
+                ) : null}
+              </div>
               <ul className="mt-2 divide-y divide-border">
                 {lista.linhas.map((linha, i) => {
                   const conteudo = (

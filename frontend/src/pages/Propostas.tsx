@@ -45,6 +45,7 @@ const Propostas = () => {
   const resumo = useResumoLista('propostas/');
   const [searchParams] = useSearchParams();
   const statusUrl = searchParams.get('status') || '';
+  const clienteIdUrl = searchParams.get('cliente_id') || '';
   const {
     items,
     count,
@@ -62,7 +63,10 @@ const Propostas = () => {
     reload: reloadList,
   } = usePaginatedList<Proposta>({
     fetchPage: propostasService.listPaginated,
-    initialFilters: statusUrl ? { status: statusUrl } : {},
+    initialFilters: {
+      ...(statusUrl ? { status: statusUrl } : {}),
+      ...(clienteIdUrl ? { cliente_id: clienteIdUrl } : {}),
+    },
   });
   const abrirPedidoPorId = useCallback((pedidoId: number) => {
     navigate(`/pedidos-venda/${pedidoId}`);

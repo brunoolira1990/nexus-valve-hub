@@ -987,6 +987,12 @@ class NFeSaidaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewset
                 qs = qs.filter(cliente_id=int(cliente_id))
             except (TypeError, ValueError):
                 pass
+        transportadora_id = self.request.query_params.get('transportadora_id')
+        if transportadora_id:
+            try:
+                qs = qs.filter(transportadora_id=int(transportadora_id))
+            except (TypeError, ValueError):
+                pass
 
         ambiente = (self.request.query_params.get('ambiente') or '').strip().lower()
         if ambiente == 'homologacao':
