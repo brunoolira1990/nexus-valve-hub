@@ -3150,6 +3150,8 @@ class TipoMovimentacaoEstoqueManual(models.TextChoices):
     ENTRADA_QUARENTENA_RMA = 'ENTRADA_QUARENTENA_RMA', 'Entrada em quarentena (RMA)'
     SAIDA_QUARENTENA_RMA = 'SAIDA_QUARENTENA_RMA', 'Saída da quarentena (RMA)'
     LIBERACAO_QUARENTENA_RMA = 'LIBERACAO_QUARENTENA_RMA', 'Liberação da quarentena (RMA)'
+    # Ordem de corte (benchmark leva 2): saída da barra/chapa original.
+    BAIXA_CORTE = 'BAIXA_CORTE', 'Baixa por ordem de corte'
 
 
 class MovimentacaoEstoqueManual(models.Model):
@@ -3545,3 +3547,10 @@ class Mdfe(models.Model):
 
     def __str__(self) -> str:
         return f'MDF-e {self.numero or self.pk} ({self.status})'
+
+
+# Ordem de corte barra/chapa (benchmark leva 2).
+from apps.fiscal.models_ordem_corte import (  # noqa: E402,F401
+    ItemOrdemCorte,
+    OrdemCorte,
+)
