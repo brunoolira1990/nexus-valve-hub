@@ -20,6 +20,7 @@ import {
   type ClienteFormInput,
 } from './ClienteForm';
 import { transportadorasService } from '@/services/api/transportadoras';
+import { Cadastro360Panel } from '@/components/cadastros/Cadastro360Panel';
 
 const ClienteFormPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -178,6 +179,7 @@ const ClienteFormPage = () => {
           ) : null}
         </div>
       )}
+      {isEdit && !loading ? <Cadastro360Panel path="clientes/" id={clienteId} /> : null}
       {loading ? (
         <p className="text-muted-foreground">Carregando…</p>
       ) : (

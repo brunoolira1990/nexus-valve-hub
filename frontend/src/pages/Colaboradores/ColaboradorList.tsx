@@ -93,9 +93,9 @@ export default function ColaboradorList() {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       summary={
         <>
-          <CadastroKpi rotulo="Colaboradores" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativos`} />
-          <CadastroKpi rotulo="Inativos" valor={numeroResumo(resumo, 'inativos')} />
-          <CadastroKpi rotulo="Nesta lista" valor={String(count)} detalhe="com os filtros atuais" />
+          <CadastroKpi rotulo="Colaboradores ativos" valor={numeroResumo(resumo, 'ativos')} detalhe={`${numeroResumo(resumo, 'novos_mes')} novo(s) no mês`} />
+          <CadastroKpi rotulo="Com acesso ao sistema" valor={numeroResumo(resumo, 'com_acesso')} detalhe="usuário vinculado" />
+          <CadastroKpi rotulo="Sem e-mail" valor={numeroResumo(resumo, 'sem_email')} detalhe={`${numeroResumo(resumo, 'inativos')} inativo(s)`} />
         </>
       }
       filters={

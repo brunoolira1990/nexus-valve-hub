@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Save, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
+import { Cadastro360Panel } from '@/components/cadastros/Cadastro360Panel';
 import { LoadingState } from '@/components/pattern/PageStates';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { apiErrorMessage } from '@/services/api/config';
@@ -108,6 +109,9 @@ const TransportadoraFormPage = () => {
           {error}
         </div>
       )}
+      {isEdit && !loading ? (
+        <Cadastro360Panel path="transportadoras/" id={Number(id)} />
+      ) : null}
       {loading ? (
         <LoadingState message="Carregando transportadora…" />
       ) : (

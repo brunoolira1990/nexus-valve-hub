@@ -68,10 +68,18 @@ class CadastroRedesenhoMixin:
             dados['inativos'] = qs.filter(ativo=False).count()
         if 'bloqueado' in campos:
             dados['bloqueados'] = qs.filter(bloqueado=True).count()
+        # KPI so com numero util (Bruno 2026-12-25): somar limite de
+        # credito nao diz nada (quase todos sem limite) - contar quem
+        # tem limite definido, quem esta sem contato e os novos do mes.
+        if 'criado_em' in campos:
+            hoje = timezone.localdate()
+            dados['novos_mes'] = qs.filter(
+                criado_em__year=hoje.year, criado_em__month=hoje.month,
+            ).count()
         if model is Cliente:
-            dados['limite_credito_total'] = str(
-                qs.filter(ativo=True).aggregate(v=Sum('limite_credito'))['v'] or 0
-            )
+            dados['com_limite'] = qs.filter(
+                ativo=True, limite_credito__gt=0,
+            ).count()
             dados['sem_contato'] = qs.filter(
                 Q(email='') & Q(telefone='') & Q(celular='')
             ).count()
@@ -80,6 +88,9 @@ class CadastroRedesenhoMixin:
                 v=Avg('avaliacoes__qualidade')
             )['v']
             dados['sem_avaliacao'] = qs.filter(avaliacoes__isnull=True).count()
+            dados['sem_contato'] = qs.filter(
+                Q(email='') & Q(telefone='') & Q(celular='')
+            ).count()
         if model is Empresa:
             dados['matrizes'] = qs.filter(empresa_pai__isnull=True).count()
             dados['filiais'] = qs.filter(empresa_pai__isnull=False).count()
@@ -88,8 +99,22 @@ class CadastroRedesenhoMixin:
                 certificado_validade__lte=timezone.localdate() + timezone.timedelta(days=30),
                 certificado_validade__gte=timezone.localdate(),
             ).count()
+            dados['certificados_vencidos'] = qs.filter(
+                certificado_validade__isnull=False,
+                certificado_validade__lt=timezone.localdate(),
+            ).count()
+            dados['sem_certificado'] = qs.filter(
+                Q(certificado_validade__isnull=True)
+            ).count()
         if model is Transportadora:
             dados['com_valor_km'] = qs.filter(valor_km__gt=0).count()
+            dados['sem_placa'] = qs.filter(Q(placa_padrao='')).count()
+            dados['sem_contato'] = qs.filter(
+                Q(email='') & Q(telefone='') & Q(celular='')
+            ).count()
+        if model.__name__ == 'Colaborador':
+            dados['com_acesso'] = qs.filter(usuario__isnull=False).count()
+            dados['sem_email'] = qs.filter(Q(email='')).count()
         return Response(dados)
 
     @action(detail=True, methods=['post'], url_path='inativar')
@@ -145,6 +170,13 @@ class CadastroRedesenhoMixin:
         return Response(
             self.vinculo_serializer(vinculo).data, status=status.HTTP_201_CREATED
         )
+
+    @action(detail=True, methods=['get'], url_path='visao-360')
+    def visao_360(self, request, pk=None):
+        """Detalhe 360: KPIs, contatos/endereços, vínculos e histórico."""
+        from .visao360 import montar_visao_360
+
+        return Response(montar_visao_360(request, self.get_object()))
 
     @action(detail=True, methods=['get'], url_path='historico')
     def historico(self, request, pk=None):

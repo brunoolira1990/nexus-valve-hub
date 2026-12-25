@@ -4,6 +4,7 @@ import { Save, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/nexus';
 import { Chatter } from '@/components/layout/Chatter';
 import { FormShell } from '@/components/layout/FormShell';
+import { Cadastro360Panel } from '@/components/cadastros/Cadastro360Panel';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { apiErrorMessage } from '@/services/api/config';
@@ -118,6 +119,7 @@ const FornecedorFormPage = () => {
           {error}
         </div>
       )}
+      {isEdit && !loading ? <Cadastro360Panel path="fornecedores/" id={fornecedorId} /> : null}
       {loading ? (
         <p className="text-muted-foreground">Carregando…</p>
       ) : (

@@ -147,3 +147,33 @@ fornecedores, transportadoras, empresas, produtos):
   máximo 2 linhas. Linhas reais medidas no dev: 68–76px uniformes.
 - Backend dev reiniciado: estava com código anterior ao commit
   (`--noreload`), por isso os KPIs de resumo davam 404 e apareciam "—".
+
+## KPIs úteis e detalhe 360 (2026-12-25, print do Bruno em Clientes)
+
+O KPI "LIMITE DE CRÉDITO R$ 100,00 soma dos clientes ativos" não dizia
+nada — somar limite de crédito como valor foi removido do backend
+(`limite_credito_total`) e da tela. KPI agora só com número útil:
+
+- Clientes: ativos (+ novos no mês), bloqueados, com limite definido
+  (+ sem contato).
+- Fornecedores: ativos (+ novos no mês), sem avaliação, sem contato
+  (+ inativos).
+- Transportadoras: ativas (+ novas no mês), sem placa padrão
+  (+ com valor/km), sem contato (+ inativas).
+- Empresas: ativas (+ matrizes/filiais), certificado vencendo em 30
+  dias, certificado vencido/sem validade.
+- Colaboradores: ativos (+ novos no mês), com acesso ao sistema, sem
+  e-mail (+ inativos).
+- Produtos: total com filtros, sem NCM efetivo (contagem real),
+  nesta página.
+
+Detalhe rico estilo 360 no topo da edição de cliente, fornecedor,
+transportadora e empresa (`GET /api/<cadastro>/<id>/visao-360/`,
+`Cadastro360Panel`): KPIs do relacionamento (a receber/a pagar,
+vencido, crédito usado x limite, total vendido/comprado, última
+NF-e, certificado, obrigações SPED), condições por empresa, listas
+recentes clicáveis (propostas, pedidos, NF-e, títulos, contatos,
+filiais, usuários, lançamentos), dados/contato/endereço/bancário/
+fiscal com CNPJ mascarado (alfanumérico aceito) e conta mascarada.
+Documentos respeitam o RBAC de empresa do usuário. O formulário de
+edição continua abaixo, seccionado como já era.

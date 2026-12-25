@@ -53,9 +53,9 @@ const TransportadoraList = () => {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       summary={
         <>
-          <CadastroKpi rotulo="Transportadoras" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativas`} />
-          <CadastroKpi rotulo="Com valor/km" valor={numeroResumo(resumo, 'com_valor_km')} />
-          <CadastroKpi rotulo="Inativas" valor={numeroResumo(resumo, 'inativos')} />
+          <CadastroKpi rotulo="Transportadoras ativas" valor={numeroResumo(resumo, 'ativos')} detalhe={`${numeroResumo(resumo, 'novos_mes')} nova(s) no mês`} />
+          <CadastroKpi rotulo="Sem placa padrão" valor={numeroResumo(resumo, 'sem_placa')} detalhe={`${numeroResumo(resumo, 'com_valor_km')} com valor/km`} />
+          <CadastroKpi rotulo="Sem contato" valor={numeroResumo(resumo, 'sem_contato')} detalhe={`${numeroResumo(resumo, 'inativos')} inativa(s)`} />
         </>
       }
       filters={<CadastroStatusFiltro valor={statusFiltro} onChange={trocarStatus} />}

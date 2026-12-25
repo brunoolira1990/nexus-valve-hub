@@ -52,9 +52,9 @@ const FornecedorList = () => {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       summary={
         <>
-          <CadastroKpi rotulo="Fornecedores" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativos`} />
+          <CadastroKpi rotulo="Fornecedores ativos" valor={numeroResumo(resumo, 'ativos')} detalhe={`${numeroResumo(resumo, 'novos_mes')} novo(s) no mês`} />
           <CadastroKpi rotulo="Sem avaliação" valor={numeroResumo(resumo, 'sem_avaliacao')} detalhe="qualidade, prazo e preço" />
-          <CadastroKpi rotulo="Inativos" valor={numeroResumo(resumo, 'inativos')} />
+          <CadastroKpi rotulo="Sem contato" valor={numeroResumo(resumo, 'sem_contato')} detalhe={`${numeroResumo(resumo, 'inativos')} inativo(s)`} />
         </>
       }
       filters={<CadastroStatusFiltro valor={statusFiltro} onChange={trocarStatus} />}

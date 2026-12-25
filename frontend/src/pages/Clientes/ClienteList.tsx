@@ -54,9 +54,9 @@ const ClienteList = () => {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       summary={
         <>
-          <CadastroKpi rotulo="Clientes" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativos`} />
+          <CadastroKpi rotulo="Clientes ativos" valor={numeroResumo(resumo, 'ativos')} detalhe={`${numeroResumo(resumo, 'novos_mes')} novo(s) no mês`} />
           <CadastroKpi rotulo="Bloqueados" valor={numeroResumo(resumo, 'bloqueados')} detalhe="crédito/venda travados" />
-          <CadastroKpi rotulo="Limite de crédito" valor={formatMoneyBRL(resumo?.limite_credito_total ?? 0)} detalhe="soma dos clientes ativos" />
+          <CadastroKpi rotulo="Com limite definido" valor={numeroResumo(resumo, 'com_limite')} detalhe={`${numeroResumo(resumo, 'sem_contato')} sem contato`} />
         </>
       }
       filters={<CadastroStatusFiltro valor={statusFiltro} onChange={trocarStatus} comBloqueados />}

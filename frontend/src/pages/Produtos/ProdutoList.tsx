@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
@@ -38,6 +38,16 @@ const Produtos = () => {
   useEffect(() => {
     setFilter('sem_ncm', semNcmUrl);
   }, [semNcmUrl, setFilter]);
+
+  const [semNcmTotal, setSemNcmTotal] = useState<number | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    produtosService
+      .listPaginated({ page: 1, page_size: 1, sem_ncm: 'true' })
+      .then((r) => { if (ativo) setSemNcmTotal(r.count); })
+      .catch(() => { if (ativo) setSemNcmTotal(null); });
+    return () => { ativo = false; };
+  }, []);
 
   const fetchProdutos = useCallback(
     async (searchOverride?: string) => {
@@ -80,8 +90,8 @@ const Produtos = () => {
       summary={
         <>
           <CadastroKpi rotulo="Produtos" valor={String(count)} detalhe="com os filtros atuais" />
-          <CadastroKpi rotulo="Nesta página" valor={String(items.length)} />
-          <CadastroKpi rotulo="Sem NCM" valor={semNcmUrl ? String(count) : '—'} detalhe="use o filtro sem_ncm" />
+          <CadastroKpi rotulo="Sem NCM efetivo" valor={semNcmTotal === null ? '—' : String(semNcmTotal)} detalhe="trava emissão de NF-e" />
+          <CadastroKpi rotulo="Nesta página" valor={String(items.length)} detalhe="registros exibidos" />
         </>
       }
       filters={

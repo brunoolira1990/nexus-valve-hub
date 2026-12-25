@@ -50,9 +50,9 @@ const Empresas = () => {
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
       summary={
         <>
-          <CadastroKpi rotulo="Empresas" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativas`} />
-          <CadastroKpi rotulo="Matrizes / filiais" valor={`${numeroResumo(resumo, 'matrizes')} / ${numeroResumo(resumo, 'filiais')}`} />
+          <CadastroKpi rotulo="Empresas ativas" valor={numeroResumo(resumo, 'ativos')} detalhe={`${numeroResumo(resumo, 'matrizes')} matriz(es) · ${numeroResumo(resumo, 'filiais')} filial(is)`} />
           <CadastroKpi rotulo="Certificado vencendo" valor={numeroResumo(resumo, 'certificados_vencendo_30d')} detalhe="nos próximos 30 dias" />
+          <CadastroKpi rotulo="Certificado vencido / sem validade" valor={`${numeroResumo(resumo, 'certificados_vencidos')} / ${numeroResumo(resumo, 'sem_certificado')}`} detalhe="exige atenção para emitir NF-e" />
         </>
       }
     >

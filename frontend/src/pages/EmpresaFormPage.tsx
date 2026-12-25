@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormShell } from '@/components/layout/FormShell';
+import { Cadastro360Panel } from '@/components/cadastros/Cadastro360Panel';
 import { FormField, FormSection } from '@/components/nexus/FormField';
 import { NexusButton } from '@/components/nexus';
 import { ErrorState, LoadingState } from '@/components/pattern/PageStates';
@@ -232,6 +233,7 @@ export default function EmpresaFormPage() {
       ]}
       onVoltar={() => navigate('/empresas')}
     >
+      {isEdit ? <Cadastro360Panel path="empresas/" id={empresaId} /> : null}
       <div className="space-y-8">
         {formError ? (
           <div
