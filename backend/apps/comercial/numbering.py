@@ -9,6 +9,7 @@ from apps.comercial.sequencia_diaria_numero import (
     alocar_numero_diario,
     coerce_data_referencia,
     formatar_numero_diario,
+    resolver_empresa_id_sequencia,
 )
 
 PREFIX_PROPOSTA = 'PROP'
@@ -88,28 +89,37 @@ def extrair_sequencial_pedido_venda(numero: str) -> int | None:
     return None
 
 
-def _alocar_comercial(tipo: str, prefix: str, data) -> str:
+def _alocar_comercial(tipo: str, prefix: str, data, empresa=None) -> str:
+    """Aloca na sequência da empresa do documento (multiempresa).
+
+    Sem ``empresa``, usa a padrão (Nexus): chamadores legados e a numeração
+    histórica da Nexus seguem exatamente como antes.
+    """
     from apps.comercial.models import SequenciaComercial
 
     date_key = coerce_data_referencia(data)
     return alocar_numero_diario(
         modelo_sequencia=SequenciaComercial,
-        filtros={'tipo': tipo, 'data_referencia': date_key},
+        filtros={
+            'empresa_id': resolver_empresa_id_sequencia(empresa),
+            'tipo': tipo,
+            'data_referencia': date_key,
+        },
         prefix=prefix,
         data=date_key,
     )
 
 
-def gerar_numero_proposta(data=None) -> str:
-    return _alocar_comercial(TIPO_PROPOSTA, PREFIX_PROPOSTA, data or date.today())
+def gerar_numero_proposta(data=None, *, empresa=None) -> str:
+    return _alocar_comercial(TIPO_PROPOSTA, PREFIX_PROPOSTA, data or date.today(), empresa)
 
 
-def gerar_numero_pedido_venda(data=None) -> str:
-    return _alocar_comercial(TIPO_PEDIDO_VENDA, PREFIX_PEDIDO_VENDA, data or date.today())
+def gerar_numero_pedido_venda(data=None, *, empresa=None) -> str:
+    return _alocar_comercial(TIPO_PEDIDO_VENDA, PREFIX_PEDIDO_VENDA, data or date.today(), empresa)
 
 
-def gerar_numero_faturamento(data=None) -> str:
-    return _alocar_comercial(TIPO_FATURAMENTO, PREFIX_FATURAMENTO, data or date.today())
+def gerar_numero_faturamento(data=None, *, empresa=None) -> str:
+    return _alocar_comercial(TIPO_FATURAMENTO, PREFIX_FATURAMENTO, data or date.today(), empresa)
 
 
 def numero_proposta_vazio(numero: str | None) -> bool:

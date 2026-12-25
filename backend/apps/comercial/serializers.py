@@ -22,6 +22,12 @@ from apps.crm.services.ciclo_comercial import sincronizar_proposta_no_crm
 from apps.produtos.models import Produto
 from apps.produtos.snapshot import build_produto_snapshot
 from apps.regras_fiscais.models import CenarioFiscalSaida
+from apps.comercial.troca_empresa import (
+    registrar_troca_empresa,
+    validar_troca_empresa_pedido_compra,
+    validar_troca_empresa_pedido_venda,
+    validar_troca_empresa_proposta,
+)
 from apps.comercial.payment_terms import compute_due_dates, parse_payment_condition
 from apps.comercial.conversao_item_comercial import calcular_item_comercial_com_conversao
 from apps.comercial.pedido_compra_finance import calcular_financeiro_item_pedido_compra, calcular_rateio_desconto_cabecalho, desconto_final_item_compra
@@ -684,6 +690,21 @@ def _resolve_operacao_fiscal(incoming: dict, proposta_inst: Proposta | None) -> 
     return 'Saída'
 
 
+def _validar_numero_unico_na_empresa(modelo, *, numero, empresa, instance=None) -> None:
+    """Multiempresa: numero informado manualmente só precisa ser único na
+    empresa do documento (a constraint do banco é empresa+numero)."""
+    numero = (numero or '').strip()
+    if not numero or empresa is None:
+        return
+    qs = modelo.objects.filter(numero=numero, empresa_emitente=empresa)
+    if instance is not None and instance.pk:
+        qs = qs.exclude(pk=instance.pk)
+    if qs.exists():
+        raise serializers.ValidationError(
+            {'numero': 'Já existe um documento com este número nesta empresa.'}
+        )
+
+
 def _apply_emitente_e_uf_operacao_saida(attrs: dict, instance: Proposta | None) -> None:
     """Fluxo comercial: operação sempre saída; UF origem derivada da empresa emitente."""
     n = Empresa.objects.count()
@@ -894,6 +915,8 @@ class PropostaSerializer(serializers.ModelSerializer):
             'operacao_fiscal',
             'itens',
         )
+        # numero gerado por sequencia da empresa; validator automatico o exigiria.
+        validators = []
 
     def is_valid(self, raise_exception=False):
         if getattr(self, 'initial_data', None) and isinstance(self.initial_data, dict):
@@ -1119,6 +1142,13 @@ class PropostaSerializer(serializers.ModelSerializer):
         attrs['quantidade_parcelas'] = len(dias)
         attrs['vencimentos_previstos'] = compute_due_dates(data_base, dias) if data_base else []
         _apply_emitente_e_uf_operacao_saida(attrs, self.instance)
+        validar_troca_empresa_proposta(self, attrs)
+        _validar_numero_unico_na_empresa(
+            Proposta,
+            numero=attrs.get('numero', self.instance.numero if self.instance else ''),
+            empresa=attrs.get('empresa_emitente'),
+            instance=self.instance,
+        )
         sincronizar_validade_proposta(attrs, instance=self.instance)
         aplicar_defaults_proposta(attrs, instance=self.instance, request=self.context.get('request'))
         valor_frete = _dec(
@@ -1142,7 +1172,10 @@ class PropostaSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         itens_data = validated_data.pop('itens')
         if numero_proposta_vazio(validated_data.get('numero')):
-            validated_data['numero'] = gerar_numero_proposta(validated_data.get('data'))
+            validated_data['numero'] = gerar_numero_proposta(
+                validated_data.get('data'),
+                empresa=validated_data.get('empresa_emitente'),
+            )
         usuario = usuario_do_contexto(self)
         with transaction.atomic():
             proposta = Proposta.objects.create(**validated_data)
@@ -1164,6 +1197,7 @@ class PropostaSerializer(serializers.ModelSerializer):
         itens_data = validated_data.pop('itens', None)
         usuario = usuario_do_contexto(self)
         antes = snapshot_proposta(instance)
+        empresa_anterior_id = instance.empresa_emitente_id
         with transaction.atomic():
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
@@ -1173,6 +1207,10 @@ class PropostaSerializer(serializers.ModelSerializer):
                 for item in itens_data:
                     ItemProposta.objects.create(proposta=instance, **item)
             recalcular_proposta(instance)
+            registrar_troca_empresa(
+                usuario=usuario, documento=instance,
+                campo='empresa_emitente', empresa_anterior_id=empresa_anterior_id,
+            )
             registrar_proposta(
                 usuario=usuario,
                 proposta=instance,
@@ -1406,6 +1444,8 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
             'itens',
             'resumo_atendimento_operacional',
         )
+        # numero gerado por sequencia da empresa; validator automatico o exigiria.
+        validators = []
 
     proposta_numero = serializers.SerializerMethodField(read_only=True)
 
@@ -1489,6 +1529,13 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'empresa_emitente_id': 'Selecione a empresa emitente.'})
         if emp is not None:
             attrs['empresa_emitente'] = emp
+        validar_troca_empresa_pedido_venda(self, attrs)
+        _validar_numero_unico_na_empresa(
+            PedidoVenda,
+            numero=attrs.get('numero', self.instance.numero if self.instance else ''),
+            empresa=emp,
+            instance=self.instance,
+        )
         proposta = attrs.get('proposta', self.instance.proposta if self.instance else None)
         if proposta:
             allow_multi = self.context.get('allow_multi_pedido_proposta')
@@ -1535,7 +1582,10 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         itens_data = validated_data.pop('itens')
         if numero_pedido_venda_vazio(validated_data.get('numero')):
-            validated_data['numero'] = gerar_numero_pedido_venda(validated_data.get('data'))
+            validated_data['numero'] = gerar_numero_pedido_venda(
+                validated_data.get('data'),
+                empresa=validated_data.get('empresa_emitente'),
+            )
         usuario = usuario_do_contexto(self)
         with transaction.atomic():
             pedido = PedidoVenda.objects.create(**validated_data)
@@ -1574,6 +1624,7 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
         itens_data = validated_data.pop('itens', None)
         usuario = usuario_do_contexto(self)
         antes = snapshot_pedido_venda(instance)
+        empresa_anterior_id = instance.empresa_emitente_id
         with transaction.atomic():
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
@@ -1581,6 +1632,10 @@ class PedidoVendaSerializer(serializers.ModelSerializer):
             if itens_data is not None:
                 sincronizar_itens_pedido_venda(instance, self._itens_payload_com_ids(itens_data))
             recalcular_pedido_venda(instance)
+            registrar_troca_empresa(
+                usuario=usuario, documento=instance,
+                campo='empresa_emitente', empresa_anterior_id=empresa_anterior_id,
+            )
             registrar_pedido_venda(
                 usuario=usuario,
                 pedido=instance,
@@ -1755,6 +1810,15 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
         source='fornecedor',
     )
     fornecedor_nome = serializers.SerializerMethodField(read_only=True)
+    # Multiempresa: empresa compradora; vazio na criação = empresa ativa da
+    # requisição (ViewSet) ou Nexus (default do model).
+    empresa_id = serializers.PrimaryKeyRelatedField(
+        queryset=Empresa.objects.all(),
+        source='empresa',
+        allow_null=True,
+        required=False,
+    )
+    empresa_nome = serializers.SerializerMethodField(read_only=True)
     itens = ItemPedidoCompraSerializer(many=True)
     data_prevista_entrega = serializers.DateField(required=False, allow_null=True)
     resumo_financeiro_pedido = serializers.SerializerMethodField(read_only=True)
@@ -1778,6 +1842,8 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'numero',
+            'empresa_id',
+            'empresa_nome',
             'fornecedor_id',
             'fornecedor_nome',
             'data',
@@ -1804,6 +1870,11 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
 
     def get_fornecedor_nome(self, obj):
         return obj.fornecedor.razao_social
+
+    def get_empresa_nome(self, obj):
+        if obj.empresa_id:
+            return obj.empresa.razao_social
+        return ''
 
     def get_resumo_financeiro_pedido(self, obj):
         sub = ipi = st = desc = frete = outras = Decimal('0')
@@ -1859,6 +1930,7 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['fornecedor_id'] = instance.fornecedor_id
+        data['empresa_id'] = instance.empresa_id
         data['data'] = instance.data.isoformat()
         data['vencimentos_previstos'] = [d.isoformat() for d in instance.vencimentos_previstos]
         data['valor_total'] = float(instance.valor_total)
@@ -1867,6 +1939,7 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        validar_troca_empresa_pedido_compra(self, attrs)
         normalize_operational_fields(attrs, {'status', 'condicao_pagamento_texto', 'prazo_entrega_texto'})
         texto = attrs.get(
             'condicao_pagamento_texto',
@@ -1896,7 +1969,14 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         itens_data = validated_data.pop('itens')
         data_pedido = validated_data['data']
-        validated_data['numero'] = alocar_numero_pedido_compra(data_pedido)
+        # Empresa vazio = default do model (Nexus); a ViewSet injeta a ativa
+        # via save(empresa=...) antes de chegar aqui.
+        if not validated_data.get('empresa'):
+            validated_data.pop('empresa', None)
+        validated_data['numero'] = alocar_numero_pedido_compra(
+            data_pedido,
+            empresa=validated_data.get('empresa'),
+        )
         usuario = usuario_do_contexto(self)
         with transaction.atomic():
             try:
@@ -1919,9 +1999,13 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         validated_data.pop('numero', None)
+        if not validated_data.get('empresa'):
+            # Empresa é obrigatória: null/vazio no payload não limpa a atual.
+            validated_data.pop('empresa', None)
         itens_data = validated_data.pop('itens', None)
         usuario = usuario_do_contexto(self)
         antes = snapshot_pedido_compra(instance)
+        empresa_anterior_id = instance.empresa_id
         with transaction.atomic():
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
@@ -1936,6 +2020,10 @@ class PedidoCompraSerializer(serializers.ModelSerializer):
                 for item in itens_data:
                     ItemPedidoCompra.objects.create(pedido=instance, **item)
             recalcular_pedido_compra(instance)
+            registrar_troca_empresa(
+                usuario=usuario, documento=instance,
+                campo='empresa', empresa_anterior_id=empresa_anterior_id,
+            )
             registrar_pedido_compra(
                 usuario=usuario,
                 pedido=instance,

@@ -10,6 +10,7 @@ import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { pedidosCompraService } from '@/services/api/comercial';
 import { alertMessageFromApiError } from '@/services/api/config';
 import { fornecedoresService } from '@/services/api/fornecedores';
+import { empresasService } from '@/services/api/empresas';
 import { produtosService } from '@/services/api/produtos';
 import {
   buildDueDates,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/paymentTerms';
 import { sugerirDataPrevistaEntregaIso } from '@/lib/prazoEntrega';
 import { calcularFinanceiroItemPedidoCompra } from '@/lib/pedidoCompraFinanceiro';
-import type { PedidoCompra, ItemPedido, Fornecedor, Produto } from '@/types';
+import type { PedidoCompra, ItemPedido, Fornecedor, Produto, Empresa } from '@/types';
 import { equivalentesPreco, labelPrecoUnitarioPorUnidade, unidadesNegociacaoCompraProduto } from '@/lib/comercialDimensional';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { formatMoneyBRL } from '@/lib/numberFields';
@@ -141,6 +142,7 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
   const [form, setForm] = useState(() => ({
     numero: '',
     fornecedor_id: null as number | null,
+    empresa_id: null as number | null,
     fornecedor_nome: '',
     data: hojeIso(),
     status: 'Pendente',
@@ -151,6 +153,10 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
     desconto_cabecalho: 0,
     desconto_cabecalho_tipo: 'valor' as 'valor' | 'percentual',
   }));
+  const [empresas, setEmpresas] = useState<Empresa[]>([]);
+  useEffect(() => {
+    empresasService.getAll().then(setEmpresas).catch(() => setEmpresas([]));
+  }, []);
   const [dataEntregaTouched, setDataEntregaTouched] = useState(false);
   const prazoEntregaAnterior = useRef('');
   const [itens, setItens] = useState<ItemPedido[]>([]);
@@ -194,6 +200,7 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
       setForm({
         numero: pedido.numero ?? '',
         fornecedor_id: pedido.fornecedor_id ?? null,
+        empresa_id: pedido.empresa_id ?? null,
         fornecedor_nome: pedido.fornecedor_nome ?? '',
         data: typeof pedido.data === 'string' ? pedido.data.slice(0, 10) : String(pedido.data || ''),
         status: pedido.status || 'Pendente',
@@ -854,6 +861,24 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
                 <label className="erp-label">Data</label>
                 <input type="date" className="erp-input mt-1" value={form.data} onChange={(e) => setForm((p) => ({ ...p, data: e.target.value }))} />
               </div>
+              {empresas.length > 1 ? (
+                <div>
+                  <label className="erp-label">Empresa compradora</label>
+                  <select
+                    className="erp-select mt-1 w-full"
+                    value={form.empresa_id ?? ''}
+                    onChange={(e) => setForm((p) => ({ ...p, empresa_id: e.target.value ? Number(e.target.value) : null }))}
+                  >
+                    <option value="">Selecione a empresa</option>
+                    {empresas.map((em) => (
+                      <option key={em.id} value={em.id}>
+                        {em.razao_social}
+                        {em.uf ? ` (${em.uf})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               <div>
                 <label className="erp-label">Status</label>
                 <select className="erp-select mt-1 w-full" value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}>

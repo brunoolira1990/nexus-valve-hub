@@ -5,6 +5,8 @@ from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
+
 from .modelo_operacional import DestinoFisico, OrigemFisica, StatusEntradaFiscal, TipoAtendimentoItem
 
 
@@ -96,6 +98,15 @@ class NFeEntrada(models.Model):
         null=True,
         blank=True,
         related_name='nf_entradas_proprias_emitidas',
+    )
+    # Multiempresa total: empresa operante que recebe a mercadoria.
+    # empresa_emitente só existe na entrada própria; a destinatária é o
+    # escopo da entrada normal de fornecedor. Legado = Nexus (default).
+    empresa_destinataria = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        default=empresa_padrao_pk,
+        related_name='nf_entradas_destinadas',
     )
     cliente_destinatario = models.ForeignKey(
         'cadastros.Cliente',
@@ -212,6 +223,17 @@ class NFeEntrada(models.Model):
         related_name='efeitos_devolucao_nfe_entrada_aplicados',
         help_text='Usuário que aplicou/estornou os efeitos da devolução.',
     )
+
+    def save(self, *args, **kwargs):
+        # Entrada própria: a destinatária é a própria emitente.
+        if self.empresa_emitente_id and self.tipo_origem in (
+            self.TipoOrigem.ENTRADA_PROPRIA_IMPORTADA,
+            self.TipoOrigem.ENTRADA_PROPRIA_EMITIDA,
+        ):
+            self.empresa_destinataria_id = self.empresa_emitente_id
+        if not self.empresa_destinataria_id:
+            self.empresa_destinataria_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ['-data', 'numero']
@@ -1478,6 +1500,16 @@ class EstoqueBarra(models.Model):
     class Origem(models.TextChoices):
         CONFERENCIA_NFE_ENTRADA = 'CONFERENCIA_NFE_ENTRADA', 'Conferência NF-e entrada'
 
+    # Multiempresa: estoque fisico por empresa operante. Default Nexus
+    # (legado monoempresa); a conferencia herda a empresa destinataria
+    # da NF-e de entrada historica quando vinculada (ver
+    # aplicacao_estoque_barra_conferencia).
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='estoque_barras',
+        default=empresa_padrao_pk,
+    )
     produto = models.ForeignKey(
         'produtos.Produto',
         on_delete=models.CASCADE,
@@ -1538,6 +1570,7 @@ class EstoqueBarra(models.Model):
         indexes = [
             models.Index(fields=['produto', 'status']),
             models.Index(fields=['item_conferencia']),
+            models.Index(fields=['empresa', 'status']),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -1545,6 +1578,16 @@ class EstoqueBarra(models.Model):
                 name='uniq_estoque_barra_equiv_seq',
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            # Sem empresa informada (legado/teste sem Nexus cadastrada):
+            # cai na empresa padrao, criando-a se necessario.
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None and 'empresa' not in update_fields:
+                kwargs['update_fields'] = [*update_fields, 'empresa']
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f'{self.codigo_interno_barra} ({self.saldo} {self.unidade_base})'

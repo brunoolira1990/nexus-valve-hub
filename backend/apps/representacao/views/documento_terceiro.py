@@ -13,6 +13,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.cadastros.models import Cliente, Empresa
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.representacao.models import (
     DocumentoFiscalTerceiro,
     EmpresaRepresentada,
@@ -68,9 +69,11 @@ def _resolver_empresa(raw_empresa_id) -> Empresa:
     return emp
 
 
-class DocumentoFiscalTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
+class DocumentoFiscalTerceiroViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     """Consulta, importação contextual, exceções auditadas, vínculos N:M e download seguro de XML."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     permission_classes = [PodeImportarXmlTerceiros]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
@@ -88,9 +91,9 @@ class DocumentoFiscalTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
             .prefetch_related('itens', 'vinculos_faturamento')
             .all()
         )
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('cliente'):
@@ -312,9 +315,11 @@ class DocumentoFiscalTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(verificar_integridade_arquivo_xml(documento.arquivo_xml))
 
 
-class LoteImportacaoXmlRepresentacaoViewSet(viewsets.ReadOnlyModelViewSet):
+class LoteImportacaoXmlRepresentacaoViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     """Consulta de lotes e logs append-only de importação de XMLs de representação."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     permission_classes = [PodeImportarXmlTerceiros]
 
     def get_queryset(self):
@@ -325,9 +330,9 @@ class LoteImportacaoXmlRepresentacaoViewSet(viewsets.ReadOnlyModelViewSet):
             .prefetch_related('logs', 'logs__usuario')
             .all()
         )
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         return qs

@@ -27,14 +27,30 @@ class AuditoriaHistoricoPagination(PageNumberPagination):
     max_page_size = 100
 
 
-def _qs_no_escopo():
-    """Somente entidades de MODELOS_AUDITADOS (escopo.py) entram na leitura central."""
+def _qs_no_escopo(request=None):
+    """Somente entidades de MODELOS_AUDITADOS (escopo.py) entram na leitura central.
+
+    Multiempresa total: com empresa ativa explícita, só eventos dela (e os
+    sem empresa, de cadastro compartilhado); usuário restrito nunca vê
+    evento de empresa proibida.
+    """
     condicao = reduce(
         or_,
         (Q(app_label=app, model_name=model) for app, model in MODELOS_AUDITADOS),
         Q(pk__in=[]),
     )
-    return RegistroAuditoria.objects.filter(condicao).select_related('ator')
+    qs = RegistroAuditoria.objects.filter(condicao).select_related('ator', 'empresa')
+    if request is not None:
+        from apps.core.empresa_escopo import resolver_empresa_ativa, tem_contexto_empresa
+        from apps.core.rbac import empresas_permitidas_ids
+
+        permitidas = empresas_permitidas_ids(request.user)
+        empresa = resolver_empresa_ativa(request, request.user)
+        if tem_contexto_empresa(request) and empresa is not None:
+            qs = qs.filter(Q(empresa_id=empresa.pk) | Q(empresa__isnull=True))
+        elif permitidas is not None:
+            qs = qs.filter(Q(empresa_id__in=permitidas) | Q(empresa__isnull=True))
+    return qs
 
 
 def _parse_periodo(valor: str, *, fim: bool):
@@ -108,7 +124,7 @@ class AuditoriaFiltrosView(APIView):
     http_method_names = ['get', 'head', 'options']
 
     def get(self, request):
-        qs = _qs_no_escopo()
+        qs = _qs_no_escopo(request)
         modulos = sorted({app for app, _ in MODELOS_AUDITADOS})
         entidades = [
             {'app_label': app, 'model_name': model}
@@ -124,7 +140,7 @@ class AuditoriaFiltrosView(APIView):
             }
             for ator in {
                 registro.ator
-                for registro in qs.exclude(ator__isnull=True).only('ator')
+                for registro in qs.exclude(ator__isnull=True).only('ator', 'empresa')
             }
             if ator is not None
         ]
@@ -156,7 +172,7 @@ class AuditoriaEventosView(APIView):
 
     def get(self, request):
         params = request.query_params
-        qs = _qs_no_escopo()
+        qs = _qs_no_escopo(request)
 
         modulo = (params.get('modulo') or '').strip().lower()
         entidade = (params.get('entidade') or '').strip().lower()
@@ -242,7 +258,7 @@ class AuditoriaEventoDetalheView(APIView):
     http_method_names = ['get', 'head', 'options']
 
     def get(self, request, evento_id: int):
-        registro = _qs_no_escopo().filter(pk=evento_id).first()
+        registro = _qs_no_escopo(request).filter(pk=evento_id).first()
         if registro is None:
             return Response(
                 {'detail': 'Evento de auditoria não encontrado.'},

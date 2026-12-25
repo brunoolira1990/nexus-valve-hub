@@ -31,6 +31,7 @@ from apps.comercial.analise_financeira_servico import (
 )
 from apps.comercial.integracoes_credito.views import IntegracoesCreditoActionsMixin
 from apps.comercial.models import AnaliseFinanceiraProposta, Proposta
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from rest_framework.permissions import IsAuthenticated
 
 
@@ -106,15 +107,24 @@ class PropostaAnaliseFinanceiraActionsMixin:
         )
 
 
-class AnaliseFinanceiraPropostaViewSet(IntegracoesCreditoActionsMixin, viewsets.ReadOnlyModelViewSet):
+class AnaliseFinanceiraPropostaViewSet(
+    EmpresaEscopoMixin, IntegracoesCreditoActionsMixin, viewsets.ReadOnlyModelViewSet,
+):
+    # Multiempresa: a análise pertence à empresa emitente da proposta.
+    # Permissions próprias preservadas; o mixin soma a RbacPermission.
+    rbac_modulo = 'comercial'
+    empresa_campo = 'proposta__empresa_emitente'
     permission_classes = [IsAuthenticated, PodeVerAnaliseFinanceiraProposta]
     pagination_class = AnaliseFinanceiraPagination
     http_method_names = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
         qs = AnaliseFinanceiraProposta.objects.select_related(
-            'proposta', 'cliente', 'solicitada_por', 'decidida_por', 'iniciada_por'
+            'proposta', 'proposta__empresa_emitente', 'cliente',
+            'solicitada_por', 'decidida_por', 'iniciada_por',
         ).prefetch_related('eventos__ator')
+        # get_queryset não passa por super(): aplica o escopo explicitamente.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
         status_f = (params.get('status') or '').strip()
         if status_f:

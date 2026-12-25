@@ -22,6 +22,7 @@ from .views_reforma import (
     CatalogoClassificacaoTributariaViewSet,
     CatalogoCstIbsCbsViewSet,
     RegraReformaTributariaViewSet,
+    _EscopoEmpresaGlobalNulaMixin,
     _filtrar_vigente_em,
     executar_simulacao_dual_tax_request,
 )
@@ -58,6 +59,10 @@ from .serializers import (
 
 
 class RegraFiscalViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    # RegraFiscal (NCM x UF x operacao) NAO tem empresa: e catalogo
+    # global compartilhado entre empresas. Sem escopo de proposito —
+    # nao inventar FK aqui; o isolamento por empresa mora nos cenarios
+    # de entrada/saida e nas regras de reforma.
     queryset = RegraFiscal.objects.all()
     serializer_class = RegraFiscalSerializer
     pagination_class = NexusPageNumberPagination
@@ -121,7 +126,9 @@ class RegraFiscalViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         return executar_simulacao_dual_tax_request(request)
 
 
-class RegraFiscalEntradaViewSet(viewsets.ModelViewSet):
+class RegraFiscalEntradaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'cenario__empresa'
     queryset = RegraFiscalEntrada.objects.select_related(
         'produto',
         'fornecedor',
@@ -203,13 +210,16 @@ class RegraFiscalEntradaViewSet(viewsets.ModelViewSet):
         )
 
 
-class CenarioFiscalEntradaViewSet(viewsets.ReadOnlyModelViewSet):
+class CenarioFiscalEntradaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ReadOnlyModelViewSet):
     """Lista e detalha cenários fiscais de entrada; escopos via actions."""
+
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
 
     serializer_class = CenarioFiscalEntradaSerializer
 
     def get_queryset(self):
-        return (
+        return self.aplicar_escopo_empresa(
             CenarioFiscalEntrada.objects.select_related('empresa')
             .annotate(
                 total_escopos=Count('escopos', distinct=True),
@@ -324,7 +334,9 @@ def _parse_params_busca_regra_fiscal_saida(request):
     }, None
 
 
-class RegraFiscalSaidaViewSet(viewsets.ModelViewSet):
+class RegraFiscalSaidaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'cenario__empresa'
     queryset = RegraFiscalSaida.objects.select_related('cenario', 'escopo').all()
     serializer_class = RegraFiscalSaidaSerializer
 
@@ -450,13 +462,16 @@ class RegraFiscalSaidaViewSet(viewsets.ModelViewSet):
         return Response(resultado)
 
 
-class CenarioFiscalSaidaViewSet(viewsets.ReadOnlyModelViewSet):
+class CenarioFiscalSaidaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ReadOnlyModelViewSet):
     """Lista e detalha cenários fiscais de saída; escopos via actions."""
+
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
 
     serializer_class = CenarioFiscalSaidaSerializer
 
     def get_queryset(self):
-        return (
+        return self.aplicar_escopo_empresa(
             CenarioFiscalSaida.objects.select_related('empresa')
             .annotate(
                 total_escopos=Count('escopos', distinct=True),

@@ -232,5 +232,47 @@ class EmpresaEscopoMixin:
             return qs.filter(**{f'{campo}_id__in': permitidas})
         return qs
 
+    def aplicar_escopo_empresa_compartilhado(self, qs):
+        """Variante para config compartilhável (empresa null = de todas)."""
+        campo = self._campo_empresa() or campo_empresa_do_modelo(qs.model) or 'empresa'
+        return aplicar_escopo_empresa_compartilhado(
+            qs, getattr(self, 'request', None), campo=campo
+        )
+
     def get_queryset(self):
         return self.aplicar_escopo_empresa(super().get_queryset())
+
+
+def aplicar_escopo_empresa_compartilhado(qs, request, campo='empresa'):
+    """Escopo para cadastros de configuração compartilháveis entre empresas.
+
+    Modelos de config (categoria financeira, centro de custo, plano de
+    contas) têm FK ``empresa`` nullable: ``null`` = compartilhado entre
+    todas as empresas; preenchida = só daquela empresa.
+
+    - Contexto explícito válido: registros da empresa pedida + compartilhados.
+    - Consolidado/sem contexto, usuário restrito: registros das empresas
+      permitidas + compartilhados (nunca vaza outra empresa).
+    - Consolidado/sem contexto, admin/legado: tudo (fail-safe Módulo 1).
+    - Empresa pedida sem acesso: queryset vazio (403 via RbacPermission).
+    """
+    from django.db.models import Q
+
+    if request is None:
+        return qs
+    user = getattr(request, 'user', None)
+    bruto = _valor_contexto_bruto(request)
+    compartilhado = Q(**{f'{campo}__isnull': True})
+    if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+        if bruto.isdigit():
+            alvo = int(bruto)
+            permitidas = empresas_permitidas_ids(user)
+            if permitidas is not None and alvo not in permitidas:
+                return qs.none()
+            return qs.filter(Q(**{f'{campo}_id': alvo}) | compartilhado)
+        if not usuario_restrito(user):
+            return qs
+    if usuario_restrito(user):
+        permitidas = empresas_permitidas_ids(user) or []
+        return qs.filter(Q(**{f'{campo}_id__in': permitidas}) | compartilhado)
+    return qs

@@ -117,15 +117,15 @@ def criar_pedido_representacao(
 ) -> PedidoRepresentacao:
     ator = _ator_autenticado(usuario)
     data_emissao: date = dados_pedido.get('data_emissao') or timezone.localdate()
+    empresa = dados_pedido.get('empresa')
+    empresa_id = empresa.pk if hasattr(empresa, 'pk') else dados_pedido.get('empresa_id')
     numero = (dados_pedido.get('numero') or '').strip()
     if not numero:
         numero = alocar_numero_representacao(
             SequenciaRepresentacao.Tipo.PEDIDO,
             data_referencia=data_emissao,
+            empresa=empresa_id,
         )
-
-    empresa = dados_pedido.get('empresa')
-    empresa_id = empresa.pk if hasattr(empresa, 'pk') else dados_pedido.get('empresa_id')
     representada = dados_pedido.get('representada')
     representada_id = representada.pk if hasattr(representada, 'pk') else dados_pedido.get('representada_id')
     cliente = dados_pedido.get('cliente')

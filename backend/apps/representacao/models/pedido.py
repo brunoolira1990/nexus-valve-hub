@@ -34,7 +34,8 @@ class PedidoRepresentacao(models.Model):
         CANCELADO = 'CANCELADO', 'Cancelado'
         ENCERRADO = 'ENCERRADO', 'Encerrado'
 
-    numero = models.CharField(max_length=40, unique=True, db_index=True)
+    # Único por empresa prestadora (série diária por empresa).
+    numero = models.CharField(max_length=40, db_index=True)
     empresa = models.ForeignKey(
         'cadastros.Empresa',
         on_delete=models.PROTECT,
@@ -118,6 +119,11 @@ class PedidoRepresentacao(models.Model):
         ordering = ['-data_emissao', '-id']
         verbose_name = 'Pedido de representação'
         verbose_name_plural = 'Pedidos de representação'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'numero'], name='rep_ped_emp_numero_uniq'
+            ),
+        ]
         indexes = [
             models.Index(fields=['empresa', 'representada', 'status'], name='rep_ped_emp_rep_st_idx'),
             models.Index(fields=['cliente', 'data_emissao'], name='rep_ped_cli_emi_idx'),

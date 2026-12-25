@@ -33,7 +33,8 @@ class ContaReceberComissao(models.Model):
         RECEBIDA = 'RECEBIDA', 'Recebida'
         CANCELADA = 'CANCELADA', 'Cancelada'
 
-    numero = models.CharField(max_length=40, unique=True, db_index=True)
+    # Único por empresa prestadora (série diária por empresa).
+    numero = models.CharField(max_length=40, db_index=True)
     empresa = models.ForeignKey(
         'cadastros.Empresa',
         on_delete=models.PROTECT,
@@ -147,6 +148,9 @@ class ContaReceberComissao(models.Model):
         verbose_name = 'Conta a receber de comissão (representação)'
         verbose_name_plural = 'Contas a receber de comissões (representação)'
         constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'numero'], name='rep_cr_emp_numero_uniq'
+            ),
             models.UniqueConstraint(
                 fields=['fechamento', 'numero_parcela'],
                 condition=~Q(status='CANCELADA'),

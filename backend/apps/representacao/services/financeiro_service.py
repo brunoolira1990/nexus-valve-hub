@@ -346,6 +346,7 @@ def gerar_conta_receber_comissao(
     numero = alocar_numero_representacao(
         SequenciaRepresentacao.Tipo.CONTA_RECEBER,
         data_referencia=dt_emissao,
+        empresa=fech.empresa_id,
     )
     status_inicial = _calcular_status_conta(
         valor_liquido=valor_liquido,

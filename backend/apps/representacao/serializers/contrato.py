@@ -381,6 +381,7 @@ class ContratoRepresentacaoCreateSerializer(serializers.ModelSerializer):
             'observacoes',
         ]
         read_only_fields = ['id']
+        validators = []
 
 
 class AnexoContratoRepresentacaoSerializer(serializers.ModelSerializer):

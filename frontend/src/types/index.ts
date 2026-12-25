@@ -2774,6 +2774,8 @@ export interface PedidoVenda {
 export interface PedidoCompra {
   id: number;
   numero: string;
+  empresa_id?: number | null;
+  empresa_nome?: string;
   fornecedor_id: number;
   fornecedor_nome: string;
   data: string;

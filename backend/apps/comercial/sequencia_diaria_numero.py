@@ -22,6 +22,25 @@ def formatar_numero_diario(prefix: str, data: date, sequencial: int) -> str:
     return f'{p}-{data.strftime("%Y%m%d")}-{sequencial:04d}'
 
 
+def resolver_empresa_id_sequencia(empresa=None) -> int:
+    """Id da empresa dona da sequência (multiempresa).
+
+    Aceita instância de Empresa, id inteiro ou None. Sem empresa, vale a
+    padrão (Nexus) — compatibilidade com chamadores legados e com a
+    numeração histórica, que continua na linha da Nexus.
+    """
+    if empresa is None:
+        from apps.core.empresa_escopo import empresa_padrao_pk_ou_criar
+
+        return empresa_padrao_pk_ou_criar()
+    if isinstance(empresa, int):
+        return empresa
+    pk = getattr(empresa, 'pk', None)
+    if pk is None:
+        raise TypeError(f'empresa inválida para numeração: {type(empresa)!r}')
+    return int(pk)
+
+
 @transaction.atomic
 def alocar_numero_diario(*, modelo_sequencia, filtros: dict, prefix: str, data) -> str:
     """
@@ -33,7 +52,10 @@ def alocar_numero_diario(*, modelo_sequencia, filtros: dict, prefix: str, data) 
     seq = qs.first()
     if seq is None:
         try:
-            modelo_sequencia.objects.create(**filtros, proximo_numero=1)
+            # Savepoint: sem ele, o IntegrityError de uma corrida envenena
+            # a transação externa no Postgres.
+            with transaction.atomic():
+                modelo_sequencia.objects.create(**filtros, proximo_numero=1)
         except IntegrityError:
             pass
         seq = modelo_sequencia.objects.select_for_update().get(**filtros)

@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.core.rbac import RbacPermission
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_ordering
 from nexus_erp.pagination import NexusPageNumberPagination
@@ -401,7 +402,9 @@ def _build_diagnostico_superuser_busca(
     return {'amostra': amostra, 'nota': 'Somente superuser + debug=1. Sem dados fiscais ou descrições completas.'}
 
 
-class CertificadoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class CertificadoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'qualidade'
+    empresa_campo = 'nf_saida__empresa_emitente'
     permission_classes = [IsAuthenticated, CertificadoLegacyPermissions]
     queryset = Certificado.objects.select_related('nf_saida').all()
     serializer_class = CertificadoSerializer
@@ -422,11 +425,12 @@ class CertificadoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelVi
         return aplicar_ordering(qs, self.request.query_params.get('ordering'), {'gerado_em': 'gerado_em'}, '-gerado_em')
 
 
-class CertificadoQualidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class CertificadoQualidadeViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     rbac_modulo = 'qualidade'
+    empresa_campo = 'empresa'
     permission_classes = [IsAuthenticated, CertificadoQualidadePermissions, RbacPermission]
     queryset = (
-        CertificadoQualidade.objects.select_related('cliente', 'nota_fiscal', 'nota_fiscal_historica')
+        CertificadoQualidade.objects.select_related('empresa', 'cliente', 'nota_fiscal', 'nota_fiscal_historica')
         .prefetch_related('itens__componentes')
         .all()
     )
@@ -700,7 +704,9 @@ class CertificadoQualidadeViewSet(AutocompleteOrPaginationMixin, viewsets.ModelV
         return resp
 
 
-class CertificadoFornecedorEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class CertificadoFornecedorEntradaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'qualidade'
+    empresa_campo = 'empresa_destinataria'
     permission_classes = [IsAuthenticated, CertificadoFornecedorEntradaPermissions]
     queryset = (
         CertificadoFornecedorEntrada.objects.select_related(

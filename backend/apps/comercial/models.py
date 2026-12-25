@@ -115,7 +115,9 @@ class Proposta(models.Model):
         REPROVADA = 'REPROVADA', 'Reprovada'
         VOLTOU_LEGADO = 'VOLTOU_LEGADO', 'Voltou ao legado'
 
-    numero = models.CharField(max_length=32, unique=True)
+    # Multiempresa: numero unico POR EMPRESA (sequencia diaria por empresa);
+    # a mesma numeracao pode existir em empresas diferentes.
+    numero = models.CharField(max_length=32, db_index=True)
     cliente = models.ForeignKey(
         'cadastros.Cliente',
         on_delete=models.PROTECT,
@@ -247,6 +249,10 @@ class Proposta(models.Model):
             models.CheckConstraint(
                 condition=models.Q(valor_frete__gte=Decimal('0')),
                 name='prop_valor_frete_nao_negativo',
+            ),
+            models.UniqueConstraint(
+                fields=['empresa_emitente', 'numero'],
+                name='comercial_proposta_empresa_numero_uniq',
             ),
         ]
 
@@ -440,7 +446,8 @@ class TipoDescontoCabecalho(models.TextChoices):
 
 
 class PedidoVenda(models.Model):
-    numero = models.CharField(max_length=32, unique=True)
+    # Multiempresa: numero unico POR EMPRESA (ver Proposta).
+    numero = models.CharField(max_length=32, db_index=True)
     empresa_emitente = models.ForeignKey(
         'cadastros.Empresa',
         on_delete=models.PROTECT,
@@ -540,6 +547,13 @@ class PedidoVenda(models.Model):
             models.CheckConstraint(
                 condition=models.Q(valor_frete__gte=Decimal('0')),
                 name='pedv_valor_frete_nao_negativo',
+            ),
+            # empresa_emitente e nullable (legado): linhas sem empresa nao
+            # colidem entre si no Postgres (NULLs distintos); registros novos
+            # sempre recebem empresa no save().
+            models.UniqueConstraint(
+                fields=['empresa_emitente', 'numero'],
+                name='comercial_pedidovenda_empresa_numero_uniq',
             ),
         ]
 
@@ -690,13 +704,24 @@ class ItemFaturamentoPedidoVenda(models.Model):
 
 
 class SequenciaComercial(models.Model):
-    """Sequência diária para proposta e pedido de venda (PROP/PV-AAAAMMDD-NNNN)."""
+    """Sequência diária para proposta e pedido de venda (PROP/PV-AAAAMMDD-NNNN).
+
+    Multiempresa: uma sequência por (empresa, tipo, dia). Linhas legadas
+    pertencem à Nexus (backfill na migration) e continuam de onde estavam —
+    a numeração existente da Nexus não reinicia nem muda de formato.
+    """
 
     class Tipo(models.TextChoices):
         PROPOSTA = 'PROPOSTA', 'Proposta'
         PEDIDO_VENDA = 'PEDIDO_VENDA', 'Pedido de venda'
         FATURAMENTO = 'FATURAMENTO', 'Faturamento'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='sequencias_comerciais',
+        default=empresa_padrao_pk,
+    )
     tipo = models.CharField(max_length=32, choices=Tipo.choices, db_index=True)
     data_referencia = models.DateField(db_index=True)
     proximo_numero = models.PositiveIntegerField(default=1)
@@ -706,33 +731,66 @@ class SequenciaComercial(models.Model):
         verbose_name_plural = 'Sequências comerciais'
         constraints = [
             models.UniqueConstraint(
-                fields=['tipo', 'data_referencia'],
+                fields=['empresa', 'tipo', 'data_referencia'],
                 name='comercial_sequenciacomercial_tipo_data_uniq',
             ),
         ]
         ordering = ['-data_referencia', 'tipo']
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.tipo} {self.data_referencia} → próximo {self.proximo_numero}'
 
 
 class SequenciaPedidoCompra(models.Model):
-    """Controle de sequência diária para numeração PC-AAAAMMDD-NNNN."""
+    """Controle de sequência diária para numeração PC-AAAAMMDD-NNNN.
 
-    data_referencia = models.DateField(unique=True, db_index=True)
+    Multiempresa: uma sequência por (empresa, dia); linhas legadas são da
+    Nexus (backfill na migration), sem reiniciar a numeração dela.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='sequencias_pedido_compra',
+        default=empresa_padrao_pk,
+    )
+    data_referencia = models.DateField(db_index=True)
     proximo_numero = models.PositiveIntegerField(default=1)
 
     class Meta:
         ordering = ['-data_referencia']
         verbose_name = 'Sequência pedido de compra'
         verbose_name_plural = 'Sequências pedidos de compra'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'data_referencia'],
+                name='comercial_sequenciapc_empresa_data_uniq',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.data_referencia} → próximo {self.proximo_numero}'
 
 
 class PedidoCompra(models.Model):
-    numero = models.CharField(max_length=32, unique=True)
+    # Multiempresa: numero unico POR EMPRESA (sequencia PC por empresa/dia).
+    numero = models.CharField(max_length=32, db_index=True)
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='pedidos_compra',
+        default=empresa_padrao_pk,
+    )
     fornecedor = models.ForeignKey(
         'cadastros.Fornecedor',
         on_delete=models.PROTECT,
@@ -763,8 +821,19 @@ class PedidoCompra(models.Model):
         help_text='Desconto aplicado no total do pedido (R$ ou % conforme desconto_cabecalho_tipo).',
     )
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
     class Meta:
         ordering = ['-data', 'numero']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'numero'],
+                name='comercial_pedidocompra_empresa_numero_uniq',
+            ),
+        ]
 
 
 class ItemPedidoCompra(models.Model):

@@ -1,4 +1,9 @@
-"""Views REST do Painel Gerencial e Relatórios Consolidados (JSON, PDF e XLSX) — Etapa 7."""
+"""Views REST do Painel Gerencial e Relatórios Consolidados (JSON, PDF e XLSX) — Etapa 7.
+
+Multiempresa: agregações filtradas pela empresa ativa/consolidado
+(header ``X-Empresa-Id`` / ``?empresa=`` / ``todas``) com RBAC do módulo
+``representacao``; usuário restrito nunca agrega empresa sem vínculo.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +12,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.rbac import RbacPermission
 from apps.representacao.permissions import PodeVisualizarRelatoriosRepresentacao
 from apps.representacao.services.relatorios_gerenciais_service import (
     CATALOGO_RELATORIOS,
@@ -21,11 +27,12 @@ from apps.representacao.services.relatorios_gerenciais_service import (
 class DashboardRepresentacaoAPIView(APIView):
     """Indicadores gerenciais consolidados do Módulo de Representação Comercial."""
 
-    permission_classes = [PodeVisualizarRelatoriosRepresentacao]
+    rbac_modulo = 'representacao'
+    permission_classes = [PodeVisualizarRelatoriosRepresentacao, RbacPermission]
 
     def get(self, request):
         try:
-            payload = montar_dashboard_representacao(request.query_params.dict())
+            payload = montar_dashboard_representacao(request.query_params.dict(), request=request)
         except RelatorioRepresentacaoError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(payload)
@@ -43,7 +50,8 @@ class TiposRelatoriosRepresentacaoAPIView(APIView):
 class RelatorioRepresentacaoAPIView(APIView):
     """Relatórios consolidados em JSON, PDF ou XLSX (`/api/representacao/relatorios/{tipo}/`)."""
 
-    permission_classes = [PodeVisualizarRelatoriosRepresentacao]
+    rbac_modulo = 'representacao'
+    permission_classes = [PodeVisualizarRelatoriosRepresentacao, RbacPermission]
 
     def get(self, request, tipo: str):
         formato = (
@@ -58,7 +66,7 @@ class RelatorioRepresentacaoAPIView(APIView):
             )
 
         try:
-            dados = gerar_relatorio_representacao_dados(tipo, request.query_params.dict())
+            dados = gerar_relatorio_representacao_dados(tipo, request.query_params.dict(), request=request)
         except RelatorioRepresentacaoError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

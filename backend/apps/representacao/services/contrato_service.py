@@ -124,7 +124,9 @@ def criar_contrato_representacao(
 ) -> ContratoRepresentacao:
     num = (numero or '').strip()
     if not num:
-        num = alocar_numero_representacao(SequenciaRepresentacao.Tipo.CONTRATO)
+        num = alocar_numero_representacao(
+            SequenciaRepresentacao.Tipo.CONTRATO, empresa=empresa_id
+        )
     pais = cadastro.pop('pais', None)
     estados = cadastro.pop('estados', None)
     extras = {k: v for k, v in cadastro.items() if k in CAMPOS_CADASTRO_CONTRATO}

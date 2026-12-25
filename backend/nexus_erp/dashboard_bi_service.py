@@ -36,7 +36,7 @@ from apps.fiscal.nfe_saida_apresentacao import montar_apresentacao_nfe_saida
 from apps.produtos.models import Produto, q_produto_sem_ncm_efetivo
 from apps.qualidade.models import CertificadoQualidade
 
-from nexus_erp.dashboard_filters import DashboardFilters, periodo_anterior, periodo_dict
+from nexus_erp.dashboard_filters import DashboardFilters, ids_empresa_filtro, periodo_anterior, periodo_dict
 from nexus_erp.dashboard_operacional_resumo import (
     resumo_pendencias_produto_estoque,
     resumo_pendencias_qualidade,
@@ -84,16 +84,31 @@ def _alerta(modulo: str, severidade: str, titulo: str, mensagem: str, link: str)
     }
 
 
+def _filtro_empresa(qs, f: DashboardFilters, campo: str = 'empresa', *, sem_empresa_eh_padrao: bool = False):
+    """Escopo multiempresa do BI: empresa explícita, consolidado do
+    usuário restrito (empresas permitidas) ou consolidado total.
+
+    ``sem_empresa_eh_padrao``: registros legados sem empresa (ex.: saldo
+    de estoque anterior ao M7) contam na empresa padrão (Nexus).
+    """
+    ids = ids_empresa_filtro(f)
+    if ids is None:
+        return qs
+    if sem_empresa_eh_padrao:
+        from apps.core.empresa_escopo import empresa_padrao_pk
+
+        padrao = empresa_padrao_pk()
+        if padrao is not None and padrao in ids:
+            return qs.filter(Q(**{f'{campo}_id__in': ids}) | Q(**{f'{campo}__isnull': True}))
+    return qs.filter(**{f'{campo}_id__in': ids})
+
+
 def _filtro_empresa_pv(qs, f: DashboardFilters):
-    if f.empresa_id:
-        qs = qs.filter(empresa_emitente_id=f.empresa_id)
-    return qs
+    return _filtro_empresa(qs, f, 'empresa_emitente')
 
 
 def _filtro_empresa_nfe(qs, f: DashboardFilters):
-    if f.empresa_id:
-        qs = qs.filter(empresa_emitente_id=f.empresa_id)
-    return qs
+    return _filtro_empresa(qs, f, 'empresa_emitente')
 
 
 def _filtro_periodo_data(qs, f: DashboardFilters, campo: str = 'data'):
@@ -121,9 +136,7 @@ def montar_bi_comercial(f: DashboardFilters) -> dict:
     out = _base_bi('comercial', f)
     pv_qs = PedidoVenda.objects.select_related('cliente')
     pv_qs = _filtro_empresa_pv(pv_qs, f)
-    prop_qs = Proposta.objects.select_related('cliente')
-    if f.empresa_id:
-        prop_qs = prop_qs.filter(empresa_emitente_id=f.empresa_id)
+    prop_qs = _filtro_empresa(Proposta.objects.select_related('cliente'), f, 'empresa_emitente')
 
     abertos = pv_qs.filter(status__icontains='ABERTO').exclude(status__icontains='CANCEL').count()
     parciais = pv_qs.filter(
@@ -445,14 +458,14 @@ def _impostos_nfe_periodo(nf_qs, f: DashboardFilters) -> dict[str, Decimal]:
 def montar_bi_fiscal(f: DashboardFilters) -> dict:
     out = _base_bi('fiscal', f)
     nf_qs = _filtro_empresa_nfe(NFeSaida.objects.select_related('cliente'), f)
-    entrada_qs = NFeEntrada.objects.select_related('fornecedor')
+    entrada_qs = _filtro_empresa(NFeEntrada.objects.select_related('fornecedor'), f, 'empresa_destinataria')
     entrada_propria = entrada_qs.filter(
         tipo_origem__in=(
             NFeEntrada.TipoOrigem.ENTRADA_PROPRIA_IMPORTADA,
             NFeEntrada.TipoOrigem.ENTRADA_PROPRIA_EMITIDA,
         ),
     ).count()
-    cte_historico = CTeHistoricoImportado.objects.count()
+    cte_historico = _filtro_empresa(CTeHistoricoImportado.objects.all(), f, 'empresa_tomadora').count()
 
     rascunhos = nf_qs.filter(status__icontains='RASCUNHO').count()
     prontas = nf_qs.filter(status_conferencia='PRONTA_PARA_EMISSAO').count()
@@ -744,11 +757,11 @@ def montar_bi_fiscal(f: DashboardFilters) -> dict:
 def montar_bi_estoque(f: DashboardFilters) -> dict:
     out = _base_bi('estoque', f)
     total_produtos = Produto.objects.count()
-    operacional = resumo_pendencias_produto_estoque()
+    operacional = resumo_pendencias_produto_estoque(ids_empresa_filtro(f))
     sem_ncm = operacional['sem_ncm']
     saldo_map = {
         row['produto_id']: _dec(row['total'])
-        for row in EstoqueCorrida.objects.values('produto_id').annotate(total=Sum('saldo'))
+        for row in _filtro_empresa(EstoqueCorrida.objects.all(), f, 'empresa', sem_empresa_eh_padrao=True).values('produto_id').annotate(total=Sum('saldo'))
     }
     baixo = 0
     for p in Produto.objects.filter(estoque_minimo__gt=0).only('id', 'estoque_minimo').iterator(chunk_size=500):
@@ -757,7 +770,7 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
             baixo += 1
     negativo = sum(1 for saldo in saldo_map.values() if saldo < Decimal('0'))
 
-    atend_pendentes = AtendimentoEstoque.objects.filter(status='PENDENTE').count()
+    atend_pendentes = _filtro_empresa(AtendimentoEstoque.objects.filter(status='PENDENTE'), f, 'nf_saida__empresa_emitente').count()
 
     # Valor em estoque: saldo (EstoqueCorrida) x preco_custo/preco_venda do produto.
     valor_estoque_custo = Decimal('0')
@@ -785,9 +798,13 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
         estoque_aplicado_em__date__gte=f.data_inicio,
         estoque_aplicado_em__date__lte=f.data_fim,
     ).count()
-    saidas_periodo = AtendimentoEstoque.objects.filter(
-        estoque_aplicado_em__date__gte=f.data_inicio,
-        estoque_aplicado_em__date__lte=f.data_fim,
+    saidas_periodo = _filtro_empresa(
+        AtendimentoEstoque.objects.filter(
+            estoque_aplicado_em__date__gte=f.data_inicio,
+            estoque_aplicado_em__date__lte=f.data_fim,
+        ),
+        f,
+        'nf_saida__empresa_emitente',
     ).count()
     sem_corrida_com_saldo = operacional['sem_corrida_com_saldo']
     produtos_sem_corrida = operacional['produtos_sem_corrida']
@@ -977,7 +994,7 @@ def montar_bi_estoque(f: DashboardFilters) -> dict:
 
 def montar_bi_compras(f: DashboardFilters) -> dict:
     out = _base_bi('compras', f)
-    pc_qs = PedidoCompra.objects.select_related('fornecedor')
+    pc_qs = _filtro_empresa(PedidoCompra.objects.select_related('fornecedor'), f, 'empresa')
     pc_all = pc_qs
 
     abertos = pc_all.filter(status__icontains='ABERT').count()
@@ -988,7 +1005,7 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
     pc_abertos_qs = pc_all.filter(status__icontains='ABERT')
     valor_aberto = _dec(pc_abertos_qs.aggregate(t=Sum('valor_total'))['t'])
 
-    entrada_qs = NFeEntrada.objects.all()
+    entrada_qs = _filtro_empresa(NFeEntrada.objects.all(), f, 'empresa_destinataria')
     entrada_total = entrada_qs.count()
     entrada_propria = entrada_qs.filter(
         tipo_origem__in=(
@@ -996,7 +1013,7 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
             NFeEntrada.TipoOrigem.ENTRADA_PROPRIA_EMITIDA,
         ),
     ).count()
-    cte_historico = CTeHistoricoImportado.objects.count()
+    cte_historico = _filtro_empresa(CTeHistoricoImportado.objects.all(), f, 'empresa_tomadora').count()
 
     out['kpis'] = [
         _kpi('pc_abertos', 'Pedidos abertos', abertos, link='/pedidos-compra?status=aberto'),
@@ -1027,7 +1044,7 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
     )
 
     evolucao = (
-        _filtro_periodo_data(PedidoCompra.objects.all(), f)
+        _filtro_periodo_data(_filtro_empresa(PedidoCompra.objects.all(), f, 'empresa'), f)
         .annotate(mes=TruncMonth('data'))
         .values('mes')
         .annotate(total=Count('id'))
@@ -1043,7 +1060,7 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
     )
 
     top_forn = (
-        PedidoCompra.objects.filter(fornecedor_id__isnull=False)
+        _filtro_empresa(PedidoCompra.objects.filter(fornecedor_id__isnull=False), f, 'empresa')
         .values('fornecedor__razao_social')
         .annotate(total=Sum('valor_total'))
         .order_by('-total')[:RANKING_LIMIT]
@@ -1065,7 +1082,7 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
         ),
     )
 
-    for p in PedidoCompra.objects.select_related('fornecedor').order_by('-data', '-id')[:ULTIMOS_LIMIT]:
+    for p in _filtro_empresa(PedidoCompra.objects.select_related('fornecedor'), f, 'empresa').order_by('-data', '-id')[:ULTIMOS_LIMIT]:
         out['ultimos'].append(
             {
                 'tipo': 'pedido_compra',
@@ -1093,8 +1110,8 @@ def montar_bi_compras(f: DashboardFilters) -> dict:
 
 def montar_bi_qualidade(f: DashboardFilters) -> dict:
     out = _base_bi('qualidade', f)
-    pend = resumo_pendencias_qualidade()
-    cq_qs = CertificadoQualidade.objects.all()
+    pend = resumo_pendencias_qualidade(ids_empresa_filtro(f))
+    cq_qs = _filtro_empresa(CertificadoQualidade.objects.all(), f, 'empresa')
 
     out['hero_kpi_id'] = 'cq_rastreabilidade_pendente' if pend['cq_rastreabilidade_pendente'] else 'cq_rascunho'
 
@@ -1232,7 +1249,7 @@ def _hero_kpi_id_expedicao(*, ocorrencia: int, em_andamento: int) -> str:
 
 def montar_bi_expedicao(f: DashboardFilters) -> dict:
     out = _base_bi('expedicao', f)
-    resumo = resumo_expedicoes_por_status()
+    resumo = resumo_expedicoes_por_status(ids_empresa_filtro(f))
     em_andamento = (
         resumo['aguardando_separacao']
         + resumo['aguardando_retirada_fornecedor']
@@ -1284,7 +1301,7 @@ def montar_bi_expedicao(f: DashboardFilters) -> dict:
     out['graficos'].append(_chart('expedicoes_por_status', 'Expedições por status', 'bar', status_chart))
 
     tipo_rows = (
-        Expedicao.objects.values('tipo_operacao')
+        _filtro_empresa(Expedicao.objects.all(), f, 'empresa').values('tipo_operacao')
         .annotate(total=Count('id'))
         .order_by('-total')[:8]
     )
@@ -1303,7 +1320,7 @@ def montar_bi_expedicao(f: DashboardFilters) -> dict:
         ),
     )
 
-    exp_periodo = Expedicao.objects.filter(
+    exp_periodo = _filtro_empresa(Expedicao.objects.all(), f, 'empresa').filter(
         criado_em__date__gte=f.data_inicio,
         criado_em__date__lte=f.data_fim,
     )
@@ -1323,7 +1340,7 @@ def montar_bi_expedicao(f: DashboardFilters) -> dict:
     )
 
     top_clientes = (
-        Expedicao.objects.filter(cliente_id__isnull=False)
+        _filtro_empresa(Expedicao.objects.filter(cliente_id__isnull=False), f, 'empresa')
         .values('cliente__razao_social')
         .annotate(total=Count('id'))
         .order_by('-total')[:RANKING_LIMIT]
@@ -1343,7 +1360,7 @@ def montar_bi_expedicao(f: DashboardFilters) -> dict:
         ),
     )
 
-    atrasadas = Expedicao.objects.filter(
+    atrasadas = _filtro_empresa(Expedicao.objects.all(), f, 'empresa').filter(
         data_prevista_entrega__lt=timezone.localdate(),
     ).exclude(
         status__in=(
@@ -1360,7 +1377,7 @@ def montar_bi_expedicao(f: DashboardFilters) -> dict:
             ),
         )
 
-    for exp in Expedicao.objects.select_related('cliente', 'fornecedor').order_by('-criado_em')[:ULTIMOS_LIMIT]:
+    for exp in _filtro_empresa(Expedicao.objects.select_related('cliente', 'fornecedor'), f, 'empresa').order_by('-criado_em')[:ULTIMOS_LIMIT]:
         out['ultimos'].append(
             {
                 'tipo': 'expedicao',
@@ -1444,14 +1461,16 @@ def _fluxo_previsto_periodo(f: DashboardFilters) -> dict[str, Decimal]:
         TituloFinanceiro.Status.PAGO,
         TituloFinanceiro.Status.CANCELADO,
     )
-    base = (
+    base = _filtro_empresa(
         TituloFinanceiro.objects.filter(
             cancelado=False,
             valor_aberto__gt=CENTAVO,
             data_vencimento__gte=f.data_inicio,
             data_vencimento__lte=f.data_fim,
         )
-        .exclude(status__in=fechados)
+        .exclude(status__in=fechados),
+        f,
+        'empresa',
     )
     entradas = _dec(
         base.filter(tipo=TituloFinanceiro.Tipo.RECEBER).aggregate(t=Sum('valor_aberto'))['t']
@@ -1470,6 +1489,9 @@ def _dre_resumido_periodo(f: DashboardFilters) -> dict[str, str] | None:
         {
             'data_inicio': f.data_inicio.isoformat(),
             'data_fim': f.data_fim.isoformat(),
+            # DRE aceita empresa única; consolidado restrito com várias
+            # empresas cai no total (limitação registrada na doc).
+            'empresa_id': str(f.empresa_id) if f.empresa_id else '',
         },
     )
     linhas = {linha.get('codigo'): linha for linha in dre.get('linhas', [])}
@@ -1490,6 +1512,7 @@ def montar_bi_financeiro(f: DashboardFilters) -> dict:
         periodo='personalizado',
         data_inicio=f.data_inicio.isoformat(),
         data_fim=f.data_fim.isoformat(),
+        empresas_ids=ids_empresa_filtro(f),
     )
     rec = resumo['receber']
     pag = resumo['pagar']

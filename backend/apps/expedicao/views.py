@@ -18,6 +18,12 @@ from nexus_erp.pagination import NexusPageNumberPagination
 from nexus_erp.view_mixins import FriendlyDestroyMixin
 
 from apps.cadastros.models import Colaborador
+from apps.core.empresa_escopo import (
+    EmpresaEscopoMixin,
+    empresas_acessiveis,
+    resolver_empresa_ativa,
+    resolver_empresa_nexus,
+)
 from apps.expedicao.etiquetas import ExpedicaoEtiquetaErro, gerar_etiquetas_pdf
 from apps.expedicao.models import Expedicao, ExpedicaoEvento, ItemExpedicao, StatusExpedicao
 from apps.expedicao.romaneio import ExpedicaoRomaneioErro, gerar_romaneio_pdf
@@ -51,9 +57,15 @@ from apps.expedicao.services.expedicao_service import (
 )
 
 
-class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class ExpedicaoViewSet(
+    EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet,
+):
+    # Multiempresa + RBAC: mesmo módulo do canhoto/estoque avançado.
+    rbac_modulo = 'estoque-logistica'
+    empresa_campo = 'empresa'
     queryset = (
         Expedicao.objects.select_related(
+            'empresa',
             'cliente',
             'fornecedor',
             'transportadora',
@@ -164,9 +176,42 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
             '-criado_em',
         )
 
+    def _empresa_padrao_id(self):
+        ativa = resolver_empresa_ativa(self.request, self.request.user)
+        if ativa is not None:
+            return ativa.pk
+        # Consolidado: Nexus se acessível, senão a primeira acessível —
+        # nunca criar em empresa proibida para usuário restrito.
+        acessiveis = empresas_acessiveis(self.request.user)
+        padrao = resolver_empresa_nexus()
+        if padrao is not None and any(e.pk == padrao.pk for e in acessiveis):
+            return padrao.pk
+        return acessiveis[0].pk if acessiveis else None
+
+    def _expedicao_no_escopo(self, pk, only=None):
+        # Actions de detalhe não podem furar o escopo de empresa via
+        # get_object_or_404 direto no model.
+        qs = self.aplicar_escopo_empresa(Expedicao.objects.all())
+        if only:
+            qs = qs.only(*only)
+        return get_object_or_404(qs, pk=pk)
+
+    def _resumo_no_escopo(self):
+        empresas_ids = list(
+            self.aplicar_escopo_empresa(Expedicao.objects.all())
+            .order_by()
+            .values_list('empresa_id', flat=True)
+            .distinct()
+        )
+        return resumo_expedicoes_por_status(empresas_ids=empresas_ids)
+
     def create(self, request, *args, **kwargs):
         try:
-            exp = criar_expedicao(request.data, usuario=request.user)
+            exp = criar_expedicao(
+                request.data,
+                usuario=request.user,
+                empresa_padrao_id=self._empresa_padrao_id(),
+            )
         except (ExpedicaoErro, ValueError) as exc:
             return Response({'ok': False, 'mensagem': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -196,7 +241,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
         if isinstance(response.data, dict) and 'results' in response.data:
-            response.data['resumo'] = resumo_expedicoes_por_status()
+            response.data['resumo'] = self._resumo_no_escopo()
         return response
 
     @action(detail=True, methods=['post'], url_path='sincronizar-numeracao-nfe')
@@ -211,6 +256,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
 
     @action(detail=True, methods=['post'], url_path='etiquetas-pdf')
     def etiquetas_pdf(self, request, pk=None):
+        self._expedicao_no_escopo(pk, only=('id',))
         try:
             return gerar_etiquetas_pdf(int(pk))
         except Expedicao.DoesNotExist:
@@ -221,6 +267,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['get'], url_path='romaneio-pdf')
     def romaneio_pdf(self, request, pk=None):
         """Gera Romaneio / Packing List PDF (A4) somente leitura."""
+        self._expedicao_no_escopo(pk, only=('id',))
         try:
             return gerar_romaneio_pdf(int(pk))
         except Expedicao.DoesNotExist:
@@ -258,7 +305,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['get'], url_path='canhoto-arquivo')
     def canhoto_arquivo(self, request, pk=None):
         """Retorna o arquivo de comprovante anexado ao canhoto da expedição."""
-        exp = get_object_or_404(Expedicao.objects.only('id', 'codigo', 'canhoto_arquivo'), pk=pk)
+        exp = self._expedicao_no_escopo(pk, only=('id', 'codigo', 'canhoto_arquivo'))
         self.check_object_permissions(request, exp)
         if not exp.canhoto_arquivo or not exp.canhoto_arquivo.name:
             return Response(
@@ -281,7 +328,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
 
     @action(detail=False, methods=['get'], url_path='resumo')
     def resumo(self, request):
-        return Response(resumo_expedicoes_por_status())
+        return Response(self._resumo_no_escopo())
 
     @action(detail=False, methods=['get'], url_path='preencher-origem')
     def preencher_origem(self, request):
@@ -350,7 +397,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['get'], url_path='eventos')
     def eventos(self, request, pk=None):
         """Trilha append-only de eventos operacionais da expedição (sem N+1)."""
-        expedicao = get_object_or_404(Expedicao.objects.only('id'), pk=pk)
+        expedicao = self._expedicao_no_escopo(pk, only=('id',))
         self.check_object_permissions(request, expedicao)
         qs = (
             ExpedicaoEvento.objects.filter(expedicao_id=expedicao.pk)
@@ -386,9 +433,9 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['get', 'post'], url_path='itens')
     def itens(self, request, pk=None):
         """Lista ou adiciona itens operacionais/conferência da expedição (sem N+1)."""
-        expedicao = get_object_or_404(
-            Expedicao.objects.only('id', 'status', 'nfe_saida_id', 'pedido_venda_id', 'alocacao_atendimento_id'),
-            pk=pk,
+        expedicao = self._expedicao_no_escopo(
+            pk,
+            only=('id', 'status', 'nfe_saida_id', 'pedido_venda_id', 'alocacao_atendimento_id'),
         )
         self.check_object_permissions(request, expedicao)
 
@@ -411,9 +458,9 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['post'], url_path='itens/carregar-origem')
     def carregar_itens_origem(self, request, pk=None):
         """Carrega itens da NF-e Saída, Pedido de Venda ou Alocação sem alterar estoque."""
-        expedicao = get_object_or_404(
-            Expedicao.objects.only('id', 'status', 'nfe_saida_id', 'pedido_venda_id', 'alocacao_atendimento_id'),
-            pk=pk,
+        expedicao = self._expedicao_no_escopo(
+            pk,
+            only=('id', 'status', 'nfe_saida_id', 'pedido_venda_id', 'alocacao_atendimento_id'),
         )
         self.check_object_permissions(request, expedicao)
         ser = ExpedicaoCarregarItensSerializer(data=request.data)
@@ -439,7 +486,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['post'], url_path='itens/conferir-todos')
     def conferir_todos_itens(self, request, pk=None):
         """Marca todos os itens pendentes da expedição como conferidos em lote."""
-        expedicao = get_object_or_404(Expedicao.objects.only('id', 'status'), pk=pk)
+        expedicao = self._expedicao_no_escopo(pk, only=('id', 'status'))
         self.check_object_permissions(request, expedicao)
         try:
             resultado = conferir_todos_itens_expedicao(expedicao, usuario=request.user)
@@ -457,7 +504,7 @@ class ExpedicaoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, view
     @action(detail=True, methods=['patch', 'delete'], url_path=r'itens/(?P<item_id>[0-9]+)')
     def item_detalhe(self, request, pk=None, item_id=None):
         """Atualiza conferência/quantidade ou remove item da expedição."""
-        expedicao = get_object_or_404(Expedicao.objects.only('id', 'status'), pk=pk)
+        expedicao = self._expedicao_no_escopo(pk, only=('id', 'status'))
         self.check_object_permissions(request, expedicao)
         item = get_object_or_404(ItemExpedicao, pk=int(item_id), expedicao_id=expedicao.pk)
 

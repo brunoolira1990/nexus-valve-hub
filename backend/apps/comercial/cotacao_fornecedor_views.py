@@ -7,12 +7,14 @@ from django.db.models import Prefetch
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.auditoria.servico import registrar_cotacao, snapshot_cotacao
 from apps.cadastros.models import Fornecedor
+from apps.core.empresa_escopo import EmpresaEscopoMixin, empresas_acessiveis
+from apps.core.rbac import RbacPermission
 
 from .cotacao_fornecedor_permissions import (
     PodeCancelarCotacaoFornecedor,
@@ -49,8 +51,14 @@ from .models import (
 )
 
 
-class CotacaoFornecedorViewSet(viewsets.ModelViewSet):
-    queryset = CotacaoFornecedor.objects.select_related('proposta', 'responsavel').prefetch_related(
+class CotacaoFornecedorViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
+    # Multiempresa: a cotação pertence à empresa emitente da proposta.
+    # Cotação sem proposta (legado) só aparece sem recorte/consolidado admin.
+    rbac_modulo = 'comercial'
+    empresa_campo = 'proposta__empresa_emitente'
+    queryset = CotacaoFornecedor.objects.select_related(
+        'proposta', 'proposta__empresa_emitente', 'responsavel',
+    ).prefetch_related(
         'itens__produto',
         Prefetch('participantes', queryset=CotacaoFornecedorParticipante.objects.select_related('fornecedor').prefetch_related('respostas')),
     )
@@ -72,7 +80,9 @@ class CotacaoFornecedorViewSet(viewsets.ModelViewSet):
             classes = [IsAuthenticated, PodeCancelarCotacaoFornecedor]
         else:
             classes = [IsAuthenticated, PodeGerenciarCotacaoFornecedor]
-        return [cls() for cls in classes]
+        # Permissions próprias preservadas; RbacPermission soma o recorte
+        # de empresa/módulo (o get_permissions do mixin é sobrescrito aqui).
+        return [cls() for cls in classes] + [RbacPermission()]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -98,6 +108,10 @@ class CotacaoFornecedorViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         proposta = serializer.validated_data.get('proposta')
+        if proposta is not None and proposta.empresa_emitente_id not in {
+            e.pk for e in empresas_acessiveis(request.user)
+        }:
+            raise PermissionDenied('Você não tem acesso à empresa da proposta informada.')
         cotacao = CotacaoFornecedor.objects.create(
             numero=self._novo_numero(),
             proposta=proposta,

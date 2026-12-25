@@ -34,7 +34,8 @@ class ContratoRepresentacao(models.Model):
         SUSPENSO = 'SUSPENSO', 'Suspenso'
         ENCERRADO = 'ENCERRADO', 'Encerrado'
 
-    numero = models.CharField(max_length=40, unique=True, db_index=True)
+    # Único por empresa prestadora (série diária por empresa).
+    numero = models.CharField(max_length=40, db_index=True)
     empresa = models.ForeignKey(
         'cadastros.Empresa',
         on_delete=models.PROTECT,
@@ -134,6 +135,11 @@ class ContratoRepresentacao(models.Model):
         ordering = ['-criado_em', '-id']
         verbose_name = 'Contrato de representação'
         verbose_name_plural = 'Contratos de representação'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'numero'], name='rep_ctr_emp_numero_uniq'
+            ),
+        ]
         indexes = [
             models.Index(fields=['empresa', 'representada', 'status'], name='rep_ctr_emp_rep_st_idx'),
         ]

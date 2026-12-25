@@ -7,6 +7,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.financeiro.constants import formas_pagamento_api_payload
 from apps.financeiro.models import CategoriaFinanceira, CentroCusto, ContaFinanceira
 from apps.representacao.models import (
@@ -36,7 +37,7 @@ from apps.representacao.services.financeiro_service import (
 )
 
 
-class ContaReceberComissaoViewSet(viewsets.ModelViewSet):
+class ContaReceberComissaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """
     Sub-ledger de Contas a Receber de Comissões (`/api/representacao/contas-receber/`).
 
@@ -45,6 +46,8 @@ class ContaReceberComissaoViewSet(viewsets.ModelViewSet):
       exigem `representacao.conciliar_recebimentos`.
     """
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     permission_classes = [PodeConciliarRecebimentosRepresentacao]
     http_method_names = ['get', 'post', 'head', 'options']
 
@@ -61,9 +64,9 @@ class ContaReceberComissaoViewSet(viewsets.ModelViewSet):
             .prefetch_related('baixas', 'baixas__conta_financeira', 'baixas__registrada_por')
             .order_by('-data_vencimento', '-id')
         )
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         p = self.request.query_params
-        if p.get('empresa'):
-            qs = qs.filter(empresa_id=p['empresa'])
         if p.get('representada'):
             qs = qs.filter(representada_id=p['representada'])
         if p.get('fechamento'):

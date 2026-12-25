@@ -49,4 +49,17 @@ def minha_conta(request):
 def busca_global(request):
     """GET /api/busca-global/?q=..."""
     q = (request.query_params.get('q') or '').strip()
-    return Response(executar_busca_global(q))
+    # Multiempresa total: documento só da empresa ativa (ou das permitidas
+    # no consolidado do usuário restrito); cadastro compartilhado segue global.
+    from apps.core.empresa_escopo import tem_contexto_empresa
+    from apps.core.rbac import empresas_permitidas_ids
+
+    permitidas = empresas_permitidas_ids(request.user)
+    empresa = resolver_empresa_ativa(request, request.user)
+    if tem_contexto_empresa(request) and empresa is not None:
+        empresas_ids = (empresa.pk,)
+    elif permitidas is not None:
+        empresas_ids = tuple(permitidas)
+    else:
+        empresas_ids = None
+    return Response(executar_busca_global(q, empresas_ids))

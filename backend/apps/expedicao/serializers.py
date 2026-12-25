@@ -18,6 +18,9 @@ from apps.text_normalize import normalize_operational_fields
 
 
 class ExpedicaoSerializer(serializers.ModelSerializer):
+    empresa_nome = serializers.CharField(
+        source='empresa.razao_social', read_only=True, default='',
+    )
     cliente_nome = serializers.CharField(source='cliente.razao_social', read_only=True)
     fornecedor_nome = serializers.CharField(source='fornecedor.razao_social', read_only=True)
     transportadora_nome = serializers.CharField(source='transportadora.razao_social', read_only=True)
@@ -52,6 +55,8 @@ class ExpedicaoSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'codigo',
+            'empresa',
+            'empresa_nome',
             'tipo_operacao',
             'tipo_operacao_label',
             'status',

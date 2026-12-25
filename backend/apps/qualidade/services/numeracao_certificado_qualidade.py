@@ -8,6 +8,7 @@ from datetime import date
 from django.utils import timezone
 
 from apps.comercial.sequencia_diaria_numero import alocar_numero_diario, coerce_data_referencia
+from apps.core.empresa_escopo import empresa_padrao_pk_ou_criar
 from apps.qualidade.models import SequenciaCertificadoQualidade
 
 PREFIX = 'CQ'
@@ -26,12 +27,18 @@ def is_numero_cq_automatico(numero: str | None) -> bool:
     return bool(_RE_CQ_AUTO.match((numero or '').strip()))
 
 
-def gerar_numero_certificado_qualidade(data=None) -> str:
-    """Reserva próximo número do dia com lock pessimista (atômico)."""
+def gerar_numero_certificado_qualidade(data=None, empresa=None) -> str:
+    """Reserva próximo número do dia com lock pessimista (atômico).
+
+    Multiempresa: a série é por empresa emissora. ``empresa`` aceita
+    instância ou id; sem empresa, usa a padrão (Nexus) — compatibilidade
+    com as chamadas legadas.
+    """
     data_ref = coerce_data_referencia(data or timezone.localdate())
+    empresa_id = getattr(empresa, 'pk', empresa) or empresa_padrao_pk_ou_criar()
     return alocar_numero_diario(
         modelo_sequencia=SequenciaCertificadoQualidade,
-        filtros={'data_referencia': data_ref},
+        filtros={'empresa_id': empresa_id, 'data_referencia': data_ref},
         prefix=PREFIX,
         data=data_ref,
     )

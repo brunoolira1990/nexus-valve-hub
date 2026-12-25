@@ -3,13 +3,19 @@ from datetime import datetime
 from io import StringIO
 
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.empresa_escopo import (
+    _VALORES_CONSOLIDADO,
+    EmpresaEscopoMixin,
+    _valor_contexto_bruto,
+    resolver_empresa_ativa,
+)
+from apps.core.rbac import RbacPermission, empresas_permitidas_ids, usuario_restrito
 from apps.fiscal.services.apuracao_fiscal import build_apuracao_fiscal
 from apps.fiscal.services.sped_efd_icms_ipi_txt import gerar_sped_efd_icms_ipi_txt, nome_arquivo_sped
 
@@ -62,11 +68,24 @@ class ApuracaoView(APIView):
     formato (json|csv_apuracao|csv_alertas). Compat: mes, ano (quando datas omitidas).
     """
 
-    permission_classes = [IsAuthenticated]
+    # Apuracao e por empresa: RBAC de modulo/empresa + empresa ativa
+    # quando o cliente nao informa empresa_id (sem isso o calculo
+    # agregava TODAS as empresas). Consolidado explicito ('todas') so
+    # para quem tem acesso total; restrito cai na empresa permitida.
+    rbac_modulo = 'fiscal'
+    permission_classes = [IsAuthenticated, RbacPermission]
 
     def get(self, request):
         formato = (request.query_params.get('formato') or 'json').strip().lower()
-        payload = build_apuracao_fiscal(dict(request.query_params))
+        params = dict(request.query_params)
+        if not params.get('empresa_id'):
+            bruto = _valor_contexto_bruto(request)
+            consolidado = bruto.lower() in _VALORES_CONSOLIDADO
+            if not consolidado or usuario_restrito(request.user):
+                ativa = resolver_empresa_ativa(request, request.user)
+                if ativa is not None:
+                    params['empresa_id'] = str(ativa.pk)
+        payload = build_apuracao_fiscal(params)
         if formato == 'csv_apuracao':
             return self._csv_apuracao(payload)
         if formato == 'csv_alertas':
@@ -154,6 +173,7 @@ def _erro_apuracao(exc: ApuracaoFiscalError) -> Response:
 
 
 class ApuracaoFiscalPersistidaViewSet(
+    EmpresaEscopoMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
@@ -172,6 +192,8 @@ class ApuracaoFiscalPersistidaViewSet(
     GET /api/fiscal/apuracoes/periodo/?empresa_id=&data_inicio=&data_fim=
     """
 
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
     permission_classes = [IsAuthenticated]
     queryset = ApuracaoFiscal.objects.select_related(
         'empresa', 'criado_por', 'fechado_por'
@@ -202,6 +224,13 @@ class ApuracaoFiscalPersistidaViewSet(
         """Cria ou atualiza rascunho a partir do cálculo on-demand."""
         ser = CriarRascunhoSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        # empresa_id do corpo nao passa pela RbacPermission: conferir aqui.
+        permitidas = empresas_permitidas_ids(request.user)
+        if permitidas is not None and ser.validated_data['empresa_id'] not in permitidas:
+            return Response(
+                {'detail': 'Você não tem acesso à empresa informada.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         try:
             apuracao = criar_rascunho(ser.validated_data, usuario=request.user)
         except ApuracaoFiscalError as exc:
@@ -211,6 +240,7 @@ class ApuracaoFiscalPersistidaViewSet(
 
     @action(detail=True, methods=['post'], url_path='fechar')
     def fechar(self, request, pk=None):
+        self.get_object()  # escopo de empresa (404 fora dele)
         try:
             apuracao = fechar_periodo(int(pk), usuario=request.user)
         except ApuracaoFiscal.DoesNotExist:
@@ -221,6 +251,7 @@ class ApuracaoFiscalPersistidaViewSet(
 
     @action(detail=True, methods=['post'], url_path='reabrir')
     def reabrir(self, request, pk=None):
+        self.get_object()  # escopo de empresa (404 fora dele)
         ser = ReabrirSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         try:
@@ -237,13 +268,13 @@ class ApuracaoFiscalPersistidaViewSet(
 
     @action(detail=True, methods=['get'], url_path='itens')
     def itens(self, request, pk=None):
-        apuracao = get_object_or_404(ApuracaoFiscal, pk=pk)
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
         qs = ApuracaoItem.objects.filter(apuracao=apuracao).order_by('id')
         return Response(ApuracaoItemSerializer(qs, many=True).data)
 
     @action(detail=True, methods=['get', 'post'], url_path='ajustes')
     def ajustes(self, request, pk=None):
-        apuracao = get_object_or_404(ApuracaoFiscal, pk=pk)
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
         if request.method == 'GET':
             qs = listar_ajustes(apuracao.id)
             resumo = resumo_ajustes(apuracao)
@@ -296,7 +327,7 @@ class ApuracaoFiscalPersistidaViewSet(
             if exc.codigo == 'AJUSTE_NAO_ENCONTRADO':
                 return Response({'detail': exc.message, 'codigo': exc.codigo}, status=status.HTTP_404_NOT_FOUND)
             return _erro_apuracao(exc)
-        apuracao = ApuracaoFiscal.objects.get(pk=pk)
+        apuracao = self.get_object()
         return Response(
             {
                 'detail': 'Ajuste removido.',
@@ -310,10 +341,7 @@ class ApuracaoFiscalPersistidaViewSet(
     @action(detail=True, methods=['get'], url_path='sped-efd-icms-ipi')
     def sped_efd_icms_ipi(self, request, pk=None):
         """Download TXT prévia EFD ICMS/IPI (somente apuração FECHADA)."""
-        apuracao = get_object_or_404(
-            ApuracaoFiscal.objects.select_related('empresa'),
-            pk=pk,
-        )
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
         try:
             txt = gerar_sped_efd_icms_ipi_txt(apuracao)
         except ApuracaoFiscalError as exc:
@@ -324,7 +352,7 @@ class ApuracaoFiscalPersistidaViewSet(
 
     @action(detail=True, methods=['get'], url_path='reforma')
     def reforma(self, request, pk=None):
-        apuracao = get_object_or_404(ApuracaoFiscal, pk=pk)
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
         ref = getattr(apuracao, 'reforma', None)
         if ref is None:
             return Response({'detail': 'Reforma ainda não persistida (feche o período).'}, status=status.HTTP_404_NOT_FOUND)
@@ -333,7 +361,7 @@ class ApuracaoFiscalPersistidaViewSet(
     @action(detail=True, methods=['get'], url_path='contas-pagar')
     def contas_pagar(self, request, pk=None):
         """Títulos a pagar gerados a partir desta apuração + prévia de geração."""
-        apuracao = get_object_or_404(ApuracaoFiscal, pk=pk)
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
         titulos = listar_titulos_gerados_apuracao(apuracao)
         previa = previa_contas_pagar(apuracao)
         return Response(
@@ -354,6 +382,7 @@ class ApuracaoFiscalPersistidaViewSet(
     @action(detail=True, methods=['post'], url_path='gerar-contas-pagar')
     def gerar_contas_pagar(self, request, pk=None):
         """Gera o título a pagar (ICMS) da apuração FECHADA. Idempotente."""
+        self.get_object()  # escopo de empresa (404 fora dele)
         ser = GerarContasPagarSerializer(data=request.data or {})
         ser.is_valid(raise_exception=True)
         data = ser.validated_data

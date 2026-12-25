@@ -461,6 +461,7 @@ def criar_fechamento_comissao(
     numero = alocar_numero_representacao(
         SequenciaRepresentacao.Tipo.FECHAMENTO,
         data_referencia=competencia_fim,
+        empresa=empresa,
     )
     vencimento = calcular_vencimento_previsto_fechamento(
         versao, competencia_fim=competencia_fim

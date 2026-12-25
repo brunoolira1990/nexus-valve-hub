@@ -177,6 +177,7 @@ def registrar_auditoria(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     """
     Persiste um registro se houver diff real.
@@ -209,7 +210,15 @@ def registrar_auditoria(
     ator = usuario if usuario is not None and getattr(usuario, 'is_authenticated', False) else None
     ator_id = getattr(ator, 'pk', None) if ator is not None else None
 
+    if empresa_id is None:
+        # Infere do snapshot do objeto (empresa/empresa_emitente), se houver.
+        for chave in ('empresa_id', 'empresa_emitente_id', 'empresa_destinataria_id'):
+            valor = (estado_posterior or {}).get(chave) or (estado_anterior or {}).get(chave)
+            if valor:
+                empresa_id = int(valor)
+                break
     return RegistroAuditoria.objects.create(
+        empresa_id=empresa_id,
         app_label=app_label,
         model_name=model_name,
         object_id=object_id,
@@ -592,6 +601,7 @@ def registrar_conta_financeira(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -628,6 +638,7 @@ def registrar_categoria_financeira(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -664,6 +675,7 @@ def registrar_centro_custo(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -700,6 +712,7 @@ def registrar_titulo_financeiro(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -736,6 +749,7 @@ def registrar_parcela_financeira(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -772,6 +786,7 @@ def registrar_credito_financeiro(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -808,6 +823,7 @@ def registrar_baixa_financeira(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -844,6 +860,7 @@ def registrar_rateio_financeiro(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -880,6 +897,7 @@ def registrar_extrato_bancario(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -916,6 +934,7 @@ def registrar_lancamento_extrato(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior
@@ -952,6 +971,7 @@ def registrar_conciliacao_vinculo(
     acao: str = '',
     anexos: dict[str, Any] | None = None,
     permitir_evento_sem_diff: bool = False,
+    empresa_id: int | None = None,
 ) -> RegistroAuditoria | None:
     depois = (
         estado_posterior

@@ -81,6 +81,15 @@ class CategoriaFinanceira(models.Model):
         OUTRAS_DESPESAS = 'OUTRAS_DESPESAS', 'Outras despesas operacionais'
         NAO_OPERACIONAL = 'NAO_OPERACIONAL', 'Não operacional / movimentação patrimonial'
 
+    # Multiempresa (config): null = categoria compartilhada entre empresas;
+    # preenchida = só daquela empresa.
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='categorias_financeiras',
+    )
     nome = models.CharField(max_length=120)
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.AMBOS)
     grupo_dre = models.CharField(
@@ -112,6 +121,15 @@ class CategoriaFinanceira(models.Model):
 
 
 class CentroCusto(models.Model):
+    # Multiempresa (config): null = centro compartilhado entre empresas;
+    # preenchido = só daquela empresa.
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='centros_custo',
+    )
     nome = models.CharField(max_length=120)
     ativo = models.BooleanField(default=True)
     observacoes = models.TextField(blank=True)

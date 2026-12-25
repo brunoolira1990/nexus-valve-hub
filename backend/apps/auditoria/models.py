@@ -21,6 +21,15 @@ class RegistroAuditoria(models.Model):
     # com label humano vindo de um map no frontend, não do banco.
     acao = models.CharField(max_length=40, blank=True, default='')
     alteracoes = models.JSONField(default=dict)
+    # Multiempresa total: empresa do objeto auditado quando ele tem uma;
+    # null = cadastro compartilhado/sem empresa (visível no consolidado).
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='registros_auditoria',
+    )
     ator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

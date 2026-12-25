@@ -42,6 +42,13 @@ def _digits(value: str) -> str:
     return re.sub(r'\D', '', value or '')
 
 
+def _escopo(qs, empresas_ids, campo='empresa'):
+    """Multiempresa total: None = consolidado; tupla = só essas empresas."""
+    if empresas_ids is None:
+        return qs
+    return qs.filter(**{f'{campo}_id__in': tuple(empresas_ids)})
+
+
 def _item(
     *,
     tipo: str,
@@ -131,12 +138,15 @@ def _buscar_colaboradores(q: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_empresas(q: str, q_digits: str) -> list[dict[str, str]]:
+def _buscar_empresas(q: str, q_digits: str, empresas_ids=None) -> list[dict[str, str]]:
     filtro = Q(razao_social__icontains=q) | Q(nome_fantasia__icontains=q)
     if q_digits:
         filtro |= Q(cnpj__icontains=q_digits)
     out = []
-    for e in Empresa.objects.filter(filtro).order_by('razao_social')[:MAX_POR_TIPO]:
+    qs_empresas = Empresa.objects.filter(filtro)
+    if empresas_ids is not None:
+        qs_empresas = qs_empresas.filter(pk__in=tuple(empresas_ids))
+    for e in qs_empresas.order_by('razao_social')[:MAX_POR_TIPO]:
         titulo = (e.nome_fantasia or e.razao_social).strip()
         out.append(
             _item(
@@ -150,12 +160,12 @@ def _buscar_empresas(q: str, q_digits: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_propostas(q: str) -> list[dict[str, str]]:
+def _buscar_propostas(q: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out = []
     qs = filtrar_queryset_por_numeros_documento(
-        Proposta.objects.select_related('cliente'),
+        _escopo(Proposta.objects.select_related('cliente'), empresas_ids, 'empresa_emitente'),
         q,
         'numero',
     ).order_by('-data')[:MAX_POR_TIPO]
@@ -173,12 +183,12 @@ def _buscar_propostas(q: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_pedidos_venda(q: str) -> list[dict[str, str]]:
+def _buscar_pedidos_venda(q: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out = []
     qs = filtrar_queryset_por_numeros_documento(
-        PedidoVenda.objects.select_related('cliente'),
+        _escopo(PedidoVenda.objects.select_related('cliente'), empresas_ids, 'empresa_emitente'),
         q,
         'numero',
     ).order_by('-data')[:MAX_POR_TIPO]
@@ -195,12 +205,12 @@ def _buscar_pedidos_venda(q: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_pedidos_compra(q: str) -> list[dict[str, str]]:
+def _buscar_pedidos_compra(q: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out = []
     qs = filtrar_queryset_por_numeros_documento(
-        PedidoCompra.objects.select_related('fornecedor'),
+        _escopo(PedidoCompra.objects.select_related('fornecedor'), empresas_ids, 'empresa'),
         q,
         'numero',
     ).order_by('-data')[:MAX_POR_TIPO]
@@ -217,14 +227,14 @@ def _buscar_pedidos_compra(q: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_nfe_saida(q: str, q_digits: str) -> list[dict[str, str]]:
+def _buscar_nfe_saida(q: str, q_digits: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     q_extra = Q(status__icontains=q)
     if len(q_digits) >= 4:
         q_extra |= Q(chave_acesso__icontains=q_digits)
     qs = filtrar_queryset_por_numeros_documento(
-        NFeSaida.objects.select_related('cliente'),
+        _escopo(NFeSaida.objects.select_related('cliente'), empresas_ids, 'empresa_emitente'),
         q,
         'numero',
         q_extra=q_extra,
@@ -244,12 +254,12 @@ def _buscar_nfe_saida(q: str, q_digits: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_nfe_entrada(q: str, q_digits: str) -> list[dict[str, str]]:
+def _buscar_nfe_entrada(q: str, q_digits: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out: list[dict[str, str]] = []
     qs_op = filtrar_queryset_por_numeros_documento(
-        NFeEntrada.objects.select_related('fornecedor'),
+        _escopo(NFeEntrada.objects.select_related('fornecedor'), empresas_ids, 'empresa_destinataria'),
         q,
         'numero',
     ).order_by('-data')[:MAX_POR_TIPO]
@@ -270,7 +280,7 @@ def _buscar_nfe_entrada(q: str, q_digits: str) -> list[dict[str, str]]:
         q_extra |= Q(chave_acesso__icontains=q_digits)
     restante = MAX_POR_TIPO - len(out)
     hist_qs = filtrar_queryset_por_numeros_documento(
-        NFeEntradaHistoricaImportada.objects.select_related('conferencia'),
+        _escopo(NFeEntradaHistoricaImportada.objects.select_related('conferencia'), empresas_ids, 'empresa_destinataria'),
         q,
         'numero',
         q_extra=q_extra if q_extra else None,
@@ -311,11 +321,11 @@ def _subtitulo_titulo(t: TituloFinanceiro) -> str:
     return ' · '.join(p for p in partes if p)[:120]
 
 
-def _buscar_titulos(q: str, q_digits: str) -> list[dict[str, str]]:
+def _buscar_titulos(q: str, q_digits: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out: list[dict[str, str]] = []
-    base = TituloFinanceiro.objects.select_related('cliente', 'fornecedor').exclude(
+    base = _escopo(TituloFinanceiro.objects.select_related('cliente', 'fornecedor'), empresas_ids, 'empresa').exclude(
         status=TituloFinanceiro.Status.CANCELADO,
     )
     qs_num = filtrar_queryset_por_numeros_documento(
@@ -348,12 +358,12 @@ def _buscar_titulos(q: str, q_digits: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_creditos(q: str) -> list[dict[str, str]]:
+def _buscar_creditos(q: str, empresas_ids=None) -> list[dict[str, str]]:
     from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
 
     out = []
     qs = filtrar_queryset_por_numeros_documento(
-        CreditoFinanceiro.objects.select_related('cliente', 'fornecedor').filter(cancelado=False),
+        _escopo(CreditoFinanceiro.objects.select_related('cliente', 'fornecedor').filter(cancelado=False), empresas_ids, 'empresa'),
         q,
         'origem_numero',
         q_extra=Q(motivo__icontains=q) | Q(origem_descricao__icontains=q),
@@ -378,7 +388,7 @@ def _buscar_creditos(q: str) -> list[dict[str, str]]:
     return out
 
 
-def _buscar_expedicoes(q: str) -> list[dict[str, str]]:
+def _buscar_expedicoes(q: str, empresas_ids=None) -> list[dict[str, str]]:
     filtro = (
         Q(codigo__icontains=q)
         | Q(placa_veiculo__icontains=q)
@@ -387,7 +397,11 @@ def _buscar_expedicoes(q: str) -> list[dict[str, str]]:
         | Q(pedido_venda__pedido_cliente_numero__icontains=q)
     )
     qs = (
-        Expedicao.objects.select_related('cliente', 'transportadora', 'nfe_saida', 'pedido_venda')
+        _escopo(
+            Expedicao.objects.select_related('cliente', 'transportadora', 'nfe_saida', 'pedido_venda'),
+            empresas_ids,
+            'empresa',
+        )
         .filter(filtro)
         .order_by('-criado_em', '-id')[:MAX_POR_TIPO]
     )
@@ -433,7 +447,7 @@ def _priorizar_exatos(resultados: list[dict[str, str]], q: str) -> list[dict[str
     return sorted(resultados, key=score)
 
 
-def executar_busca_global(query: str) -> dict[str, Any]:
+def executar_busca_global(query: str, empresas_ids=None) -> dict[str, Any]:
     q = (query or '').strip()
     if len(q) < MIN_QUERY_LEN:
         return {'query': q, 'resultados': [], 'mensagem': 'Digite ao menos 2 caracteres.'}
@@ -444,31 +458,31 @@ def executar_busca_global(query: str) -> dict[str, Any]:
     # Prioridade: números de documento / EXP / CR / CP / NF-e
     expedicoes_buscadas = False
     if re.match(r'^EXP-', q, re.I):
-        resultados.extend(_buscar_expedicoes(q))
+        resultados.extend(_buscar_expedicoes(q, empresas_ids))
         expedicoes_buscadas = True
 
     if re.match(r'^(CR|CP)-', q, re.I) or q_digits:
-        resultados.extend(_buscar_titulos(q, q_digits))
-        resultados.extend(_buscar_nfe_saida(q, q_digits))
-        resultados.extend(_buscar_nfe_entrada(q, q_digits))
+        resultados.extend(_buscar_titulos(q, q_digits, empresas_ids))
+        resultados.extend(_buscar_nfe_saida(q, q_digits, empresas_ids))
+        resultados.extend(_buscar_nfe_entrada(q, q_digits, empresas_ids))
 
     resultados.extend(_buscar_clientes(q, q_digits))
     resultados.extend(_buscar_fornecedores(q, q_digits))
     resultados.extend(_buscar_produtos(q))
     resultados.extend(_buscar_colaboradores(q))
-    resultados.extend(_buscar_empresas(q, q_digits))
-    resultados.extend(_buscar_propostas(q))
-    resultados.extend(_buscar_pedidos_venda(q))
-    resultados.extend(_buscar_pedidos_compra(q))
+    resultados.extend(_buscar_empresas(q, q_digits, empresas_ids))
+    resultados.extend(_buscar_propostas(q, empresas_ids))
+    resultados.extend(_buscar_pedidos_venda(q, empresas_ids))
+    resultados.extend(_buscar_pedidos_compra(q, empresas_ids))
     if not expedicoes_buscadas:
-        resultados.extend(_buscar_expedicoes(q))
+        resultados.extend(_buscar_expedicoes(q, empresas_ids))
 
     if not resultados:
-        resultados.extend(_buscar_titulos(q, q_digits))
-        resultados.extend(_buscar_nfe_saida(q, q_digits))
-        resultados.extend(_buscar_nfe_entrada(q, q_digits))
+        resultados.extend(_buscar_titulos(q, q_digits, empresas_ids))
+        resultados.extend(_buscar_nfe_saida(q, q_digits, empresas_ids))
+        resultados.extend(_buscar_nfe_entrada(q, q_digits, empresas_ids))
 
-    resultados.extend(_buscar_creditos(q))
+    resultados.extend(_buscar_creditos(q, empresas_ids))
 
     # Deduplicate by url+titulo
     seen: set[str] = set()

@@ -5,6 +5,8 @@ from django.db import models
 from django.db.models import Q
 import re
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
+
 _RE_CQ_NUMERO_AUTO = re.compile(r'^CQ-(\d{8})-(\d{4})$', re.I)
 _RE_CQ_NUMERO_AUTO_COMPACTO = re.compile(r'^CQ(\d{8})(\d{4})$', re.I)
 
@@ -94,6 +96,15 @@ class CertificadoQualidade(models.Model):
 
     numero = models.CharField(max_length=32, blank=True)
     serie = models.CharField(max_length=16, blank=True)
+    # Multiempresa: empresa emissora do certificado. Default = empresa
+    # padrão (Nexus); com nota_fiscal vinculada, herda a empresa_emitente
+    # da NF (ver save()).
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='certificados_qualidade',
+        default=empresa_padrao_pk,
+    )
     cliente = models.ForeignKey(
         'cadastros.Cliente',
         on_delete=models.SET_NULL,
@@ -151,11 +162,43 @@ class CertificadoQualidade(models.Model):
         ordering = ['-criado_em']
         constraints = [
             models.UniqueConstraint(
-                fields=['numero', 'serie'],
-                name='uq_certificado_qualidade_numero_serie',
+                fields=['empresa', 'numero', 'serie'],
+                name='uq_certificado_qualidade_emp_numero_serie',
                 condition=~Q(numero=''),
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        # Multiempresa: CQ vinculado a NF pertence à empresa emitente da
+        # NF (operacional ou histórica); sem NF, mantém a empresa
+        # informada/default (Nexus).
+        emitente_id = None
+        if self.nota_fiscal_id:
+            from apps.fiscal.models import NFeSaida
+
+            emitente_id = (
+                NFeSaida.objects.filter(pk=self.nota_fiscal_id)
+                .values_list('empresa_emitente_id', flat=True)
+                .first()
+            )
+        elif self.nota_fiscal_historica_id:
+            from apps.fiscal.models import NFeSaidaHistoricaImportada
+
+            emitente_id = (
+                NFeSaidaHistoricaImportada.objects.filter(
+                    pk=self.nota_fiscal_historica_id
+                )
+                .values_list('empresa_emitente_id', flat=True)
+                .first()
+            )
+        if emitente_id:
+            self.empresa_id = emitente_id
+        elif not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        update_fields = kwargs.get('update_fields')
+        if update_fields and 'empresa' not in update_fields:
+            kwargs['update_fields'] = list(update_fields) + ['empresa']
+        super().save(*args, **kwargs)
 
     @property
     def numero_formatado(self) -> str:
@@ -188,8 +231,9 @@ class CertificadoQualidade(models.Model):
 
         with transaction.atomic():
             novo = CertificadoQualidade.objects.create(
-                numero=gerar_numero_certificado_qualidade(),
+                numero=gerar_numero_certificado_qualidade(empresa=self.empresa_id),
                 serie=proxima_serie(self.serie),
+                empresa_id=self.empresa_id,
                 cliente=self.cliente,
                 cliente_nome_snapshot=self.cliente_nome_snapshot,
                 cliente_cnpj_snapshot=self.cliente_cnpj_snapshot,
@@ -512,15 +556,31 @@ class ItemCertificadoFornecedorCorrida(models.Model):
 
 
 class SequenciaCertificadoQualidade(models.Model):
-    """Sequência diária CQ-AAAAMMDD-NNNN."""
+    """Sequência diária CQ-AAAAMMDD-NNNN, por empresa emissora.
 
-    data_referencia = models.DateField(db_index=True, unique=True)
+    Linhas legadas e chamadas sem empresa caem na empresa padrão
+    (Nexus) via ``default``.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='sequencias_certificado_qualidade',
+        default=empresa_padrao_pk,
+    )
+    data_referencia = models.DateField(db_index=True)
     proximo_numero = models.PositiveIntegerField(default=1)
 
     class Meta:
         verbose_name = 'Sequência certificado de qualidade'
         verbose_name_plural = 'Sequências certificado de qualidade'
         ordering = ['-data_referencia']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'data_referencia'],
+                name='uq_seq_cq_empresa_data',
+            ),
+        ]
 
     def __str__(self):
         return f'CQ {self.data_referencia} → próximo {self.proximo_numero}'

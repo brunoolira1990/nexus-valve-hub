@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.cadastros.utils import normalizar_cnpj, validar_cnpj_django
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
 
 
 class EmpresaRepresentada(models.Model):
@@ -215,7 +216,12 @@ class ContatoRepresentada(models.Model):
 
 
 class SequenciaRepresentacao(models.Model):
-    """Sequência diária transacional isolada para documentos do módulo de Representação."""
+    """Sequência diária transacional isolada para documentos do módulo de Representação.
+
+    Multiempresa: a sequência é por empresa prestadora (cada empresa tem
+    sua série diária). Linhas legadas e chamadas sem empresa caem na
+    empresa padrão (Nexus) via ``default``.
+    """
 
     class Tipo(models.TextChoices):
         CONTRATO = 'CONTRATO', 'Contrato de Representação'
@@ -224,6 +230,12 @@ class SequenciaRepresentacao(models.Model):
         CONTA_RECEBER = 'CONTA_RECEBER', 'Conta a Receber de Comissão'
         RPS = 'RPS', 'RPS NFS-e de Comissão'
 
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='sequencias_representacao',
+        default=empresa_padrao_pk,
+    )
     tipo = models.CharField(max_length=24, choices=Tipo.choices)
     data_referencia = models.DateField()
     proximo_numero = models.PositiveIntegerField(default=1)
@@ -233,8 +245,8 @@ class SequenciaRepresentacao(models.Model):
         verbose_name_plural = 'Sequências de representação'
         constraints = [
             models.UniqueConstraint(
-                fields=['tipo', 'data_referencia'],
-                name='rep_seq_tipo_data_uniq',
+                fields=['empresa', 'tipo', 'data_referencia'],
+                name='rep_seq_emp_tipo_data_uniq',
             ),
         ]
 

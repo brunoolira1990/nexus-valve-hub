@@ -8,6 +8,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from apps.core.empresa_escopo import empresa_padrao_pk, empresa_padrao_pk_ou_criar
+
 
 class TipoOperacaoExpedicao(models.TextChoices):
     ESTOQUE_PROPRIO = 'ESTOQUE_PROPRIO', 'Estoque próprio'
@@ -41,6 +43,14 @@ class Expedicao(models.Model):
     """Registro operacional de expedição — referências manuais, sem efeitos colaterais."""
 
     codigo = models.CharField(max_length=32, unique=True, db_index=True)
+    # Multiempresa: empresa dona da expedição (herdada da origem na criação
+    # via service; vazio = Nexus, default abaixo).
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        related_name='expedicoes',
+        default=empresa_padrao_pk,
+    )
     tipo_operacao = models.CharField(max_length=48, choices=TipoOperacaoExpedicao.choices)
     status = models.CharField(
         max_length=40,
@@ -182,6 +192,11 @@ class Expedicao(models.Model):
             models.Index(fields=['data_prevista_entrega']),
             models.Index(fields=['data_prevista_retirada']),
         ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.codigo or f'Expedição #{self.pk}'

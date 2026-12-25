@@ -266,6 +266,7 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
             'numero',
             'serie',
             'numero_formatado',
+            'empresa',
             'cliente',
             'cliente_nome_snapshot',
             'cliente_cnpj_snapshot',
@@ -284,7 +285,8 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
             'rastreabilidade_resumo_label',
             'itens',
         )
-        read_only_fields = ('criado_em', 'atualizado_em', 'resumo_rastreabilidade', 'rastreabilidade_resumo_label')
+        # empresa: derivada da NF vinculada ou do contexto/padrão (não vem do payload).
+        read_only_fields = ('empresa', 'criado_em', 'atualizado_em', 'resumo_rastreabilidade', 'rastreabilidade_resumo_label')
 
     def get_fields(self):
         fields = super().get_fields()
@@ -329,6 +331,33 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
             return dh.date() if hasattr(dh, 'date') else dh
         return None
 
+    def _empresa_id_resolvida(self, attrs) -> int | None:
+        """Empresa do CQ: emitente da NF vinculada > instância > contexto > padrão."""
+        nf = attrs.get('nota_fiscal') if 'nota_fiscal' in attrs else (
+            self.instance.nota_fiscal if self.instance else None
+        )
+        if nf is not None and getattr(nf, 'empresa_emitente_id', None):
+            return nf.empresa_emitente_id
+        nf_hist = attrs.get('nota_fiscal_historica') if 'nota_fiscal_historica' in attrs else (
+            self.instance.nota_fiscal_historica if self.instance else None
+        )
+        if nf_hist is not None and getattr(nf_hist, 'empresa_emitente_id', None):
+            return nf_hist.empresa_emitente_id
+        if self.instance is not None and self.instance.empresa_id:
+            return self.instance.empresa_id
+        request = (self.context or {}).get('request')
+        if request is not None:
+            from apps.core.empresa_escopo import (
+                resolver_empresa_ativa,
+                tem_contexto_empresa,
+            )
+
+            if tem_contexto_empresa(request):
+                ativa = resolver_empresa_ativa(request, getattr(request, 'user', None))
+                if ativa is not None:
+                    return ativa.pk
+        return None
+
     def validate(self, attrs):
         normalize_operational_fields(
             attrs,
@@ -343,13 +372,15 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
         )
         if 'numero' in attrs:
             attrs['numero'] = to_operational_upper(attrs.get('numero')) or ''
+        empresa_id_cq = self._empresa_id_resolvida(attrs)
+        self._empresa_id_cq = empresa_id_cq
         if self.instance:
             if numero_certificado_qualidade_vazio(self.instance.numero):
-                attrs['numero'] = gerar_numero_certificado_qualidade()
+                attrs['numero'] = gerar_numero_certificado_qualidade(empresa=empresa_id_cq)
             else:
                 attrs['numero'] = self.instance.numero
         elif numero_certificado_qualidade_vazio(attrs.get('numero', '')):
-            attrs['numero'] = gerar_numero_certificado_qualidade()
+            attrs['numero'] = gerar_numero_certificado_qualidade(empresa=empresa_id_cq)
         numero_in = attrs.get('numero') if 'numero' in attrs else (self.instance.numero if self.instance else '')
         serie_in = attrs.get('serie') if 'serie' in attrs else (self.instance.serie if self.instance else '')
         numero_sem_serie, serie_resolvida = _split_numero_serie(numero_in, serie_in)
@@ -358,6 +389,8 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
         attrs['serie'] = serie_resolvida
         if numero_normalizado:
             conflito = CertificadoQualidade.objects.filter(numero=numero_normalizado, serie=serie_resolvida)
+            if empresa_id_cq:
+                conflito = conflito.filter(empresa_id=empresa_id_cq)
             if self.instance:
                 conflito = conflito.exclude(pk=self.instance.pk)
             if conflito.exists():
@@ -495,8 +528,11 @@ class CertificadoQualidadeSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         itens = validated_data.pop('itens', [])
+        empresa_id_cq = getattr(self, '_empresa_id_cq', None) or self._empresa_id_resolvida(validated_data)
+        if empresa_id_cq:
+            validated_data['empresa_id'] = empresa_id_cq
         if numero_certificado_qualidade_vazio(validated_data.get('numero')):
-            validated_data['numero'] = gerar_numero_certificado_qualidade()
+            validated_data['numero'] = gerar_numero_certificado_qualidade(empresa=empresa_id_cq)
         # Serie inicial sempre 'A' (primeira versao antes de reemissao)
         if not (validated_data.get('serie') or '').strip():
             validated_data['serie'] = 'A'

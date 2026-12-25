@@ -16,19 +16,31 @@ from apps.qualidade.rastreabilidade_cq import (
 )
 
 
-def resumo_pendencias_qualidade() -> dict[str, int]:
-    cq_rascunho = CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.RASCUNHO).count()
-    cf_rascunho = CertificadoFornecedorEntrada.objects.filter(
+def _escopo(qs, empresas_ids, campo='empresa', *, sem_empresa_eh_padrao=False):
+    if empresas_ids is None:
+        return qs
+    if sem_empresa_eh_padrao:
+        from apps.core.empresa_escopo import empresa_padrao_pk
+
+        padrao = empresa_padrao_pk()
+        if padrao is not None and padrao in tuple(empresas_ids):
+            return qs.filter(Q(**{f'{campo}_id__in': tuple(empresas_ids)}) | Q(**{f'{campo}__isnull': True}))
+    return qs.filter(**{f'{campo}_id__in': tuple(empresas_ids)})
+
+
+def resumo_pendencias_qualidade(empresas_ids=None) -> dict[str, int]:
+    cq_rascunho = _escopo(CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.RASCUNHO), empresas_ids).count()
+    cf_rascunho = _escopo(CertificadoFornecedorEntrada.objects.filter(
         status=CertificadoFornecedorEntrada.Status.RASCUNHO,
-    ).count()
-    cf_registrados = CertificadoFornecedorEntrada.objects.filter(
+    ), empresas_ids, 'empresa_destinataria').count()
+    cf_registrados = _escopo(CertificadoFornecedorEntrada.objects.filter(
         status=CertificadoFornecedorEntrada.Status.REGISTRADO,
-    ).count()
-    corridas = Corrida.objects.count()
+    ), empresas_ids, 'empresa_destinataria').count()
+    corridas = _escopo(Corrida.objects.all(), empresas_ids).count()
 
     cq_rastreabilidade_pendente = 0
     for cq in (
-        CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.RASCUNHO)
+        _escopo(CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.RASCUNHO), empresas_ids)
         .prefetch_related('itens')
         .order_by('-criado_em')[:200]
     ):
@@ -41,10 +53,10 @@ def resumo_pendencias_qualidade() -> dict[str, int]:
 
     itens_rastreabilidade_pendente = 0
     for item in (
-        ItemCertificadoQualidade.objects.filter(
+        _escopo(ItemCertificadoQualidade.objects.filter(
             certificado__status=CertificadoQualidade.Status.RASCUNHO,
             incluir_no_certificado=True,
-        )
+        ), empresas_ids, 'certificado__empresa')
         .select_related('certificado')
         .order_by('-id')[:500]
     ):
@@ -52,7 +64,7 @@ def resumo_pendencias_qualidade() -> dict[str, int]:
             itens_rastreabilidade_pendente += 1
 
     return {
-        'cq_emitidos': CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.EMITIDO).count(),
+        'cq_emitidos': _escopo(CertificadoQualidade.objects.filter(status=CertificadoQualidade.Status.EMITIDO), empresas_ids).count(),
         'cq_rascunho': cq_rascunho,
         'cq_rastreabilidade_pendente': cq_rastreabilidade_pendente,
         'itens_rastreabilidade_pendente': itens_rastreabilidade_pendente,
@@ -63,13 +75,13 @@ def resumo_pendencias_qualidade() -> dict[str, int]:
     }
 
 
-def resumo_pendencias_produto_estoque() -> dict[str, int]:
+def resumo_pendencias_produto_estoque(empresas_ids=None) -> dict[str, int]:
     saldo_map = {
         row['produto_id']: Decimal(str(row['total'] or 0))
-        for row in EstoqueCorrida.objects.values('produto_id').annotate(total=Sum('saldo'))
+        for row in _escopo(EstoqueCorrida.objects.all(), empresas_ids, sem_empresa_eh_padrao=True).values('produto_id').annotate(total=Sum('saldo'))
     }
     produtos_com_saldo = {pid for pid, saldo in saldo_map.items() if saldo > Decimal('0')}
-    produtos_com_corrida = set(Corrida.objects.values_list('produto_id', flat=True))
+    produtos_com_corrida = set(_escopo(Corrida.objects.all(), empresas_ids).values_list('produto_id', flat=True))
     produtos_sem_corrida = Produto.objects.exclude(pk__in=produtos_com_corrida).count()
     sem_corrida_com_saldo = len(produtos_com_saldo - produtos_com_corrida)
 

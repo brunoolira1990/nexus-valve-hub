@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 
 from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
+from apps.core.empresa_escopo import EmpresaEscopoMixin, tem_contexto_empresa
 from apps.relatorios.http import pdf_http_response
 from apps.relatorios.renderers import PdfBytesRenderer
 from apps.representacao.models import PedidoRepresentacao
@@ -53,7 +54,11 @@ def _erro_pedido(exc: Exception) -> Response:
     return Response({'detail': msg, 'mensagem': msg}, status=status.HTTP_400_BAD_REQUEST)
 
 
-class PedidoRepresentacaoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet):
+class PedidoRepresentacaoViewSet(
+    EmpresaEscopoMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+):
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     permission_classes = [PodeOperarPedidosRepresentacao]
     pagination_class = NexusPageNumberPagination
     destroy_entity_label = 'pedido de representação'
@@ -102,9 +107,8 @@ class PedidoRepresentacaoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyM
         cli_id = (params.get('cliente') or '').strip()
         if cli_id.isdigit():
             qs = qs.filter(cliente_id=int(cli_id))
-        emp_id = (params.get('empresa') or '').strip()
-        if emp_id.isdigit():
-            qs = qs.filter(empresa_id=int(emp_id))
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         st = (params.get('status') or '').strip().upper()
         if st:
             qs = qs.filter(status=st)
@@ -115,6 +119,12 @@ class PedidoRepresentacaoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyM
         serializer = PedidoRepresentacaoWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         vd = dict(serializer.validated_data)
+        if not vd.get('empresa') and tem_contexto_empresa(request):
+            # Sem empresa no payload: nasce na empresa ativa do contexto
+            # (header X-Empresa-Id / ?empresa=); consolidado nao define empresa.
+            ativa = self.empresa_ativa_da_requisicao()
+            if ativa is not None:
+                vd['empresa'] = ativa
         itens_payload = vd.pop('itens', [])
         try:
             pedido = criar_pedido_representacao(
@@ -124,7 +134,15 @@ class PedidoRepresentacaoViewSet(AutocompleteOrPaginationMixin, FriendlyDestroyM
             )
         except PedidoRepresentacaoError as exc:
             return _erro_pedido(exc)
-        pedido = self.get_queryset().prefetch_related('itens', 'itens__produto').get(pk=pedido.pk)
+        # Reload sem escopo: a empresa do payload pode diferir do header.
+        pedido = (
+            PedidoRepresentacao.objects.select_related(
+                'empresa', 'representada', 'contrato_versao', 'cliente',
+                'vendedor', 'colaborador_responsavel',
+            )
+            .prefetch_related('itens', 'itens__produto')
+            .get(pk=pedido.pk)
+        )
         return Response(
             PedidoRepresentacaoDetailSerializer(pedido, context={'request': request}).data,
             status=status.HTTP_201_CREATED,

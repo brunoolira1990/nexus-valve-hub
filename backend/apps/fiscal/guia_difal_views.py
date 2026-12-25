@@ -35,6 +35,13 @@ from apps.fiscal.guia_difal_servico import (
     montar_proposta_guias,
     registrar_dados_portal,
 )
+from apps.core.empresa_escopo import (
+    _VALORES_CONSOLIDADO,
+    EmpresaEscopoMixin,
+    _valor_contexto_bruto,
+    empresa_padrao_pk,
+)
+from apps.core.rbac import empresas_permitidas_ids
 from apps.fiscal.models import GuiaDifalFcp, NFeSaida
 
 
@@ -142,7 +149,10 @@ def _serializar_proposta(proposta: dict) -> dict:
     }
 
 
-class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
+class GuiaDifalFcpViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
+    # Guia pertence a empresa emitente da NF-e de saida vinculada.
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'nfe_saida__empresa_emitente'
     queryset = (
         GuiaDifalFcp.objects.select_related(
             'nfe_saida', 'nfe_saida__cliente', 'nfe_saida__fornecedor',
@@ -176,6 +186,21 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(vencimento__lte=venc_ate)
         return qs
 
+    def _nfe_no_escopo(self, request, nfe) -> bool:
+        """NF fora do escopo de empresa = como inexistente (404).
+
+        Emitente nulo = legado monoempresa (Nexus), mesma regra das
+        telas de atendimento/entrada.
+        """
+        emitente_id = nfe.empresa_emitente_id or empresa_padrao_pk()
+        permitidas = empresas_permitidas_ids(request.user)
+        if permitidas is not None and emitente_id not in permitidas:
+            return False
+        bruto = _valor_contexto_bruto(request)
+        if bruto and bruto.lower() not in _VALORES_CONSOLIDADO and bruto.isdigit():
+            return emitente_id == int(bruto)
+        return True
+
     @action(detail=False, methods=['get'], url_path='config-ufs')
     def config_ufs(self, request):
         return Response({'results': listar_configs_uf()})
@@ -196,7 +221,7 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
             .filter(pk=int(nfe_id))
             .first()
         )
-        if nfe is None:
+        if nfe is None or not self._nfe_no_escopo(request, nfe):
             return Response(
                 {'detail': 'NF-e de saída não encontrada.'},
                 status=status.HTTP_404_NOT_FOUND,
@@ -230,6 +255,12 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
                 {'detail': 'Regime inválido (OPERACAO ou APURACAO).'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        nfe = NFeSaida.objects.filter(pk=int(nfe_id)).first()
+        if nfe is None or not self._nfe_no_escopo(request, nfe):
+            return Response(
+                {'detail': 'NF-e de saída não encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
         try:
             resultado = gerar_guias_difal_fcp(
                 int(nfe_id),
@@ -255,6 +286,7 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='dados-portal')
     def dados_portal(self, request, pk=None):
+        self.get_object()  # 404 se a guia esta fora do escopo de empresa
         try:
             guia = registrar_dados_portal(
                 int(pk),
@@ -272,6 +304,7 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='marcar-paga')
     def marcar_paga(self, request, pk=None):
+        self.get_object()  # 404 se a guia esta fora do escopo de empresa
         valor_pago = request.data.get('valor_pago')
         try:
             valor_pago_dec = (
@@ -298,6 +331,7 @@ class GuiaDifalFcpViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='cancelar')
     def cancelar(self, request, pk=None):
+        self.get_object()  # 404 se a guia esta fora do escopo de empresa
         try:
             guia = cancelar_guia(
                 int(pk),

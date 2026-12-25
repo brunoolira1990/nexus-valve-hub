@@ -14,6 +14,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import EmpresaEscopoMixin, resolver_empresa_ativa
 from apps.regras_fiscais.auditoria_reforma import (
     registrar_auditoria_regras_fiscais,
     snapshot_modelo_regras_fiscais,
@@ -99,6 +100,22 @@ def _traduzir_validation_error_django(exc: DjangoValidationError) -> ValidationE
     if hasattr(exc, 'message_dict'):
         return ValidationError(exc.message_dict)
     return ValidationError({'detail': list(exc.messages)})
+
+
+class _EscopoEmpresaGlobalNulaMixin(EmpresaEscopoMixin):
+    """Escopo para configuracao fiscal com empresa nullable por semantica:
+
+    empresa nula = configuracao GLOBAL/geral (cenario padrao sem empresa,
+    calendario de transicao nacional, regra de reforma geral) e continua
+    visivel em qualquer escopo; empresa preenchida = override daquela
+    empresa. E a variante "compartilhado" da camada unica
+    (apps.core.empresa_escopo) — sem ela, o filtro puro esconderia o
+    cenario padrao/calendario nacional assim que o front mandasse
+    X-Empresa-Id.
+    """
+
+    def aplicar_escopo_empresa(self, qs):
+        return self.aplicar_escopo_empresa_compartilhado(qs)
 
 
 class _AuditedReformaModelViewSet(viewsets.ModelViewSet):
@@ -265,7 +282,11 @@ class CatalogoClassificacaoTributariaViewSet(_AuditedReformaModelViewSet):
         return _filtrar_vigente_em(qs, self.request.query_params.get('vigente_em'))
 
 
-class CalendarioTransicaoReformaViewSet(_AuditedReformaModelViewSet):
+class CalendarioTransicaoReformaViewSet(
+    _EscopoEmpresaGlobalNulaMixin, _AuditedReformaModelViewSet
+):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
     queryset = CalendarioTransicaoReforma.objects.select_related(
         'empresa',
         'atualizado_por',
@@ -287,7 +308,11 @@ class CalendarioTransicaoReformaViewSet(_AuditedReformaModelViewSet):
     def vigente(self, request):
         ref = _parse_data_iso(request.query_params.get('data')) or timezone.localdate()
         empresa_raw = (request.query_params.get('empresa_id') or '').strip()
-        empresa_id = int(empresa_raw) if empresa_raw.isdigit() else None
+        if empresa_raw.isdigit():
+            empresa_id = int(empresa_raw)
+        else:
+            ativa = resolver_empresa_ativa(request, request.user)
+            empresa_id = ativa.pk if ativa is not None else None
         cal = resolver_calendario_transicao_vigente(ref, empresa_id=empresa_id)
         if cal is None:
             return Response(
@@ -385,7 +410,11 @@ class AliquotaImpostoSeletivoVigenciaViewSet(_AuditedReformaModelViewSet):
         )
 
 
-class RegraReformaTributariaViewSet(_AuditedReformaModelViewSet):
+class RegraReformaTributariaViewSet(
+    _EscopoEmpresaGlobalNulaMixin, _AuditedReformaModelViewSet
+):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
     queryset = RegraReformaTributaria.objects.select_related(
         'empresa',
         'regra_saida',
@@ -427,10 +456,15 @@ class RegraReformaTributariaViewSet(_AuditedReformaModelViewSet):
         regra_saida = RegraFiscalSaida.objects.filter(pk=int(rs_raw)).first() if rs_raw.isdigit() else None
         regra_entrada = RegraFiscalEntrada.objects.filter(pk=int(re_raw)).first() if re_raw.isdigit() else None
 
+        if emp_raw.isdigit():
+            empresa_id = int(emp_raw)
+        else:
+            ativa = resolver_empresa_ativa(request, request.user)
+            empresa_id = ativa.pk if ativa is not None else None
         resultado = resolver_regra_reforma_vigente(
             data_referencia=ref,
             direcao=direcao,
-            empresa_id=int(emp_raw) if emp_raw.isdigit() else None,
+            empresa_id=empresa_id,
             regra_saida=regra_saida,
             regra_entrada=regra_entrada,
             produto_id=int(prod_raw) if prod_raw.isdigit() else None,

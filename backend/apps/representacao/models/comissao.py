@@ -200,7 +200,8 @@ class FechamentoComissao(models.Model):
         REABERTO = 'REABERTO', 'Reaberto'
         CANCELADO = 'CANCELADO', 'Cancelado'
 
-    numero = models.CharField(max_length=40, unique=True, db_index=True)
+    # Único por empresa prestadora (série diária por empresa).
+    numero = models.CharField(max_length=40, db_index=True)
     empresa = models.ForeignKey(
         'cadastros.Empresa',
         on_delete=models.PROTECT,
@@ -324,6 +325,9 @@ class FechamentoComissao(models.Model):
         verbose_name = 'Fechamento de comissão (representação)'
         verbose_name_plural = 'Fechamentos de comissão (representação)'
         constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'numero'], name='rep_fech_emp_numero_uniq'
+            ),
             models.CheckConstraint(
                 condition=Q(competencia_fim__gte=F('competencia_inicio')),
                 name='rep_fech_comp_ordem_chk',

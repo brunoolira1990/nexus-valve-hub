@@ -28,6 +28,7 @@ from apps.fiscal.models import (
     EstoqueBarra,
     ItemNFeEntradaConferencia,
     ItemNFeEntradaConferenciaEquivalencia,
+    NFeEntradaHistoricaImportada,
 )
 
 
@@ -244,6 +245,17 @@ def aplicar_estoque_barras_composicao_conferencia(
     if not equivs:
         return []
 
+    # Multiempresa: a barra herda a empresa destinataria da NF-e de
+    # entrada historica da conferencia; sem vinculo, vale o default do
+    # model (Nexus).
+    empresa_id = None
+    if nfe_entrada_historica_id:
+        empresa_id = (
+            NFeEntradaHistoricaImportada.objects.filter(pk=nfe_entrada_historica_id)
+            .values_list('empresa_destinataria_id', flat=True)
+            .first()
+        )
+
     tipo_composicao, unidade_base = _tipo_e_unidade(item)
     resultado: list[BarraAplicadaDict] = []
     chaves_ativas: set[tuple[int, int]] = set()
@@ -266,6 +278,7 @@ def aplicar_estoque_barras_composicao_conferencia(
             codigo = gerar_codigo_interno_barra(item.id, equiv.id, equiv.ordem, seq)
 
             defaults = {
+                **({'empresa_id': empresa_id} if empresa_id else {}),
                 'produto_id': item.produto_id,
                 'item_conferencia_id': item.id,
                 'nfe_entrada_historica_id': nfe_entrada_historica_id,
@@ -287,6 +300,12 @@ def aplicar_estoque_barras_composicao_conferencia(
                 sequencia_grupo=seq,
                 defaults=defaults,
             )
+
+            if not created and empresa_id and barra.empresa_id != empresa_id:
+                # Reaplicacao corrige a empresa da peca (ex.: barra criada
+                # antes do vinculo da NF com a empresa destinataria).
+                barra.empresa_id = empresa_id
+                barra.save(update_fields=['empresa', 'atualizado_em'])
 
             if not created:
                 if _barra_tem_consumo(barra):

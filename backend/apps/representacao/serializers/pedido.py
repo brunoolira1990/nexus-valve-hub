@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.cadastros.models import Empresa
 from apps.representacao.models import (
     ItemPedidoRepresentacao,
     PedidoRepresentacao,
@@ -202,6 +203,13 @@ class PedidoRepresentacaoDetailSerializer(PedidoRepresentacaoListSerializer):
 class PedidoRepresentacaoWriteSerializer(serializers.ModelSerializer):
     numero = serializers.CharField(max_length=40, required=False, allow_blank=True)
     data_emissao = serializers.DateField(required=False)
+    # Multiempresa: sem empresa no payload, a view usa a empresa ativa do
+    # contexto (X-Empresa-Id / ?empresa=); sem contexto, o service valida.
+    empresa = serializers.PrimaryKeyRelatedField(
+        queryset=Empresa.objects.all(),
+        required=False,
+        allow_null=True,
+    )
     itens = ItemPedidoRepresentacaoSerializer(many=True, required=False)
 
     class Meta:
@@ -222,6 +230,9 @@ class PedidoRepresentacaoWriteSerializer(serializers.ModelSerializer):
             'observacoes',
             'itens',
         ]
+        # numero e gerado pelo service (sequencia por empresa); o
+        # UniqueTogetherValidator automatico o tornaria obrigatorio.
+        validators = []
 
 
 class EnviarPedidoSerializer(serializers.Serializer):

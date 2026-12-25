@@ -5,6 +5,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.rbac import RbacPermission
 from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_ordering
 from nexus_erp.pagination import NexusPageNumberPagination
 
@@ -238,11 +240,20 @@ class ColaboradorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         return _resposta_colaborador(colaborador, request, mensagem='Senha redefinida com sucesso.')
 
 
-class VinculoViewSet(viewsets.ModelViewSet):
-    """CRUD de vínculos. Filtre por ?colaborador=<id> para listar de um colaborador."""
+class VinculoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
+    """CRUD de vínculos. Filtre por ?colaborador=<id> para listar de um colaborador.
 
+    Multiempresa: escopo por ``empresa`` do vínculo (nullable — vínculo sem
+    empresa só aparece sem recorte/consolidado de admin/legado; no recorte
+    de uma empresa e no consolidado de usuário restrito ele fica fora).
+    RBAC de módulo igual ao ClienteViewSet ('cadastros').
+    """
+
+    rbac_modulo = 'cadastros'
+    empresa_campo = 'empresa'
+    permission_classes = [IsAuthenticated, RbacPermission]
     serializer_class = VinculoSerializer
-    queryset = Vinculo.objects.select_related('colaborador', 'gestor').all()
+    queryset = Vinculo.objects.select_related('colaborador', 'gestor', 'empresa').all()
 
     def get_queryset(self):
         qs = super().get_queryset()

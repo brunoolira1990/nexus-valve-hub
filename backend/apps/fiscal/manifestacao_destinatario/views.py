@@ -7,6 +7,12 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import (
+    EmpresaEscopoMixin,
+    _valor_contexto_bruto,
+    resolver_empresa_ativa,
+)
+from apps.core.rbac import empresas_permitidas_ids
 from apps.fiscal.dfe_recebidos.permissoes import (
     MSG_SEM_PERMISSAO_CAPTURA,
     usuario_pode_capturar_dfe_recebidos,
@@ -41,11 +47,29 @@ from nexus_erp.list_mixins import AutocompleteOrPaginationMixin
 from nexus_erp.pagination import NexusPageNumberPagination
 
 
+def _empresa_fora_do_escopo(request, empresa_id) -> bool:
+    try:
+        alvo = int(empresa_id)
+    except (TypeError, ValueError):
+        return True
+    permitidas = empresas_permitidas_ids(request.user)
+    if permitidas is not None and alvo not in permitidas:
+        return True
+    bruto = _valor_contexto_bruto(request)
+    return bruto.isdigit() and int(bruto) != alvo
+
+
 def _sem_permissao_response():
     return Response({'detail': MSG_SEM_PERMISSAO_CAPTURA}, status=status.HTTP_403_FORBIDDEN)
 
 
-class ManifestacaoDestinatarioViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class ManifestacaoDestinatarioViewSet(
+    EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    # Documento destinado ao CNPJ da empresa (manifestacao SEFAZ por
+    # certificado dessa empresa): escopo obrigatorio.
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
     """Monitor NF-e destinada — consulta, manifestação e download XML manuais."""
 
     queryset = NFeDestinadaManifestacao.objects.select_related(
@@ -115,6 +139,11 @@ class ManifestacaoDestinatarioViewSet(AutocompleteOrPaginationMixin, viewsets.Re
             return _sem_permissao_response()
         ser = ConsultaManifestacaoSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if _empresa_fora_do_escopo(request, ser.validated_data.get('empresa_id')):
+            return Response(
+                {'detail': 'Empresa fora do escopo ativo/permitido.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         try:
             resultado = consultar_nfe_destinadas(
                 empresa_id=ser.validated_data['empresa_id'],
@@ -132,6 +161,11 @@ class ManifestacaoDestinatarioViewSet(AutocompleteOrPaginationMixin, viewsets.Re
             return _sem_permissao_response()
         ser = IniciarPorChaveSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if _empresa_fora_do_escopo(request, ser.validated_data.get('empresa_id')):
+            return Response(
+                {'detail': 'Empresa fora do escopo ativo/permitido.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         try:
             documento, criado = iniciar_manifestacao_por_chave(
                 empresa_id=ser.validated_data['empresa_id'],
@@ -218,6 +252,9 @@ class ManifestacaoDestinatarioViewSet(AutocompleteOrPaginationMixin, viewsets.Re
             emp_id = int(empresa_id) if empresa_id else None
         except (TypeError, ValueError):
             emp_id = None
+        if emp_id is None:
+            ativa = resolver_empresa_ativa(request, request.user)
+            emp_id = ativa.pk if ativa is not None else None
         try:
             payload = fechamento_preview_manifestacao(
                 empresa_id=emp_id,

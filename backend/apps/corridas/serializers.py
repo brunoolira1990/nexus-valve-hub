@@ -15,6 +15,9 @@ class CorridaSerializer(serializers.ModelSerializer):
         queryset=Fornecedor.objects.all(),
         source='fornecedor',
     )
+    # Somente leitura: a empresa vem do contexto ativo na criacao
+    # (perform_create) ou da conferencia de entrada; nunca do payload.
+    empresa_id = serializers.IntegerField(read_only=True)
     produto_nome = serializers.SerializerMethodField()
     fornecedor_nome = serializers.SerializerMethodField()
 
@@ -22,6 +25,7 @@ class CorridaSerializer(serializers.ModelSerializer):
         model = Corrida
         fields = (
             'id',
+            'empresa_id',
             'numero',
             'produto_id',
             'produto_nome',

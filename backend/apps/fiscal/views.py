@@ -13,7 +13,14 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
-from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.empresa_escopo import (
+    _VALORES_CONSOLIDADO,
+    EmpresaEscopoMixin,
+    _valor_contexto_bruto,
+    empresa_padrao_pk,
+    resolver_empresa_ativa,
+)
+from apps.core.rbac import RbacPermission, empresas_permitidas_ids, usuario_restrito
 from apps.qualidade.models import Certificado
 from apps.comercial.models import ItemPedidoCompra, PedidoCompra
 from apps.produtos.models import Produto
@@ -152,7 +159,70 @@ def _dec(v):
     return Decimal(str(v)) if v is not None else Decimal('0')
 
 
-class NFeEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class _EscopoEmpresaLegadoNexusMixin(EmpresaEscopoMixin):
+    """Escopo de empresa para modelos cujo campo de empresa e nullable
+    por semantica/legado, nao por falta de vinculo:
+
+    - ``NFeEntrada.empresa_emitente`` so e preenchido na entrada propria
+      (importada/emitida/devolucao, tpNF=0): e a empresa operante que
+      emite a nota de entrada. Na entrada normal de fornecedor o
+      emitente e o fornecedor e o campo fica nulo — a empresa operante
+      (destinataria) nao tem FK propria no model. Filtrar
+      ``empresa_emitente_id=X`` puro esconderia TODAS as entradas
+      normais. Por isso: registro com campo nulo = legado monoempresa
+      = Nexus; so aparece no escopo da Nexus (ou consolidado).
+    - Idem ``AtendimentoEstoque``/``AlocacaoAtendimento`` via NF/pedido
+      sem empresa_emitente (legado) ou sem nenhum vinculo de empresa.
+
+    ``empresa_campos_escopo``: caminhos FK ate a empresa (OR entre eles;
+    legado = todos nulos). Sem contexto/admin: queryset intacto (mesma
+    regra do EmpresaEscopoMixin); restrito: so empresas permitidas.
+    """
+
+    empresa_campos_escopo: tuple[str, ...] = ()
+
+    def aplicar_escopo_empresa(self, qs):
+        request = getattr(self, 'request', None)
+        if request is None or not self.empresa_campos_escopo:
+            return qs
+        user = getattr(request, 'user', None)
+        bruto = _valor_contexto_bruto(request)
+        ids: list[int] | None = None
+        if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+            if bruto.isdigit():
+                alvo = int(bruto)
+                permitidas = empresas_permitidas_ids(user)
+                if permitidas is not None and alvo not in permitidas:
+                    # Segunda barreira: o 403 vem da RbacPermission.
+                    return qs.none()
+                ids = [alvo]
+            elif not usuario_restrito(user):
+                return qs
+        if ids is None:
+            if not usuario_restrito(user):
+                return qs
+            ids = empresas_permitidas_ids(user) or []
+        cond = Q()
+        for campo in self.empresa_campos_escopo:
+            cond |= Q(**{f'{campo}_id__in': ids})
+        nexus_pk = empresa_padrao_pk()
+        if nexus_pk is not None and nexus_pk in ids:
+            legado = Q()
+            for campo in self.empresa_campos_escopo:
+                legado &= Q(**{f'{campo}__isnull': True})
+            cond |= legado
+        return qs.filter(cond)
+
+
+class NFeEntradaViewSet(
+    _EscopoEmpresaLegadoNexusMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet
+):
+    # empresa_emitente = empresa operante SO na entrada propria; entrada
+    # normal de fornecedor tem o campo nulo (= Nexus legado). Ver
+    # _EscopoEmpresaLegadoNexusMixin.
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa_destinataria'
+    empresa_campos_escopo = ('empresa_destinataria',)
     queryset = (
         NFeEntrada.objects.select_related(
             'fornecedor',
@@ -2625,7 +2695,9 @@ class NFeSaidaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewset
         instance.delete()
 
 
-class NFeSaidaHistoricaImportadaViewSet(viewsets.ReadOnlyModelViewSet):
+class NFeSaidaHistoricaImportadaViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa_emitente'
     """NF-e de saída importadas por XML (origem externa, não reemitíveis pelo ERP)."""
 
     queryset = NFeSaidaHistoricaImportada.objects.select_related('empresa_emitente', 'cliente').all()
@@ -2703,9 +2775,12 @@ class NFeSaidaHistoricaImportadaViewSet(viewsets.ReadOnlyModelViewSet):
             di, df, meta = resolver_periodo(request.query_params)
         except PeriodoInvalido as exc:
             raise ValidationError({'detail': str(exc)}) from exc
-        qs = NFeSaidaHistoricaImportada.objects.filter(
-            dh_emissao__date__gte=di,
-            dh_emissao__date__lte=df,
+        # Agregacao (resumo/apuracao): mesmo escopo da listagem.
+        qs = self.aplicar_escopo_empresa(
+            NFeSaidaHistoricaImportada.objects.filter(
+                dh_emissao__date__gte=di,
+                dh_emissao__date__lte=df,
+            )
         )
         incluir_canceladas = str(request.query_params.get('incluir_canceladas', '')).lower() in {'1', 'true', 'sim'}
         if not incluir_canceladas:
@@ -2730,6 +2805,12 @@ class NFeSaidaHistoricaImportadaViewSet(viewsets.ReadOnlyModelViewSet):
         limite = max(1, min(limite, 2000))
         qs = (
             EventoNFeSaidaHistoricaPendente.objects.filter(status=EventoNFeSaidaHistoricaPendente.Status.PENDENTE)
+            # Escopo pela NF historica vinculada (empresa_emitente).
+            .filter(
+                nf_id__in=self.aplicar_escopo_empresa(
+                    NFeSaidaHistoricaImportada.objects.all()
+                ).values('pk')
+            )
             .order_by('-criado_em')[:limite]
         )
         return response.Response(EventoNFeSaidaHistoricaPendenteSerializer(qs, many=True).data)
@@ -2831,7 +2912,11 @@ class NFeSaidaHistoricaImportadaViewSet(viewsets.ReadOnlyModelViewSet):
         return response.Response(result, status=status.HTTP_200_OK)
 
 
-class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class NFeEntradaHistoricaImportadaViewSet(
+    EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa_destinataria'
     """NF-e de entrada importadas por XML (origem externa, base fiscal/gerencial)."""
 
     queryset = NFeEntradaHistoricaImportada.objects.select_related(
@@ -2898,8 +2983,9 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
             di, df, meta = resolver_periodo(request.query_params)
         except PeriodoInvalido as exc:
             raise ValidationError({'detail': str(exc)}) from exc
+        # Agregacao (resumo/apuracao): mesmo escopo da listagem.
         qs = filtrar_entrada_historica_por_competencia(
-            NFeEntradaHistoricaImportada.objects.all(),
+            self.aplicar_escopo_empresa(NFeEntradaHistoricaImportada.objects.all()),
             di,
             df,
         )
@@ -4023,7 +4109,14 @@ class NFeEntradaHistoricaImportadaViewSet(AutocompleteOrPaginationMixin, viewset
         )
 
 
-class CTeEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class CTeEntradaViewSet(
+    EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    # A base desta tela e CTeHistoricoImportado conferido (ver
+    # queryset_cte_entrada_operacional), nao o model CTeEntrada
+    # (tomador). A empresa operante aqui e a tomadora do frete.
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa_tomadora'
     """Lista CT-es conferidos na base importada (sem efeito financeiro/expedição automático)."""
 
     permission_classes = [IsAuthenticated]
@@ -4033,7 +4126,8 @@ class CTeEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelVie
     def get_queryset(self):
         from .cte_historico_conferencia import queryset_cte_entrada_operacional
 
-        qs = queryset_cte_entrada_operacional()
+        # get_queryset nao passa por super(): aplica o escopo explicitamente.
+        qs = self.aplicar_escopo_empresa(queryset_cte_entrada_operacional())
         search = (self.request.query_params.get('search') or '').strip()
         if search:
             from apps.core.document_numbering import filtrar_queryset_por_numeros_documento
@@ -4056,7 +4150,11 @@ class CTeEntradaViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelVie
         )
 
 
-class CTeHistoricoImportadoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class CTeHistoricoImportadoViewSet(
+    EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa_tomadora'
     """CT-e importados por XML (origem externa, base fiscal/logística/gerencial)."""
 
     queryset = CTeHistoricoImportado.objects.select_related(
@@ -4645,8 +4743,28 @@ class CTeHistoricoImportadoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadO
         )
 
 
-class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
+class PainelFiscalGerencialHistoricoViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    # Agregacao historica (saida/entrada/CT-e): nunca mistura empresas.
+    # Empresa efetiva: ?empresa_id= > header X-Empresa-Id > ativa
+    # (Nexus); 'todas' explicito = consolidado (restrito: so permitidas).
+    rbac_modulo = 'fiscal'
     permission_classes = [IsAuthenticated]
+
+    def _ids_empresa_escopo(self, request) -> list[int] | None:
+        """None = consolidado sem filtro; lista = empresas do escopo."""
+        param = (request.query_params.get('empresa_id') or '').strip()
+        if param.isdigit():
+            # RbacPermission ja barra restrito pedindo empresa sem acesso.
+            return [int(param)]
+        bruto = _valor_contexto_bruto(request)
+        if bruto and bruto.lower() in _VALORES_CONSOLIDADO:
+            if usuario_restrito(request.user):
+                return empresas_permitidas_ids(request.user) or []
+            return None
+        if usuario_restrito(request.user) and not bruto.isdigit():
+            return empresas_permitidas_ids(request.user) or []
+        ativa = resolver_empresa_ativa(request, request.user)
+        return [ativa.pk] if ativa is not None else None
 
     def list(self, request):
         try:
@@ -4655,6 +4773,7 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
             raise ValidationError({'detail': str(exc)}) from exc
 
         p = request.query_params
+        ids_empresa = self._ids_empresa_escopo(request)
         incluir_canceladas = str(p.get('incluir_canceladas', '')).lower() in {'1', 'true', 'sim'}
         incluir_cancelados_cte = str(p.get('incluir_cancelados_cte', '')).lower() in {'1', 'true', 'sim'}
 
@@ -4666,25 +4785,19 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
             qs_saida = qs_saida.filter(cancelada=False)
         qs_saida = queryset_faturamento_nf_saida_historica(qs_saida)
         try:
-            qs_saida = aplicar_filtros_vinculo(
-                qs_saida,
-                p.get('cliente_id'),
-                p.get('empresa_id'),
-            )
+            qs_saida = aplicar_filtros_vinculo(qs_saida, p.get('cliente_id'), None)
         except PeriodoInvalido as exc:
             raise ValidationError({'detail': str(exc)}) from exc
+        if ids_empresa is not None:
+            qs_saida = qs_saida.filter(empresa_emitente_id__in=ids_empresa)
 
         qs_entrada = NFeEntradaHistoricaImportada.objects.filter(
             dh_emissao__date__gte=di,
             dh_emissao__date__lte=df,
         )
         qs_entrada = queryset_compras_nf_entrada_historica(qs_entrada)
-        if p.get('empresa_id'):
-            try:
-                eid = int(p.get('empresa_id') or '0')
-            except ValueError:
-                raise ValidationError({'detail': 'empresa_id inválido.'}) from None
-            qs_entrada = qs_entrada.filter(empresa_destinataria_id=eid)
+        if ids_empresa is not None:
+            qs_entrada = qs_entrada.filter(empresa_destinataria_id__in=ids_empresa)
         if p.get('fornecedor_id'):
             try:
                 fid = int(p.get('fornecedor_id') or '0')
@@ -4699,12 +4812,8 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
         if not incluir_cancelados_cte:
             qs_cte = qs_cte.filter(cancelado=False)
         qs_cte = queryset_cte_historico_logistico(qs_cte)
-        if p.get('empresa_id'):
-            try:
-                eid = int(p.get('empresa_id') or '0')
-            except ValueError:
-                raise ValidationError({'detail': 'empresa_id inválido.'}) from None
-            qs_cte = qs_cte.filter(empresa_tomadora_id=eid)
+        if ids_empresa is not None:
+            qs_cte = qs_cte.filter(empresa_tomadora_id__in=ids_empresa)
         if p.get('transportadora_id'):
             try:
                 tid = int(p.get('transportadora_id') or '0')
@@ -4746,12 +4855,14 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
         )
         try:
             qs_saida_canceladas = aplicar_filtros_vinculo(
-                qs_saida_canceladas,
-                p.get('cliente_id'),
-                p.get('empresa_id'),
+                qs_saida_canceladas, p.get('cliente_id'), None
             )
         except PeriodoInvalido as exc:
             raise ValidationError({'detail': str(exc)}) from exc
+        if ids_empresa is not None:
+            qs_saida_canceladas = qs_saida_canceladas.filter(
+                empresa_emitente_id__in=ids_empresa
+            )
         qs_saida_canceladas = queryset_faturamento_nf_saida_historica(qs_saida_canceladas)
 
         qs_cte_cancelados = CTeHistoricoImportado.objects.filter(
@@ -4760,9 +4871,10 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
             cancelado=True,
         )
         qs_cte_cancelados = queryset_cte_historico_logistico(qs_cte_cancelados)
-        if p.get('empresa_id'):
-            eid = int(p.get('empresa_id') or '0')
-            qs_cte_cancelados = qs_cte_cancelados.filter(empresa_tomadora_id=eid)
+        if ids_empresa is not None:
+            qs_cte_cancelados = qs_cte_cancelados.filter(
+                empresa_tomadora_id__in=ids_empresa
+            )
         if p.get('transportadora_id'):
             tid = int(p.get('transportadora_id') or '0')
             qs_cte_cancelados = qs_cte_cancelados.filter(transportadora_id=tid)
@@ -4772,7 +4884,8 @@ class PainelFiscalGerencialHistoricoViewSet(viewsets.ViewSet):
                 'origem_dados': 'consolidado_historico_fiscal_gerencial',
                 'periodo': {'data_inicio': di.isoformat(), 'data_fim': df.isoformat(), **meta},
                 'filtros': {
-                    'empresa_id': p.get('empresa_id'),
+                    'empresa_id': ids_empresa[0] if ids_empresa and len(ids_empresa) == 1 else p.get('empresa_id'),
+                    'empresa_ids_escopo': ids_empresa,
                     'cliente_id': p.get('cliente_id'),
                     'fornecedor_id': p.get('fornecedor_id'),
                     'transportadora_id': p.get('transportadora_id'),
@@ -5073,7 +5186,12 @@ class EstoqueSaldosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
         return response.Response(payload)
 
 
-class AtendimentoEstoqueViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class AtendimentoEstoqueViewSet(
+    _EscopoEmpresaLegadoNexusMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    rbac_modulo = 'estoque-logistica'
+    empresa_campo = 'nf_saida__empresa_emitente'
+    empresa_campos_escopo = ('nf_saida__empresa_emitente',)
     """Compromissos de atendimento de estoque."""
 
     serializer_class = AtendimentoEstoqueListSerializer
@@ -5081,7 +5199,8 @@ class AtendimentoEstoqueViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnly
     pagination_class = NexusPageNumberPagination
 
     def get_queryset(self):
-        qs = queryset_atendimentos_estoque()
+        # Sem super() (queryset montado por servico): escopo explicito.
+        qs = self.aplicar_escopo_empresa(queryset_atendimentos_estoque())
         try:
             qs = filtrar_atendimentos_estoque(qs, self.request.query_params)
         except (TypeError, ValueError) as exc:
@@ -5177,7 +5296,25 @@ class AtendimentoEstoqueViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnly
         return response.Response(montar_resposta_vinculo(atend, item_conf, linha=None))
 
 
-class AlocacaoAtendimentoViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+_CAMPOS_EMPRESA_ALOCACAO = (
+    'pedido_venda_item__pedido__empresa_emitente',
+    'faturamento_item__faturamento__pedido__empresa_emitente',
+    'item_nf_saida__nf__empresa_emitente',
+    'nf_entrada_item__nf__empresa_emitente',
+    'nf_entrada_historica_item__nf__empresa_destinataria',
+    'cte_historico_importado__empresa_tomadora',
+)
+
+
+class AlocacaoAtendimentoViewSet(
+    _EscopoEmpresaLegadoNexusMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet
+):
+    # Sem FK de empresa propria: a empresa vem de qualquer vinculo
+    # (pedido/faturamento/NF saida = emitente; NF entrada propria =
+    # emitente; NF entrada historica = destinataria; CT-e = tomadora).
+    # Sem nenhum vinculo de empresa = legado Nexus.
+    rbac_modulo = 'estoque-logistica'
+    empresa_campos_escopo = _CAMPOS_EMPRESA_ALOCACAO
     """ERP 4.0.12 — gestão de intenção operacional por item (sem estoque/financeiro)."""
 
     serializer_class = AlocacaoAtendimentoSerializer
@@ -5210,7 +5347,8 @@ class AlocacaoAtendimentoViewSet(AutocompleteOrPaginationMixin, viewsets.ModelVi
                     continue
             else:
                 params[key] = val
-        qs = filtrar_alocacoes(params)
+        # Sem super() (queryset montado por servico): escopo explicito.
+        qs = self.aplicar_escopo_empresa(filtrar_alocacoes(params))
         search = (p.get('search') or '').strip()
         if search:
             qs = qs.filter(
@@ -5403,7 +5541,15 @@ class AlocacaoAtendimentoViewSet(AutocompleteOrPaginationMixin, viewsets.ModelVi
         return response.Response({'detail': 'Alocação desvinculada.', 'resumo': resumo})
 
 
-class AlocacaoAtendimentoEventoViewSet(AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet):
+class AlocacaoAtendimentoEventoViewSet(
+    _EscopoEmpresaLegadoNexusMixin, AutocompleteOrPaginationMixin, viewsets.ReadOnlyModelViewSet
+):
+    # Escopo via alocacao vinculada; evento orfao (alocacao excluida,
+    # so snapshot) = legado Nexus.
+    rbac_modulo = 'estoque-logistica'
+    empresa_campos_escopo = tuple(
+        f'alocacao__{campo}' for campo in _CAMPOS_EMPRESA_ALOCACAO
+    )
     """S4C-B1 — consulta read-only da trilha append-only de AlocacaoAtendimento."""
 
     serializer_class = AlocacaoAtendimentoEventoSerializer
@@ -5414,7 +5560,7 @@ class AlocacaoAtendimentoEventoViewSet(AutocompleteOrPaginationMixin, viewsets.R
     def get_queryset(self):
         from apps.fiscal.models import AlocacaoAtendimentoEvento
 
-        qs = AlocacaoAtendimentoEvento.objects.all()
+        qs = self.aplicar_escopo_empresa(AlocacaoAtendimentoEvento.objects.all())
         p = self.request.query_params
 
         def _int_param(name: str) -> int | None:
@@ -5446,7 +5592,12 @@ class AlocacaoAtendimentoEventoViewSet(AutocompleteOrPaginationMixin, viewsets.R
         )
 
 
-class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.GenericViewSet):
+class AtendimentosOperacionaisViewSet(
+    _EscopoEmpresaLegadoNexusMixin, AutocompleteOrPaginationMixin, viewsets.GenericViewSet
+):
+    # Mesma base da AlocacaoAtendimentoViewSet (visao consolidada).
+    rbac_modulo = 'estoque-logistica'
+    empresa_campos_escopo = _CAMPOS_EMPRESA_ALOCACAO
     """ERP 4.0.13.1 — visão consolidada de AlocacaoAtendimento (sem estoque/financeiro)."""
 
     permission_classes = [IsAuthenticated]
@@ -5459,7 +5610,7 @@ class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.Ge
         )
 
         params = parse_filtros_query_params(self.request.query_params)
-        qs = filtrar_atendimentos_operacionais(params)
+        qs = self.aplicar_escopo_empresa(filtrar_atendimentos_operacionais(params))
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),
@@ -5487,7 +5638,7 @@ class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.Ge
             if (request.query_params.get('incluir_kpis') or '').strip().lower() in ('1', 'true', 'yes'):
                 filtros = parse_filtros_query_params(request.query_params)
                 resp.data['kpis'] = calcular_kpis_atendimentos_operacionais(
-                    filtrar_atendimentos_operacionais(filtros),
+                    self.aplicar_escopo_empresa(filtrar_atendimentos_operacionais(filtros)),
                 )
             return resp
 
@@ -5504,7 +5655,7 @@ class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.Ge
         if (request.query_params.get('incluir_kpis') or '').strip().lower() in ('1', 'true', 'yes'):
             filtros = parse_filtros_query_params(request.query_params)
             payload['kpis'] = calcular_kpis_atendimentos_operacionais(
-                filtrar_atendimentos_operacionais(filtros),
+                self.aplicar_escopo_empresa(filtrar_atendimentos_operacionais(filtros)),
             )
         return response.Response(payload)
 
@@ -5525,7 +5676,11 @@ class AtendimentosOperacionaisViewSet(AutocompleteOrPaginationMixin, viewsets.Ge
         )
 
         params = parse_filtros_query_params(request.query_params)
-        return response.Response(calcular_kpis_atendimentos_operacionais(filtrar_atendimentos_operacionais(params)))
+        return response.Response(
+            calcular_kpis_atendimentos_operacionais(
+                self.aplicar_escopo_empresa(filtrar_atendimentos_operacionais(params))
+            )
+        )
 
 
 class EstoqueSaldosConsolidadosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
@@ -5550,8 +5705,11 @@ class EstoqueSaldosConsolidadosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
         return response.Response(payload)
 
 
-class NFeNumeracaoConfiguracaoViewSet(viewsets.ModelViewSet):
+class NFeNumeracaoConfiguracaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """NF-e 4.0.2 — numeração fiscal por empresa e ambiente."""
+
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'empresa'
 
     serializer_class = NFeNumeracaoConfiguracaoSerializer
     permission_classes = [IsAuthenticated]
@@ -5565,9 +5723,10 @@ class NFeNumeracaoConfiguracaoViewSet(viewsets.ModelViewSet):
             'serie',
         )
         empresa_id = self.request.query_params.get('empresa_id') or self.request.query_params.get('empresa')
-        if empresa_id:
-            qs = qs.filter(empresa_id=empresa_id)
-        return qs
+        if empresa_id and str(empresa_id).isdigit():
+            qs = qs.filter(empresa_id=int(empresa_id))
+        # Sem super(): escopo explicito (header X-Empresa-Id / restrito).
+        return self.aplicar_escopo_empresa(qs)
 
     @action(detail=True, methods=['get'], url_path='inutilizacao/dados')
     def inutilizacao_dados(self, request, pk=None):
@@ -5706,8 +5865,16 @@ setattr(
 )
 
 
-class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
-    """Preview, ajuste auditado e histórico da classificação fiscal por item."""
+class ConferenciaItemFiscalViewSet(_EscopoEmpresaLegadoNexusMixin, viewsets.GenericViewSet):
+    """Preview, ajuste auditado e histórico da classificação fiscal por item.
+
+    Empresa = destinataria da NF-e de entrada historica da conferencia
+    (nula = legado Nexus).
+    """
+
+    rbac_modulo = 'fiscal'
+    empresa_campo = 'conferencia__nf_entrada_historica__empresa_destinataria'
+    empresa_campos_escopo = ('conferencia__nf_entrada_historica__empresa_destinataria',)
 
     queryset = ItemNFeEntradaConferencia.objects.select_related(
         'conferencia',
@@ -5725,8 +5892,8 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
             'decisao_fiscal',
             'decidir_fiscal',
         ):
-            return [IsAuthenticated(), PodeAjustarClassificacaoFiscal()]
-        return [IsAuthenticated()]
+            return [IsAuthenticated(), RbacPermission(), PodeAjustarClassificacaoFiscal()]
+        return [IsAuthenticated(), RbacPermission()]
 
     @action(detail=True, methods=['get'], url_path='decisao-fiscal')
     def decisao_fiscal(self, request, pk=None):
@@ -5742,6 +5909,8 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['post'], url_path='decidir-fiscal')
     def decidir_fiscal(self, request, pk=None):
         from .decisao_fiscal_servico import DecisaoFiscalErro, registrar_decisao_fiscal_item
+
+        self.get_object()  # escopo de empresa (404 fora dele)
 
         try:
             resultado = registrar_decisao_fiscal_item(int(pk), request.data or {}, request.user)
@@ -5760,6 +5929,7 @@ class ConferenciaItemFiscalViewSet(viewsets.GenericViewSet):
 
     @action(detail=True, methods=['patch'], url_path='fiscal-adjust')
     def fiscal_adjust(self, request, pk=None):
+        self.get_object()  # escopo de empresa (404 fora dele)
         with transaction.atomic():
             # Descubra o pai sem bloquear o item para manter a mesma ordem do estoque.
             item_ref = get_object_or_404(

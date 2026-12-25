@@ -5,7 +5,7 @@ from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .converter_proposta_pedido import (
     ACAO_CANCELAR,
@@ -14,7 +14,12 @@ from .converter_proposta_pedido import (
     gerar_pedido_venda_de_proposta,
     recuperar_proposta_comercial,
 )
-from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.empresa_escopo import (
+    EmpresaEscopoMixin,
+    empresas_acessiveis,
+    resolver_empresa_ativa,
+    resolver_empresa_nexus,
+)
 from apps.core.rbac import RbacPermission
 from rest_framework.permissions import IsAuthenticated
 from apps.comercial.analise_financeira_servico import LiberacaoFinanceiraBloqueio
@@ -58,6 +63,32 @@ from .serializers import PedidoCompraSerializer, PedidoVendaSerializer, Proposta
 from .vendedor_externo import restringir_ao_vendedor_externo, vendedor_externo_do_usuario
 
 logger = logging.getLogger(__name__)
+
+
+def _empresa_para_criacao(request):
+    """Empresa de um documento novo sem empresa no payload.
+
+    Empresa ativa do contexto; no consolidado (ativa=None), a Nexus se o
+    usuário pode acessá-la, senão a primeira empresa acessível — nunca
+    criar documento em empresa proibida para usuário restrito.
+    """
+    ativa = resolver_empresa_ativa(request, request.user)
+    if ativa is not None:
+        return ativa
+    acessiveis = empresas_acessiveis(request.user)
+    padrao = resolver_empresa_nexus()
+    if padrao is not None and any(e.pk == padrao.pk for e in acessiveis):
+        return padrao
+    return acessiveis[0] if acessiveis else padrao
+
+
+def _garantir_empresa_acessivel(request, empresa) -> None:
+    """RBAC no corpo: ``empresa_id`` não é checado pela RbacPermission
+    (ela lê ``empresa``/``empresa_emitente``), então a ViewSet confere."""
+    if empresa is None:
+        return
+    if empresa.pk not in {e.pk for e in empresas_acessiveis(request.user)}:
+        raise PermissionDenied('Você não tem acesso à empresa informada.')
 
 
 class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
@@ -653,12 +684,35 @@ class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteO
         return pdf_http_response(content, filename=f'pedido-venda-{safe}.pdf')
 
 
-class PedidoCompraViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class PedidoCompraViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     rbac_modulo = 'compras'
+    empresa_campo = 'empresa'
     permission_classes = [IsAuthenticated, RbacPermission]
-    queryset = PedidoCompra.objects.select_related('fornecedor').prefetch_related('itens__produto').all()
+    queryset = (
+        PedidoCompra.objects.select_related('empresa', 'fornecedor')
+        .prefetch_related('itens__produto')
+        .all()
+    )
     serializer_class = PedidoCompraSerializer
     pagination_class = NexusPageNumberPagination
+
+    def perform_create(self, serializer):
+        empresa = serializer.validated_data.get('empresa')
+        if empresa is None:
+            empresa = _empresa_para_criacao(self.request)
+            if empresa is not None:
+                serializer.save(empresa=empresa)
+                return
+            serializer.save()
+            return
+        _garantir_empresa_acessivel(self.request, empresa)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        _garantir_empresa_acessivel(
+            self.request, serializer.validated_data.get('empresa'),
+        )
+        serializer.save()
 
     def get_queryset(self):
         qs = super().get_queryset()

@@ -9,9 +9,9 @@ from nexus_erp.dashboard_filters import parse_dashboard_filters
 from nexus_erp.dashboard_permissions import permissoes_dashboard
 
 
-def montar_dashboard_resumo(user=None) -> dict:
+def montar_dashboard_resumo(user=None, filtros=None) -> dict:
     """Compatibilidade com formato 4.0.6 — omite blocos sem permissão."""
-    f = parse_dashboard_filters({})
+    f = filtros if filtros is not None else parse_dashboard_filters({})
     perms = permissoes_dashboard(user) if user else {
         k: True for k in (
             'pode_ver_comercial', 'pode_ver_fiscal', 'pode_ver_estoque',

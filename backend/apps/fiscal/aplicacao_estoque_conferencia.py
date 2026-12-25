@@ -114,6 +114,7 @@ def resolver_ou_criar_corrida(
     numero_texto: str,
     data_recebimento: date,
     nf_entrada_ref: str = '',
+    empresa_id: int | None = None,
 ) -> Corrida:
     from django.db import IntegrityError
 
@@ -132,6 +133,13 @@ def resolver_ou_criar_corrida(
             raise ValueError(
                 f'Corrida "{numero}" já cadastrada para este produto com outro fornecedor.',
             )
+        if empresa_id and existente.empresa_id != empresa_id:
+            # Unicidade (numero, produto) ainda e global: o mesmo heat
+            # nao pode ser reaproveitado entre empresas sem rever a
+            # constraint. Erro explicito em vez de misturar estoque.
+            raise ValueError(
+                f'Corrida "{numero}" já cadastrada para este produto em outra empresa.',
+            )
         return existente
 
     try:
@@ -141,6 +149,7 @@ def resolver_ou_criar_corrida(
             fornecedor_id=fornecedor_id,
             data_recebimento=data_recebimento,
             nf_entrada=(nf_entrada_ref or '')[:64],
+            **({'empresa_id': empresa_id} if empresa_id else {}),
         )
     except IntegrityError:
         # Corrida: race condition OU unique global antigo ainda no banco (migrate corridas).
@@ -174,6 +183,7 @@ def resolver_corrida_entrada_sem_rastreabilidade(
     data_recebimento: date,
     nf_entrada_ref: str = '',
     ordem_split: int | None = None,
+    empresa_id: int | None = None,
 ) -> Corrida:
     if not item.produto_id:
         raise ValueError('Item sem produto vinculado; não é possível resolver corrida placeholder.')
@@ -183,6 +193,7 @@ def resolver_corrida_entrada_sem_rastreabilidade(
         numero_texto=numero_corrida_sem_rastreabilidade(item.produto_id, fornecedor_id, ordem_split),
         data_recebimento=data_recebimento,
         nf_entrada_ref=nf_entrada_ref,
+        empresa_id=empresa_id,
     )
 
 
@@ -193,6 +204,7 @@ def resolver_corrida_para_linha(
     fornecedor_id: int,
     data_recebimento: date,
     nf_entrada_ref: str = '',
+    empresa_id: int | None = None,
 ) -> Corrida:
     corrida_texto = (linha.corrida or '').strip()
     if corrida_texto:
@@ -202,6 +214,7 @@ def resolver_corrida_para_linha(
             numero_texto=corrida_texto,
             data_recebimento=data_recebimento,
             nf_entrada_ref=nf_entrada_ref,
+            empresa_id=empresa_id,
         )
     ordem_split = linha.ordem if linha.split is not None else None
     return resolver_corrida_entrada_sem_rastreabilidade(
@@ -210,6 +223,7 @@ def resolver_corrida_para_linha(
         data_recebimento=data_recebimento,
         nf_entrada_ref=nf_entrada_ref,
         ordem_split=ordem_split if item_usa_split_corrida(item) else None,
+        empresa_id=empresa_id,
     )
 
 
@@ -219,6 +233,7 @@ def resolver_corrida_aplicacao_item(
     fornecedor_id: int,
     data_recebimento: date,
     nf_entrada_ref: str = '',
+    empresa_id: int | None = None,
 ) -> Corrida:
     if (item.corrida or '').strip():
         return resolver_ou_criar_corrida(
@@ -227,12 +242,14 @@ def resolver_corrida_aplicacao_item(
             numero_texto=item.corrida,
             data_recebimento=data_recebimento,
             nf_entrada_ref=nf_entrada_ref,
+            empresa_id=empresa_id,
         )
     return resolver_corrida_entrada_sem_rastreabilidade(
         item,
         fornecedor_id=fornecedor_id,
         data_recebimento=data_recebimento,
         nf_entrada_ref=nf_entrada_ref,
+        empresa_id=empresa_id,
     )
 
 
@@ -580,17 +597,24 @@ def aplicar_estoque_fisico_conferencia(
                 fornecedor_id=fornecedor_id,
                 data_recebimento=data_rec,
                 nf_entrada_ref=nf_ref,
+                # Empresa operante = destinataria da NF de entrada.
+                empresa_id=nf.empresa_destinataria_id,
             )
 
             ec, _ = EstoqueCorrida.objects.select_for_update(of=('self',)).get_or_create(
                 produto_id=item.produto_id,
                 corrida_id=corrida.id,
-                defaults={'saldo': Decimal('0')},
+                defaults={
+                    'saldo': Decimal('0'),
+                    'empresa_id': nf.empresa_destinataria_id,
+                },
             )
+            if ec.empresa_id is None and nf.empresa_destinataria_id:
+                ec.empresa_id = nf.empresa_destinataria_id
             saldo_anterior = _dec(ec.saldo)
             qtd = linha.quantidade
             ec.saldo = saldo_anterior + qtd
-            ec.save(update_fields=['saldo'])
+            ec.save(update_fields=['saldo', 'empresa'])
 
             if linha.split is not None:
                 split_obj = ItemNFeEntradaConferenciaCorridaSplit.objects.select_for_update(of=('self',)).get(

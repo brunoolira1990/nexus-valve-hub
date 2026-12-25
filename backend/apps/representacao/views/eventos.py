@@ -11,6 +11,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.cadastros.models import Empresa
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.representacao.models import (
     DocumentoFiscalTerceiro,
     EmpresaRepresentada,
@@ -61,9 +62,11 @@ def _raise_drf_validation(exc: DjangoValidationError):
     raise ValidationError({'detail': exc.messages})
 
 
-class EventoFiscalDocumentoTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
+class EventoFiscalDocumentoTerceiroViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     """Domínio 1 — Eventos Fiscais SEFAZ/NF-e (cancelamento 110111, CC-e 110110, devolução/complementar)."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'documento__empresa'
     serializer_class = EventoFiscalDocumentoTerceiroSerializer
     permission_classes = [PodeImportarXmlTerceiros]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -76,6 +79,8 @@ class EventoFiscalDocumentoTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
             'arquivo_xml',
             'registrado_por',
         ).all()
+        # Escopo multiempresa via documento__empresa + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
         if params.get('documento'):
             qs = qs.filter(documento_id=params['documento'])
@@ -170,9 +175,11 @@ class EventoFiscalDocumentoTerceiroViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
 
-class EventoComercialRepresentacaoViewSet(viewsets.ModelViewSet):
+class EventoComercialRepresentacaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """Domínio 2 — Eventos Comerciais (glosas, ajustes, divergências, correções e exceções)."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     serializer_class = EventoComercialRepresentacaoSerializer
     permission_classes = [PodeRegistrarEventosComerciais]
     http_method_names = ['get', 'post', 'head', 'options']
@@ -187,9 +194,9 @@ class EventoComercialRepresentacaoViewSet(viewsets.ModelViewSet):
             'registrado_por',
             'aprovado_por',
         ).all()
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('pedido'):
@@ -331,9 +338,11 @@ class EventoComercialRepresentacaoViewSet(viewsets.ModelViewSet):
         return Response(EventoComercialRepresentacaoSerializer(atualizado).data)
 
 
-class EventoFinanceiroOperacaoRepresentacaoViewSet(viewsets.ReadOnlyModelViewSet):
+class EventoFinanceiroOperacaoRepresentacaoViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     """Domínio 3 — Eventos Financeiros de Parcelas/Duplicatas (liquidação, inadimplência e estorno)."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     serializer_class = EventoFinanceiroOperacaoRepresentacaoSerializer
     permission_classes = [PodeRegistrarEventosFinanceiros]
 
@@ -345,9 +354,9 @@ class EventoFinanceiroOperacaoRepresentacaoViewSet(viewsets.ReadOnlyModelViewSet
             'evento_origem',
             'registrado_por',
         ).all()
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('documento'):

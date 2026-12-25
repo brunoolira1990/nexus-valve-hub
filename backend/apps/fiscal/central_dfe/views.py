@@ -9,6 +9,12 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.empresa_escopo import (
+    EmpresaEscopoMixin,
+    _valor_contexto_bruto,
+    resolver_empresa_ativa,
+)
+from apps.core.rbac import empresas_permitidas_ids
 from apps.fiscal.central_dfe.armazenar_xml_service import (
     ArmazenarXmlCentralError,
     armazenar_xml_cte_central,
@@ -35,14 +41,41 @@ def _sem_permissao_response():
     return Response({'detail': MSG_SEM_PERMISSAO_CAPTURA}, status=status.HTTP_403_FORBIDDEN)
 
 
-class CentralDfeViewSet(viewsets.ViewSet):
-    """DF-e recebidos contra o CNPJ da empresa — somente consulta."""
+def _empresa_fora_do_escopo(request, empresa_id) -> bool:
+    """Empresa do corpo fora das permitidas ou divergente do contexto
+    explicito (header/query) = operacao SEFAZ na empresa errada."""
+    try:
+        alvo = int(empresa_id)
+    except (TypeError, ValueError):
+        return True
+    permitidas = empresas_permitidas_ids(request.user)
+    if permitidas is not None and alvo not in permitidas:
+        return True
+    bruto = _valor_contexto_bruto(request)
+    if bruto.isdigit() and int(bruto) != alvo:
+        return True
+    return False
 
+
+class CentralDfeViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
+    """DF-e recebidos contra o CNPJ da empresa — somente consulta.
+
+    Multiempresa: sem ?empresa_id= vale a empresa ativa do contexto
+    (header X-Empresa-Id; padrao Nexus) — nunca a primeira empresa do
+    banco nem mistura de CNPJs. O mixin aqui aplica o RBAC (modulo +
+    empresa pedida sem acesso = 403); a listagem em si ja e por empresa.
+    """
+
+    rbac_modulo = 'fiscal'
     permission_classes = [IsAuthenticated]
 
     def list(self, request):
         # QueryDict.dict() retorna escalares; dict(QueryDict) retorna listas e quebra .strip().
         params = request.query_params.dict()
+        if not params.get('empresa_id'):
+            ativa = resolver_empresa_ativa(request, request.user)
+            if ativa is not None:
+                params['empresa_id'] = str(ativa.pk)
         try:
             filtros = parse_filtros_central_dfe(params)
             empresa = resolver_empresa_central(params)
@@ -80,6 +113,11 @@ class CentralDfeViewSet(viewsets.ViewSet):
             return _sem_permissao_response()
         ser = ArmazenarXmlCentralSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if _empresa_fora_do_escopo(request, ser.validated_data.get('empresa_id')):
+            return Response(
+                {'detail': 'Empresa fora do escopo ativo/permitido.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not ser.validated_data.get('confirmacao_explicita'):
             return Response(
                 {'detail': 'Confirmação explícita obrigatória.'},
@@ -112,6 +150,11 @@ class CentralDfeViewSet(viewsets.ViewSet):
             return _sem_permissao_response()
         ser = ArmazenarXmlCentralSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if _empresa_fora_do_escopo(request, ser.validated_data.get('empresa_id')):
+            return Response(
+                {'detail': 'Empresa fora do escopo ativo/permitido.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not ser.validated_data.get('confirmacao_explicita'):
             return Response(
                 {'detail': 'Confirmação explícita obrigatória.'},

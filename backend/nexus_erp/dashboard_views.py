@@ -9,13 +9,30 @@ from nexus_erp.dashboard_bi_service import (
     com_comparacao_periodo_anterior,
     montar_dashboard_home,
 )
+from apps.core.rbac import empresas_permitidas_ids
 from nexus_erp.dashboard_filters import parse_dashboard_filters
 from nexus_erp.dashboard_permissions import exigir_modulo, permissoes_dashboard
 from nexus_erp.dashboard_service import montar_dashboard_resumo
 
 
 def _filters_from_request(request):
-    return parse_dashboard_filters(request.query_params)
+    """Filtros do BI com escopo multiempresa + RBAC.
+
+    Empresa explícita (slicer empresa_id ou header X-Empresa-Id do seletor)
+    fora das permitidas do usuário restrito = 403. Consolidado/sem contexto
+    de usuário restrito filtra para as empresas permitidas (nunca vaza).
+    """
+    from rest_framework.exceptions import PermissionDenied
+
+    header = request.headers.get('X-Empresa-Id') or request.headers.get('X-Empresa')
+    filtros = parse_dashboard_filters(request.query_params, empresa_header=header)
+    permitidas = empresas_permitidas_ids(request.user)
+    if permitidas is not None:
+        if filtros.empresa_id and filtros.empresa_id not in permitidas:
+            raise PermissionDenied('Sem acesso à empresa selecionada.')
+        if not filtros.empresa_id:
+            filtros.empresas_ids = tuple(permitidas)
+    return filtros
 
 
 def _deny_modulo(modulo: str):
@@ -99,4 +116,4 @@ def dashboard_financeiro(request):
 @permission_classes([IsAuthenticated])
 def dashboard_resumo(request):
     """GET /api/dashboard/resumo/ — compatibilidade 4.0.6; filtra por permissão."""
-    return Response(montar_dashboard_resumo(request.user))
+    return Response(montar_dashboard_resumo(request.user, _filters_from_request(request)))

@@ -33,16 +33,23 @@ def _metrica(qs, campo_valor: str = 'valor_aberto') -> dict[str, Any]:
     return {'valor': str(total.quantize(Decimal('0.01'))), 'quantidade': agg['quantidade'] or 0}
 
 
-def _base_aberto(tipo: str):
-    return TituloFinanceiro.objects.filter(
+def _escopo_empresa(qs, empresas_ids, campo: str = 'empresa'):
+    """Multiempresa total: None = consolidado; tupla = só essas empresas."""
+    if empresas_ids is None:
+        return qs
+    return qs.filter(**{f'{campo}_id__in': tuple(empresas_ids)})
+
+
+def _base_aberto(tipo: str, empresas_ids=None):
+    return _escopo_empresa(TituloFinanceiro.objects.filter(
         tipo=tipo,
         cancelado=False,
         valor_aberto__gt=CENTAVO,
-    ).exclude(status__in=_STATUS_FECHADO)
+    ), empresas_ids).exclude(status__in=_STATUS_FECHADO)
 
 
-def _resumo_tipo(tipo: str, hoje: date, periodo_ini: date, periodo_fim: date) -> dict[str, Any]:
-    base = _base_aberto(tipo)
+def _resumo_tipo(tipo: str, hoje: date, periodo_ini: date, periodo_fim: date, empresas_ids=None) -> dict[str, Any]:
+    base = _base_aberto(tipo, empresas_ids)
     hoje_qs = base.filter(data_vencimento=hoje)
     vencido_qs = base.filter(data_vencimento__lt=hoje)
     prox7_qs = base.filter(
@@ -51,12 +58,12 @@ def _resumo_tipo(tipo: str, hoje: date, periodo_ini: date, periodo_fim: date) ->
     )
     em_aberto_qs = base
 
-    baixa_tipo = BaixaFinanceira.objects.filter(
+    baixa_tipo = _escopo_empresa(BaixaFinanceira.objects.filter(
         titulo__tipo=tipo,
         estornada=False,
         data_baixa__gte=periodo_ini,
         data_baixa__lte=periodo_fim,
-    )
+    ), empresas_ids)
     periodo_label = 'recebido_periodo' if tipo == TituloFinanceiro.Tipo.RECEBER else 'pago_periodo'
     periodo_agg = baixa_tipo.aggregate(total=Sum('valor'), quantidade=Count('id', distinct=True))
     periodo_valor = periodo_agg['total'] or Decimal('0')
@@ -73,10 +80,10 @@ def _resumo_tipo(tipo: str, hoje: date, periodo_ini: date, periodo_fim: date) ->
     }
 
 
-def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
+def _montar_alertas(hoje: date, empresas_ids=None) -> list[dict[str, Any]]:
     alertas: list[dict[str, Any]] = []
-    rec_venc = _base_aberto(TituloFinanceiro.Tipo.RECEBER).filter(data_vencimento__lt=hoje)
-    pag_venc = _base_aberto(TituloFinanceiro.Tipo.PAGAR).filter(data_vencimento__lt=hoje)
+    rec_venc = _base_aberto(TituloFinanceiro.Tipo.RECEBER, empresas_ids).filter(data_vencimento__lt=hoje)
+    pag_venc = _base_aberto(TituloFinanceiro.Tipo.PAGAR, empresas_ids).filter(data_vencimento__lt=hoje)
     qtd_vencidos = rec_venc.count() + pag_venc.count()
     if qtd_vencidos:
         alertas.append(
@@ -88,8 +95,8 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
             },
         )
 
-    rec_hoje = _base_aberto(TituloFinanceiro.Tipo.RECEBER).filter(data_vencimento=hoje).count()
-    pag_hoje = _base_aberto(TituloFinanceiro.Tipo.PAGAR).filter(data_vencimento=hoje).count()
+    rec_hoje = _base_aberto(TituloFinanceiro.Tipo.RECEBER, empresas_ids).filter(data_vencimento=hoje).count()
+    pag_hoje = _base_aberto(TituloFinanceiro.Tipo.PAGAR, empresas_ids).filter(data_vencimento=hoje).count()
     qtd_hoje = rec_hoje + pag_hoje
     if qtd_hoje:
         alertas.append(
@@ -102,7 +109,7 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
         )
 
     origem_q = filtro_origem_fiscal_cancelada_q()
-    qtd_origem = TituloFinanceiro.objects.filter(origem_q, cancelado=False).count()
+    qtd_origem = _escopo_empresa(TituloFinanceiro.objects.filter(origem_q, cancelado=False), empresas_ids).count()
     if qtd_origem:
         alertas.append(
             {
@@ -113,11 +120,14 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
             },
         )
 
-    sem_cat = TituloFinanceiro.objects.filter(
-        categoria__isnull=True,
-        cancelado=False,
-        valor_aberto__gt=CENTAVO,
-    ).exclude(status__in=_STATUS_FECHADO).exclude(rateios__categoria__isnull=False).distinct().count()
+    sem_cat = _escopo_empresa(
+        TituloFinanceiro.objects.filter(
+            categoria__isnull=True,
+            cancelado=False,
+            valor_aberto__gt=CENTAVO,
+        ).exclude(status__in=_STATUS_FECHADO).exclude(rateios__categoria__isnull=False),
+        empresas_ids,
+    ).distinct().count()
     if sem_cat:
         alertas.append(
             {
@@ -128,11 +138,14 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
             },
         )
 
-    sem_conta = TituloFinanceiro.objects.filter(
-        conta_financeira_prevista__isnull=True,
-        cancelado=False,
-        valor_aberto__gt=CENTAVO,
-    ).exclude(status__in=_STATUS_FECHADO).count()
+    sem_conta = _escopo_empresa(
+        TituloFinanceiro.objects.filter(
+            conta_financeira_prevista__isnull=True,
+            cancelado=False,
+            valor_aberto__gt=CENTAVO,
+        ).exclude(status__in=_STATUS_FECHADO),
+        empresas_ids,
+    ).count()
     if sem_conta:
         alertas.append(
             {
@@ -143,7 +156,7 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
             },
         )
 
-    creditos_qs = CreditoFinanceiro.objects.filter(cancelado=False, saldo__gt=CENTAVO).filter(
+    creditos_qs = _escopo_empresa(CreditoFinanceiro.objects.filter(cancelado=False, saldo__gt=CENTAVO), empresas_ids).filter(
         Q(status=CreditoFinanceiro.Status.DISPONIVEL)
         | Q(status=CreditoFinanceiro.Status.PARCIALMENTE_UTILIZADO),
     )
@@ -161,11 +174,11 @@ def _montar_alertas(hoje: date) -> list[dict[str, Any]]:
     return alertas
 
 
-def _resumo_por_conta(hoje: date) -> list[dict[str, Any]]:
+def _resumo_por_conta(hoje: date, empresas_ids=None) -> list[dict[str, Any]]:
     from apps.financeiro.models import ContaFinanceira
 
     linhas: list[dict[str, Any]] = []
-    for conta in ContaFinanceira.objects.filter(ativo=True).order_by('nome'):
+    for conta in _escopo_empresa(ContaFinanceira.objects.filter(ativo=True), empresas_ids).order_by('nome'):
         rec = _base_aberto(TituloFinanceiro.Tipo.RECEBER).filter(conta_financeira_prevista=conta)
         pag = _base_aberto(TituloFinanceiro.Tipo.PAGAR).filter(conta_financeira_prevista=conta)
         v_rec = rec.aggregate(t=Sum('valor_aberto'))['t'] or Decimal('0')
@@ -185,14 +198,14 @@ def _resumo_por_conta(hoje: date) -> list[dict[str, Any]]:
     return linhas
 
 
-def _resumo_por_categoria(periodo_ini: date, periodo_fim: date) -> dict[str, list[dict[str, Any]]]:
+def _resumo_por_categoria(periodo_ini: date, periodo_fim: date, empresas_ids=None) -> dict[str, list[dict[str, Any]]]:
     receitas: list[dict[str, Any]] = []
     despesas: list[dict[str, Any]] = []
     for tipo_titulo, destino in (
         (TituloFinanceiro.Tipo.RECEBER, receitas),
         (TituloFinanceiro.Tipo.PAGAR, despesas),
     ):
-        qs = (
+        qs = _escopo_empresa(
             TituloFinanceiro.objects.filter(
                 tipo=tipo_titulo,
                 cancelado=False,
@@ -201,7 +214,8 @@ def _resumo_por_categoria(periodo_ini: date, periodo_fim: date) -> dict[str, lis
             )
             .exclude(status=TituloFinanceiro.Status.CANCELADO)
             .select_related('categoria', 'centro_custo')
-            .prefetch_related(prefetch_rateios())
+            .prefetch_related(prefetch_rateios()),
+            empresas_ids,
         )
         agregados: dict[int | None, dict[str, Any]] = {}
         for titulo in qs:
@@ -226,8 +240,8 @@ def _resumo_por_categoria(periodo_ini: date, periodo_fim: date) -> dict[str, lis
     return {'receitas': receitas, 'despesas': despesas}
 
 
-def _resumo_creditos() -> dict[str, Any]:
-    base = CreditoFinanceiro.objects.filter(cancelado=False, saldo__gt=CENTAVO).filter(
+def _resumo_creditos(empresas_ids=None) -> dict[str, Any]:
+    base = _escopo_empresa(CreditoFinanceiro.objects.filter(cancelado=False, saldo__gt=CENTAVO), empresas_ids).filter(
         Q(status=CreditoFinanceiro.Status.DISPONIVEL)
         | Q(status=CreditoFinanceiro.Status.PARCIALMENTE_UTILIZADO),
     )
@@ -255,12 +269,13 @@ def montar_resumo_financeiro(
     periodo: str | None = None,
     data_inicio: str | None = None,
     data_fim: str | None = None,
+    empresas_ids=None,
 ) -> dict[str, Any]:
     hoje = _hoje()
     periodo_ini, periodo_fim = resolver_periodo(periodo, data_inicio=data_inicio, data_fim=data_fim)
 
-    receber = _resumo_tipo(TituloFinanceiro.Tipo.RECEBER, hoje, periodo_ini, periodo_fim)
-    pagar = _resumo_tipo(TituloFinanceiro.Tipo.PAGAR, hoje, periodo_ini, periodo_fim)
+    receber = _resumo_tipo(TituloFinanceiro.Tipo.RECEBER, hoje, periodo_ini, periodo_fim, empresas_ids)
+    pagar = _resumo_tipo(TituloFinanceiro.Tipo.PAGAR, hoje, periodo_ini, periodo_fim, empresas_ids)
 
     rec_aberto = Decimal(receber['em_aberto']['valor'])
     pag_aberto = Decimal(pagar['em_aberto']['valor'])
@@ -278,10 +293,10 @@ def montar_resumo_financeiro(
             'em_aberto': str((rec_aberto - pag_aberto).quantize(Decimal('0.01'))),
             'proximos_7_dias': str((rec_7 - pag_7).quantize(Decimal('0.01'))),
         },
-        'alertas': _montar_alertas(hoje),
-        'por_conta': _resumo_por_conta(hoje),
-        'por_categoria': _resumo_por_categoria(periodo_ini, periodo_fim),
-        'creditos': _resumo_creditos(),
+        'alertas': _montar_alertas(hoje, empresas_ids),
+        'por_conta': _resumo_por_conta(hoje, empresas_ids),
+        'por_categoria': _resumo_por_categoria(periodo_ini, periodo_fim, empresas_ids),
+        'creditos': _resumo_creditos(empresas_ids),
         # Compatibilidade com UI anterior
         'a_receber_hoje': receber['hoje']['valor'],
         'a_receber_vencido': receber['vencido']['valor'],

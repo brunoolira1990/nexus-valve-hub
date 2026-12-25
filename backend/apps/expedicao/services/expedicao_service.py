@@ -232,6 +232,7 @@ def gerar_codigo_expedicao(*, quando: date | None = None) -> str:
 
 _FK_FIELDS = frozenset(
     {
+        'empresa',
         'cliente',
         'fornecedor',
         'transportadora',
@@ -284,6 +285,10 @@ def _payload_para_campos(payload: dict[str, Any]) -> dict[str, Any]:
             continue
         base = k[:-3] if k.endswith('_id') else k
         if base in _FK_FIELDS:
+            if base == 'empresa' and _pk_opcional(v) is None:
+                # Empresa é obrigatória: vazio não limpa nem força null —
+                # criação resolve por herança/ativa/default, update mantém.
+                continue
             campos[f'{base}_id'] = _pk_opcional(v)
             continue
         if hasattr(Expedicao, k):
@@ -441,6 +446,44 @@ def sincronizar_numeracao_nfe_explicitamente(expedicao: Expedicao, *, usuario=No
     return expedicao
 
 
+def _empresa_herdada_da_origem(campos: dict[str, Any]) -> int | None:
+    """Empresa do documento de origem (multiempresa), na ordem NF-e →
+    faturamento → pedido de venda → pedido de compra."""
+    consultas = (
+        ('nfe_saida_id', NFeSaida, 'empresa_emitente_id'),
+        ('faturamento_id', FaturamentoPedidoVenda, 'pedido__empresa_emitente_id'),
+        ('pedido_venda_id', PedidoVenda, 'empresa_emitente_id'),
+        ('pedido_compra_id', PedidoCompra, 'empresa_id'),
+    )
+    for chave, modelo, campo in consultas:
+        origem_id = campos.get(chave)
+        if origem_id:
+            empresa_id = (
+                modelo.objects.filter(pk=origem_id)
+                .values_list(campo, flat=True)
+                .first()
+            )
+            if empresa_id:
+                return int(empresa_id)
+    return None
+
+
+def _garantir_empresa_acessivel(usuario, empresa_id: int | None) -> None:
+    """Usuário restrito (RBAC) não cria/move expedição para empresa sem
+    vínculo — vale para empresa informada, herdada ou ativa."""
+    if not empresa_id:
+        return
+    ator = _usuario_autenticado(usuario)
+    if ator is None:
+        return
+    from apps.core.rbac import empresas_permitidas_ids, usuario_restrito
+
+    if usuario_restrito(ator):
+        permitidas = empresas_permitidas_ids(ator) or []
+        if int(empresa_id) not in permitidas:
+            raise ExpedicaoErro('Você não tem acesso à empresa desta expedição.')
+
+
 def _normalizar_payload(dados: dict[str, Any]) -> dict[str, Any]:
     out = dict(dados)
     if 'volumes' in out:
@@ -452,7 +495,13 @@ def _normalizar_payload(dados: dict[str, Any]) -> dict[str, Any]:
 
 
 @transaction.atomic
-def criar_expedicao(dados: dict[str, Any], *, usuario) -> Expedicao:
+def criar_expedicao(
+    dados: dict[str, Any], *, usuario, empresa_padrao_id: int | None = None,
+) -> Expedicao:
+    """Cria a expedição resolvendo a empresa (multiempresa), nesta ordem:
+    informada no payload → herdada da origem (NF-e/faturamento/pedidos) →
+    ``empresa_padrao_id`` (empresa ativa da requisição, via ViewSet) →
+    default do model (Nexus)."""
     payload = _normalizar_payload(dict(dados))
     validar_minimo_expedicao(payload)
     codigo_informado = str(payload.pop('codigo', '') or '').strip()
@@ -461,6 +510,11 @@ def criar_expedicao(dados: dict[str, Any], *, usuario) -> Expedicao:
 
     campos = _payload_para_campos(payload)
     _validar_nfe_saida_vinculo(campos.get('nfe_saida_id'))
+    if not campos.get('empresa_id'):
+        empresa_id = _empresa_herdada_da_origem(campos) or empresa_padrao_id
+        if empresa_id:
+            campos['empresa_id'] = int(empresa_id)
+    _garantir_empresa_acessivel(usuario, campos.get('empresa_id'))
 
     ator = _usuario_autenticado(usuario)
     exp: Expedicao | None = None
@@ -542,6 +596,12 @@ def atualizar_expedicao(expedicao: Expedicao, dados: dict[str, Any], *, usuario)
         novo_nfe_id = _pk_opcional(payload.get('nfe_saida_id', payload.get('nfe_saida')))
         if novo_nfe_id != expedicao.nfe_saida_id:
             _validar_nfe_saida_vinculo(novo_nfe_id)
+
+    if 'empresa' in payload or 'empresa_id' in payload:
+        _garantir_empresa_acessivel(
+            usuario,
+            _pk_opcional(payload.get('empresa_id', payload.get('empresa'))),
+        )
 
     ator = _usuario_autenticado(usuario)
     _aplicar_campos(expedicao, payload)
@@ -706,11 +766,14 @@ def excluir_expedicao_rascunho(expedicao: Expedicao, *, usuario=None) -> None:
     expedicao.delete()
 
 
-def resumo_expedicoes_por_status() -> dict[str, Any]:
-    contagem = Expedicao.objects.values('status').annotate(total=Count('id'))
+def resumo_expedicoes_por_status(empresas_ids=None) -> dict[str, Any]:
+    base = Expedicao.objects.all()
+    if empresas_ids is not None:
+        base = base.filter(empresa_id__in=tuple(empresas_ids))
+    contagem = base.values('status').annotate(total=Count('id'))
     por_status = {row['status']: row['total'] for row in contagem}
     atrasadas = (
-        Expedicao.objects.filter(data_prevista_entrega__lt=timezone.localdate())
+        base.filter(data_prevista_entrega__lt=timezone.localdate())
         .exclude(status__in=_STATUS_TERMINAIS)
         .count()
     )
@@ -1625,8 +1688,10 @@ def registrar_canhoto_expedicao(
         pedido_venda=expedicao.pedido_venda,
         faturamento=expedicao.faturamento,
         nfe_saida=expedicao.nfe_saida,
-        empresa=getattr(expedicao.nfe_saida, 'empresa_emitente', None)
-        or getattr(expedicao.pedido_venda, 'empresa_emitente', None),
+        # Multiempresa: canhoto nasce na empresa da expedição.
+        empresa_id=expedicao.empresa_id
+        or getattr(expedicao.nfe_saida, 'empresa_emitente_id', None)
+        or getattr(expedicao.pedido_venda, 'empresa_emitente_id', None),
         status=StatusCanhoto.RECEBIDO,
         recebedor_nome=expedicao.recebedor_nome,
         recebedor_documento=expedicao.recebedor_documento,

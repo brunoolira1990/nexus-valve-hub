@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.cadastros.models import Empresa
+from apps.core.empresa_escopo import EmpresaEscopoMixin
 from apps.representacao.models import (
     EmpresaRepresentada,
     FechamentoComissao,
@@ -71,9 +72,11 @@ def _resolver_representada(raw_rep_id) -> EmpresaRepresentada:
     return rep
 
 
-class LancamentoComissaoViewSet(viewsets.ReadOnlyModelViewSet):
+class LancamentoComissaoViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
     """Consulta, apuração idempotente por período e liberação de revisão de lançamentos."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     serializer_class = LancamentoComissaoSerializer
     permission_classes = [PodeFecharComissoesRepresentacao]
 
@@ -96,9 +99,9 @@ class LancamentoComissaoViewSet(viewsets.ReadOnlyModelViewSet):
             .prefetch_related('itens_fechamento', 'itens_fechamento__fechamento')
             .all()
         )
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('tipo_lancamento'):
@@ -189,9 +192,11 @@ class LancamentoComissaoViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(LancamentoComissaoSerializer(atualizado).data)
 
 
-class FechamentoComissaoViewSet(viewsets.ModelViewSet):
+class FechamentoComissaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
     """Prévia, criação, conferência, aprovação, envio, contestação, congelamento, reabertura e relatórios PDF/XLSX."""
 
+    rbac_modulo = 'representacao'
+    empresa_campo = 'empresa'
     permission_classes = [PodeFecharComissoesRepresentacao]
     http_method_names = ['get', 'post', 'head', 'options']
 
@@ -209,9 +214,9 @@ class FechamentoComissaoViewSet(viewsets.ModelViewSet):
             .prefetch_related('itens', 'eventos', 'eventos__ator')
             .all()
         )
+        # Escopo multiempresa (header X-Empresa-Id / ?empresa= / todas) + RBAC.
+        qs = self.aplicar_escopo_empresa(qs)
         params = self.request.query_params
-        if params.get('empresa'):
-            qs = qs.filter(empresa_id=params['empresa'])
         if params.get('representada'):
             qs = qs.filter(representada_id=params['representada'])
         if params.get('status'):

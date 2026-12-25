@@ -1,4 +1,11 @@
-"""Serviço do Painel Gerencial e Relatórios Consolidados (JSON, PDF e XLSX) — Etapa 7."""
+"""Serviço do Painel Gerencial e Relatórios Consolidados (JSON, PDF e XLSX) — Etapa 7.
+
+Multiempresa: todas as agregações passam pelo escopo de empresa resolvido
+em ``parse_filtros_gerenciais`` (contexto explícito header/?empresa=,
+consolidado ``todas`` e, para usuário restrito, só as empresas permitidas
+pelo RBAC). Sem request (chamada interna/legada), vale o filtro
+``?empresa=`` dos params como antes.
+"""
 
 from __future__ import annotations
 
@@ -72,7 +79,47 @@ def _parse_date(val: Any, campo: str) -> date | None:
         raise RelatorioRepresentacaoError(f'Data inválida para {campo}: {val!r} (use AAAA-MM-DD).') from exc
 
 
-def parse_filtros_gerenciais(params: dict[str, Any]) -> dict[str, Any]:
+_VALORES_CONSOLIDADO = {'todas', 'todos', 'consolidado', 'all', '*'}
+
+
+def _resolver_escopo_empresa(params: dict[str, Any], request=None) -> tuple[int | None, list[int] | None]:
+    """(empresa_id único, empresa_ids do escopo); ids None = todas (consolidado admin/legado).
+
+    Mesma regra do ``EmpresaEscopoMixin``: contexto explícito válido filtra
+    a empresa pedida; consolidado/sem contexto de usuário restrito filtra
+    para as permitidas; admin/legado sem contexto segue sem filtro.
+    Empresa pedida sem acesso: escopo vazio (o 403 vem da RbacPermission
+    da view; aqui é a segunda barreira, nunca vaza outra empresa).
+    """
+    from apps.core.empresa_escopo import _valor_contexto_bruto
+    from apps.core.rbac import empresas_permitidas_ids, usuario_restrito
+
+    user = getattr(request, 'user', None) if request is not None else None
+    bruto = _valor_contexto_bruto(request) if request is not None else ''
+    if not bruto:
+        bruto = str(params.get('empresa') or params.get('empresa_id') or '').strip()
+    if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+        if bruto.isdigit():
+            alvo = int(bruto)
+            permitidas = empresas_permitidas_ids(user) if request is not None else None
+            if permitidas is not None and alvo not in permitidas:
+                return alvo, []
+            return alvo, [alvo]
+        raise RelatorioRepresentacaoError(f'Filtro de empresa inválido: {bruto!r}')
+    if request is not None and usuario_restrito(user):
+        return None, empresas_permitidas_ids(user) or []
+    return None, None
+
+
+def _aplicar_escopo_empresa(qs, f: dict[str, Any], campo: str = 'empresa'):
+    """Filtra ``qs`` pelo escopo de empresa dos filtros (campo pode ser caminho)."""
+    ids = f.get('empresa_ids')
+    if ids is None:
+        return qs
+    return qs.filter(**{f'{campo}_id__in': ids})
+
+
+def parse_filtros_gerenciais(params: dict[str, Any], request=None) -> dict[str, Any]:
     data_inicio = _parse_date(params.get('data_inicio'), 'data_inicio')
     data_fim = _parse_date(params.get('data_fim'), 'data_fim')
     if data_inicio and data_fim and data_fim < data_inicio:
@@ -83,8 +130,10 @@ def parse_filtros_gerenciais(params: dict[str, Any]) -> dict[str, Any]:
         raise RelatorioRepresentacaoError('`dias_vencimento_contrato` não pode ser negativo.')
 
     situacao = (params.get('situacao') or params.get('status') or '').strip()
+    empresa_id, empresa_ids = _resolver_escopo_empresa(params, request)
     return {
-        'empresa_id': _parse_int(params.get('empresa')),
+        'empresa_id': empresa_id,
+        'empresa_ids': empresa_ids,
         'representada_id': _parse_int(params.get('representada')),
         'contrato_id': _parse_int(params.get('contrato')),
         'cliente_id': _parse_int(params.get('cliente')),
@@ -112,8 +161,7 @@ def _filtrar_pedidos(f: dict[str, Any]):
     qs = PedidoRepresentacao.objects.select_related(
         'empresa', 'representada', 'cliente', 'contrato_versao', 'contrato_versao__contrato'
     )
-    if f['empresa_id']:
-        qs = qs.filter(empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f)
     if f['representada_id']:
         qs = qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -131,8 +179,7 @@ def _filtrar_pedidos(f: dict[str, Any]):
 
 def _filtrar_documentos(f: dict[str, Any]):
     qs = DocumentoFiscalTerceiro.objects.select_related('empresa', 'representada', 'cliente')
-    if f['empresa_id']:
-        qs = qs.filter(empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f)
     if f['representada_id']:
         qs = qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -166,8 +213,7 @@ def _filtrar_lancamentos(f: dict[str, Any]):
         'documento',
         'documento__cliente',
     )
-    if f['empresa_id']:
-        qs = qs.filter(empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f)
     if f['representada_id']:
         qs = qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -195,8 +241,7 @@ def _filtrar_contas_receber(f: dict[str, Any]):
         'nfse',
         'titulo_financeiro_erp',
     )
-    if f['empresa_id']:
-        qs = qs.filter(empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f)
     if f['representada_id']:
         qs = qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -218,8 +263,7 @@ def _filtrar_nfses(f: dict[str, Any]):
         'fechamento__contrato_versao',
         'fechamento__contrato_versao__contrato',
     )
-    if f['empresa_id']:
-        qs = qs.filter(empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f)
     if f['representada_id']:
         qs = qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -233,9 +277,9 @@ def _filtrar_nfses(f: dict[str, Any]):
     return qs
 
 
-def montar_dashboard_representacao(params: dict[str, Any]) -> dict[str, Any]:
+def montar_dashboard_representacao(params: dict[str, Any], request=None) -> dict[str, Any]:
     """Consolida indicadores gerenciais de todo o ciclo de Representação Comercial."""
-    f = parse_filtros_gerenciais(params)
+    f = parse_filtros_gerenciais(params, request=request)
     hoje = timezone.localdate()
     limite_venc_ctr = hoje + timedelta(days=f['dias_vencimento_contrato'])
 
@@ -273,10 +317,9 @@ def montar_dashboard_representacao(params: dict[str, Any]) -> dict[str, Any]:
     ev_fisc_qs = EventoFiscalDocumentoTerceiro.objects.all()
     ev_com_qs = EventoComercialRepresentacao.objects.all()
     ev_fin_qs = EventoFinanceiroOperacaoRepresentacao.objects.filter(estornado=False)
-    if f['empresa_id']:
-        ev_fisc_qs = ev_fisc_qs.filter(documento__empresa_id=f['empresa_id'])
-        ev_com_qs = ev_com_qs.filter(empresa_id=f['empresa_id'])
-        ev_fin_qs = ev_fin_qs.filter(documento__empresa_id=f['empresa_id'])
+    ev_fisc_qs = _aplicar_escopo_empresa(ev_fisc_qs, f, 'documento__empresa')
+    ev_com_qs = _aplicar_escopo_empresa(ev_com_qs, f)
+    ev_fin_qs = _aplicar_escopo_empresa(ev_fin_qs, f, 'empresa')
     if f['representada_id']:
         ev_fisc_qs = ev_fisc_qs.filter(documento__representada_id=f['representada_id'])
         ev_com_qs = ev_com_qs.filter(representada_id=f['representada_id'])
@@ -331,8 +374,7 @@ def montar_dashboard_representacao(params: dict[str, Any]) -> dict[str, Any]:
     com_total_liquido = lanc_qs.aggregate(total=Coalesce(Sum('valor_comissao'), ZERO))['total']
 
     fech_qs = FechamentoComissao.objects.all()
-    if f['empresa_id']:
-        fech_qs = fech_qs.filter(empresa_id=f['empresa_id'])
+    fech_qs = _aplicar_escopo_empresa(fech_qs, f)
     if f['representada_id']:
         fech_qs = fech_qs.filter(representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -388,9 +430,8 @@ def montar_dashboard_representacao(params: dict[str, Any]) -> dict[str, Any]:
     versoes_vigentes = ContratoRepresentacaoVersao.objects.filter(
         status=ContratoRepresentacaoVersao.Status.VIGENTE
     )
-    if f['empresa_id']:
-        ctr_qs = ctr_qs.filter(empresa_id=f['empresa_id'])
-        versoes_vigentes = versoes_vigentes.filter(contrato__empresa_id=f['empresa_id'])
+    ctr_qs = _aplicar_escopo_empresa(ctr_qs, f)
+    versoes_vigentes = _aplicar_escopo_empresa(versoes_vigentes, f, 'contrato__empresa')
     if f['representada_id']:
         ctr_qs = ctr_qs.filter(representada_id=f['representada_id'])
         versoes_vigentes = versoes_vigentes.filter(contrato__representada_id=f['representada_id'])
@@ -404,7 +445,18 @@ def montar_dashboard_representacao(params: dict[str, Any]) -> dict[str, Any]:
         vigencia_fim__gte=hoje,
         vigencia_fim__lte=limite_venc_ctr,
     ).count()
-    representadas_ativas = EmpresaRepresentada.objects.filter(ativo=True).count()
+    # Representada é cadastro compartilhado; com escopo de empresa, conta
+    # só as que têm contrato nas empresas do escopo.
+    if f.get('empresa_ids') is not None:
+        representadas_ativas = (
+            EmpresaRepresentada.objects.filter(
+                ativo=True, contratos__empresa_id__in=f['empresa_ids']
+            )
+            .distinct()
+            .count()
+        )
+    else:
+        representadas_ativas = EmpresaRepresentada.objects.filter(ativo=True).count()
 
     # 8. Quebra consolidada por Representada (eficiente, baseada em agregações por ID)
     mapa_rep: dict[int, dict[str, Any]] = {}
@@ -801,10 +853,9 @@ def _construir_relatorio_xmls_eventos(f: dict[str, Any]) -> dict[str, Any]:
         ev_fisc_qs = ev_fisc_qs.filter(documento__representada_id=f['representada_id'])
         ev_com_qs = ev_com_qs.filter(representada_id=f['representada_id'])
         ev_fin_qs = ev_fin_qs.filter(documento__representada_id=f['representada_id'])
-    if f['empresa_id']:
-        ev_fisc_qs = ev_fisc_qs.filter(documento__empresa_id=f['empresa_id'])
-        ev_com_qs = ev_com_qs.filter(empresa_id=f['empresa_id'])
-        ev_fin_qs = ev_fin_qs.filter(documento__empresa_id=f['empresa_id'])
+    ev_fisc_qs = _aplicar_escopo_empresa(ev_fisc_qs, f, 'documento__empresa')
+    ev_com_qs = _aplicar_escopo_empresa(ev_com_qs, f)
+    ev_fin_qs = _aplicar_escopo_empresa(ev_fin_qs, f, 'empresa')
 
     grupos = [
         {'dominio': 'Eventos Fiscais (SEFAZ / Devoluções)', 'quantidade': ev_fisc_qs.count()},
@@ -833,8 +884,7 @@ def _construir_relatorio_contratos(f: dict[str, Any]) -> dict[str, Any]:
     qs = ContratoRepresentacaoVersao.objects.select_related(
         'contrato', 'contrato__empresa', 'contrato__representada'
     ).order_by('vigencia_fim', '-id')
-    if f['empresa_id']:
-        qs = qs.filter(contrato__empresa_id=f['empresa_id'])
+    qs = _aplicar_escopo_empresa(qs, f, 'contrato__empresa')
     if f['representada_id']:
         qs = qs.filter(contrato__representada_id=f['representada_id'])
     if f['contrato_id']:
@@ -1018,13 +1068,13 @@ def _construir_relatorio_nfse_tributos(f: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def gerar_relatorio_representacao_dados(tipo: str, params: dict[str, Any]) -> dict[str, Any]:
+def gerar_relatorio_representacao_dados(tipo: str, params: dict[str, Any], request=None) -> dict[str, Any]:
     tipo_norm = (tipo or '').strip().lower()
     if tipo_norm not in TIPOS_RELATORIO_VALIDOS:
         raise RelatorioRepresentacaoError(
             f'Tipo de relatório inválido: {tipo!r}. Opções: {", ".join(sorted(TIPOS_RELATORIO_VALIDOS))}.'
         )
-    f = parse_filtros_gerenciais(params)
+    f = parse_filtros_gerenciais(params, request=request)
     builders = {
         'faturamento-pedidos': _construir_relatorio_faturamento_pedidos,
         'comissoes': _construir_relatorio_comissoes,

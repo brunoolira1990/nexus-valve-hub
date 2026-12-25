@@ -714,7 +714,10 @@ def confirmar_faturamento_pedido(
     from apps.comercial.numbering import gerar_numero_faturamento
 
     if not (fat.numero_faturamento or '').strip():
-        fat.numero_faturamento = gerar_numero_faturamento(fat.criado_em.date() if fat.criado_em else None)
+        fat.numero_faturamento = gerar_numero_faturamento(
+            fat.criado_em.date() if fat.criado_em else None,
+            empresa=pedido.empresa_emitente_id,
+        )
 
     fat.status = FaturamentoPedidoVenda.Status.PRONTO_PARA_NFE
     fat.save(update_fields=['status', 'numero_faturamento', 'atualizado_em'])

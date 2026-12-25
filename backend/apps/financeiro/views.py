@@ -213,9 +213,12 @@ class ContaFinanceiraViewSet(
 
 
 class CategoriaFinanceiraViewSet(
-    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+    EmpresaEscopoMixin, _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
+    # Config compartilhável: empresa null = de todas; com contexto explícito
+    # lista as da empresa ativa + compartilhadas (ver empresa_escopo).
     rbac_modulo = 'financeiro'
+    empresa_campo = 'empresa'
     permission_classes = [IsAuthenticated, RbacPermission]
     _auditoria_registrar = staticmethod(registrar_categoria_financeira)
     _auditoria_snapshot = staticmethod(snapshot_categoria_financeira)
@@ -226,7 +229,8 @@ class CategoriaFinanceiraViewSet(
     pagination_class = NexusPageNumberPagination
 
     def get_queryset(self):
-        qs = CategoriaFinanceira.objects.select_related('categoria_pai').all()
+        qs = CategoriaFinanceira.objects.select_related('empresa', 'categoria_pai').all()
+        qs = self.aplicar_escopo_empresa_compartilhado(qs)
         params = self.request.query_params
         tipo = (params.get('tipo') or '').strip().upper()
         if tipo:
@@ -258,17 +262,24 @@ class CategoriaFinanceiraViewSet(
 
 
 class CentroCustoViewSet(
-    _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
+    EmpresaEscopoMixin, _AuditoriaDestroyFinanceiroMixin, AutocompleteOrPaginationMixin, FriendlyDestroyMixin, viewsets.ModelViewSet
 ):
+    # Config compartilhável: empresa null = de todas; com contexto explícito
+    # lista os da empresa ativa + compartilhados (ver empresa_escopo).
     rbac_modulo = 'financeiro'
+    empresa_campo = 'empresa'
     permission_classes = [IsAuthenticated, RbacPermission]
     _auditoria_registrar = staticmethod(registrar_centro_custo)
     _auditoria_snapshot = staticmethod(snapshot_centro_custo)
     _auditoria_param = 'centro_custo'
     _auditoria_acao_exclusao = 'centro_custo_excluido'
-    queryset = CentroCusto.objects.all()
+    queryset = CentroCusto.objects.select_related('empresa').all()
     serializer_class = CentroCustoSerializer
     pagination_class = NexusPageNumberPagination
+
+    def get_queryset(self):
+        qs = CentroCusto.objects.select_related('empresa').all()
+        return self.aplicar_escopo_empresa_compartilhado(qs)
 
 
 class TituloFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):

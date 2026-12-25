@@ -11,6 +11,15 @@ class PlanoConta(models.Model):
         DEVEDORA = 'D', 'Devedora'
         CREDORA = 'C', 'Credora'
 
+    # Multiempresa (config): null = conta compartilhada entre empresas;
+    # preenchida = só daquela empresa.
+    empresa = models.ForeignKey(
+        'cadastros.Empresa',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='planos_conta',
+    )
     codigo = models.CharField(max_length=32)
     nome = models.CharField(max_length=255)
     tipo = models.CharField(max_length=64, blank=True)

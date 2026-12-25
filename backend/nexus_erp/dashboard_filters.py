@@ -31,6 +31,18 @@ class DashboardFilters:
     empresa_id: int | None
     status: str | None
     periodo: str
+    # Multiempresa total: empresas permitidas do usuário restrito (RBAC).
+    # None = sem restrição (admin/legado, consolidado total);
+    # tupla = consolidado limitado a essas empresas. empresa_id explícito
+    # (slicer do BI ou seletor do cabeçalho) tem precedência.
+    empresas_ids: tuple[int, ...] | None = None
+
+
+def ids_empresa_filtro(f: 'DashboardFilters') -> tuple[int, ...] | None:
+    """IDs de empresa que o BI deve considerar; None = todas (consolidado)."""
+    if f.empresa_id:
+        return (f.empresa_id,)
+    return f.empresas_ids
 
 
 def _format_data_br(d: date) -> str:
@@ -59,12 +71,18 @@ def _mes_anterior(hoje: date) -> tuple[date, date, str]:
     return inicio, ultimo, label
 
 
-def parse_dashboard_filters(query_params) -> DashboardFilters:
+def parse_dashboard_filters(query_params, empresa_header: str | None = None) -> DashboardFilters:
     hoje = timezone.localdate()
     periodo = (query_params.get('periodo') or 'mes_atual').strip().lower()
     data_inicio_raw = (query_params.get('data_inicio') or '').strip()
     data_fim_raw = (query_params.get('data_fim') or '').strip()
-    empresa_raw = (query_params.get('empresa_id') or '').strip()
+    # Slicer do BI (empresa_id) tem precedência; sem ele, vale o seletor
+    # de empresa do cabeçalho (header X-Empresa-Id, 'todas' = consolidado).
+    empresa_raw = (query_params.get('empresa_id') or query_params.get('empresa') or '').strip()
+    if not empresa_raw and empresa_header:
+        empresa_raw = str(empresa_header).strip()
+    if empresa_raw.lower() in ('todas', 'todos', 'consolidado', 'all', '*'):
+        empresa_raw = ''
     status = (query_params.get('status') or '').strip() or None
 
     empresa_id: int | None = None
@@ -148,4 +166,5 @@ def periodo_anterior(f: DashboardFilters) -> DashboardFilters:
         empresa_id=f.empresa_id,
         status=f.status,
         periodo='anterior',
+        empresas_ids=f.empresas_ids,
     )

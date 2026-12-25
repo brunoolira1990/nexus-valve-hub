@@ -391,7 +391,9 @@ def gerar_rps_dps_nfse(*, nfse: NfseComissao, usuario=None) -> NfseComissao:
             cfg_locked.proximo_numero_rps += 1
             cfg_locked.save(update_fields=['proximo_numero_rps', 'atualizado_em'])
         else:
-            nf.numero_rps = alocar_numero_representacao(SequenciaRepresentacao.Tipo.RPS)
+            nf.numero_rps = alocar_numero_representacao(
+                SequenciaRepresentacao.Tipo.RPS, empresa=nf.empresa_id
+            )
             nf.serie_rps = nf.serie_rps or 'RPS'
 
     nf.data_emissao_rps = timezone.now()
