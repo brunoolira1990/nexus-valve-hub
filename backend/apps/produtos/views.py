@@ -343,6 +343,15 @@ class ProdutoViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
     serializer_class = ProdutoSerializer
     pagination_class = NexusPageNumberPagination
 
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = Produto.objects.all()
+        return Response({
+            'total': qs.count(),
+            'sem_preco': qs.filter(preco_venda__lte=0).count(),
+            'sem_ncm': qs.filter(q_produto_sem_ncm_efetivo()).count(),
+        })
+
     def get_serializer_context(self):
         context = super().get_serializer_context()
         if self.action == 'retrieve':

@@ -10,9 +10,11 @@ import { formatProdutoMaterial } from '@/lib/produtoMaterial';
 import { ROTULO_MODO_CODIGO } from '@/lib/produtoRotulos';
 import { formatMoneyBRL } from '@/lib/numberFields';
 import { CadastroKpi } from '@/components/cadastros/CadastroResumo';
+import { numeroResumoLista, useResumoLista } from '@/components/list/resumoLista';
 
 const Produtos = () => {
   const navigate = useNavigate();
+  const resumo = useResumoLista('produtos/');
   const [searchParams, setSearchParams] = useSearchParams();
   const semNcmUrl = searchParams.get('sem_ncm') || '';
   const {
@@ -91,7 +93,7 @@ const Produtos = () => {
         <>
           <CadastroKpi rotulo="Produtos" valor={String(count)} detalhe="com os filtros atuais" />
           <CadastroKpi rotulo="Sem NCM efetivo" valor={semNcmTotal === null ? '—' : String(semNcmTotal)} detalhe="trava emissão de NF-e" />
-          <CadastroKpi rotulo="Nesta página" valor={String(items.length)} detalhe="registros exibidos" />
+          <CadastroKpi rotulo="Sem preço de venda" valor={numeroResumoLista(resumo, 'sem_preco')} detalhe="preço zerado no cadastro" />
         </>
       }
       filters={
@@ -145,7 +147,7 @@ const Produtos = () => {
                 <th>Material</th>
                 <th>Unidade / peso</th>
                 <th>NCM</th>
-                <th>Preço Venda</th>
+                <th className="text-right">Preço venda</th>
                 <th className="w-24">Ações</th>
               </tr>
             </thead>
@@ -158,7 +160,7 @@ const Produtos = () => {
                     onClick={() => navigate(`/produtos/${e.id}/editar`)}
                   >
                     <td className="whitespace-nowrap font-mono text-xs">{e.codigo_completo}</td>
-                    <td className="min-w-[260px] max-w-[420px] font-medium"><div className="line-clamp-2" title={e.descricao}>{e.descricao}</div></td>
+                    <td className="min-w-[260px] max-w-[420px] font-medium"><div className="truncate font-semibold" title={e.descricao}>{e.descricao}</div></td>
                     <td className="whitespace-nowrap text-xs text-muted-foreground">
                       {ROTULO_MODO_CODIGO[e.modo_codigo || 'LEGADO']}
                     </td>
@@ -170,7 +172,7 @@ const Produtos = () => {
                       </div>
                     </td>
                     <td className="whitespace-nowrap tabular-nums">{e.ncm_efetivo?.codigo || e.ncm || '—'}</td>
-                    <td className="whitespace-nowrap tabular-nums">{formatMoneyBRL(e.preco_venda)}</td>
+                    <td className="whitespace-nowrap text-right tabular-nums">{Number(e.preco_venda) > 0 ? formatMoneyBRL(e.preco_venda) : <span className="text-muted-foreground">—</span>}</td>
                     <td>
                       <div className="flex gap-1" onClick={(ev) => ev.stopPropagation()}>
                         <button
