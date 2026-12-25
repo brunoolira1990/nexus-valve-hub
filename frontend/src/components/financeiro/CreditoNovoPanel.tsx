@@ -104,7 +104,7 @@ export function CreditoNovoPanel({ open, onClose, tipo, onCreated }: Props) {
               onClear={() => setCliente(null)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              <Link to="/clientes" className="underline">
+              <Link to="/clientes/novo" className="underline">
                 Cadastrar novo cliente
               </Link>
             </p>
@@ -119,7 +119,7 @@ export function CreditoNovoPanel({ open, onClose, tipo, onCreated }: Props) {
               onClear={() => setFornecedor(null)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              <Link to="/fornecedores" className="underline">
+              <Link to="/fornecedores/novo" className="underline">
                 Cadastrar novo fornecedor
               </Link>
             </p>

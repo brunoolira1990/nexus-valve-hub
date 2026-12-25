@@ -868,7 +868,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                     <button
                       type="button"
                       className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1"
-                      onClick={() => navigate('/propostas')}
+                      onClick={() => navigate(`/propostas/${editing.proposta_id}`)}
                     >
                       <ExternalLink className="h-3 w-3" />
                       Ver proposta
@@ -1607,7 +1607,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                   <button
                     type="button"
                     className="erp-btn-outline erp-btn-sm ml-3 inline-flex items-center gap-1"
-                    onClick={() => navigate('/propostas')}
+                    onClick={() => navigate(`/propostas/${editing.proposta_id}`)}
                   >
                     <ExternalLink className="h-3 w-3" />
                     Abrir proposta

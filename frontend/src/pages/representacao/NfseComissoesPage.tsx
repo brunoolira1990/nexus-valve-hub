@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Download,
@@ -126,6 +127,14 @@ export default function NfseComissoesPage() {
       setLoadingDetalhe(false);
     }
   }, []);
+
+  // Link vindo do contrato (tudo ligado): ?nfse=<id> abre aquela NFS-e.
+  const [searchParams] = useSearchParams();
+  const nfseDeepLink = searchParams.get('nfse');
+  useEffect(() => {
+    const id = Number(nfseDeepLink);
+    if (Number.isInteger(id) && id > 0) void carregarDetalhe(id);
+  }, [nfseDeepLink, carregarDetalhe]);
 
   const handlePreparar = async () => {
     if (!fechamentoIdPrep) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { vendedoresService } from '@/services/api/vendedores';
 import type { FaixaComissao, PainelComissoes, Vendedor } from '@/types';
 
@@ -344,7 +345,14 @@ export const ComissoesMetasPage = () => {
                                 <li key={item.faturamento_id}
                                   className="flex flex-wrap items-center gap-2 py-2 text-[13px]">
                                   <span className="min-w-[180px] flex-1 truncate font-semibold text-nexus-ink">
-                                    {item.pedido_numero} · {item.cliente_nome}
+                                    {item.pedido_id ? (
+                                      <Link className="text-primary hover:underline" to={`/pedidos-venda/${item.pedido_id}`}>
+                                        {item.pedido_numero}
+                                      </Link>
+                                    ) : (
+                                      item.pedido_numero
+                                    )}{' '}
+                                    · {item.cliente_nome}
                                   </span>
                                   <span className="text-muted-foreground">
                                     {item.data.split('-').reverse().join('/')}

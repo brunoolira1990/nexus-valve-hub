@@ -564,7 +564,7 @@ const AtendimentosEstoque = () => {
                         </button>
                         {row.pedido_venda ? (
                           <Link
-                            to="/pedidos-venda"
+                            to={`/pedidos-venda/${row.pedido_venda.id}`}
                             className="erp-btn-outline erp-btn-sm inline-flex w-full items-center justify-center gap-1 sm:w-auto"
                           >
                             <ExternalLink className="h-3 w-3" />
@@ -573,7 +573,7 @@ const AtendimentosEstoque = () => {
                         ) : null}
                         {row.nfe_saida ? (
                           <Link
-                            to="/nfe-saida"
+                            to={`/nfe-saida/${row.nfe_saida.id}`}
                             className="erp-btn-outline erp-btn-sm inline-flex w-full items-center justify-center gap-1 sm:w-auto"
                           >
                             <ExternalLink className="h-3 w-3" />

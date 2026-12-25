@@ -146,7 +146,7 @@ describe('Chatter', () => {
     expect(chatterNotasService.listar).not.toHaveBeenCalled();
   });
 
-  it('renderiza as 3 abas e carrega o histórico com o modelName do backend', async () => {
+  it('renderiza as 2 abas e carrega o histórico com o modelName do backend', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(vazio());
     vi.mocked(auditoriaService.historicoObjeto).mockResolvedValue({
       count: 0,
@@ -157,7 +157,7 @@ describe('Chatter', () => {
 
     renderChatter(<Chatter entityType="familia" entityId={94} />);
 
-    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
     await waitFor(() =>
       expect(auditoriaService.historicoObjeto).toHaveBeenCalledWith(
         'produtos',
@@ -469,14 +469,13 @@ describe('Chatter', () => {
     expect(screen.queryByTestId('chatter-nota-9')).not.toBeInTheDocument();
   });
 
-  it('aba Atividades anuncia a Sprint 3.15', async () => {
+  it('sem aba placeholder: nada de "em breve" no Chatter (Bruno 25/12)', async () => {
     vi.mocked(chatterNotasService.listar).mockResolvedValue(vazio());
 
     renderChatter(<Chatter entityType="familia" entityId={94} />);
-    abrirAba('Atividades');
 
-    expect(await screen.findByTestId('chatter-atividades-breve')).toHaveTextContent(
-      'Em breve (Sprint 3.15)',
-    );
+    expect(await screen.findByTestId('chatter-tabs')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Atividades' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('chatter-atividades-breve')).not.toBeInTheDocument();
   });
 });

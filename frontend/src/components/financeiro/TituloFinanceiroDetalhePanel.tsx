@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { SecaoMotivoAcaoDestrutiva } from '@/components/comercial/SecaoMotivoAcaoDestrutiva';
@@ -282,7 +283,17 @@ export function TituloFinanceiroDetalhePanel({
                       <>
                         <dt className="text-[13.5px] font-semibold text-muted-foreground">{cfg.contraparteLabel}</dt>
                         <dd className="font-medium">
-                          {contraparte}
+                          {modo === 'RECEBER' && titulo.cliente ? (
+                            <Link className="text-primary hover:underline" to={`/clientes/${titulo.cliente}/edit`}>
+                              {contraparte}
+                            </Link>
+                          ) : modo === 'PAGAR' && titulo.fornecedor ? (
+                            <Link className="text-primary hover:underline" to={`/fornecedores/${titulo.fornecedor}/edit`}>
+                              {contraparte}
+                            </Link>
+                          ) : (
+                            contraparte
+                          )}
                           {modo === 'RECEBER' && titulo.cliente_cnpj ? (
                             <span className="block text-xs text-muted-foreground tabular-nums font-normal">
                               {formatCnpjDisplay(titulo.cliente_cnpj)}
@@ -321,12 +332,12 @@ export function TituloFinanceiroDetalhePanel({
                   <div className="mt-4 rounded-lg border border-border/60 px-3 py-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-semibold">Rateio</h4>
-                      <a
+                      <Link
                         className="erp-btn-secondary erp-btn-sm"
-                        href={`/financeiro/titulos/${titulo.id}/rateio?tipo=${modo}`}
+                        to={`/financeiro/titulos/${titulo.id}/rateio?tipo=${modo}`}
                       >
                         {titulo.rateios && titulo.rateios.length > 0 ? 'Editar rateio' : 'Configurar rateio'}
-                      </a>
+                      </Link>
                     </div>
                     {titulo.rateios && titulo.rateios.length > 0 ? (
                       <ul className="space-y-1 text-sm">
@@ -359,7 +370,14 @@ export function TituloFinanceiroDetalhePanel({
                     <h3 className="mb-2 font-display text-[15px] font-semibold text-nexus-petrol">Origem</h3>
                     <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-3">
                       <dt className="text-[13.5px] font-semibold text-muted-foreground">Documento</dt>
-                      <dd>{titulo.origem_exibicao || `NF-e nº ${titulo.origem_nfe_detalhe.numero_nfe}`}</dd>
+                      <dd>
+                        <Link
+                          className="text-primary hover:underline"
+                          to={`/nfe-saida/${titulo.origem_nfe_detalhe.nfe_id}`}
+                        >
+                          {titulo.origem_exibicao || `NF-e nº ${titulo.origem_nfe_detalhe.numero_nfe}`}
+                        </Link>
+                      </dd>
                       {titulo.origem_nfe_detalhe.chave_acesso ? (
                         <>
                           <dt className="text-[13.5px] font-semibold text-muted-foreground">Chave NF-e</dt>
@@ -388,8 +406,13 @@ export function TituloFinanceiroDetalhePanel({
                     <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-3">
                       <dt className="text-[13.5px] font-semibold text-muted-foreground">Documento</dt>
                       <dd>
-                        {titulo.origem_exibicao ||
-                          `NF-e Entrada nº ${titulo.origem_nfe_entrada_detalhe.numero_nfe}`}
+                        <Link
+                          className="text-primary hover:underline"
+                          to={`/nfe-entrada/${titulo.origem_nfe_entrada_detalhe.nfe_entrada_id}/conferencia`}
+                        >
+                          {titulo.origem_exibicao ||
+                            `NF-e Entrada nº ${titulo.origem_nfe_entrada_detalhe.numero_nfe}`}
+                        </Link>
                       </dd>
                       {titulo.origem_nfe_entrada_detalhe.fornecedor_nome ? (
                         <>

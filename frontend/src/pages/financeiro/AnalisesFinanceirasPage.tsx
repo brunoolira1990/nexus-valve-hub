@@ -145,7 +145,7 @@ export default function AnalisesFinanceirasPage() {
           <div className="flex flex-col sm:flex-row sm:justify-between items-start sm:items-center gap-2">
             <h2 className="font-semibold">
               Análise #{selected.id} · Proposta{' '}
-              <Link className="text-primary underline" to={`/propostas`}>
+              <Link className="text-primary underline" to={`/propostas/${selected.proposta}`}>
                 {selected.proposta_numero}
               </Link>
             </h2>

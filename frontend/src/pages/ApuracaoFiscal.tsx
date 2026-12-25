@@ -2364,7 +2364,6 @@ const ApuracaoFiscalPage = () => {
       setError(null);
       const p = { ...buildParamsRef.current() };
       if (import.meta.env.DEV) {
-        console.log('APURACAO PARAMS ENVIADOS', { ...p });
       }
       try {
         if (apuracaoFiltrosKeyRef.current !== expectedKey) return;

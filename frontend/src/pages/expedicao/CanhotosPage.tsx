@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { canhotosService } from '@/services/api/canhotos';
 import type { CanhotoEntrega, ResumoCanhotos, StatusCanhoto } from '@/types';
 
@@ -246,7 +247,20 @@ export const CanhotosPage = () => {
                   <p className="text-[13px] text-muted-foreground">
                     {canhoto.nfe_saida_numero ? `NF-e ${canhoto.nfe_saida_numero} · ` : ''}
                     {canhoto.pedido_venda_numero ? `Pedido ${canhoto.pedido_venda_numero} · ` : ''}
-                    {canhoto.expedicao_codigo ? `Expedição ${canhoto.expedicao_codigo} · ` : ''}
+                    {canhoto.expedicao_codigo ? (
+                      canhoto.expedicao ? (
+                        <>
+                          <Link className="text-primary hover:underline" to={`/expedicao/${canhoto.expedicao}`}>
+                            Expedição {canhoto.expedicao_codigo}
+                          </Link>{' '}
+                          ·{' '}
+                        </>
+                      ) : (
+                        `Expedição ${canhoto.expedicao_codigo} · `
+                      )
+                    ) : (
+                      ''
+                    )}
                     Recebeu: {canhoto.recebedor_nome || '—'} ·{' '}
                     {formatarDataHora(canhoto.data_hora_entrega)}
                     {canhoto.metodo_label ? ` · ${canhoto.metodo_label}` : ''}

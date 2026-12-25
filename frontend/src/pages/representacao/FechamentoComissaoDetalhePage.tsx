@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import {useNavigate, useParams, Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -458,7 +458,20 @@ export default function FechamentoComissaoDetalhePage() {
                       <td className="py-2.5 pr-3 font-medium">{it.tipo_lancamento_label}</td>
                       <td className="py-2.5 pr-3 text-xs">
                         {it.documento_numero ? `NF ${it.documento_numero}` : '—'}{' '}
-                        {it.pedido_numero ? `· ${it.pedido_numero}` : ''}
+                        {it.pedido_numero ? (
+                          <>
+                            {' · '}
+                            {it.pedido ? (
+                              <Link className="text-primary hover:underline" to={`/representacao/pedidos/${it.pedido}`}>
+                                {it.pedido_numero}
+                              </Link>
+                            ) : (
+                              it.pedido_numero
+                            )}
+                          </>
+                        ) : (
+                          ''
+                        )}
                       </td>
                       <td className="py-2.5 pr-3 text-xs">{it.cliente_comprador_nome || '—'}</td>
                       <td className="py-2.5 pr-3 text-right">

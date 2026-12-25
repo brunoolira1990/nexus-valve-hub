@@ -63,7 +63,7 @@ export function FornecedorSearchSelect({
         renderListFooter={() => (
           <div className="px-2 py-2">
             <Link
-              to="/fornecedores"
+              to="/fornecedores/novo"
               className="block rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 py-2 text-sm font-medium text-primary hover:bg-primary/10"
               target="_blank"
               rel="noopener noreferrer"

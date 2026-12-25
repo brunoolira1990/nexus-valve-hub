@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { AtendimentoOperacionalResumo } from '@/components/comercial/AtendimentoOperacionalResumo';
 import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
@@ -310,9 +310,25 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
                 <h3 className="font-display text-[15px] font-semibold text-nexus-petrol">Comercial</h3>
                 <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-3">
                   <dt className="text-[13.5px] font-semibold text-muted-foreground">Cliente</dt>
-                  <dd className="font-medium">{nfe.cliente_nome}</dd>
+                  <dd className="font-medium">
+                    {nfe.cliente_id ? (
+                      <Link className="text-primary hover:underline" to={`/clientes/${nfe.cliente_id}/edit`}>
+                        {nfe.cliente_nome}
+                      </Link>
+                    ) : (
+                      nfe.cliente_nome
+                    )}
+                  </dd>
                   <dt className="text-[13.5px] font-semibold text-muted-foreground">Pedido</dt>
-                  <dd>{nfe.pedido_venda_numero || (nfe.pedido_venda_id ? `#${nfe.pedido_venda_id}` : '—')}</dd>
+                  <dd>
+                    {nfe.pedido_venda_id ? (
+                      <Link className="text-primary hover:underline" to={`/pedidos-venda/${nfe.pedido_venda_id}`}>
+                        {nfe.pedido_venda_numero || `#${nfe.pedido_venda_id}`}
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
                   <dt className="text-[13.5px] font-semibold text-muted-foreground">Faturamento</dt>
                   <dd>
                     {ap?.numero_faturamento ||

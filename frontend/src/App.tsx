@@ -586,7 +586,16 @@ const App = () => (
         <Route path="financeiro/cadastros/centros/:id/editar" element={<FinanceiroCadastros cadastro="centros" acao="editar" />} />
         <Route path="financeiro/cadastros/centros/:id/excluir" element={<FinanceiroCadastros cadastro="centros" acao="excluir" />} />
       </Route>
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route
+        path="*"
+        element={
+          <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+            <h1>Página não encontrada</h1>
+            <p>Este endereço não existe no ERP. Confira o link ou volte para a tela inicial.</p>
+            <a href="/">Voltar para a tela inicial</a>
+          </div>
+        }
+      />
     </Routes>
   </BrowserRouter>
 );

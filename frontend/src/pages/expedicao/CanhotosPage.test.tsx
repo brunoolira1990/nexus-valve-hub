@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CanhotosPage from './CanhotosPage';
 import { canhotosService } from '@/services/api/canhotos';
@@ -38,7 +39,7 @@ describe('Canhotos de entrega (Onda 2, M5)', () => {
   });
 
   it('lista canhotos com NF-e, pedido, recebedor e resumo', async () => {
-    render(<CanhotosPage />);
+    render(<MemoryRouter><CanhotosPage /></MemoryRouter>);
     expect(await screen.findByText('Cliente Canhoto')).toBeTruthy();
     expect(screen.getByText(/NF-e 469/)).toBeTruthy();
     expect(screen.getByText(/Pedido PED-001/)).toBeTruthy();
@@ -48,7 +49,7 @@ describe('Canhotos de entrega (Onda 2, M5)', () => {
   });
 
   it('registra canhoto recebido pelo formulário', async () => {
-    render(<CanhotosPage />);
+    render(<MemoryRouter><CanhotosPage /></MemoryRouter>);
     await screen.findByText('Cliente Canhoto');
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'RECEBIDO' } });
     fireEvent.change(screen.getByLabelText('Quem recebeu'), {
@@ -62,7 +63,7 @@ describe('Canhotos de entrega (Onda 2, M5)', () => {
   });
 
   it('não salva recebido sem recebedor', async () => {
-    render(<CanhotosPage />);
+    render(<MemoryRouter><CanhotosPage /></MemoryRouter>);
     await screen.findByText('Cliente Canhoto');
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'RECEBIDO' } });
     fireEvent.click(screen.getByText('Salvar canhoto'));

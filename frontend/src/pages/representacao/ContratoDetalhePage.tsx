@@ -1015,7 +1015,8 @@ const ContratoDetalhePage = () => {
                 subtitle="Rastreabilidade: fechamentos de comissão, NFS-e emitidas e contas a receber gerados a partir deste contrato."
               >
                 {!vinculos ||
-                (vinculos.fechamentos.length === 0 && vinculos.nfses.length === 0) ? (
+                (vinculos.fechamentos.length === 0 && vinculos.nfses.length === 0 &&
+                  vinculos.contas_receber.length === 0) ? (
                   <p className="text-sm text-muted-foreground">
                     Ainda sem fechamentos ou NFS-e vinculados a este contrato.
                   </p>
@@ -1053,7 +1054,7 @@ const ContratoDetalhePage = () => {
                             <button
                               type="button"
                               className="text-primary hover:underline"
-                              onClick={() => navigate('/representacao/nfse')}
+                              onClick={() => navigate(`/representacao/nfse?nfse=${n.id}`)}
                             >
                               {n.numero_nfse ? `NFS-e ${n.numero_nfse}` : `Rascunho #${n.id}`}
                             </button>{' '}
@@ -1069,8 +1070,16 @@ const ContratoDetalhePage = () => {
                       <ul className="space-y-1 text-sm">
                         {vinculos.contas_receber.map((c) => (
                           <li key={c.id}>
-                            {c.numero} · vence {c.data_vencimento} · R$ {c.valor_aberto} ·{' '}
-                            {c.status}
+                            <button
+                              type="button"
+                              className="text-primary hover:underline"
+                              onClick={() =>
+                                navigate(`/financeiro/titulos/${c.id}?tipo=RECEBER`)
+                              }
+                            >
+                              {c.numero}
+                            </button>{' '}
+                            · vence {c.data_vencimento} · R$ {c.valor_aberto} · {c.status}
                           </li>
                         ))}
                         {vinculos.contas_receber.length === 0 ? (
