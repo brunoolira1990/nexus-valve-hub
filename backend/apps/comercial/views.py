@@ -721,16 +721,45 @@ class PedidoCompraViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, vie
             empresa = _empresa_para_criacao(self.request)
             if empresa is not None:
                 serializer.save(empresa=empresa)
-                return
+            else:
+                serializer.save()
+        else:
+            _garantir_empresa_acessivel(self.request, empresa)
             serializer.save()
-            return
-        _garantir_empresa_acessivel(self.request, empresa)
-        serializer.save()
+        # Alçada de compras: dentro da faixa, o pedido nasce
+        # AGUARDANDO_APROVACAO com solicitação para o aprovador.
+        from apps.comercial import benchmark_services
+
+        benchmark_services.registrar_pedido_criado(
+            serializer.instance, usuario=self.request.user,
+        )
 
     def perform_update(self, serializer):
         _garantir_empresa_acessivel(
             self.request, serializer.validated_data.get('empresa'),
         )
+        # Alçada de compras bloqueia o save dentro da faixa sem
+        # aprovação do aprovador (decisão registrada na auditoria).
+        from django.core.exceptions import ValidationError as DjangoVE
+        from rest_framework.exceptions import ValidationError as DRFVE
+
+        from apps.comercial import benchmark_services
+
+        pedido = serializer.instance
+        empresa = serializer.validated_data.get('empresa') or pedido.empresa
+        valor_total = serializer.validated_data.get(
+            'valor_total', pedido.valor_total,
+        )
+        try:
+            benchmark_services.validar_save_pedido(
+                pedido, empresa_id=empresa.pk, valor_total=valor_total,
+                usuario=self.request.user,
+            )
+        except DjangoVE as exc:
+            raise DRFVE(
+                exc.message_dict if hasattr(exc, 'message_dict')
+                else exc.messages
+            )
         serializer.save()
 
     def get_queryset(self):

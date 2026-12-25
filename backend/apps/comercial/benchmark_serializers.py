@@ -170,6 +170,7 @@ class VendaTriangularSerializer(serializers.ModelSerializer):
         model = VendaTriangular
         fields = '__all__'
         read_only_fields = ['numero', 'status']
+        validators = []  # unicidade condicional do número gerado
 
     def validate(self, attrs):
         empresa = attrs.get('empresa', getattr(self.instance, 'empresa', None))
@@ -208,6 +209,10 @@ class AlcadaCompraSerializer(serializers.ModelSerializer):
                            getattr(self.instance, 'valor_minimo', None))
         maximo = attrs.get('valor_maximo',
                            getattr(self.instance, 'valor_maximo', None))
+        if minimo is not None and minimo < 0:
+            raise serializers.ValidationError(
+                {'valor_minimo': 'Não pode ser negativo.'}
+            )
         if minimo is not None and maximo is not None and maximo < minimo:
             raise serializers.ValidationError(
                 {'valor_maximo': 'Menor que o valor mínimo da faixa.'}

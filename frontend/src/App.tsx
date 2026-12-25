@@ -73,6 +73,7 @@ import {
 } from "./pages/benchmark/BenchmarkPages";
 import { TabelaPrecoFormPage } from "./pages/benchmark/TabelaPrecoForm";
 import { VendaTriangularFormPage } from "./pages/benchmark/VendaTriangularForm";
+import { AlcadaCompraFormPage } from "./pages/benchmark/AlcadaCompraForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -452,6 +453,8 @@ const App = () => (
         <Route path="representacao/recebimentos" element={<FinanceiroComissoesPage />} />
         <Route path="pedidos-compra" element={<PedidosCompra />} />
         <Route path="compras/alcadas" element={<AlcadasComprasPage />} />
+        <Route path="compras/alcadas/nova" element={<AlcadaCompraFormPage />} />
+        <Route path="compras/alcadas/:id" element={<AlcadaCompraFormPage />} />
         <Route path="pedidos-compra/novo" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id/excluir" element={<PedidoCompraExcluirPage />} />

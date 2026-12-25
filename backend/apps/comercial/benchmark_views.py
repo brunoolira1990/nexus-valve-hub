@@ -163,6 +163,13 @@ class AprovacaoPedidoCompraViewSet(_Base):
     serializer_class = AprovacaoPedidoCompraSerializer
     http_method_names = ['get', 'post', 'head', 'options']
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        alcada_id = self.request.query_params.get('alcada')
+        if alcada_id:
+            qs = qs.filter(alcada_id=alcada_id)
+        return qs
+
     def create(self, request, *args, **kwargs):
         """Solicita aprovação: {pedido_compra: id}. 200 se liberado sem alçada."""
         pedido_id = request.data.get('pedido_compra')

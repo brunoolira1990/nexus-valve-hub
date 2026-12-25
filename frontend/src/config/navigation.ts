@@ -394,7 +394,7 @@ const comprasFunctions = [
   fn({
     id: 'compras-alcadas', label: 'Alçadas de Compras', path: '/compras/alcadas',
     description: 'Faixas de valor por aprovador e aprovações de pedidos de compra.', group: 'Compras',
-    routes: [{ pattern: '/compras/alcadas' }],
+    routes: [{ pattern: '/compras/alcadas' }, { pattern: '/compras/alcadas/nova' }, { pattern: '/compras/alcadas/:id' }],
   }),
 ];
 
@@ -540,7 +540,7 @@ const estoqueFunctions = [
   fn({
     id: 'estoque-ordens-corte', label: 'Ordens de Corte', path: '/estoque/ordens-corte',
     description: 'Corte de barra/chapa: medidas, peças, sobra calculada e status.', group: 'Estoque',
-    routes: [{ pattern: '/estoque/ordens-corte' }],
+    routes: [{ pattern: '/estoque/ordens-corte' }, { pattern: '/estoque/ordens-corte/nova' }, { pattern: '/estoque/ordens-corte/:id' }],
   }),
   fn({ id: 'atendimentos-estoque', label: 'Atendimentos Operacionais', path: '/atendimentos-estoque', description: 'Reservas e atendimentos de material.', group: 'Logística' }),
   fn({

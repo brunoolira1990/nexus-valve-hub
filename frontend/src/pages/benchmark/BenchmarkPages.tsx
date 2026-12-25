@@ -112,6 +112,9 @@ export function AlcadasComprasPage() {
         titulo="Alçadas de compras"
         descricao="Faixas de valor por aprovador: pedido de compra dentro da faixa exige aprovação."
         buscar={benchmarkService.alcadasCompra}
+        novoHref="/compras/alcadas/nova"
+        novoLabel="Nova faixa de alçada"
+        detalheHref={(a) => `/compras/alcadas/${a.id}`}
         vazioTitulo="Nenhuma alçada cadastrada."
         vazioMensagem="Sem faixas ativas, nenhum pedido de compra exige aprovação."
         colunas={[

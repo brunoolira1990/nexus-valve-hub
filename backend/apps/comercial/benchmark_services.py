@@ -239,4 +239,85 @@ def decidir_aprovacao(aprovacao, *, usuario, aprovar: bool, motivo=''):
               else HistoricoAprovacaoCompra.Acao.REJEITADA),
         usuario=usuario, observacao=aprovacao.motivo,
     )
+    pedido = aprovacao.pedido_compra
+    if pedido.status in ('AGUARDANDO_APROVACAO', 'REJEITADO_ALCADA', ''):
+        pedido.status = 'APROVADO' if aprovar else 'REJEITADO_ALCADA'
+        pedido.save(update_fields=['status'])
     return aprovacao
+
+
+STATUS_AGUARDANDO_APROVACAO = 'AGUARDANDO_APROVACAO'
+
+
+def _aprovada_para_valor(pedido, valor) -> bool:
+    ultima = pedido.aprovacoes_alcada.order_by('-criado_em', '-id').first()
+    return bool(
+        ultima
+        and ultima.status == AprovacaoPedidoCompra.Status.APROVADA
+        and ultima.valor >= Decimal(valor)
+    )
+
+
+@transaction.atomic
+def registrar_pedido_criado(pedido, *, usuario=None):
+    """Primeiro save: dentro da faixa, registra solicitação e marca o
+    pedido AGUARDANDO_APROVACAO (a aprovação precisa do pedido salvo).
+    Fora da faixa ou já aprovado, não faz nada. Retorna a solicitação
+    ou None."""
+    faixa = alcada_aplicavel(
+        empresa_id=pedido.empresa_id, valor=pedido.valor_total,
+    )
+    if faixa is None or _aprovada_para_valor(pedido, pedido.valor_total):
+        return None
+    aprovacao = solicitar_aprovacao(pedido, solicitante=usuario)
+    if pedido.status != STATUS_AGUARDANDO_APROVACAO:
+        pedido.status = STATUS_AGUARDANDO_APROVACAO
+        pedido.save(update_fields=['status'])
+    return aprovacao
+
+
+def validar_save_pedido(pedido, *, empresa_id, valor_total, usuario=None):
+    """Bloqueia o save (edição) de pedido dentro da faixa sem aprovação.
+
+    Levanta ValidationError quando o novo valor cai numa faixa ativa,
+    não há aprovação para esse valor e quem salva não é o aprovador da
+    faixa (nem admin). A solicitação pendente é criada/mantida para o
+    aprovador decidir; reduzir o valor para fora da faixa libera.
+    """
+    faixa = alcada_aplicavel(empresa_id=empresa_id, valor=valor_total)
+    if faixa is None:
+        return None
+    if _aprovada_para_valor(pedido, valor_total):
+        return None
+    if usuario is not None and (
+        getattr(usuario, 'is_superuser', False)
+        or usuario.groups.filter(name__in=('admin', 'administrador')).exists()
+        or faixa.aprovador_id == usuario.pk
+    ):
+        return None
+    # Garante a solicitação para o valor pretendido (snapshot) sem
+    # aplicar as demais alterações do pedido.
+    pendente = pedido.aprovacoes_alcada.filter(
+        status=AprovacaoPedidoCompra.Status.PENDENTE, valor=valor_total,
+    ).first()
+    if pendente is None:
+        pendente = AprovacaoPedidoCompra.objects.create(
+            pedido_compra=pedido, alcada=faixa,
+            aprovador=faixa.aprovador, valor=valor_total,
+            solicitado_por=usuario,
+        )
+        HistoricoAprovacaoCompra.objects.create(
+            aprovacao=pendente,
+            acao=HistoricoAprovacaoCompra.Acao.SOLICITADA,
+            usuario=usuario,
+            observacao=f'Faixa a partir de {faixa.valor_minimo}.',
+        )
+    if pedido.status != STATUS_AGUARDANDO_APROVACAO:
+        pedido.status = STATUS_AGUARDANDO_APROVACAO
+        pedido.save(update_fields=['status'])
+    raise ValidationError(
+        'Pedido dentro da faixa de alçada '
+        f'(a partir de R$ {faixa.valor_minimo}) aguardando aprovação de '
+        f'{faixa.aprovador.get_username()}. Save bloqueado até a decisão '
+        'do aprovador ou redução do valor para fora da faixa.'
+    )
