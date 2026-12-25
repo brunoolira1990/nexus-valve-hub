@@ -35,6 +35,24 @@ class OrdemCorteViewSet(_Base):
     def perform_create(self, serializer):
         serializer.save(criado_por=self.request.user)
 
+    def perform_update(self, serializer):
+        if serializer.instance.status in (
+            OrdemCorte.Status.CONCLUIDA, OrdemCorte.Status.CANCELADA,
+        ):
+            raise ValidationError(
+                'Ordem concluída/cancelada não pode ser editada.'
+            )
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.status in (
+            OrdemCorte.Status.CONCLUIDA, OrdemCorte.Status.CANCELADA,
+        ):
+            raise ValidationError(
+                'Ordem concluída/cancelada não pode ser excluída.'
+            )
+        instance.delete()
+
     def _transicionar(self, request, novo_status):
         try:
             ordem = services.transicionar(
@@ -65,3 +83,23 @@ class ItemOrdemCorteViewSet(_Base):
     empresa_campo = 'ordem__empresa'
     queryset = ItemOrdemCorte.objects.select_related('ordem')
     serializer_class = ItemOrdemCorteSerializer
+
+    def _garantir_ordem_aberta(self, ordem):
+        if ordem.status in (
+            OrdemCorte.Status.CONCLUIDA, OrdemCorte.Status.CANCELADA,
+        ):
+            raise ValidationError(
+                'Ordem concluída/cancelada não aceita alteração de itens.'
+            )
+
+    def perform_create(self, serializer):
+        self._garantir_ordem_aberta(serializer.validated_data['ordem'])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._garantir_ordem_aberta(serializer.instance.ordem)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._garantir_ordem_aberta(instance.ordem)
+        instance.delete()

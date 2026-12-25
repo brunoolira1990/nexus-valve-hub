@@ -76,6 +76,7 @@ import { VendaTriangularFormPage } from "./pages/benchmark/VendaTriangularForm";
 import { AlcadaCompraFormPage } from "./pages/benchmark/AlcadaCompraForm";
 import { AtivoFixoFormPage } from "./pages/benchmark/AtivoFixoForm";
 import { OrcamentoFormPage } from "./pages/benchmark/OrcamentoForm";
+import { OrdemCorteFormPage } from "./pages/benchmark/OrdemCorteForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -497,6 +498,8 @@ const App = () => (
         <Route path="estoque/inventario" element={<InventarioEstoquePage />} />
         <Route path="estoque/montagem" element={<OrdensMontagemPage />} />
         <Route path="estoque/ordens-corte" element={<OrdensCortePage />} />
+        <Route path="estoque/ordens-corte/nova" element={<OrdemCorteFormPage />} />
+        <Route path="estoque/ordens-corte/:id" element={<OrdemCorteFormPage />} />
         <Route path="estoque/montagem/:id" element={<OrdemMontagemDetalhePage />} />
         <Route path="qualidade/rnc" element={<RncRmaPage />} />
         <Route path="qualidade/rnc/:id" element={<RncDetalhePage />} />

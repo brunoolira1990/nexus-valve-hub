@@ -242,6 +242,9 @@ export function OrdensCortePage() {
         descricao="Corte de barra/chapa a partir do pedido: medidas, peças, sobra calculada e status."
         buscar={benchmarkService.ordensCorte}
         recarregarSinal={sinal}
+        novoHref="/estoque/ordens-corte/nova"
+        novoLabel="Nova ordem de corte"
+        detalheHref={(o) => `/estoque/ordens-corte/${o.id}`}
         vazioTitulo="Nenhuma ordem de corte."
         vazioMensagem="Crie a ordem com a medida original e as peças a cortar."
         colunas={[
