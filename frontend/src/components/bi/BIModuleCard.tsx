@@ -31,7 +31,15 @@ const BADGE_CLS: Record<KpiTom, string> = {
   erro: 'bg-destructive-soft text-destructive-soft-foreground',
 };
 
-export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
+export function BIModuleCard({
+  modulo,
+  ocultarHero = false,
+}: {
+  modulo: DashboardModuloHome;
+  /** Na home o KPI de destaque já aparece na faixa executiva; repetir
+   * dentro do card duplicava o mesmo número na tela. */
+  ocultarHero?: boolean;
+}) {
   const alerta = modulo.alerta_principal;
   const heroId = modulo.hero_kpi_id ?? MODULO_HERO_KPI[modulo.modulo as keyof typeof MODULO_HERO_KPI];
   const heroKpi = heroId ? modulo.kpis.find((k) => k.id === heroId) : null;
@@ -40,7 +48,7 @@ export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
   const corIcone = MODULO_ICONE_COR[modulo.modulo as keyof typeof MODULO_ICONE_COR];
 
   return (
-    <div className="erp-card bi-rise p-4 flex flex-col min-h-[260px] transition-shadow hover:shadow-md hover:border-nexus-blue/30">
+    <div className={`erp-card bi-rise p-4 flex flex-col ${ocultarHero ? '' : 'min-h-[260px]'} transition-shadow hover:shadow-md hover:border-nexus-blue/30`}>
       <div className="mb-3 flex items-center gap-1.5">
         {Icone ? (
           <Icone className={`h-4 w-4 shrink-0 ${corIcone ?? ''}`} aria-hidden />
@@ -48,7 +56,7 @@ export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
         <h2 className="text-sm font-semibold text-foreground">{modulo.titulo}</h2>
       </div>
 
-      {heroKpi ? (
+      {heroKpi && !ocultarHero ? (
         <div className="mb-3 rounded-lg border border-nexus-blue/15 bg-nexus-blue/5 px-4 py-3">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{heroKpi.titulo}</p>
           <p className={`mt-1 text-2xl font-bold tabular-nums tracking-tight ${NUMERO_CLS[kpiTom(heroKpi)]}`}>
@@ -74,7 +82,7 @@ export function BIModuleCard({ modulo }: { modulo: DashboardModuloHome }) {
             </li>
           ))}
         </ul>
-      ) : !heroKpi ? (
+      ) : !heroKpi || ocultarHero ? (
         <p className="text-sm text-muted-foreground flex-1">Sem indicadores no período.</p>
       ) : null}
 

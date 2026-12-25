@@ -11,6 +11,7 @@ import { BIKpiCard } from '@/components/bi/BIKpiCard';
 import { BIChartCard } from '@/components/bi/BIChartCard';
 import { BIFilterBar } from '@/components/bi/BIFilterBar';
 import { BIRankingList } from '@/components/bi/BIRankingList';
+import { BIModuleCard } from '@/components/bi/BIModuleCard';
 import { KPI_SPARK_CHART, serieDoGrafico } from '@/components/bi/dashboardBiConfig';
 import { EMPTY_DASHBOARD_MODULO } from './dashboardBiDefaults';
 
@@ -183,5 +184,76 @@ describe('BI redesign Power BI — slicers e destaque cruzado', () => {
     const itens = container.querySelectorAll('li');
     expect(itens[0].className).toMatch(/ring-nexus-blue/);
     expect(itens[1].className).toMatch(/opacity-50/);
+  });
+});
+
+describe('BI ajuste fino (item 9 Onda 2) — sem duplicações', () => {
+  it('período é um controle só: chips cobrem todas as opções, sem select de período', () => {
+    const onApply = vi.fn();
+    render(
+      <BIFilterBar
+        filters={{ periodo: 'mes_atual', empresa_id: '', status: '' }}
+        onApply={onApply}
+        onClear={vi.fn()}
+        showEmpresa={false}
+      />,
+    );
+    for (const rotulo of ['Hoje', '7 dias', '30 dias', '90 dias', 'Mês atual', 'Mês anterior', 'Ano atual', 'Personalizado']) {
+      expect(screen.getByRole('button', { name: rotulo })).toBeTruthy();
+    }
+    expect(screen.queryByLabelText('Período', { selector: 'select,button' })).toBeNull();
+    // opções que antes só existiam no select continuam alcançáveis
+    fireEvent.click(screen.getByRole('button', { name: '90 dias' }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ periodo: 'ultimos_90_dias' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ periodo: 'mes_anterior' }));
+  });
+
+  it('chip Personalizado abre as datas sem consultar antes de aplicar', () => {
+    const onApply = vi.fn();
+    render(
+      <BIFilterBar
+        filters={{ periodo: 'mes_atual', empresa_id: '', status: '' }}
+        onApply={onApply}
+        onClear={vi.fn()}
+        showEmpresa={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Personalizado' }));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Data inicial')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Data inicial'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Data final'), { target: { value: '2026-12-20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ periodo: 'personalizado', data_inicio: '2026-12-01', data_fim: '2026-12-20' }),
+    );
+  });
+
+  it('card de módulo com ocultarHero não repete o KPI da faixa executiva', () => {
+    const modulo = {
+      modulo: 'comercial',
+      titulo: 'Comercial',
+      link_bi: '/dashboard/comercial',
+      hero_kpi_id: 'valor_faturado',
+      kpis: [
+        { id: 'valor_faturado', titulo: 'Faturado no período', valor: '1000.00', formato: 'moeda' as const },
+        { id: 'pedidos_abertos', titulo: 'Pedidos abertos', valor: 3, formato: 'numero' as const },
+      ],
+    };
+    const { unmount } = render(
+      <MemoryRouter>
+        <BIModuleCard modulo={modulo as never} ocultarHero />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Faturado no período')).toBeNull();
+    expect(screen.getByText('Pedidos abertos')).toBeTruthy();
+    unmount();
+    render(
+      <MemoryRouter>
+        <BIModuleCard modulo={modulo as never} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Faturado no período')).toBeTruthy();
   });
 });

@@ -391,17 +391,18 @@ describe('Dashboard 3.8 — CAMADA 2: toolbar de filtros', () => {
         showEmpresa={false}
       />,
     );
-    const raiz = screen.getByText('Filtrar').parentElement;
-    expect(raiz?.className).not.toMatch(/erp-card/);
-    expect(raiz?.className).toMatch(/sm:h-10/);
-    expect(raiz?.className).toMatch(/justify-end/);
+    // Item 9 Onda 2: período só nos chips (sem select duplicado); a linha
+    // de chips segue transparente e alinhada à direita.
+    const raiz = screen.getByRole('group', { name: 'Período' });
+    expect(raiz.className).not.toMatch(/erp-card/);
+    expect(raiz.className).toMatch(/justify-end/);
     expect(document.querySelector('svg')?.getAttribute('class')).toMatch(/h-3\.5/);
   });
 
-  it('Aplicar azul Nexus e Limpar muted, ambos h-9', () => {
+  it('Aplicar azul Nexus (período personalizado) e Limpar muted', () => {
     render(
       <BIFilterBar
-        filters={{ periodo: 'mes_atual', empresa_id: '', status: '' }}
+        filters={{ periodo: 'personalizado', empresa_id: '', status: '' }}
         onApply={vi.fn()}
         onClear={vi.fn()}
         showEmpresa={false}
@@ -417,7 +418,7 @@ describe('Dashboard 3.8 — CAMADA 2: toolbar de filtros', () => {
     expect(limpar.className).not.toMatch(/erp-btn-outline/);
   });
 
-  it('os selects perdem os labels empilhados mas mantêm nome acessível', () => {
+  it('período tem nome acessível único, sem select duplicando os chips', () => {
     render(
       <BIFilterBar
         filters={{ periodo: 'mes_atual', empresa_id: '', status: '' }}
@@ -426,8 +427,8 @@ describe('Dashboard 3.8 — CAMADA 2: toolbar de filtros', () => {
         showEmpresa={false}
       />,
     );
-    expect(screen.getByLabelText('Período')).toBeInTheDocument();
-    expect(screen.queryByText(/^Período$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Período' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Período', { selector: 'select' })).not.toBeInTheDocument();
   });
 });
 

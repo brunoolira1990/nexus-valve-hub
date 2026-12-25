@@ -52,8 +52,9 @@ export default function DashboardHome() {
 
   const perms = data?.permissoes ?? permissoes;
 
-  // Faixa executiva: o KPI de destaque (hero) de cada área, até 4 — os mesmos
-  // números dos cards de módulo abaixo, promovidos ao topo no padrão Power BI.
+  // Faixa executiva: o KPI de destaque (hero) de cada área, até 4. Os cards
+  // de módulo abaixo vão com ocultarHero para o mesmo número não aparecer
+  // duas vezes na tela (ajuste fino item 9 da auditoria Onda 2).
   // A home não recebe séries temporais da API, então os cards vão sem
   // sparkline (só variação vs período anterior, que o payload já traz).
   const destaques = (data?.modulos ?? [])
@@ -117,7 +118,7 @@ export default function DashboardHome() {
               />
               <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 mb-4 min-w-0">
                 {(data.modulos ?? []).map((mod) => (
-                  <BIModuleCard key={mod.modulo} modulo={mod} />
+                  <BIModuleCard key={mod.modulo} modulo={mod} ocultarHero />
                 ))}
               </div>
             </>
