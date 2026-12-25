@@ -23,6 +23,7 @@ from .colaborador_acesso import (
 from .colaborador_senha import redefinir_senha_colaborador, usuario_eh_admin
 from .colaborador_sync import sincronizar_vendedor_colaborador, vendedor_id_colaborador
 from .models import Colaborador, Dependente, EventoVinculo, Vinculo
+from .redesenho import CadastroRedesenhoMixin
 from .serializers import (
     ColaboradorSerializer,
     CriarUsuarioColaboradorSerializer,
@@ -58,7 +59,7 @@ def _resposta_colaborador(colaborador, request, *, mensagem: str = '', extra: di
     return Response(data, status=http_status)
 
 
-class ColaboradorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class ColaboradorViewSet(CadastroRedesenhoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = (
         Colaborador.objects.select_related('usuario')
         .prefetch_related('usuario__groups', 'vendedores')

@@ -9,6 +9,7 @@ import type { Produto } from '@/types';
 import { formatProdutoMaterial } from '@/lib/produtoMaterial';
 import { ROTULO_MODO_CODIGO } from '@/lib/produtoRotulos';
 import { formatMoneyBRL } from '@/lib/numberFields';
+import { CadastroKpi } from '@/components/cadastros/CadastroResumo';
 
 const Produtos = () => {
   const navigate = useNavigate();
@@ -76,6 +77,13 @@ const Produtos = () => {
       emptyActionLabel={filtrosProdutosAtivos ? 'Limpar filtros' : 'Novo Produto'}
       onEmptyAction={filtrosProdutosAtivos ? limparFiltrosProdutos : () => navigate('/produtos/novo')}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      summary={
+        <>
+          <CadastroKpi rotulo="Produtos" valor={String(count)} detalhe="com os filtros atuais" />
+          <CadastroKpi rotulo="Nesta página" valor={String(items.length)} />
+          <CadastroKpi rotulo="Sem NCM" valor={semNcmUrl ? String(count) : '—'} detalhe="use o filtro sem_ncm" />
+        </>
+      }
       filters={
         <>
 
@@ -125,6 +133,7 @@ const Produtos = () => {
                 <th>Descrição</th>
                 <th>Modo</th>
                 <th>Material</th>
+                <th>Unidade / peso</th>
                 <th>NCM</th>
                 <th>Preço Venda</th>
                 <th className="w-24">Ações</th>
@@ -132,17 +141,28 @@ const Produtos = () => {
             </thead>
         <tbody>
           {items.map((e) => (
-                  <tr key={e.id}>
+                  <tr
+                    key={e.id}
+                    className="cursor-pointer"
+                    title="Abrir produto"
+                    onClick={() => navigate(`/produtos/${e.id}/editar`)}
+                  >
                     <td className="font-mono text-xs">{e.codigo_completo}</td>
                     <td className="font-medium">{e.descricao}</td>
                     <td className="text-xs text-muted-foreground">
                       {ROTULO_MODO_CODIGO[e.modo_codigo || 'LEGADO']}
                     </td>
                     <td>{formatProdutoMaterial(e)}</td>
+                    <td>
+                      <div>{e.unidade_estoque || e.unidade_efetiva || e.unidade || '—'}{e.unidade_venda_padrao && e.unidade_venda_padrao !== (e.unidade_estoque || e.unidade) ? ` → venda ${e.unidade_venda_padrao}` : ''}</div>
+                      <div className="text-xs tabular-nums text-muted-foreground">
+                        {e.peso_por_metro_kg ? `${e.peso_por_metro_kg} kg/m` : e.peso_por_peca_kg ? `${e.peso_por_peca_kg} kg/pç` : e.peso_por_chapa_kg ? `${e.peso_por_chapa_kg} kg/chapa` : ''}
+                      </div>
+                    </td>
                     <td>{e.ncm_efetivo?.codigo || e.ncm || '—'}</td>
                     <td>{formatMoneyBRL(e.preco_venda)}</td>
                     <td>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1" onClick={(ev) => ev.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => navigate(`/produtos/${e.id}/editar`)}

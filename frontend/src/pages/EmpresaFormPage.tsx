@@ -270,15 +270,15 @@ export default function EmpresaFormPage() {
               <option>Lucro Real</option>
             </select>
           </FormField>
-          <FormField label="Empresa Pai (Filial de)">
+          <FormField label="Matriz (preencher só se for filial)">
             <select
               className="erp-select w-full"
               value={form.empresa_pai_id ?? ''}
               onChange={(e) => f('empresa_pai_id', e.target.value ? Number(e.target.value) : null)}
             >
-              <option value="">Nenhuma (Matriz)</option>
+              <option value="">Nenhuma — esta empresa é a matriz</option>
               {empresasOptions
-                .filter((i) => i.id !== empresaId)
+                .filter((i) => i.id !== empresaId && !i.empresa_pai_id)
                 .map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.razao_social}
@@ -286,6 +286,10 @@ export default function EmpresaFormPage() {
                 ))}
             </select>
           </FormField>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Filial usa a mesma raiz de CNPJ da matriz, com sufixo /0002, /0003...,
+            IE própria da UF e endereço/estoque/faturamento próprios.
+          </p>
           <FormField label="Logotipo">
             <input
               type="file"

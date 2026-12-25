@@ -33,7 +33,11 @@ from .contato_cliente_email import (
     validar_unicidade_emails_contatos_payload,
 )
 from .models import (
+    AvaliacaoFornecedor,
     Cliente,
+    ClienteEmpresa,
+    FornecedorEmpresa,
+    TransportadoraEmpresa,
     Colaborador,
     ContatoCliente,
     Empresa,
@@ -72,6 +76,46 @@ class CnpjNormalizadoMixin:
         return attrs
 
 
+
+class ClienteEmpresaSerializer(serializers.ModelSerializer):
+    empresa_razao_social = serializers.CharField(source='empresa.razao_social', read_only=True)
+    empresa_cnpj = serializers.CharField(source='empresa.cnpj', read_only=True)
+
+    class Meta:
+        model = ClienteEmpresa
+        fields = '__all__'
+        read_only_fields = ('id', 'cliente', 'criado_em', 'atualizado_em')
+
+
+class FornecedorEmpresaSerializer(serializers.ModelSerializer):
+    empresa_razao_social = serializers.CharField(source='empresa.razao_social', read_only=True)
+    empresa_cnpj = serializers.CharField(source='empresa.cnpj', read_only=True)
+
+    class Meta:
+        model = FornecedorEmpresa
+        fields = '__all__'
+        read_only_fields = ('id', 'fornecedor', 'criado_em', 'atualizado_em')
+
+
+class TransportadoraEmpresaSerializer(serializers.ModelSerializer):
+    empresa_razao_social = serializers.CharField(source='empresa.razao_social', read_only=True)
+    empresa_cnpj = serializers.CharField(source='empresa.cnpj', read_only=True)
+
+    class Meta:
+        model = TransportadoraEmpresa
+        fields = '__all__'
+        read_only_fields = ('id', 'transportadora', 'criado_em', 'atualizado_em')
+
+
+class AvaliacaoFornecedorSerializer(serializers.ModelSerializer):
+    media = serializers.FloatField(read_only=True)
+
+    class Meta:
+        model = AvaliacaoFornecedor
+        fields = '__all__'
+        read_only_fields = ('id', 'fornecedor', 'avaliado_por', 'criado_em', 'media')
+
+
 class EmpresaSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
     empresa_pai_id = serializers.PrimaryKeyRelatedField(
         queryset=Empresa.objects.all(),
@@ -80,6 +124,11 @@ class EmpresaSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
         required=False,
     )
     nfe_producao_habilitada = serializers.SerializerMethodField(read_only=True)
+    raiz_cnpj = serializers.CharField(read_only=True)
+    sufixo_cnpj = serializers.CharField(read_only=True)
+    eh_matriz = serializers.BooleanField(read_only=True)
+    eh_filial = serializers.BooleanField(read_only=True)
+    filiais_count = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Empresa
@@ -88,6 +137,9 @@ class EmpresaSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
             'senha_certificado': {'write_only': True, 'required': False, 'allow_blank': True},
         }
         read_only_fields = ('nfe_producao_habilitada',)
+
+    def get_filiais_count(self, obj) -> int:
+        return obj.filiais.count() if obj.pk else 0
 
     def get_nfe_producao_habilitada(self, obj) -> bool:
         return bool(getattr(settings, 'NFE_PRODUCAO_HABILITADA', False))
@@ -261,6 +313,7 @@ class ClienteSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
     )
     enderecos_entrega = EnderecoEntregaClienteSerializer(many=True, required=False)
     contatos = ContatoClienteSerializer(many=True, required=False)
+    vinculos_empresa = ClienteEmpresaSerializer(many=True, read_only=True)
 
     class Meta:
         model = Cliente
@@ -444,6 +497,9 @@ class ClienteSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
 
 
 class FornecedorSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
+    vinculos_empresa = FornecedorEmpresaSerializer(many=True, read_only=True)
+    avaliacao_media = serializers.SerializerMethodField(read_only=True)
+    avaliacoes_count = serializers.SerializerMethodField(read_only=True)
     transportadora_padrao_id = serializers.PrimaryKeyRelatedField(
         queryset=Transportadora.objects.all(),
         source='transportadora_padrao',
@@ -454,6 +510,13 @@ class FornecedorSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
     class Meta:
         model = Fornecedor
         exclude = ('transportadora_padrao',)
+
+    def get_avaliacao_media(self, obj):
+        medias = [a.media for a in obj.avaliacoes.all() if a.media]
+        return round(sum(medias) / len(medias), 2) if medias else None
+
+    def get_avaliacoes_count(self, obj) -> int:
+        return obj.avaliacoes.count()
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -526,6 +589,8 @@ class FornecedorSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
 
 
 class TransportadoraSerializer(CnpjNormalizadoMixin, serializers.ModelSerializer):
+    vinculos_empresa = TransportadoraEmpresaSerializer(many=True, read_only=True)
+
     class Meta:
         model = Transportadora
         fields = '__all__'

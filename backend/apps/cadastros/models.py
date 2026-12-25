@@ -54,6 +54,9 @@ class Empresa(models.Model):
         default=NfeAmbiente.HOMOLOGACAO,
         help_text='Ambiente fiscal NF-e desejado para emissão desta empresa.',
     )
+    ativo = models.BooleanField(default=True)
+    motivo_inativacao = models.CharField(max_length=255, blank=True)
+    inativado_em = models.DateTimeField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     atualizado_em = models.DateTimeField(auto_now=True, null=True, blank=True)
 
@@ -63,10 +66,47 @@ class Empresa(models.Model):
     def __str__(self):
         return self.razao_social
 
+    @property
+    def raiz_cnpj(self) -> str:
+        return normalizar_cnpj(self.cnpj or '')[:8]
+
+    @property
+    def sufixo_cnpj(self) -> str:
+        digitos = normalizar_cnpj(self.cnpj or '')
+        return digitos[8:12] if len(digitos) >= 12 else ''
+
+    @property
+    def eh_matriz(self) -> bool:
+        return self.empresa_pai_id is None
+
+    @property
+    def eh_filial(self) -> bool:
+        return self.empresa_pai_id is not None
+
+    @property
+    def matriz(self):
+        return self.empresa_pai or self
+
+    def ids_do_grupo(self) -> list[int]:
+        'Matriz + filiais (consolidado de grupo).'
+        matriz = self.matriz
+        ids = [matriz.pk]
+        ids.extend(matriz.filiais.values_list('pk', flat=True))
+        return ids
+
     def clean(self):
         super().clean()
         if self.cnpj and _norm_cnpj(self.cnpj) == '':
             raise ValidationError({'cnpj': 'Informe um CNPJ válido ou deixe em branco.'})
+        if self.empresa_pai_id and self.pk and self.empresa_pai_id == self.pk:
+            raise ValidationError({'empresa_pai': 'A empresa não pode ser filial de si mesma.'})
+        if self.empresa_pai_id:
+            pai = self.empresa_pai
+            if pai.empresa_pai_id:
+                raise ValidationError({'empresa_pai': 'Filial não pode ter filial: vincule à matriz.'})
+            raiz, raiz_pai = self.raiz_cnpj, pai.raiz_cnpj
+            if raiz and raiz_pai and raiz != raiz_pai:
+                raise ValidationError({'cnpj': 'Filial deve ter a mesma raiz de CNPJ da matriz (sufixo /0002, /0003...).'})
 
     def save(self, *args, **kwargs):
         self.cnpj = normalizar_cnpj(self.cnpj)
@@ -137,7 +177,12 @@ class Cliente(models.Model):
     )
     vendedor_padrao = models.CharField(max_length=100, blank=True)
     bloqueado = models.BooleanField(default=False)
+    motivo_bloqueio = models.CharField(max_length=255, blank=True)
     ativo = models.BooleanField(default=True)
+    motivo_inativacao = models.CharField(max_length=255, blank=True)
+    inativado_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True, null=True, blank=True)
     ddd = models.CharField(max_length=4, blank=True)
     banco = models.CharField(max_length=100, blank=True)
     agencia = models.CharField(max_length=20, blank=True)
@@ -284,6 +329,10 @@ class Fornecedor(models.Model):
     )
     prazo_entrega = models.IntegerField(default=0)
     ativo = models.BooleanField(default=True)
+    motivo_inativacao = models.CharField(max_length=255, blank=True)
+    inativado_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True, null=True, blank=True)
     ddd = models.CharField(max_length=4, blank=True)
     banco = models.CharField(max_length=100, blank=True)
     agencia = models.CharField(max_length=20, blank=True)
@@ -645,6 +694,10 @@ class Transportadora(models.Model):
     uf_placa = models.CharField(max_length=2, blank=True)
     valor_km = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'))
     ativo = models.BooleanField(default=True)
+    motivo_inativacao = models.CharField(max_length=255, blank=True)
+    inativado_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True, null=True, blank=True)
     observacoes = models.TextField(blank=True)
     ddd = models.CharField(max_length=4, blank=True)
     suframa = models.CharField(max_length=20, blank=True)
@@ -728,3 +781,104 @@ class Estado(models.Model):
     def save(self, *args, **kwargs):
         self.sigla = (self.sigla or '').strip().upper()
         super().save(*args, **kwargs)
+
+
+class ClienteEmpresa(models.Model):
+    """Condições do cliente por empresa (cadastro compartilhado, condições próprias).
+
+    Padrão dos grandes ERPs (TOTVS/SAP/Sankhya): o cadastro é único e
+    compartilhado entre as empresas do grupo; limite de crédito, condição
+    comercial, vendedor e bloqueio são definidos por empresa.
+    """
+
+    cliente = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name='vinculos_empresa')
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='clientes_vinculados')
+    ativo = models.BooleanField(default=True)
+    limite_credito = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    condicao_pagamento_texto = models.CharField(max_length=120, blank=True)
+    dias_parcelas = ArrayField(models.IntegerField(), default=_default_dias_parcelas, blank=True)
+    vendedor_padrao = models.CharField(max_length=100, blank=True)
+    desconto_percentual = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('0'))
+    bloqueado = models.BooleanField(default=False)
+    motivo_bloqueio = models.CharField(max_length=255, blank=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['empresa__razao_social']
+        constraints = [models.UniqueConstraint(fields=['cliente', 'empresa'], name='uniq_cliente_empresa')]
+
+    def __str__(self):
+        return f'{self.cliente} @ {self.empresa}'
+
+
+class FornecedorEmpresa(models.Model):
+    """Condições do fornecedor por empresa (cadastro compartilhado)."""
+
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE, related_name='vinculos_empresa')
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='fornecedores_vinculados')
+    ativo = models.BooleanField(default=True)
+    condicao_pagamento_texto = models.CharField(max_length=120, blank=True)
+    dias_parcelas = ArrayField(models.IntegerField(), default=_default_dias_parcelas, blank=True)
+    prazo_entrega = models.IntegerField(null=True, blank=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['empresa__razao_social']
+        constraints = [models.UniqueConstraint(fields=['fornecedor', 'empresa'], name='uniq_fornecedor_empresa')]
+
+    def __str__(self):
+        return f'{self.fornecedor} @ {self.empresa}'
+
+
+class TransportadoraEmpresa(models.Model):
+    """Condições da transportadora por empresa (cadastro compartilhado)."""
+
+    transportadora = models.ForeignKey(Transportadora, on_delete=models.CASCADE, related_name='vinculos_empresa')
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='transportadoras_vinculadas')
+    ativo = models.BooleanField(default=True)
+    valor_km = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['empresa__razao_social']
+        constraints = [models.UniqueConstraint(fields=['transportadora', 'empresa'], name='uniq_transportadora_empresa')]
+
+    def __str__(self):
+        return f'{self.transportadora} @ {self.empresa}'
+
+
+class AvaliacaoFornecedor(models.Model):
+    """Avaliação periódica do fornecedor (qualidade, prazo e preço, 1 a 5)."""
+
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE, related_name='avaliacoes')
+    empresa = models.ForeignKey(Empresa, on_delete=models.SET_NULL, null=True, blank=True, related_name='avaliacoes_fornecedor')
+    qualidade = models.PositiveSmallIntegerField(default=0)
+    prazo = models.PositiveSmallIntegerField(default=0)
+    preco = models.PositiveSmallIntegerField(default=0)
+    observacao = models.TextField(blank=True)
+    avaliado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+
+    @property
+    def media(self):
+        notas = [n for n in (self.qualidade, self.prazo, self.preco) if n]
+        return round(sum(notas) / len(notas), 2) if notas else None
+
+    def clean(self):
+        super().clean()
+        for campo in ('qualidade', 'prazo', 'preco'):
+            valor = getattr(self, campo) or 0
+            if valor < 0 or valor > 5:
+                raise ValidationError({campo: 'Nota deve estar entre 0 e 5.'})
+
+    def __str__(self):
+        return f'Avaliação {self.fornecedor} ({self.media})'

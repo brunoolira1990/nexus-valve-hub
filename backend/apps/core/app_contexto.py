@@ -87,6 +87,12 @@ def montar_contexto_app(user: User, empresa_ativa_id: int | None = None) -> dict
             'razao_social': empresa.razao_social,
             'cnpj': empresa.cnpj,
             'ambiente': resolver_ambiente_app(),
+            'empresa_pai_id': empresa.empresa_pai_id,
+            'eh_matriz': empresa.eh_matriz,
+            'eh_filial': empresa.eh_filial,
+            'raiz_cnpj': empresa.raiz_cnpj,
+            'sufixo_cnpj': empresa.sufixo_cnpj,
+            'uf': empresa.uf,
         }
 
     empresas_payload = [
@@ -97,6 +103,12 @@ def montar_contexto_app(user: User, empresa_ativa_id: int | None = None) -> dict
             'razao_social': e.razao_social,
             'cnpj': e.cnpj,
             'ambiente': resolver_ambiente_app(),
+            'empresa_pai_id': e.empresa_pai_id,
+            'eh_matriz': e.eh_matriz,
+            'eh_filial': e.eh_filial,
+            'raiz_cnpj': e.raiz_cnpj,
+            'sufixo_cnpj': e.sufixo_cnpj,
+            'uf': e.uf,
         }
         for e in acessiveis
     ]

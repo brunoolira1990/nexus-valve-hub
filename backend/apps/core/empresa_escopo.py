@@ -126,6 +126,22 @@ def _valor_contexto_bruto(request) -> str:
     return ''
 
 
+def ids_grupo_empresa(matriz_id: int) -> list[int]:
+    """Matriz + filiais (consolidado de grupo, redesenho Cadastros)."""
+    Empresa = _modelo_empresa()
+    matriz = Empresa.objects.filter(pk=matriz_id).first()
+    if matriz is None:
+        return []
+    return matriz.ids_do_grupo()
+
+
+def _grupo_id_do_contexto(bruto: str) -> int | None:
+    if bruto and bruto.lower().startswith('grupo:'):
+        resto = bruto.split(':', 1)[1].strip()
+        return int(resto) if resto.isdigit() else None
+    return None
+
+
 def tem_contexto_empresa(request) -> bool:
     return bool(_valor_contexto_bruto(request))
 
@@ -144,6 +160,12 @@ def resolver_empresa_ativa(request=None, user=None):
     bruto = _valor_contexto_bruto(request)
     if bruto:
         if bruto.lower() in _VALORES_CONSOLIDADO:
+            return None
+        grupo_id = _grupo_id_do_contexto(bruto)
+        if grupo_id is not None:
+            for empresa in acessiveis:
+                if empresa.pk == grupo_id:
+                    return empresa
             return None
         if bruto.isdigit():
             alvo = int(bruto)
@@ -216,6 +238,13 @@ class EmpresaEscopoMixin:
         user = getattr(request, 'user', None)
         bruto = _valor_contexto_bruto(request)
         if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+            grupo_id = _grupo_id_do_contexto(bruto)
+            if grupo_id is not None:
+                ids = ids_grupo_empresa(grupo_id)
+                permitidas = empresas_permitidas_ids(user)
+                if permitidas is not None:
+                    ids = [i for i in ids if i in permitidas]
+                return qs.filter(**{f'{campo}_id__in': ids})
             if bruto.isdigit():
                 alvo = int(bruto)
                 permitidas = empresas_permitidas_ids(user)
@@ -264,6 +293,13 @@ def aplicar_escopo_empresa_compartilhado(qs, request, campo='empresa'):
     bruto = _valor_contexto_bruto(request)
     compartilhado = Q(**{f'{campo}__isnull': True})
     if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+        grupo_id = _grupo_id_do_contexto(bruto)
+        if grupo_id is not None:
+            ids = ids_grupo_empresa(grupo_id)
+            permitidas = empresas_permitidas_ids(user)
+            if permitidas is not None:
+                ids = [i for i in ids if i in permitidas]
+            return qs.filter(Q(**{f'{campo}_id__in': ids}) | compartilhado)
         if bruto.isdigit():
             alvo = int(bruto)
             permitidas = empresas_permitidas_ids(user)

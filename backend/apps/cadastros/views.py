@@ -24,6 +24,14 @@ from nexus_erp.list_mixins import AutocompleteOrPaginationMixin, aplicar_orderin
 from nexus_erp.pagination import NexusPageNumberPagination
 from nexus_erp.view_mixins import FriendlyDestroyMixin
 
+from .redesenho import (
+    CadastroRedesenhoMixin,
+    ClienteRedesenhoMixin,
+    FornecedorRedesenhoMixin,
+    TransportadoraRedesenhoMixin,
+    aplicar_filtros_cadastro,
+)
+
 
 def _digits_only(s: str) -> str:
     return ''.join(ch for ch in (s or '') if ch.isdigit())
@@ -33,7 +41,7 @@ def _cnpj_search_token(s: str) -> str:
     return normalizar_cnpj(s)
 
 
-class EmpresaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class EmpresaViewSet(CadastroRedesenhoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     queryset = Empresa.objects.all()
     serializer_class = EmpresaSerializer
     rbac_modulo = 'cadastros'
@@ -79,6 +87,7 @@ class EmpresaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
                 | Q(cidade__icontains=search)
                 | Q(cnpj__icontains=cnpj_token),
             )
+        qs = aplicar_filtros_cadastro(qs, self.request, bloqueado=True)
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),
@@ -87,7 +96,7 @@ class EmpresaViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         )
 
 
-class ClienteViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class ClienteViewSet(ClienteRedesenhoMixin, FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     destroy_entity_label = 'cliente'
     queryset = Cliente.objects.prefetch_related('enderecos_entrega', 'contatos')
     serializer_class = ClienteSerializer
@@ -110,6 +119,7 @@ class ClienteViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
             if cnpj_token:
                 q |= Q(cnpj__icontains=cnpj_token)
             qs = qs.filter(q)
+        qs = aplicar_filtros_cadastro(qs, self.request, bloqueado=True)
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),
@@ -118,7 +128,7 @@ class ClienteViewSet(FriendlyDestroyMixin, AutocompleteOrPaginationMixin, viewse
         )
 
 
-class FornecedorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class FornecedorViewSet(FornecedorRedesenhoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     rbac_modulo = 'cadastros'
     queryset = Fornecedor.objects.all()
     serializer_class = FornecedorSerializer
@@ -193,6 +203,7 @@ class FornecedorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
             if cnpj_token:
                 q |= Q(cnpj__icontains=cnpj_token)
             qs = qs.filter(q)
+        qs = aplicar_filtros_cadastro(qs, self.request, bloqueado=True)
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),
@@ -221,7 +232,7 @@ class FornecedorViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
 
-class TransportadoraViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+class TransportadoraViewSet(TransportadoraRedesenhoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     rbac_modulo = 'cadastros'
     queryset = Transportadora.objects.all()
     serializer_class = TransportadoraSerializer
@@ -249,6 +260,7 @@ class TransportadoraViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet
         uf = (self.request.query_params.get('uf') or '').strip()
         if uf:
             qs = qs.filter(uf__iexact=uf.upper())
+        qs = aplicar_filtros_cadastro(qs, self.request, bloqueado=True)
         return aplicar_ordering(
             qs,
             self.request.query_params.get('ordering'),

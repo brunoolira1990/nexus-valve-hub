@@ -19,6 +19,13 @@ export interface Empresa {
   email: string;
   site: string;
   empresa_pai_id: number | null;
+  ativo?: boolean;
+  motivo_inativacao?: string;
+  raiz_cnpj?: string;
+  sufixo_cnpj?: string;
+  eh_matriz?: boolean;
+  eh_filial?: boolean;
+  filiais_count?: number;
   /** Ambiente NF-e desejado: homologacao | producao */
   nfe_ambiente?: 'homologacao' | 'producao';
   /** Espelha settings.NFE_PRODUCAO_HABILITADA (somente leitura). */
@@ -61,6 +68,20 @@ export interface ContatoCliente {
   recebe_documentos_fiscais?: boolean;
 }
 
+export interface VinculoEmpresaCadastro {
+  id: number;
+  empresa: number;
+  empresa_razao_social?: string;
+  empresa_cnpj?: string;
+  ativo: boolean;
+  limite_credito?: number | null;
+  condicao_pagamento_texto?: string;
+  desconto_percentual?: number;
+  bloqueado?: boolean;
+  prazo_entrega?: number | null;
+  valor_km?: number | null;
+}
+
 export interface Cliente {
   id: number;
   razao_social: string;
@@ -91,7 +112,10 @@ export interface Cliente {
   transportadora_padrao_id: number | null;
   vendedor_padrao: string;
   bloqueado: boolean;
+  motivo_bloqueio?: string;
   ativo: boolean;
+  motivo_inativacao?: string;
+  vinculos_empresa?: VinculoEmpresaCadastro[];
   ddd: string;
   banco: string;
   agencia: string;
@@ -139,6 +163,10 @@ export interface Fornecedor {
   transportadora_padrao_id: number | null;
   prazo_entrega: number;
   ativo: boolean;
+  motivo_inativacao?: string;
+  avaliacao_media?: number | null;
+  avaliacoes_count?: number;
+  vinculos_empresa?: VinculoEmpresaCadastro[];
   ddd: string;
   banco: string;
   agencia: string;
@@ -171,6 +199,8 @@ export interface Transportadora {
   uf_placa: string;
   valor_km: number;
   ativo: boolean;
+  motivo_inativacao?: string;
+  vinculos_empresa?: VinculoEmpresaCadastro[];
   observacoes: string;
   ddd: string;
   suframa: string;

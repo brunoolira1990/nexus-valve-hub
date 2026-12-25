@@ -1,94 +1,119 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
 import { transportadorasService } from '@/services/api/transportadoras';
 import type { Transportadora } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { DataTable } from '@/components/nexus/DataTable';
-import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { NexusButton } from '@/components/nexus';
-import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { formatCnpj, formatTelefone } from '@/components/masks';
+import { DataTable } from '@/components/nexus/DataTable';
+import { NexusButton } from '@/components/nexus';
+import { StatusBadge } from '@/components/nexus/StatusBadge';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import {
+  CadastroAvatar,
+  CadastroKpi,
+  CadastroStatusFiltro,
+  numeroResumo,
+  useCadastroResumo,
+} from '@/components/cadastros/CadastroResumo';
+import { formatMoneyBRL } from '@/lib/numberFields';
 
-/** Lista no padrão oficial; excluir é página dedicada de confirmação. */
+/** Transportadoras — redesenho Cadastros Onda 2: KPIs, placa e valor/km. */
 const TransportadoraList = () => {
   const navigate = useNavigate();
+  const resumo = useCadastroResumo('transportadoras/');
+  const [statusFiltro, setStatusFiltro] = useState('');
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
-    setPage, setPageSize, loading, error, reload,
+    setPage, setPageSize, setFilter, loading, error, reload,
   } = usePaginatedList<Transportadora>({ fetchPage: transportadorasService.listPaginated });
 
-  const placaExibicao = (t: Transportadora) =>
-    [t.placa_padrao, t.uf_placa].filter(Boolean).join('/') || '—';
+  const trocarStatus = (valor: string) => {
+    setStatusFiltro(valor);
+    setFilter('ativo', valor);
+  };
 
   return (
     <ListPageShell
       title="Transportadoras"
-      description="Cadastro de transportadoras utilizadas em NF-e, expedição e logística."
+      description="Transportadoras de NF-e, expedição e logística, compartilhadas entre empresas."
       onAdd={() => navigate('/transportadoras/novo')}
       addLabel="Nova transportadora"
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Buscar transportadora…"
+      searchPlaceholder="Buscar por razão social, CNPJ, cidade ou placa…"
       loading={loading}
       error={error}
       empty={items.length === 0}
       emptyTitle="Nenhuma transportadora encontrada."
-      emptyMessage="Ajuste a busca ou cadastre a primeira transportadora."
+      emptyMessage="Ajuste a busca/filtro ou cadastre a primeira transportadora."
       emptyActionLabel="Nova transportadora"
       onEmptyAction={() => navigate('/transportadoras/novo')}
       onRetry={() => void reload()}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      summary={
+        <>
+          <CadastroKpi rotulo="Transportadoras" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativas`} />
+          <CadastroKpi rotulo="Com valor/km" valor={numeroResumo(resumo, 'com_valor_km')} />
+          <CadastroKpi rotulo="Inativas" valor={numeroResumo(resumo, 'inativos')} />
+        </>
+      }
+      filters={<CadastroStatusFiltro valor={statusFiltro} onChange={trocarStatus} />}
     >
       <DataTable mobileMode="cards">
         <thead>
           <tr>
-            <th>Razão Social</th>
+            <th>Transportadora</th>
             <th>CNPJ</th>
             <th>Cidade/UF</th>
-            <th>Placa</th>
-            <th>Telefone</th>
+            <th>Placa padrão</th>
+            <th>Contato</th>
+            <th>Valor/km</th>
             <th>Status</th>
             <th className="w-24">Ações</th>
           </tr>
         </thead>
         <tbody>
-          {items.map((transportadora) => (
+          {items.map((t) => (
             <tr
-              key={transportadora.id}
-              className="cursor-pointer"
+              key={t.id}
+              className={`cursor-pointer ${!t.ativo ? 'opacity-60' : ''}`}
               title="Abrir transportadora"
-              onClick={() => navigate(`/transportadoras/${transportadora.id}/edit`)}
+              onClick={() => navigate(`/transportadoras/${t.id}/edit`)}
             >
-              <td className="font-medium">{transportadora.razao_social}</td>
-              <td className="tabular-nums">{formatCnpj(transportadora.cnpj) || '—'}</td>
-              <td>{[transportadora.cidade, transportadora.uf].filter(Boolean).join('/') || '—'}</td>
-              <td>{placaExibicao(transportadora)}</td>
-              <td className="tabular-nums">{formatTelefone(transportadora.telefone) || '—'}</td>
               <td>
-                <StatusBadge status={transportadora.ativo ? 'Ativo' : 'Inativo'} />
+                <div className="flex items-center gap-3">
+                  <CadastroAvatar nome={t.razao_social} />
+                  <div>
+                    <div className="text-[14.5px] font-semibold text-nexus-petrol">{t.razao_social}</div>
+                    {t.nome_fantasia ? <div className="text-xs text-muted-foreground">{t.nome_fantasia}</div> : null}
+                  </div>
+                </div>
+              </td>
+              <td className="tabular-nums">{formatCnpj(t.cnpj) || '—'}</td>
+              <td>{[t.cidade, t.uf].filter(Boolean).join('/') || '—'}</td>
+              <td className="tabular-nums">{[t.placa_padrao, t.uf_placa].filter(Boolean).join('/') || '—'}</td>
+              <td>
+                <div>{t.contato || '—'}</div>
+                <div className="text-xs tabular-nums text-muted-foreground">
+                  {formatTelefone(t.telefone || t.celular) || t.email || ''}
+                </div>
+              </td>
+              <td className="tabular-nums">{Number(t.valor_km) > 0 ? formatMoneyBRL(t.valor_km) : '—'}</td>
+              <td>
+                <StatusBadge status={t.ativo ? 'Ativo' : 'Inativo'} tooltip={t.motivo_inativacao || undefined} />
               </td>
               <td>
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <NexusButton
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-9 w-9"
-                    aria-label={`Editar ${transportadora.razao_social}`}
-                    title="Editar transportadora"
-                    onClick={() => navigate(`/transportadoras/${transportadora.id}/edit`)}
-                  >
+                  <NexusButton type="button" variant="ghost" size="icon" className="h-9 w-9"
+                    aria-label={`Editar ${t.razao_social}`} title="Editar transportadora"
+                    onClick={() => navigate(`/transportadoras/${t.id}/edit`)}>
                     <Pencil className="h-4 w-4" aria-hidden />
                   </NexusButton>
-                  <NexusButton
-                    type="button"
-                    variant="ghost"
-                    size="icon"
+                  <NexusButton type="button" variant="ghost" size="icon"
                     className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`Excluir ${transportadora.razao_social}`}
-                    title="Excluir transportadora"
-                    onClick={() => navigate(`/transportadoras/${transportadora.id}/excluir`)}
-                  >
+                    aria-label={`Excluir ${t.razao_social}`} title="Excluir transportadora"
+                    onClick={() => navigate(`/transportadoras/${t.id}/excluir`)}>
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </NexusButton>
                 </div>

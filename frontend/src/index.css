@@ -239,19 +239,27 @@
   .nexus-table {
     @apply w-full text-sm;
   }
+  /* Padrão de lista Onda 2 (Bruno 2026-12-25): respirada, hierarquia
+     clara, nada de tabela crua estilo planilha. Replicar nos módulos. */
   .nexus-table thead { background: var(--table-head-bg); }
   .nexus-table th {
     @apply text-left font-bold uppercase text-muted-foreground;
-    font-size: 11.5px; letter-spacing: .06em; padding: 12px 18px;
+    font-size: 11px; letter-spacing: .07em; padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
   }
   .nexus-table td {
-    @apply border-b border-border align-middle;
-    padding: 15px 18px;
+    @apply align-middle;
+    padding: 16px 18px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   }
   .nexus-table tbody tr {
     @apply transition-colors duration-150;
   }
+  .nexus-table tbody tr:last-child td { border-bottom: none; }
   .nexus-table tbody tr:hover { background: var(--row-hover); }
+  .nexus-table tbody tr.cursor-pointer:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--orange);
+  }
   .nexus-heading-xl {
     @apply font-bold tracking-tight;
     font-family: var(--font-display); color: var(--petrol);

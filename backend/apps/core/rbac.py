@@ -335,7 +335,12 @@ class RbacPermission(BasePermission):
 
         bruto = _valor_contexto_empresa(request)
         if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
-            if not bruto.isdigit() or int(bruto) not in permitidas:
+            grupo = bruto.lower().startswith('grupo:') and bruto.split(':', 1)[1].strip()
+            if grupo and grupo.isdigit():
+                if int(grupo) not in permitidas:
+                    self.message = 'Você não tem acesso à empresa solicitada.'
+                    return False
+            elif not bruto.isdigit() or int(bruto) not in permitidas:
                 self.message = 'Você não tem acesso à empresa solicitada.'
                 return False
 

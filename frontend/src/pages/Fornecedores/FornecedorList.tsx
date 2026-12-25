@@ -1,49 +1,73 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Star, Trash2 } from 'lucide-react';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import type { Fornecedor } from '@/types';
 import { usePaginatedList } from '@/hooks/usePaginatedList';
-import { DataTable } from '@/components/nexus/DataTable';
-import { StatusBadge } from '@/components/nexus/StatusBadge';
-import { NexusButton } from '@/components/nexus';
-import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { formatCnpj, formatTelefone } from '@/components/masks';
+import { DataTable } from '@/components/nexus/DataTable';
+import { NexusButton } from '@/components/nexus';
+import { StatusBadge } from '@/components/nexus/StatusBadge';
+import { ListPageShell } from '@/components/pattern/ListPageShell';
+import {
+  CadastroAvatar,
+  CadastroKpi,
+  CadastroStatusFiltro,
+  numeroResumo,
+  useCadastroResumo,
+} from '@/components/cadastros/CadastroResumo';
 
-/** Lista no padrão oficial; excluir é página dedicada de confirmação. */
+/** Fornecedores — redesenho Cadastros Onda 2: KPIs, avaliação, prazo e condições. */
 const FornecedorList = () => {
   const navigate = useNavigate();
+  const resumo = useCadastroResumo('fornecedores/');
+  const [statusFiltro, setStatusFiltro] = useState('');
   const {
     items, count, page, pageSize, totalPages, search, setSearch,
-    setPage, setPageSize, loading, error, reload,
+    setPage, setPageSize, setFilter, loading, error, reload,
   } = usePaginatedList<Fornecedor>({ fetchPage: fornecedoresService.listPaginated });
+
+  const trocarStatus = (valor: string) => {
+    setStatusFiltro(valor);
+    setFilter('ativo', valor);
+  };
 
   return (
     <ListPageShell
       title="Fornecedores"
-      description="Cadastro de fornecedores e dados comerciais/fiscais para compras e entradas."
+      description="Cadastro de fornecedores e dados comerciais/fiscais para compras e entradas, compartilhado entre empresas com avaliação e condições por empresa."
       onAdd={() => navigate('/fornecedores/novo')}
       addLabel="Novo fornecedor"
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Buscar fornecedor…"
+      searchPlaceholder="Buscar por razão social, fantasia, CNPJ ou cidade…"
       loading={loading}
       error={error}
       empty={items.length === 0}
       emptyTitle="Nenhum fornecedor encontrado."
-      emptyMessage="Ajuste a busca ou cadastre o primeiro fornecedor."
+      emptyMessage="Ajuste a busca/filtro ou cadastre o primeiro fornecedor."
       emptyActionLabel="Novo fornecedor"
       onEmptyAction={() => navigate('/fornecedores/novo')}
       onRetry={() => void reload()}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      summary={
+        <>
+          <CadastroKpi rotulo="Fornecedores" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativos`} />
+          <CadastroKpi rotulo="Sem avaliação" valor={numeroResumo(resumo, 'sem_avaliacao')} detalhe="qualidade, prazo e preço" />
+          <CadastroKpi rotulo="Inativos" valor={numeroResumo(resumo, 'inativos')} />
+        </>
+      }
+      filters={<CadastroStatusFiltro valor={statusFiltro} onChange={trocarStatus} />}
     >
-      <DataTable>
+      <DataTable mobileMode="cards">
         <thead>
           <tr>
-            <th>Razão Social</th>
+            <th>Fornecedor</th>
             <th>CNPJ</th>
             <th>Cidade/UF</th>
-            <th>Telefone</th>
-            <th>E-mail</th>
+            <th>Contato</th>
+            <th>Prazo / condição</th>
+            <th>Avaliação</th>
             <th>Status</th>
             <th className="w-24">Ações</th>
           </tr>
@@ -52,40 +76,58 @@ const FornecedorList = () => {
           {items.map((fornecedor) => (
             <tr
               key={fornecedor.id}
-              className="cursor-pointer"
+              className={`cursor-pointer ${!fornecedor.ativo ? 'opacity-60' : ''}`}
               title="Abrir fornecedor"
               onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
             >
-              <td className="font-medium">{fornecedor.razao_social}</td>
+              <td>
+                <div className="flex items-center gap-3">
+                  <CadastroAvatar nome={fornecedor.razao_social} />
+                  <div>
+                    <div className="text-[14.5px] font-semibold text-nexus-petrol">{fornecedor.razao_social}</div>
+                {fornecedor.nome_fantasia ? (
+                  <div className="text-xs text-muted-foreground">{fornecedor.nome_fantasia}</div>
+                ) : null}
+                </div>
+              </div>
+            </td>
               <td className="tabular-nums">{formatCnpj(fornecedor.cnpj) || '—'}</td>
               <td>{[fornecedor.cidade, fornecedor.uf].filter(Boolean).join('/') || '—'}</td>
-              <td className="tabular-nums">{formatTelefone(fornecedor.telefone) || '—'}</td>
-              <td>{fornecedor.email || '—'}</td>
               <td>
-                <StatusBadge status={fornecedor.ativo ? 'Ativo' : 'Inativo'} />
+                <div>{fornecedor.contato_responsavel || '—'}</div>
+                <div className="text-xs tabular-nums text-muted-foreground">
+                  {formatTelefone(fornecedor.telefone || fornecedor.celular) || fornecedor.email || ''}
+                </div>
+              </td>
+              <td>
+                <div>{fornecedor.prazo_entrega ? `${fornecedor.prazo_entrega} dias` : '—'}</div>
+                <div className="text-xs text-muted-foreground">{fornecedor.condicao_pagamento_texto || ''}</div>
+              </td>
+              <td>
+                {fornecedor.avaliacao_media ? (
+                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden />
+                    {Number(fornecedor.avaliacao_media).toFixed(1)}
+                    <span className="text-xs font-normal text-muted-foreground">({fornecedor.avaliacoes_count ?? 0})</span>
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Sem avaliação</span>
+                )}
+              </td>
+              <td>
+                <StatusBadge status={fornecedor.ativo ? 'Ativo' : 'Inativo'} tooltip={fornecedor.motivo_inativacao || undefined} />
               </td>
               <td>
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <NexusButton
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-9 w-9"
-                    aria-label={`Editar ${fornecedor.razao_social}`}
-                    title="Editar fornecedor"
-                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
-                  >
+                  <NexusButton type="button" variant="ghost" size="icon" className="h-9 w-9"
+                    aria-label={`Editar ${fornecedor.razao_social}`} title="Editar fornecedor"
+                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}>
                     <Pencil className="h-4 w-4" aria-hidden />
                   </NexusButton>
-                  <NexusButton
-                    type="button"
-                    variant="ghost"
-                    size="icon"
+                  <NexusButton type="button" variant="ghost" size="icon"
                     className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`Excluir ${fornecedor.razao_social}`}
-                    title="Excluir fornecedor"
-                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/excluir`)}
-                  >
+                    aria-label={`Excluir ${fornecedor.razao_social}`} title="Excluir fornecedor"
+                    onClick={() => navigate(`/fornecedores/${fornecedor.id}/excluir`)}>
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </NexusButton>
                 </div>

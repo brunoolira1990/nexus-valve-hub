@@ -54,11 +54,44 @@ export function EmpresaAtualBadge({
           value={empresaAtivaValor ?? String(empresa.id)}
           onChange={(event) => onTrocarEmpresa(event.target.value)}
         >
-          {empresas.map((item) => (
-            <option key={item.id} value={String(item.id)}>
-              {item.nome_exibicao}
-            </option>
-          ))}
+          {empresas
+            .filter((item) => !item.empresa_pai_id)
+            .map((matriz) => {
+              const filiais = empresas.filter((e) => e.empresa_pai_id === matriz.id);
+              const rotulo = (e: AppContextoEmpresa) =>
+                `${e.nome_exibicao}${e.sufixo_cnpj ? ` · /${e.sufixo_cnpj}` : ''}${e.uf ? ` · ${e.uf}` : ''}`;
+              if (filiais.length === 0) {
+                return (
+                  <option key={matriz.id} value={String(matriz.id)}>
+                    {rotulo(matriz)}
+                  </option>
+                );
+              }
+              return (
+                <optgroup key={matriz.id} label={rotulo(matriz)}>
+                  <option value={String(matriz.id)}>{rotulo(matriz)} (matriz)</option>
+                  {filiais.map((filial) => (
+                    <option key={filial.id} value={String(filial.id)}>
+                      {rotulo(filial)} (filial)
+                    </option>
+                  ))}
+                  <option value={`grupo:${matriz.id}`}>
+                    {matriz.nome_exibicao} — grupo (matriz + filiais)
+                  </option>
+                </optgroup>
+              );
+            })}
+          {empresas
+            .filter(
+              (item) =>
+                item.empresa_pai_id &&
+                !empresas.some((e) => e.id === item.empresa_pai_id),
+            )
+            .map((item) => (
+              <option key={item.id} value={String(item.id)}>
+                {item.nome_exibicao} (filial)
+              </option>
+            ))}
           <option value={EMPRESA_CONSOLIDADO}>Todas as empresas (consolidado)</option>
         </select>
       </span>

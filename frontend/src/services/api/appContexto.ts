@@ -7,6 +7,12 @@ export type AppContextoEmpresa = {
   razao_social: string;
   cnpj: string;
   ambiente: string;
+  empresa_pai_id?: number | null;
+  eh_matriz?: boolean;
+  eh_filial?: boolean;
+  raiz_cnpj?: string;
+  sufixo_cnpj?: string;
+  uf?: string;
 };
 
 export type AppContextoUsuario = {

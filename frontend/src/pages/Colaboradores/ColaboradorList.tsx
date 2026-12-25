@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { NexusButton } from '@/components/nexus';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
 import { FilterBar } from '@/components/list/FilterBar';
+import { CadastroKpi, numeroResumo, useCadastroResumo } from '@/components/cadastros/CadastroResumo';
 import { badgeAcessoListagem, acessoColaboradorTooltip, badgeAcessoVariant } from '@/lib/colaboradorAcesso';
 import type { ListQueryParams } from '@/lib/apiList';
 
@@ -57,6 +58,7 @@ export default function ColaboradorList() {
     setPage, setPageSize, filters, setFilter, loading, error, reload,
   } = usePaginatedList<Colaborador>({ fetchPage: fetchColaboradoresPage });
 
+  const resumo = useCadastroResumo('colaboradores/');
   const temFiltros = Boolean(search.trim() || filters.funcao || filters.ativo);
   const limparFiltros = () => {
     setSearch('');
@@ -82,6 +84,13 @@ export default function ColaboradorList() {
       onEmptyAction={temFiltros ? limparFiltros : () => navigate('/colaboradores/novo')}
       onRetry={() => void reload()}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      summary={
+        <>
+          <CadastroKpi rotulo="Colaboradores" valor={numeroResumo(resumo, 'total')} detalhe={`${numeroResumo(resumo, 'ativos')} ativos`} />
+          <CadastroKpi rotulo="Inativos" valor={numeroResumo(resumo, 'inativos')} />
+          <CadastroKpi rotulo="Nesta lista" valor={String(count)} detalhe="com os filtros atuais" />
+        </>
+      }
       filters={
         <FilterBar
           filters={[
@@ -97,6 +106,7 @@ export default function ColaboradorList() {
         <thead>
           <tr>
             <th>Nome</th>
+            <th>Cargo / departamento</th>
             <th>Código</th>
             <th>E-mail</th>
             <th>Funções</th>
@@ -117,6 +127,10 @@ export default function ColaboradorList() {
                 onClick={() => navigate(`/colaboradores/${c.id}`)}
               >
                 <td className="font-medium">{c.nome}</td>
+                <td>
+                  <div>{c.cargo || '—'}</div>
+                  <div className="text-xs text-muted-foreground">{c.departamento || ''}</div>
+                </td>
                 <td className="tabular-nums">{c.codigo || '—'}</td>
                 <td>{c.email || '—'}</td>
                 <td>
