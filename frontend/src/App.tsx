@@ -62,6 +62,14 @@ import RhBeneficiosPage from "./pages/rh/RhBeneficiosPage";
 import RhTabelasPage from "./pages/rh/RhTabelasPage";
 import RhObrigacoesPage from "./pages/rh/RhObrigacoesPage";
 import RhMeusHoleritesPage from "./pages/rh/RhMeusHoleritesPage";
+import {
+  AlcadasComprasPage,
+  AtivosFixosPage,
+  OrcamentosPage,
+  OrdensCortePage,
+  TabelasPrecoPage,
+  VendasTriangularesPage,
+} from "./pages/benchmark/BenchmarkPages";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -398,6 +406,8 @@ const App = () => (
         <Route path="regras-fiscais/simulador" element={<SimuladorDualTaxPage />} />
         <Route path="regras-fiscais/reforma-2027" element={<CockpitReforma2027Page />} />
         <Route path="propostas" element={<Propostas />} />
+        <Route path="comercial/tabelas-preco" element={<TabelasPrecoPage />} />
+        <Route path="comercial/vendas-triangulares" element={<VendasTriangularesPage />} />
         <Route path="propostas/nova" element={<PropostaDetalhe />} />
         <Route path="propostas/:id" element={<PropostaDetalhe />} />
         <Route path="propostas/:id/excluir" element={<PropostaExcluirPage />} />
@@ -433,6 +443,7 @@ const App = () => (
         <Route path="representacao/nfse" element={<NfseComissoesPage />} />
         <Route path="representacao/recebimentos" element={<FinanceiroComissoesPage />} />
         <Route path="pedidos-compra" element={<PedidosCompra />} />
+        <Route path="compras/alcadas" element={<AlcadasComprasPage />} />
         <Route path="pedidos-compra/novo" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id" element={<PedidoCompraDetalhe />} />
         <Route path="pedidos-compra/:id/excluir" element={<PedidoCompraExcluirPage />} />
@@ -472,6 +483,7 @@ const App = () => (
         <Route path="estoque/reservas" element={<ReservasEstoquePage />} />
         <Route path="estoque/inventario" element={<InventarioEstoquePage />} />
         <Route path="estoque/montagem" element={<OrdensMontagemPage />} />
+        <Route path="estoque/ordens-corte" element={<OrdensCortePage />} />
         <Route path="estoque/montagem/:id" element={<OrdemMontagemDetalhePage />} />
         <Route path="qualidade/rnc" element={<RncRmaPage />} />
         <Route path="qualidade/rnc/:id" element={<RncDetalhePage />} />
@@ -505,6 +517,7 @@ const App = () => (
         <Route path="contabil/relatorios" element={<RelatoriosContabeisPage />} />
         <Route path="contabil/sped" element={<ObrigacoesSpedPage />} />
         <Route path="contabil/mapeamentos" element={<MapeamentosContabeisPage />} />
+        <Route path="contabil/ativos-fixos" element={<AtivosFixosPage />} />
         <Route path="contabil/contas/nova" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
@@ -512,6 +525,7 @@ const App = () => (
         <Route path="financeiro/painel" element={<FinanceiroPainelPage />} />
         <Route path="financeiro/inadimplencia" element={<FinanceiroInadimplenciaPage />} />
         <Route path="financeiro/aprovacoes" element={<FinanceiroAprovacoesPage />} />
+        <Route path="financeiro/orcamentos" element={<OrcamentosPage />} />
         <Route path="financeiro/contratos" element={<FinanceiroContratosPage />} />
         <Route path="financeiro/contas-receber" element={<ContasReceber />} />
         <Route path="financeiro/contas-pagar" element={<ContasPagar />} />

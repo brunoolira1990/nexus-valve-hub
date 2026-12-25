@@ -118,6 +118,16 @@ from apps.expedicao.motorista_views import (
     RotaMotoristaView,
 )
 from apps.fiscal.ordem_montagem_views import OrdemMontagemViewSet
+from apps.comercial.benchmark_views import (
+    AlcadaCompraViewSet,
+    AprovacaoPedidoCompraViewSet,
+    ItemTabelaPrecoViewSet,
+    TabelaPrecoViewSet,
+    VendaTriangularViewSet,
+)
+from apps.contabil.ativo_fixo_views import AtivoFixoViewSet
+from apps.financeiro.orcamento_views import OrcamentoViewSet
+from apps.fiscal.ordem_corte_views import ItemOrdemCorteViewSet, OrdemCorteViewSet
 from apps.fiscal.estoque_avancado_views import (
     DepositoEstoqueViewSet,
     InventarioEstoqueViewSet,
@@ -241,6 +251,17 @@ router.register(r'estoque-avancado/reservas', ReservaEstoqueViewSet, basename='e
 router.register(r'estoque-avancado/inventarios', InventarioEstoqueViewSet, basename='estoque-avancado-inventario')
 router.register(r'estoque-avancado/movimentacoes', MovimentacaoEstoqueManualViewSet, basename='estoque-avancado-movimentacao')
 router.register(r'ordens-montagem', OrdemMontagemViewSet, basename='ordem-montagem')
+# Benchmark leva 2: tabela de preço, venda triangular, alçada de compras,
+# ativo fixo, orçamento e ordem de corte.
+router.register(r'comercial/tabelas-preco', TabelaPrecoViewSet, basename='comercial-tabela-preco')
+router.register(r'comercial/itens-tabela-preco', ItemTabelaPrecoViewSet, basename='comercial-item-tabela-preco')
+router.register(r'comercial/vendas-triangulares', VendaTriangularViewSet, basename='comercial-venda-triangular')
+router.register(r'compras/alcadas', AlcadaCompraViewSet, basename='compras-alcada')
+router.register(r'compras/aprovacoes', AprovacaoPedidoCompraViewSet, basename='compras-aprovacao')
+router.register(r'contabil/ativos-fixos', AtivoFixoViewSet, basename='contabil-ativo-fixo')
+router.register(r'financeiro/orcamentos', OrcamentoViewSet, basename='financeiro-orcamento')
+router.register(r'ordens-corte', OrdemCorteViewSet, basename='ordem-corte')
+router.register(r'itens-ordem-corte', ItemOrdemCorteViewSet, basename='item-ordem-corte')
 router.register(r'qualidade/rncs', RegistroNaoConformidadeViewSet, basename='qualidade-rnc')
 router.register(r'qualidade/rmas', AutorizacaoDevolucaoViewSet, basename='qualidade-rma')
 router.register(r'qualidade/acoes-corretivas', AcaoCorretivaViewSet, basename='qualidade-acao-corretiva')

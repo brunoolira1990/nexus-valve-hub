@@ -36,6 +36,11 @@ import {
   Package,
   PackageCheck,
   PackageSearch,
+  PiggyBank,
+  Scissors,
+  Stamp,
+  Tag,
+  Triangle,
   ClipboardList,
   Gauge,
   PieChart,
@@ -228,6 +233,12 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'contabil-relatorios': { icon: BarChart3, color: '#0369A1' },
   'contabil-sped': { icon: FileText, color: '#7C3AED' },
   'contabil-mapeamentos': { icon: ArrowRightLeft, color: '#B45309' },
+  'comercial-tabelas-preco': { icon: Tag, color: '#15803D' },
+  'comercial-vendas-triangulares': { icon: Triangle, color: '#0369A1' },
+  'compras-alcadas': { icon: Stamp, color: '#B45309' },
+  'contabil-ativos-fixos': { icon: Landmark, color: '#475569' },
+  'financeiro-orcamentos': { icon: PiggyBank, color: '#0F766E' },
+  'estoque-ordens-corte': { icon: Scissors, color: '#9A3412' },
   'notificacoes-lista': { icon: Bell, color: '#B91C1C' },
   'auditoria-eventos': { icon: History, color: '#1F3552' },
 };
@@ -377,6 +388,11 @@ const comprasFunctions = [
       { pattern: '/cotacoes-fornecedores/:id', label: 'Detalhe da cotação' },
     ],
   }),
+  fn({
+    id: 'compras-alcadas', label: 'Alçadas de Compras', path: '/compras/alcadas',
+    description: 'Faixas de valor por aprovador e aprovações de pedidos de compra.', group: 'Compras',
+    routes: [{ pattern: '/compras/alcadas' }],
+  }),
 ];
 
 const comercialFunctions = [
@@ -408,6 +424,16 @@ const comercialFunctions = [
     id: 'comissoes-metas', label: 'Comissões e Metas', path: '/comercial/comissoes-metas',
     description: 'Metas mensais, ranking, faixas e fechamento de comissão dos vendedores.', group: 'Comercial',
     routes: [{ pattern: '/comercial/comissoes-metas' }],
+  }),
+  fn({
+    id: 'comercial-tabelas-preco', label: 'Tabelas de Preço', path: '/comercial/tabelas-preco',
+    description: 'Política comercial com vigência, itens por produto/família e desconto máximo.', group: 'Comercial',
+    routes: [{ pattern: '/comercial/tabelas-preco' }],
+  }),
+  fn({
+    id: 'comercial-vendas-triangulares', label: 'Vendas Triangulares', path: '/comercial/vendas-triangulares',
+    description: 'Venda à ordem: fornecedor entrega ao cliente, NF de venda e remessa referenciadas.', group: 'Comercial',
+    routes: [{ pattern: '/comercial/vendas-triangulares' }],
   }),
 ];
 
@@ -507,6 +533,11 @@ const estoqueFunctions = [
       { pattern: '/estoque/montagem' },
       { pattern: '/estoque/montagem/:id', label: 'Detalhe da ordem' },
     ],
+  }),
+  fn({
+    id: 'estoque-ordens-corte', label: 'Ordens de Corte', path: '/estoque/ordens-corte',
+    description: 'Corte de barra/chapa: medidas, peças, sobra calculada e status.', group: 'Estoque',
+    routes: [{ pattern: '/estoque/ordens-corte' }],
   }),
   fn({ id: 'atendimentos-estoque', label: 'Atendimentos Operacionais', path: '/atendimentos-estoque', description: 'Reservas e atendimentos de material.', group: 'Logística' }),
   fn({
@@ -648,6 +679,7 @@ const financeiroFunctions = [
   fn({ id: 'financeiro-painel', label: 'Painel Financeiro', path: '/financeiro/painel', description: 'Saldo em bancos, vencimentos e fluxo projetado de 30 dias.', group: 'Visão geral', tabId: 'visao-geral' }),
   fn({ id: 'financeiro-inadimplencia', label: 'Inadimplência e cobrança', path: '/financeiro/inadimplencia', description: 'Vencidos, régua de cobrança, multa e juros.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({ id: 'financeiro-aprovacoes', label: 'Aprovações de pagamento', path: '/financeiro/aprovacoes', description: 'Alçadas de aprovação de pagamentos.', group: 'Cobrança', tabId: 'cobranca' }),
+  fn({ id: 'financeiro-orcamentos', label: 'Orçamento (orçado x realizado)', path: '/financeiro/orcamentos', description: 'Gestão orçamentária por centro de custo e conta, com o realizado do mês.', group: 'Relatórios', tabId: 'relatorios' }),
   fn({ id: 'financeiro-contratos', label: 'Aplicações e empréstimos', path: '/financeiro/contratos', description: 'Contratos financeiros, saldos e taxas.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({
     id: 'contas-receber', label: 'Contas a Receber', path: '/financeiro/contas-receber', description: 'Títulos, baixas e vencimentos a receber.', group: 'Títulos', tabId: 'titulos',
@@ -868,6 +900,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
       }),
       fn({ id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios', description: 'Balancete, DRE e balanço patrimonial da competência.', group: 'Contábil' }),
       fn({ id: 'contabil-sped', label: 'SPED', path: '/contabil/sped', description: 'Obrigações SPED: gerar, validar, baixar e marcar entregue.', group: 'Contábil' }),
+      fn({ id: 'contabil-ativos-fixos', label: 'Ativo Fixo / Patrimônio', path: '/contabil/ativos-fixos', description: 'Bens com depreciação linear mensal, valor contábil e baixa.', group: 'Contábil' }),
       fn({ id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos', description: 'Contas de débito e crédito por evento da operação.', group: 'Contábil' }),
       fn({
         id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil', description: 'Contas sintéticas e analíticas.', group: 'Contábil',
