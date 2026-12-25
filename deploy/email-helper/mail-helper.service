@@ -1,0 +1,20 @@
+[Unit]
+Description=Helper de administracao do servidor de e-mail (ERP Nexus)
+After=network.target postfix.service dovecot.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/mail-helper.env
+ExecStart=/usr/bin/python3 /opt/mail-helper/mail_helper.py
+Restart=on-failure
+RestartSec=3
+# Precisa escrever em /etc/dovecot/users e /etc/postfix/* e criar homes
+# em /var/mail/vhosts: roda como root, mas sem rede de saida e com FS
+# protegido onde possivel.
+ProtectSystem=full
+ReadWritePaths=/etc/dovecot /etc/postfix /var/mail/vhosts
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

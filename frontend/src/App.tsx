@@ -47,6 +47,10 @@ import {
 } from "./pages/crm/CRMConfirmacoes";
 import Notificacoes from "./pages/Notificacoes";
 import ContadorPainelPage from "./pages/contador/ContadorPainelPage";
+import EmailsPage from "./pages/emails/EmailsPage";
+import ComporEmailPage from "./pages/emails/ComporEmailPage";
+import MinhasCaixasPage from "./pages/emails/MinhasCaixasPage";
+import AdminEmailsPage from "./pages/emails/AdminEmailsPage";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -296,6 +300,10 @@ const App = () => (
         <Route path="auditoria" element={<AuditoriaEventosPage />} />
         <Route path="auditoria/eventos/:id" element={<AuditoriaEventoDetalhePage />} />
         <Route path="chatter/anexos/:id/excluir" element={<ChatterAnexoExcluirPage />} />
+        <Route path="emails" element={<EmailsPage />} />
+        <Route path="emails/compor" element={<ComporEmailPage />} />
+        <Route path="emails/caixas" element={<MinhasCaixasPage />} />
+        <Route path="emails/admin" element={<AdminEmailsPage />} />
         <Route path="contador" element={<Navigate to="/contador/painel" replace />} />
         <Route path="contador/painel" element={<ContadorPainelPage />} />
         <Route path="contador/pacote-fechamento" element={<ContadorPacotePage />} />

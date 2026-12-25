@@ -28,6 +28,9 @@ import {
   KeyRound,
   Landmark,
   Layers,
+  Mail,
+  SquarePen,
+  Settings2,
   LayoutDashboard,
   ListChecks,
   Package,
@@ -198,6 +201,10 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'contador-pacote': { icon: FileDown, color: '#7C3AED' },
   'contador-checklist': { icon: ListChecks, color: '#15803D' },
   'contador-historico': { icon: History, color: '#1F3552' },
+  'emails-inbox': { icon: Inbox, color: '#1F3552' },
+  'emails-compor': { icon: SquarePen, color: '#F57C00' },
+  'emails-caixas': { icon: Settings2, color: '#0E7490' },
+  'emails-admin': { icon: KeyRound, color: '#6D28D9' },
   sped: { icon: FileText, color: '#475569' },
   'crm-geral': { icon: LayoutDashboard, color: '#C2410C' },
   'crm-oportunidades': { icon: Target, color: '#B45309' },
@@ -715,6 +722,13 @@ const contadorFunctions = [
   fn({ id: 'contador-historico', label: 'Histórico de envios', path: '/contador/historico', description: 'Downloads e envios ao contador com hash.', group: 'Contador' }),
 ];
 
+const emailsFunctions = [
+  fn({ id: 'emails-inbox', label: 'Caixa de entrada', path: '/emails', description: 'Entrada unificada ou por conta, pastas e busca.', group: 'E-mails' }),
+  fn({ id: 'emails-compor', label: 'Novo e-mail', path: '/emails/compor', description: 'Enviar como qualquer caixa sua, com assinatura.', group: 'E-mails' }),
+  fn({ id: 'emails-caixas', label: 'Minhas caixas', path: '/emails/caixas', description: 'Suas contas Nexus, Vex e outras, com assinatura por caixa.', group: 'E-mails' }),
+  fn({ id: 'emails-admin', label: 'Admin do servidor', path: '/emails/admin', description: 'Criar caixas, senhas e redirecionamentos do servidor.', group: 'E-mails' }),
+];
+
 export const NAVIGATION_MODULES: NavigationModule[] = [
   {
     id: 'dashboard', label: 'Dashboard', description: 'Indicadores da operação por área.', icon: LayoutDashboard, color: '#1F3552',
@@ -848,6 +862,11 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     id: 'contador', label: 'Contador', description: 'Documentos e arquivos para a contabilidade.', icon: Calculator, color: '#6D28D9',
     homePath: '/modulos/contador', hubPath: '/modulos/contador', functions: contadorFunctions,
     tabs: tabsFromFunctions(contadorFunctions), showTabs: false,
+  },
+  {
+    id: 'emails', label: 'E-mails', description: 'Suas caixas Nexus e Vex dentro do ERP, tipo Outlook.', icon: Mail, color: '#1F3552',
+    homePath: '/emails', hubPath: '/modulos/emails', functions: emailsFunctions,
+    tabs: tabsFromFunctions(emailsFunctions), showTabs: false,
   },
   {
     id: 'auditoria', label: 'Auditoria', description: 'Eventos da auditoria central: quem alterou o quê e quando.', icon: History, color: '#1F3552',

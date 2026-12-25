@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'apps.notificacoes',
     'apps.chatter',
     'apps.representacao',
+    'apps.emails',
 ]
 
 MIDDLEWARE = [
@@ -250,3 +251,10 @@ NEXUS_EMAIL_OPERACIONAL = os.getenv(
 
 # ERP 4.0.13.7.2 — testes só em banco isolado (test_*)
 TEST_RUNNER = 'nexus_erp.test_runner.NexusDiscoverRunner'
+
+
+# Módulo de E-mails (Onda 2): chave de criptografia das senhas de caixa
+# e helper de administração do servidor de e-mail (deploy/email-helper).
+EMAIL_CAIXA_CHAVE = os.getenv('EMAIL_CAIXA_CHAVE', '').strip()
+EMAIL_HELPER_URL = os.getenv('EMAIL_HELPER_URL', '').strip()
+EMAIL_HELPER_TOKEN = os.getenv('EMAIL_HELPER_TOKEN', '').strip()

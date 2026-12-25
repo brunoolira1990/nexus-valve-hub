@@ -44,6 +44,7 @@ MODULOS: dict[str, str] = {
     'representacao': 'Representação Comercial',
     'contabil': 'Contábil',
     'contador': 'Contador',
+    'emails': 'E-mails',
     'gestao-resultado': 'Gestão de Resultado',
     'folha-rh': 'Folha / RH',
     'auditoria': 'Auditoria',
@@ -60,27 +61,27 @@ GRUPOS_ADMIN = ('admin', 'administrador')
 GRUPOS_MODULOS: dict[str, list[str]] = {
     'operador': [
         'dashboard', 'cadastros', 'catalogo', 'comercial', 'compras',
-        'fiscal', 'estoque-logistica', 'notificacoes',
+        'fiscal', 'estoque-logistica', 'notificacoes', 'emails',
     ],
     'comercial': [
         'dashboard', 'comercial', 'crm', 'cadastros', 'catalogo',
-        'notificacoes',
+        'notificacoes', 'emails',
     ],
     'compras': [
         'dashboard', 'compras', 'cadastros', 'catalogo', 'fiscal',
-        'notificacoes',
+        'notificacoes', 'emails',
     ],
     'financeiro': [
         'dashboard', 'financeiro', 'contabil', 'gestao-resultado',
-        'contador', 'notificacoes',
+        'contador', 'notificacoes', 'emails',
     ],
-    'estoque': ['dashboard', 'estoque-logistica', 'catalogo', 'notificacoes'],
-    'produtos': ['dashboard', 'catalogo', 'cadastros', 'notificacoes'],
+    'estoque': ['dashboard', 'estoque-logistica', 'catalogo', 'notificacoes', 'emails'],
+    'produtos': ['dashboard', 'catalogo', 'cadastros', 'notificacoes', 'emails'],
     'consulta': [m for m in TODOS_MODULOS if m not in ('administracao', 'auditoria')],
-    'qualidade': ['dashboard', 'qualidade', 'catalogo', 'notificacoes'],
+    'qualidade': ['dashboard', 'qualidade', 'catalogo', 'notificacoes', 'emails'],
     'fiscal': [
         'dashboard', 'fiscal', 'contabil', 'contador', 'cadastros',
-        'notificacoes',
+        'notificacoes', 'emails',
     ],
     # Contador externo: so o modulo Contador (vinculo visualizador =
     # somente leitura + download do pacote). Nada de fiscal/financeiro.

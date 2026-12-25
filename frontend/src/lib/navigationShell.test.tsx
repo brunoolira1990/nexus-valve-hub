@@ -29,6 +29,7 @@ describe('contrato de navegação — módulos e funções', () => {
       'Folha / RH',
       'Contábil',
       'Contador',
+      'E-mails',
       'Auditoria',
       'Notificações',
     ]);
