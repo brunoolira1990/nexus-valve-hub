@@ -11,6 +11,8 @@ import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import type { ListQueryParams } from '@/lib/apiList';
+import { formatDateBr } from '@/lib/dateBr';
+import { CelulaPrincipal, KpiLista, numeroResumoLista, useResumoLista } from '@/components/list/resumoLista';
 
 /**
  * Lista de Certificados de Qualidade (Lote 3: ListPageShell, sem modal).
@@ -19,6 +21,7 @@ import type { ListQueryParams } from '@/lib/apiList';
  */
 const Certificados = () => {
   const navigate = useNavigate();
+  const resumo = useResumoLista('certificados-qualidade/');
   const [listForbidden, setListForbidden] = useState(false);
   const fetchCertificadosPage = useCallback(async (params: ListQueryParams) => {
     try {
@@ -76,7 +79,7 @@ const Certificados = () => {
         addLabel="Novo certificado"
         searchValue={search}
         onSearch={setSearch}
-        searchPlaceholder="Digite parte do número do certificado."
+        searchPlaceholder="Buscar por número, cliente ou NF…"
         loading={listLoading}
         error={listError ? 'Não foi possível carregar os certificados.' : null}
         onRetry={() => void reloadList()}
@@ -85,14 +88,19 @@ const Certificados = () => {
         emptyActionLabel={listForbidden ? undefined : 'Novo certificado'}
         onEmptyAction={listForbidden ? undefined : openNew}
         pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+        summary={(
+          <>
+            <KpiLista rotulo="Emitidos no mês" valor={numeroResumoLista(resumo, 'emitidos_mes')} detalhe={`${numeroResumoLista(resumo, 'total')} certificados no total`} />
+            <KpiLista rotulo="Rascunhos" valor={numeroResumoLista(resumo, 'rascunhos')} detalhe="aguardando emissão" alerta={Number(resumo?.rascunhos || 0) > 0} />
+            <KpiLista rotulo="Certificados" valor={numeroResumoLista(resumo, 'total')} detalhe="na empresa selecionada" />
+          </>
+        )}
       >
         <DataTable className="text-sm" mobileMode="cards">
           <thead>
             <tr>
-              <th className="whitespace-nowrap">Número</th>
+              <th className="whitespace-nowrap">Certificado</th>
               <th>Cliente</th>
-              <th className="whitespace-nowrap">NF</th>
-              <th className="whitespace-nowrap">Data</th>
               <th className="whitespace-nowrap">Status</th>
               <th className="w-44 text-right whitespace-nowrap">Ações</th>
             </tr>
@@ -104,12 +112,10 @@ const Certificados = () => {
               const loadingRow = pdfBusyId === c.id;
               return (
                 <tr key={c.id}>
-                  <td className="font-mono whitespace-nowrap">{c.numero_formatado}</td>
-                  <td>{c.cliente_nome_snapshot || '—'}</td>
-                  <td>{c.nota_fiscal_numero || '—'}</td>
-                  <td>{c.data_emissao || '—'}</td>
+                  <td><CelulaPrincipal principal={c.numero_formatado || '—'} secundario={c.data_emissao ? formatDateBr(c.data_emissao) : null} /></td>
+                  <td><CelulaPrincipal principal={c.cliente_nome_snapshot || '—'} secundario={c.nota_fiscal_numero ? `NF ${c.nota_fiscal_numero}` : null} /></td>
                   <td>
-                    <div className="flex flex-col gap-1 items-start">
+                    <div className="flex flex-wrap gap-1 items-center">
                       <StatusBadge status={c.status || 'pendente'} />
                       {c.status !== 'cancelado' && c.rastreabilidade_resumo_label ? (
                         <span
@@ -127,7 +133,7 @@ const Certificados = () => {
                     </div>
                   </td>
                   <td>
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-end gap-1">
+                    <div className="flex flex-nowrap justify-end gap-1">
                       <button
                         type="button"
                         className="erp-btn-ghost erp-btn-sm"

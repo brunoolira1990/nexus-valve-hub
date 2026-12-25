@@ -464,6 +464,22 @@ class CertificadoQualidadeViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMi
             '-id',
         )
 
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        from django.utils import timezone
+
+        qs = self.aplicar_escopo_empresa(CertificadoQualidade.objects.all())
+        hoje = timezone.localdate()
+        return Response({
+            'total': qs.count(),
+            'emitidos_mes': qs.filter(
+                status__icontains='emitido',
+                data_emissao__year=hoje.year,
+                data_emissao__month=hoje.month,
+            ).count(),
+            'rascunhos': qs.filter(status__icontains='rascunho').count(),
+        })
+
     @staticmethod
     def _sugerir_tipo_item(codigo: str, descricao: str, ncm: str) -> str:
         txt = f'{codigo} {descricao}'.upper()
