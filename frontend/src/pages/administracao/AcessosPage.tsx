@@ -7,6 +7,7 @@ import {
   type RbacUsuario,
 } from '@/services/api/rbac';
 import { AcessoNegado } from '@/pages/AcessoNegado';
+import { KpiLista } from '@/components/list/resumoLista';
 
 /**
  * Gestão de acessos RBAC (Onda 2, Módulo 2) — página dedicada com
@@ -138,6 +139,12 @@ export const AcessosPage = () => {
           {erro}
         </p>
       ) : null}
+
+      <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <KpiLista rotulo="Usuários" valor={String(usuarios.length)} detalhe={`${usuarios.filter((u) => u.is_active).length} ativo(s)`} />
+        <KpiLista rotulo="Com vínculo restrito" valor={String(usuarios.filter((u) => u.acessos.length > 0).length)} detalhe="enxergam só o liberado" />
+        <KpiLista rotulo="Acesso total (legado)" valor={String(usuarios.filter((u) => u.acessos.length === 0).length)} detalhe="sem vínculo: veem tudo" alerta={usuarios.some((u) => u.acessos.length === 0 && !u.is_superuser)} />
+      </div>
 
       <section className="nexus-card mt-6 p-5" aria-label="Formulário de vínculo">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
