@@ -24,6 +24,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.apuracao_fiscal.views import ApuracaoFiscalPersistidaViewSet, ApuracaoView
 from apps.core.app_views import app_contexto, busca_global, minha_conta
+from apps.core.consulta_natural_views import ConsultaNaturalView
 from apps.core.rbac_views import UsuarioEmpresaAcessoViewSet
 from apps.core.minha_conta_views import alterar_senha
 from apps.cadastros.colaborador_views import (
@@ -634,6 +635,7 @@ urlpatterns = [
     ),
     path('app/contexto/', app_contexto, name='app-contexto'),
     path('busca-global/', busca_global, name='busca-global'),
+    path('consulta-natural/', ConsultaNaturalView.as_view(), name='consulta-natural'),
     path('minha-conta/', minha_conta, name='minha-conta'),
     path('minha-conta/alterar-senha/', alterar_senha, name='minha-conta-alterar-senha'),
     path('dashboard/resumo/', dashboard_resumo, name='dashboard-resumo'),

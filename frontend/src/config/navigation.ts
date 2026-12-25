@@ -51,6 +51,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   SlidersHorizontal,
   Target,
   TrendingUp,
@@ -131,6 +132,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'dashboard-fiscal': { icon: Receipt, color: '#7C3AED' },
   'dashboard-qualidade': { icon: ShieldCheck, color: '#0369A1' },
   'dashboard-financeiro': { icon: Wallet, color: '#F57C00' },
+  'consulta-natural': { icon: Sparkles, color: '#0F766E' },
   empresas: { icon: Building2, color: '#475569' },
   clientes: { icon: Users, color: '#2563EB' },
   fornecedores: { icon: Factory, color: '#15803D' },
@@ -272,6 +274,7 @@ const dashboardFunctions = [
   fn({ id: 'dashboard-fiscal', label: 'Fiscal', path: '/dashboard/fiscal', description: 'Documentos, autorizações e pendências fiscais.', group: 'Painéis' }),
   fn({ id: 'dashboard-qualidade', label: 'Qualidade', path: '/dashboard/qualidade', description: 'Certificados, rastreabilidade e inspeções.', group: 'Painéis' }),
   fn({ id: 'dashboard-financeiro', label: 'Financeiro', path: '/dashboard/financeiro', description: 'Recebimentos, pagamentos e fluxo.', group: 'Painéis' }),
+  fn({ id: 'consulta-natural', label: 'Perguntar ao ERP', path: '/consulta-erp', description: 'Pergunte em português: faturamento, propostas, contas, estoque e comissões.', group: 'Painéis' }),
 ];
 
 const cadastrosFunctions = [

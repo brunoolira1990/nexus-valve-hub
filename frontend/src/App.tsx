@@ -20,6 +20,7 @@ import RncRmaPage from "./pages/qualidade/RncRmaPage";
 import RncDetalhePage from "./pages/qualidade/RncDetalhePage";
 import RmaDetalhePage from "./pages/qualidade/RmaDetalhePage";
 import BuscaPage from "./pages/BuscaPage";
+import ConsultaNaturalPage from "./pages/ConsultaNaturalPage";
 import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
 import DashboardHome from "./pages/dashboard/DashboardHome";
@@ -286,6 +287,7 @@ const App = () => (
         <Route index element={<Navigate to="/apps" replace />} />
         <Route path="apps" element={<AppsHome />} />
         <Route path="busca" element={<BuscaPage />} />
+        <Route path="consulta-erp" element={<ConsultaNaturalPage />} />
         <Route path="novo" element={<NovoPage />} />
         <Route path="dashboard" element={<DashboardHome />} />
         <Route path="dashboard/comercial" element={<DashboardComercial />} />
