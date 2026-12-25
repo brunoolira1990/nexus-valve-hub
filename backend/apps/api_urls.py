@@ -70,7 +70,12 @@ from apps.contabil.views_onda2 import (
     SeedPlanoContabilView,
 )
 from apps.financeiro.views import (
+    AcaoCobrancaViewSet,
+    AprovacaoPagamentoViewSet,
     BaixaFinanceiraViewSet,
+    ConfiguracaoFinanceiraViewSet,
+    ContratoFinanceiroViewSet,
+    PoliticaAprovacaoPagamentoViewSet,
     CategoriaFinanceiraViewSet,
     CentroCustoViewSet,
     ConciliacaoExtratoViewSet,
@@ -82,6 +87,8 @@ from apps.financeiro.views import (
     conciliacao_importar_extrato,
     conciliacao_resumo,
     financeiro_formas_fixas,
+    financeiro_inadimplencia,
+    financeiro_painel,
     financeiro_relatorio_aging,
     financeiro_relatorio_categorias,
     financeiro_relatorio_categorias_pdf,
@@ -355,6 +362,11 @@ router.register(r'financeiro/baixas', BaixaFinanceiraViewSet, basename='financei
 router.register(r'financeiro/creditos', CreditoFinanceiroViewSet, basename='financeiro-credito')
 router.register(r'financeiro/conciliacao/extratos', ConciliacaoExtratoViewSet, basename='financeiro-conciliacao-extrato')
 router.register(r'financeiro/conciliacao/lancamentos', ConciliacaoLancamentoViewSet, basename='financeiro-conciliacao-lancamento')
+router.register(r'financeiro/configuracao', ConfiguracaoFinanceiraViewSet, basename='financeiro-configuracao')
+router.register(r'financeiro/acoes-cobranca', AcaoCobrancaViewSet, basename='financeiro-acao-cobranca')
+router.register(r'financeiro/politicas-aprovacao', PoliticaAprovacaoPagamentoViewSet, basename='financeiro-politica-aprovacao')
+router.register(r'financeiro/aprovacoes', AprovacaoPagamentoViewSet, basename='financeiro-aprovacao')
+router.register(r'financeiro/contratos', ContratoFinanceiroViewSet, basename='financeiro-contrato')
 router.register(
     r'fiscal/apuracoes',
     ApuracaoFiscalPersistidaViewSet,
@@ -490,6 +502,8 @@ urlpatterns = [
     path('contador/checklist/<int:pk>/', ChecklistItemView.as_view(), name='contador-checklist-item'),
     path('contador/historico/', HistoricoView.as_view(), name='contador-historico'),
     path('financeiro/resumo/', financeiro_resumo_operacional, name='financeiro-resumo'),
+    path('financeiro/painel/', financeiro_painel, name='financeiro-painel'),
+    path('financeiro/inadimplencia/', financeiro_inadimplencia, name='financeiro-inadimplencia'),
     path('financeiro/conciliacao/importar/', conciliacao_importar_extrato, name='financeiro-conciliacao-importar'),
     path('financeiro/conciliacao/resumo/', conciliacao_resumo, name='financeiro-conciliacao-resumo'),
     path('financeiro/formas-fixas/', financeiro_formas_fixas, name='financeiro-formas-fixas'),

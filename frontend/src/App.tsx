@@ -165,6 +165,12 @@ import RelatoriosContabeisPage from "./pages/contabil/RelatoriosContabeisPage";
 import ObrigacoesSpedPage from "./pages/contabil/ObrigacoesSpedPage";
 import MapeamentosContabeisPage from "./pages/contabil/MapeamentosContabeisPage";
 import FinanceiroVisaoGeral from "./pages/financeiro/FinanceiroVisaoGeral";
+import {
+  FinanceiroAprovacoesPage,
+  FinanceiroContratosPage,
+  FinanceiroInadimplenciaPage,
+  FinanceiroPainelPage,
+} from "./pages/financeiro/FinanceiroRedesenhoPages";
 import ContasReceber from "./pages/financeiro/ContasReceber";
 import ContasPagar from "./pages/financeiro/ContasPagar";
 import FinanceiroCadastros from "./pages/financeiro/FinanceiroCadastros";
@@ -465,6 +471,10 @@ const App = () => (
         <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
         <Route path="financeiro" element={<FinanceiroVisaoGeral />} />
+        <Route path="financeiro/painel" element={<FinanceiroPainelPage />} />
+        <Route path="financeiro/inadimplencia" element={<FinanceiroInadimplenciaPage />} />
+        <Route path="financeiro/aprovacoes" element={<FinanceiroAprovacoesPage />} />
+        <Route path="financeiro/contratos" element={<FinanceiroContratosPage />} />
         <Route path="financeiro/contas-receber" element={<ContasReceber />} />
         <Route path="financeiro/contas-pagar" element={<ContasPagar />} />
         <Route path="financeiro/cadastros" element={<FinanceiroCadastros />} />

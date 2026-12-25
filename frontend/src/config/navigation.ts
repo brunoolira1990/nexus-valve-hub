@@ -187,6 +187,10 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'analises-financeiras': { icon: BarChart3, color: '#B45309' },
   'relatorios-financeiros': { icon: FileSearch, color: '#475569' },
   'cadastros-financeiros': { icon: SlidersHorizontal, color: '#334155' },
+  'financeiro-painel': { icon: Gauge, color: '#F57C00' },
+  'financeiro-inadimplencia': { icon: Bell, color: '#B91C1C' },
+  'financeiro-aprovacoes': { icon: ShieldCheck, color: '#166534' },
+  'financeiro-contratos': { icon: Landmark, color: '#1F3552' },
   'dre-gerencial': { icon: TrendingUp, color: '#166534' },
   'margem-rentabilidade': { icon: PieChart, color: '#15803D' },
   'contador-painel': { icon: Gauge, color: '#6D28D9' },
@@ -610,6 +614,10 @@ const qualidadeFunctions = [
 
 const financeiroFunctions = [
   fn({ id: 'financeiro-geral', label: 'Visão geral', path: '/financeiro', description: 'Resumo financeiro e pendências.', group: 'Visão geral', tabId: 'visao-geral' }),
+  fn({ id: 'financeiro-painel', label: 'Painel Financeiro', path: '/financeiro/painel', description: 'Saldo em bancos, vencimentos e fluxo projetado de 30 dias.', group: 'Visão geral', tabId: 'visao-geral' }),
+  fn({ id: 'financeiro-inadimplencia', label: 'Inadimplência e cobrança', path: '/financeiro/inadimplencia', description: 'Vencidos, régua de cobrança, multa e juros.', group: 'Cobrança', tabId: 'cobranca' }),
+  fn({ id: 'financeiro-aprovacoes', label: 'Aprovações de pagamento', path: '/financeiro/aprovacoes', description: 'Alçadas de aprovação de pagamentos.', group: 'Cobrança', tabId: 'cobranca' }),
+  fn({ id: 'financeiro-contratos', label: 'Aplicações e empréstimos', path: '/financeiro/contratos', description: 'Contratos financeiros, saldos e taxas.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({
     id: 'contas-receber', label: 'Contas a Receber', path: '/financeiro/contas-receber', description: 'Títulos, baixas e vencimentos a receber.', group: 'Títulos', tabId: 'titulos',
     routes: [
@@ -754,6 +762,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     tabs: [
       { id: 'visao-geral', label: 'Visão geral', path: '/financeiro' },
       { id: 'titulos', label: 'Títulos', path: '/financeiro/contas-receber' },
+      { id: 'cobranca', label: 'Cobrança e alçadas', path: '/financeiro/inadimplencia' },
       { id: 'conciliacao', label: 'Conciliação bancária', path: '/financeiro/conciliacao' },
       { id: 'relatorios', label: 'Relatórios', path: '/financeiro/relatorios' },
       { id: 'resultado', label: 'Gestão de Resultado', path: '/gestao-resultado' },

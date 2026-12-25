@@ -277,6 +277,13 @@ class TituloFinanceiro(models.Model):
         related_name='titulos',
     )
     observacoes = models.TextField(blank=True)
+    # Boleto/Pix do título (registro manual/retorno; sem integração bancária real)
+    boleto_nosso_numero = models.CharField(max_length=40, blank=True)
+    boleto_linha_digitavel = models.CharField(max_length=60, blank=True)
+    boleto_codigo_barras = models.CharField(max_length=60, blank=True)
+    boleto_status = models.CharField(max_length=20, blank=True, db_index=True)
+    pix_txid = models.CharField(max_length=40, blank=True)
+    pix_copia_cola = models.TextField(blank=True)
     cancelado = models.BooleanField(default=False)
     motivo_cancelamento = models.TextField(blank=True)
     cancelado_em = models.DateTimeField(null=True, blank=True)
@@ -923,3 +930,188 @@ class CreditoFinanceiroEvento(models.Model):
 
     class Meta:
         ordering = ['-criado_em']
+
+
+class ConfiguracaoFinanceira(models.Model):
+    """Parâmetros de cobrança por empresa (régua, juros, multa, protesto)."""
+
+    empresa = models.OneToOneField(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='configuracao_financeira', default=empresa_padrao_pk,
+    )
+    multa_percentual = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('2.00'))
+    juros_mes_percentual = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('1.00'))
+    dias_lembrete_antes = models.PositiveSmallIntegerField(default=3)
+    dias_cobranca = models.JSONField(default=list, blank=True,
+                                     help_text='Dias após o vencimento para cada toque da régua. Ex.: [1, 5, 15, 30].')
+    dias_protesto = models.PositiveSmallIntegerField(default=30)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuração financeira'
+        verbose_name_plural = 'Configurações financeiras'
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        if not self.dias_cobranca:
+            self.dias_cobranca = [1, 5, 15, 30]
+        super().save(*args, **kwargs)
+
+
+class AcaoCobranca(models.Model):
+    """Registro da régua de cobrança de um título a receber vencido."""
+
+    class Tipo(models.TextChoices):
+        LEMBRETE = 'LEMBRETE', 'Lembrete'
+        COBRANCA = 'COBRANCA', 'Cobrança'
+        NEGOCIACAO = 'NEGOCIACAO', 'Negociação'
+        PROTESTO = 'PROTESTO', 'Protesto em cartório'
+        JURIDICO = 'JURIDICO', 'Jurídico'
+        OUTRO = 'OUTRO', 'Outro'
+
+    class Canal(models.TextChoices):
+        EMAIL = 'EMAIL', 'E-mail'
+        WHATSAPP = 'WHATSAPP', 'WhatsApp'
+        TELEFONE = 'TELEFONE', 'Telefone'
+        PRESENCIAL = 'PRESENCIAL', 'Presencial'
+        CARTORIO = 'CARTORIO', 'Cartório'
+        OUTRO = 'OUTRO', 'Outro'
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='acoes_cobranca', default=empresa_padrao_pk,
+    )
+    titulo = models.ForeignKey(TituloFinanceiro, on_delete=models.CASCADE, related_name='acoes_cobranca')
+    tipo = models.CharField(max_length=16, choices=Tipo.choices, default=Tipo.COBRANCA)
+    canal = models.CharField(max_length=16, choices=Canal.choices, default=Canal.EMAIL)
+    data = models.DateField()
+    proxima_acao_em = models.DateField(null=True, blank=True)
+    responsavel = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='acoes_cobranca',
+    )
+    observacao = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-data', '-id']
+        verbose_name = 'Ação de cobrança'
+        verbose_name_plural = 'Ações de cobrança'
+
+    def save(self, *args, **kwargs):
+        if self.titulo_id:
+            self.empresa_id = self.titulo.empresa_id
+        elif not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
+
+class PoliticaAprovacaoPagamento(models.Model):
+    """Alçada: pagamento acima do valor mínimo exige aprovação prévia."""
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='politicas_aprovacao_pagamento', default=empresa_padrao_pk,
+    )
+    valor_minimo = models.DecimalField(max_digits=14, decimal_places=2)
+    ativa = models.BooleanField(default=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['valor_minimo']
+        verbose_name = 'Política de aprovação de pagamento'
+        verbose_name_plural = 'Políticas de aprovação de pagamento'
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
+
+class AprovacaoPagamento(models.Model):
+    class Status(models.TextChoices):
+        PENDENTE = 'PENDENTE', 'Pendente'
+        APROVADA = 'APROVADA', 'Aprovada'
+        REJEITADA = 'REJEITADA', 'Rejeitada'
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='aprovacoes_pagamento', default=empresa_padrao_pk,
+    )
+    titulo = models.ForeignKey(TituloFinanceiro, on_delete=models.CASCADE, related_name='aprovacoes_pagamento')
+    valor = models.DecimalField(max_digits=14, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDENTE, db_index=True)
+    solicitado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='aprovacoes_pagamento_solicitadas',
+    )
+    decidido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='aprovacoes_pagamento_decididas',
+    )
+    decidido_em = models.DateTimeField(null=True, blank=True)
+    motivo = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-criado_em']
+        verbose_name = 'Aprovação de pagamento'
+        verbose_name_plural = 'Aprovações de pagamento'
+
+    def save(self, *args, **kwargs):
+        if self.titulo_id:
+            self.empresa_id = self.titulo.empresa_id
+        elif not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)
+
+
+class ContratoFinanceiro(models.Model):
+    """Aplicação, empréstimo ou financiamento (controle, sem integração bancária)."""
+
+    class Tipo(models.TextChoices):
+        APLICACAO = 'APLICACAO', 'Aplicação'
+        EMPRESTIMO = 'EMPRESTIMO', 'Empréstimo'
+        FINANCIAMENTO = 'FINANCIAMENTO', 'Financiamento'
+
+    class Status(models.TextChoices):
+        ATIVO = 'ATIVO', 'Ativo'
+        ENCERRADO = 'ENCERRADO', 'Encerrado'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='contratos_financeiros', default=empresa_padrao_pk,
+    )
+    tipo = models.CharField(max_length=16, choices=Tipo.choices)
+    instituicao = models.CharField(max_length=120)
+    descricao = models.CharField(max_length=255, blank=True)
+    conta_financeira = models.ForeignKey(
+        ContaFinanceira, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='contratos_financeiros',
+    )
+    valor_principal = models.DecimalField(max_digits=14, decimal_places=2)
+    saldo_atual = models.DecimalField(max_digits=14, decimal_places=2)
+    taxa_juros_mes_percentual = models.DecimalField(max_digits=8, decimal_places=4, default=Decimal('0'))
+    data_inicio = models.DateField()
+    data_vencimento = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ATIVO, db_index=True)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['tipo', 'instituicao']
+        verbose_name = 'Contrato financeiro'
+        verbose_name_plural = 'Contratos financeiros'
+
+    def save(self, *args, **kwargs):
+        if not self.empresa_id:
+            self.empresa_id = empresa_padrao_pk_ou_criar()
+        super().save(*args, **kwargs)

@@ -43,6 +43,11 @@ from apps.financeiro.models import (
     LancamentoExtrato,
     ParcelaFinanceira,
     RateioFinanceiro,
+    AcaoCobranca,
+    AprovacaoPagamento,
+    ConfiguracaoFinanceira,
+    ContratoFinanceiro,
+    PoliticaAprovacaoPagamento,
     TituloFinanceiro,
 )
 
@@ -1006,3 +1011,69 @@ class PonteLancamentoSerializer(serializers.Serializer):
     categoria = serializers.IntegerField(required=False, allow_null=True)
     centro_custo = serializers.IntegerField(required=False, allow_null=True)
     observacoes = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+
+class ConfiguracaoFinanceiraSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ConfiguracaoFinanceira
+        fields = '__all__'
+        read_only_fields = ['id', 'criado_em', 'atualizado_em']
+
+
+class AcaoCobrancaSerializer(serializers.ModelSerializer):
+    titulo_numero = serializers.CharField(source='titulo.numero', read_only=True)
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    canal_label = serializers.CharField(source='get_canal_display', read_only=True)
+
+    class Meta:
+        model = AcaoCobranca
+        fields = '__all__'
+        read_only_fields = ['id', 'empresa', 'responsavel', 'criado_em']
+
+
+class PoliticaAprovacaoPagamentoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PoliticaAprovacaoPagamento
+        fields = '__all__'
+        read_only_fields = ['id', 'criado_em', 'atualizado_em']
+
+
+class AprovacaoPagamentoSerializer(serializers.ModelSerializer):
+    titulo_numero = serializers.CharField(source='titulo.numero', read_only=True)
+    titulo_descricao = serializers.CharField(source='titulo.descricao', read_only=True)
+    fornecedor_nome = serializers.SerializerMethodField()
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    solicitado_por_nome = serializers.SerializerMethodField()
+    decidido_por_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AprovacaoPagamento
+        fields = '__all__'
+        read_only_fields = ['id', 'empresa', 'status', 'solicitado_por', 'decidido_por',
+                            'decidido_em', 'criado_em', 'atualizado_em']
+
+    def get_fornecedor_nome(self, obj):
+        f = obj.titulo.fornecedor if obj.titulo_id else None
+        return f.razao_social if f else ''
+
+    def get_solicitado_por_nome(self, obj):
+        u = obj.solicitado_por
+        return (u.get_full_name() or u.username) if u else ''
+
+    def get_decidido_por_nome(self, obj):
+        u = obj.decidido_por
+        return (u.get_full_name() or u.username) if u else ''
+
+
+class ContratoFinanceiroSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    conta_nome = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ContratoFinanceiro
+        fields = '__all__'
+        read_only_fields = ['id', 'criado_em', 'atualizado_em']
+
+    def get_conta_nome(self, obj):
+        return obj.conta_financeira.nome if obj.conta_financeira_id else ''

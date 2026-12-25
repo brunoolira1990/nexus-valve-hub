@@ -1306,7 +1306,64 @@ async function listAll<T>(path: string, params?: ListQueryParams): Promise<Pagin
   };
 }
 
+export type FinanceiroPainel = {
+  referencia_data: string;
+  saldo_bancos: string;
+  contas: { id: number; nome: string; banco: string; tipo: string; empresa_id: number; saldo: string }[];
+  receber: Record<'hoje' | 'proximos_7' | 'proximos_30' | 'vencido' | 'em_aberto', FinanceiroResumoMetrica>;
+  pagar: Record<'hoje' | 'proximos_7' | 'proximos_30' | 'vencido' | 'em_aberto', FinanceiroResumoMetrica>;
+  inadimplencia_percentual: string;
+  fluxo_30_dias: { data: string; entradas: string; saidas: string; saldo_projetado: string }[];
+  aprovacoes_pendentes: number;
+  aplicacoes_saldo: string;
+  emprestimos_saldo: string;
+};
+
+export type FinanceiroInadimplencia = {
+  referencia_data: string;
+  total_vencido: string;
+  total_encargos: string;
+  total_atualizado: string;
+  quantidade: number;
+  faixas: Record<'1_30' | '31_60' | '61_90' | 'acima_90', string>;
+  top_devedores: { cliente: string; valor: string; titulos: number; maior_atraso_dias: number }[];
+  itens: {
+    titulo_id: number; numero: string; cliente: string; empresa_id: number;
+    vencimento: string; dias_atraso: number; valor_aberto: string; multa: string;
+    juros: string; valor_atualizado: string; etapa_regua: string;
+    ultima_acao: { tipo: string; canal: string; data: string; proxima_acao_em: string | null } | null;
+  }[];
+};
+
+export type AprovacaoPagamento = {
+  id: number; titulo: number; titulo_numero: string; titulo_descricao: string;
+  fornecedor_nome: string; valor: string; status: string; status_label: string;
+  solicitado_por_nome: string; decidido_por_nome: string; motivo: string;
+};
+
+export type ContratoFinanceiro = {
+  id: number; tipo: string; tipo_label: string; instituicao: string; descricao: string;
+  valor_principal: string; saldo_atual: string; taxa_juros_mes_percentual: string;
+  data_inicio: string; data_vencimento: string | null; status: string; status_label: string;
+};
+
 export const financeiroService = {
+  getPainel: async () => (await api.get<FinanceiroPainel>('financeiro/painel/')).data,
+  getInadimplencia: async () => (await api.get<FinanceiroInadimplencia>('financeiro/inadimplencia/')).data,
+  createAcaoCobranca: async (data: Record<string, unknown>) =>
+    (await api.post('financeiro/acoes-cobranca/', data)).data,
+  listAprovacoes: async () => {
+    const r = await api.get('financeiro/aprovacoes/', { params: { page_size: 100 } });
+    return unwrapListResults<AprovacaoPagamento>(r.data);
+  },
+  aprovarPagamento: async (id: number) => (await api.post(`financeiro/aprovacoes/${id}/aprovar/`, {})).data,
+  rejeitarPagamento: async (id: number) => (await api.post(`financeiro/aprovacoes/${id}/rejeitar/`, {})).data,
+  listContratos: async () => {
+    const r = await api.get('financeiro/contratos/', { params: { page_size: 100 } });
+    return unwrapListResults<ContratoFinanceiro>(r.data);
+  },
+  createContrato: async (data: Record<string, unknown>) =>
+    (await api.post<ContratoFinanceiro>('financeiro/contratos/', data)).data,
   getResumo: async (params?: { periodo?: string; data_inicio?: string; data_fim?: string }) =>
     (await api.get<FinanceiroResumo>('financeiro/resumo/', { params })).data,
 

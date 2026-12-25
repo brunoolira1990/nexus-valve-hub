@@ -143,7 +143,7 @@ class MultiempresaBackfillMigrationTests(TransactionTestCase):
     cria registro sem empresa, avança e confere o preenchimento com a Nexus."""
 
     migrate_from = [('financeiro', '0013_empresa_multiempresa_null')]
-    migrate_to = [('financeiro', '0015_empresa_multiempresa_obrigatoria')]
+    migrate_to = [('financeiro', '0017_titulofinanceiro_boleto_codigo_barras_and_more')]
 
     def test_backfill_preenche_empresa_nexus(self):
         from django.db import connection

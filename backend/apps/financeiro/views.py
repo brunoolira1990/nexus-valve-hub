@@ -24,7 +24,14 @@ from apps.auditoria.servico import (
     snapshot_centro_custo,
     snapshot_conta_financeira,
 )
-from apps.core.empresa_escopo import EmpresaEscopoMixin
+from apps.core.empresa_escopo import (
+    EmpresaEscopoMixin,
+    _VALORES_CONSOLIDADO,
+    _grupo_id_do_contexto,
+    _valor_contexto_bruto,
+    ids_grupo_empresa,
+)
+from apps.core.rbac import empresas_permitidas_ids, usuario_restrito
 from apps.core.rbac import RbacPermission
 from apps.financeiro.conciliacao import (
     ConciliacaoError,
@@ -43,7 +50,12 @@ from apps.financeiro.constants import (
     tipos_movimento_api_payload,
 )
 from apps.financeiro.models import (
+    AcaoCobranca,
+    AprovacaoPagamento,
     BaixaFinanceira,
+    ConfiguracaoFinanceira,
+    ContratoFinanceiro,
+    PoliticaAprovacaoPagamento,
     CategoriaFinanceira,
     CentroCusto,
     ConciliacaoVinculo,
@@ -55,6 +67,11 @@ from apps.financeiro.models import (
 )
 from apps.financeiro.serializers import (
     AbatimentoCreateSerializer,
+    AcaoCobrancaSerializer,
+    AprovacaoPagamentoSerializer,
+    ConfiguracaoFinanceiraSerializer,
+    ContratoFinanceiroSerializer,
+    PoliticaAprovacaoPagamentoSerializer,
     AplicarCreditoSerializer,
     BaixaCreateSerializer,
     BaixaFinanceiraSerializer,
@@ -129,6 +146,12 @@ from apps.financeiro.relatorios_pdf import (
 )
 from apps.relatorios.http import pdf_http_response
 from apps.relatorios.renderers import PdfBytesRenderer
+from apps.financeiro.painel import (
+    aprovacao_exigida,
+    montar_inadimplencia,
+    montar_painel,
+    pagamento_aprovado,
+)
 from apps.financeiro.resumo import montar_resumo_financeiro
 from apps.financeiro.services.titulo import (
     cancelar_titulo_financeiro,
@@ -421,6 +444,12 @@ class TituloFinanceiroViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin,
         ser = BaixaCreateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         data = ser.validated_data
+        if titulo.tipo == TituloFinanceiro.Tipo.PAGAR:
+            politica = aprovacao_exigida(titulo, data['valor'])
+            if politica is not None and not pagamento_aprovado(titulo, data['valor']):
+                return _friendly_error(ValueError(
+                    f'Pagamento acima da alçada de R$ {politica.valor_minimo} exige aprovação prévia. '
+                    'Solicite em Financeiro > Aprovações.'))
         try:
             baixa = registrar_baixa_financeira(
                 titulo,
@@ -714,6 +743,98 @@ class BaixaFinanceiraViewSet(EmpresaEscopoMixin, viewsets.ReadOnlyModelViewSet):
         return Response(payload)
 
 
+
+def _empresas_ids_request(request):
+    """Escopo multiempresa p/ views de função: None=consolidado permitido."""
+    user = getattr(request, 'user', None)
+    permitidas = empresas_permitidas_ids(user) if usuario_restrito(user) else None
+    bruto = _valor_contexto_bruto(request)
+    if bruto and bruto.lower() not in _VALORES_CONSOLIDADO:
+        grupo_id = _grupo_id_do_contexto(bruto)
+        if grupo_id is not None:
+            ids = ids_grupo_empresa(grupo_id)
+            return [i for i in ids if permitidas is None or i in permitidas]
+        if bruto.isdigit():
+            alvo = int(bruto)
+            return [alvo] if permitidas is None or alvo in permitidas else []
+    return permitidas
+
+
+class _FinanceiroEscopoViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
+    rbac_modulo = 'financeiro'
+    pagination_class = NexusPageNumberPagination
+
+
+class ConfiguracaoFinanceiraViewSet(_FinanceiroEscopoViewSet):
+    queryset = ConfiguracaoFinanceira.objects.all()
+    serializer_class = ConfiguracaoFinanceiraSerializer
+
+
+class AcaoCobrancaViewSet(_FinanceiroEscopoViewSet):
+    queryset = AcaoCobranca.objects.select_related('titulo', 'responsavel').all()
+    serializer_class = AcaoCobrancaSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(responsavel=self.request.user if self.request.user.is_authenticated else None)
+
+
+class PoliticaAprovacaoPagamentoViewSet(_FinanceiroEscopoViewSet):
+    queryset = PoliticaAprovacaoPagamento.objects.all()
+    serializer_class = PoliticaAprovacaoPagamentoSerializer
+
+
+class AprovacaoPagamentoViewSet(_FinanceiroEscopoViewSet):
+    queryset = AprovacaoPagamento.objects.select_related(
+        'titulo', 'titulo__fornecedor', 'solicitado_por', 'decidido_por').all()
+    serializer_class = AprovacaoPagamentoSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(solicitado_por=self.request.user if self.request.user.is_authenticated else None)
+
+    @action(detail=True, methods=['post'], url_path='aprovar')
+    def aprovar(self, request, pk=None):
+        return self._decidir(request, AprovacaoPagamento.Status.APROVADA)
+
+    @action(detail=True, methods=['post'], url_path='rejeitar')
+    def rejeitar(self, request, pk=None):
+        return self._decidir(request, AprovacaoPagamento.Status.REJEITADA)
+
+    def _decidir(self, request, novo_status):
+        aprovacao = self.get_object()
+        if aprovacao.status != AprovacaoPagamento.Status.PENDENTE:
+            return _friendly_error(ValueError('Esta aprovação já foi decidida.'))
+        aprovacao.status = novo_status
+        aprovacao.decidido_por = request.user if request.user.is_authenticated else None
+        aprovacao.decidido_em = timezone.now()
+        aprovacao.motivo = (request.data.get('motivo') or '') if hasattr(request.data, 'get') else ''
+        aprovacao.save(update_fields=['status', 'decidido_por', 'decidido_em', 'motivo', 'atualizado_em'])
+        return Response(AprovacaoPagamentoSerializer(aprovacao).data)
+
+
+class ContratoFinanceiroViewSet(_FinanceiroEscopoViewSet):
+    queryset = ContratoFinanceiro.objects.select_related('conta_financeira').all()
+    serializer_class = ContratoFinanceiroSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        tipo = (self.request.query_params.get('tipo') or '').strip().upper()
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        return qs
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, RbacPermission])
+def financeiro_painel(request):
+    return Response(montar_painel(_empresas_ids_request(request)))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, RbacPermission])
+def financeiro_inadimplencia(request):
+    return Response(montar_inadimplencia(_empresas_ids_request(request)))
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def financeiro_formas_fixas(request):
@@ -728,6 +849,7 @@ def financeiro_resumo_operacional(request):
         periodo=request.query_params.get('periodo'),
         data_inicio=request.query_params.get('data_inicio'),
         data_fim=request.query_params.get('data_fim'),
+        empresas_ids=_empresas_ids_request(request),
     )
     return Response(payload)
 
