@@ -1252,3 +1252,218 @@ class CotacaoFornecedorRespostaItem(models.Model):
             models.CheckConstraint(condition=models.Q(desconto__isnull=True) | models.Q(desconto__gte=Decimal('0')), name='cot_resp_desconto_nao_neg'),
             models.CheckConstraint(condition=models.Q(fator_conversao__isnull=True) | models.Q(fator_conversao__gt=Decimal('0')), name='cot_resp_fator_conversao_positivo'),
         )
+
+
+class MetaVendedor(models.Model):
+    """Meta mensal de faturamento (comissões/metas, Onda 2).
+
+    ``vendedor`` preenchido = meta individual; vazio = meta da equipe
+    na empresa/competência. ``competencia`` é sempre o dia 1 do mês.
+    Percentuais e metas são cadastro (decisão do Bruno), nunca regra
+    fixa no código.
+    """
+
+    vendedor = models.ForeignKey(
+        Vendedor, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='metas',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='metas_vendedores',
+    )
+    competencia = models.DateField(help_text='Primeiro dia do mês da meta.')
+    valor_meta = models.DecimalField(max_digits=14, decimal_places=2)
+    observacoes = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-competencia', 'vendedor__nome']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['vendedor', 'empresa', 'competencia'],
+                condition=models.Q(vendedor__isnull=False),
+                name='meta_vendedor_empresa_competencia_unica',
+            ),
+            models.UniqueConstraint(
+                fields=['empresa', 'competencia'],
+                condition=models.Q(vendedor__isnull=True),
+                name='meta_equipe_empresa_competencia_unica',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(valor_meta__gte=Decimal('0')),
+                name='meta_vendedor_valor_nao_negativo',
+            ),
+        ]
+
+    def __str__(self):
+        alvo = self.vendedor.nome if self.vendedor_id else 'Equipe'
+        return f'Meta {alvo} {self.competencia:%m/%Y}: {self.valor_meta}'
+
+
+class FaixaComissaoVendedor(models.Model):
+    """Faixa de comissão por atingimento de meta (cadastro).
+
+    Ex.: a partir de 100% da meta, comissão de 3%; a partir de 120%,
+    4%. Sem faixa atingida (ou sem meta), vale o percentual base do
+    cadastro do vendedor (``comissao_percentual``, M4).
+    """
+
+    vendedor = models.ForeignKey(
+        Vendedor, on_delete=models.CASCADE, related_name='faixas_comissao',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='faixas_comissao_vendedores',
+        help_text='Vazio = faixa vale em qualquer empresa.',
+    )
+    atingimento_minimo_percentual = models.DecimalField(
+        max_digits=7, decimal_places=2,
+        help_text='Percentual mínimo da meta atingido para a faixa valer.',
+    )
+    comissao_percentual = models.DecimalField(max_digits=5, decimal_places=2)
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['vendedor__nome', 'atingimento_minimo_percentual']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(atingimento_minimo_percentual__gte=Decimal('0')),
+                name='faixa_comissao_atingimento_nao_negativo',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(comissao_percentual__gte=Decimal('0')),
+                name='faixa_comissao_percentual_nao_negativo',
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f'{self.vendedor} ≥{self.atingimento_minimo_percentual}% '
+            f'→ {self.comissao_percentual}%'
+        )
+
+
+class AjusteComissaoVendedor(models.Model):
+    """Estorno/ajuste de comissão (devolução, cancelamento, manual).
+
+    ``valor`` é assinado: estorno é negativo. Estorno automático de
+    NF-e cancelada é idempotente por (faturamento, tipo) — a
+    sincronização roda na leitura do painel/extrato e no fechamento.
+    """
+
+    class Tipo(models.TextChoices):
+        ESTORNO_CANCELAMENTO = 'ESTORNO_CANCELAMENTO', 'Estorno — NF-e cancelada'
+        ESTORNO_DEVOLUCAO = 'ESTORNO_DEVOLUCAO', 'Estorno — devolução'
+        AJUSTE_MANUAL = 'AJUSTE_MANUAL', 'Ajuste manual'
+
+    vendedor = models.ForeignKey(
+        Vendedor, on_delete=models.PROTECT, related_name='ajustes_comissao',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='ajustes_comissao_vendedores',
+    )
+    competencia = models.DateField(help_text='Primeiro dia do mês do ajuste.')
+    tipo = models.CharField(max_length=24, choices=Tipo.choices, db_index=True)
+    valor = models.DecimalField(
+        max_digits=14, decimal_places=2,
+        help_text='Valor assinado (estorno negativo).',
+    )
+    base_referencia = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+        help_text='Base faturada estornada, quando aplicável.',
+    )
+    faturamento = models.ForeignKey(
+        FaturamentoPedidoVenda, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ajustes_comissao',
+    )
+    descricao = models.CharField(max_length=255, blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ajustes_comissao_criados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-competencia', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['faturamento', 'tipo'],
+                condition=models.Q(faturamento__isnull=False),
+                name='ajuste_comissao_faturamento_tipo_unico',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} {self.vendedor} {self.valor}'
+
+
+class FechamentoComissaoVendedor(models.Model):
+    """Fechamento mensal da comissão de um vendedor numa empresa.
+
+    Congela base, percentual aplicado, comissão bruta, estornos e
+    líquido da competência e gera o título a pagar no Financeiro.
+    Fechar de novo a mesma competência devolve o fechamento existente
+    (idempotente); reabrir é decisão manual registrada no doc.
+    """
+
+    class Status(models.TextChoices):
+        FECHADO = 'FECHADO', 'Fechado'
+        PAGO = 'PAGO', 'Pago'
+
+    vendedor = models.ForeignKey(
+        Vendedor, on_delete=models.PROTECT, related_name='fechamentos_comissao',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='fechamentos_comissao_vendedores',
+    )
+    competencia = models.DateField(help_text='Primeiro dia do mês fechado.')
+    base_faturada = models.DecimalField(max_digits=14, decimal_places=2)
+    meta_valor = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+    )
+    atingimento_percentual = models.DecimalField(
+        max_digits=7, decimal_places=2, null=True, blank=True,
+    )
+    comissao_percentual_aplicado = models.DecimalField(
+        max_digits=5, decimal_places=2,
+    )
+    comissao_bruta = models.DecimalField(max_digits=14, decimal_places=2)
+    total_estornos = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+        help_text='Soma assinada dos ajustes da competência (≤ 0 no estorno).',
+    )
+    comissao_liquida = models.DecimalField(max_digits=14, decimal_places=2)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.FECHADO,
+        db_index=True,
+    )
+    titulo_financeiro = models.ForeignKey(
+        'financeiro.TituloFinanceiro', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='fechamentos_comissao_vendedor',
+    )
+    fechado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='fechamentos_comissao_realizados',
+    )
+    fechado_em = models.DateTimeField(auto_now_add=True)
+    observacoes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-competencia', 'vendedor__nome']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['vendedor', 'empresa', 'competencia'],
+                name='fechamento_comissao_vendedor_empresa_comp_unico',
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f'Comissão {self.vendedor} {self.competencia:%m/%Y}: '
+            f'{self.comissao_liquida}'
+        )

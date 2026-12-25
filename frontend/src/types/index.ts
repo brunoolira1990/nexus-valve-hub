@@ -2431,6 +2431,96 @@ export interface RelatorioComissoes {
   total_comissao: string;
 }
 
+export interface PainelComissoesLinha {
+  posicao: number;
+  vendedor_id: number;
+  vendedor_nome: string;
+  tipo: string;
+  empresa_id: number | null;
+  empresa_nome: string;
+  pedidos_faturados: number;
+  base_faturada: string;
+  meta_valor: string | null;
+  atingimento_percentual: string | null;
+  falta_para_meta: string | null;
+  comissao_percentual_base: string;
+  comissao_percentual_aplicado: string;
+  comissao_bruta: string;
+  total_estornos: string;
+  comissao_liquida: string;
+  fechamento_id: number | null;
+  fechamento_status: string | null;
+  titulo_financeiro_id: number | null;
+  detalhe: Array<{
+    faturamento_id: number;
+    pedido_id: number;
+    pedido_numero: string;
+    cliente_nome: string;
+    empresa_id: number | null;
+    data: string;
+    base: string;
+  }>;
+  ajustes: Array<{
+    id: number;
+    tipo: string;
+    tipo_display: string;
+    valor: string;
+    base_referencia: string;
+    descricao: string;
+    faturamento_id: number | null;
+  }>;
+}
+
+export interface PainelComissoes {
+  competencia: string;
+  linhas: PainelComissoesLinha[];
+  metas_equipe: Array<{
+    empresa_id: number;
+    empresa_nome: string;
+    meta_valor: string | null;
+    base_faturada: string;
+    atingimento_percentual: string | null;
+  }>;
+  total_base_faturada: string;
+  total_comissao_liquida: string;
+  vendedores_com_meta: number;
+  vendedores_bateram_meta: number;
+}
+
+export interface MetaVendedor {
+  id: number;
+  vendedor_id: number | null;
+  vendedor_nome?: string | null;
+  empresa_id: number;
+  competencia: string;
+  valor_meta: string;
+}
+
+export interface FaixaComissao {
+  id: number;
+  vendedor_id: number;
+  vendedor_nome?: string;
+  empresa_id: number | null;
+  atingimento_minimo_percentual: string;
+  comissao_percentual: string;
+}
+
+export interface FechamentoComissao {
+  id: number;
+  vendedor_id: number;
+  empresa_id: number;
+  competencia: string;
+  base_faturada: string;
+  meta_valor: string | null;
+  atingimento_percentual: string | null;
+  comissao_percentual_aplicado: string;
+  comissao_bruta: string;
+  total_estornos: string;
+  comissao_liquida: string;
+  status: string;
+  titulo_financeiro_id: number | null;
+}
+
 export interface Proposta {
   id: number;
   numero: string;

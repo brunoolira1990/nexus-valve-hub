@@ -138,6 +138,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   propostas: { icon: FileText, color: '#2563EB' },
   'pedidos-venda': { icon: ShoppingCart, color: '#1F3552' },
   'vendedores-externos': { icon: BadgePercent, color: '#C2410C' },
+  'comissoes-metas': { icon: Target, color: '#15803D' },
   'representacao-dashboard': { icon: BarChart3, color: '#9D174D' },
   'representacao-relatorios': { icon: PieChart, color: '#BE185D' },
   representadas: { icon: Building2, color: '#9D174D' },
@@ -387,6 +388,11 @@ const comercialFunctions = [
     id: 'vendedores-externos', label: 'Vendedores Externos', path: '/comercial/vendedores-externos',
     description: 'Vendedores externos, carteira de clientes e comissões.', group: 'Comercial',
     routes: [{ pattern: '/comercial/vendedores-externos' }],
+  }),
+  fn({
+    id: 'comissoes-metas', label: 'Comissões e Metas', path: '/comercial/comissoes-metas',
+    description: 'Metas mensais, ranking, faixas e fechamento de comissão dos vendedores.', group: 'Comercial',
+    routes: [{ pattern: '/comercial/comissoes-metas' }],
   }),
 ];
 

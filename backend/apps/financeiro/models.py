@@ -163,6 +163,7 @@ class TituloFinanceiro(models.Model):
         APURACAO_FISCAL = 'APURACAO_FISCAL', 'Apuração fiscal (futuro)'
         GUIA_DIFAL_FCP = 'GUIA_DIFAL_FCP', 'Guia DIFAL/FCP (NF-e saída)'
         REP_COMISSAO = 'REP_COMISSAO', 'Representação comercial (comissão)'
+        COMISSAO_VENDEDOR = 'COMISSAO_VENDEDOR', 'Comissão de vendedor'
 
     class TipoLancamentoPagar(models.TextChoices):
         FORNECEDOR = 'FORNECEDOR', 'Fornecedor'

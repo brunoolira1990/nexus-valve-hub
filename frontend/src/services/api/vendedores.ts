@@ -1,5 +1,13 @@
 import api from './config';
-import type { CarteiraCliente, RelatorioComissoes, Vendedor } from '@/types';
+import type {
+  CarteiraCliente,
+  FaixaComissao,
+  FechamentoComissao,
+  MetaVendedor,
+  PainelComissoes,
+  RelatorioComissoes,
+  Vendedor,
+} from '@/types';
 
 const path = 'vendedores/';
 type ListResponse<T> = T[] | { results?: T[] };
@@ -37,6 +45,46 @@ export const vendedoresService = {
     (await api.delete<CarteiraCliente>(`${path}${vendedorId}/carteira/${carteiraId}/`)).data,
   getComissoes: async (params?: { inicio?: string; fim?: string; vendedor_id?: number }) =>
     (await api.get<RelatorioComissoes>(`${path}comissoes/`, { params })).data,
+  getPainelComissoes: async (params?: {
+    competencia?: string;
+    tipo?: 'INTERNO' | 'EXTERNO' | 'TODOS';
+    vendedor_id?: number;
+  }) => (await api.get<PainelComissoes>(`${path}painel-comissoes/`, { params })).data,
+  getMetas: async (competencia: string) =>
+    (await api.get<MetaVendedor[]>(`${path}metas/`, { params: { competencia } })).data,
+  salvarMeta: async (data: {
+    vendedor_id?: number | null;
+    empresa_id?: number | null;
+    competencia: string;
+    valor_meta: string;
+  }) => (await api.post<MetaVendedor>(`${path}metas/`, data)).data,
+  getFaixas: async (vendedorId?: number) =>
+    (await api.get<FaixaComissao[]>(`${path}faixas-comissao/`, {
+      params: vendedorId ? { vendedor_id: vendedorId } : undefined,
+    })).data,
+  criarFaixa: async (data: {
+    vendedor_id: number;
+    empresa_id?: number | null;
+    atingimento_minimo_percentual: string;
+    comissao_percentual: string;
+  }) => (await api.post<FaixaComissao>(`${path}faixas-comissao/`, data)).data,
+  removerFaixa: async (faixaId: number) => {
+    await api.delete(`${path}faixas-comissao/${faixaId}/`);
+  },
+  registrarAjuste: async (data: {
+    vendedor_id: number;
+    empresa_id?: number | null;
+    competencia: string;
+    tipo: string;
+    valor: string;
+    descricao?: string;
+  }) => (await api.post(`${path}ajuste-comissao/`, data)).data,
+  fecharComissao: async (data: {
+    vendedor_id: number;
+    empresa_id: number;
+    competencia: string;
+    vencimento?: string;
+  }) => (await api.post<FechamentoComissao>(`${path}fechar-comissao/`, data)).data,
   getVinculado: async (): Promise<Vendedor | null> => {
     const response = await api.get<Vendedor | null>(`${path}vinculado/`);
     const data = response.data;
