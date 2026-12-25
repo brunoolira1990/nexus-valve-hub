@@ -397,8 +397,8 @@ export default function EmpresaFormPage() {
               ) : (
                 <div className="space-y-4">
                   {numeracoes.map((cfg) => (
-                    <div key={cfg.id} className="rounded-md border border-border p-3 space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    <div key={cfg.id} className="rounded-xl border border-border p-6 space-y-5">
+                      <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-4">
                         <div className="space-y-1.5">
                           <p className="nexus-label">Ambiente</p>
                           <p className="text-sm capitalize">{cfg.ambiente}</p>

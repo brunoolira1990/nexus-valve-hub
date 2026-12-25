@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Loader2, Save, Trash2, X } from 'lucide-react';
 import { NexusButton } from '@/components/nexus';
-import { Chatter } from '@/components/layout/Chatter';
+import { HistoricoNotasSection } from '@/components/cadastros/HistoricoNotasSection';
 import { FormShell } from '@/components/layout/FormShell';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useProdutoForm } from './hooks/useProdutoForm';
@@ -248,7 +248,6 @@ const ProdutoFormPage = () => {
         },
       ]}
       onVoltar={handleCancel}
-      rail={<Chatter entityType="produto" entityId={produtoId ?? null} />}
     >
       {showSaveError && (
         <div
@@ -314,6 +313,7 @@ const ProdutoFormPage = () => {
           </>
         )}
       </Tabs>
+      <HistoricoNotasSection entityType="produto" entityId={produtoId ?? null} />
     </FormShell>
   );
 };

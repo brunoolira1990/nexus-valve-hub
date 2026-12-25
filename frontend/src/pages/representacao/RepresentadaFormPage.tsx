@@ -434,13 +434,6 @@ const RepresentadaFormPage = () => {
         },
       ]}
       onVoltar={() => navigate('/representacao/representadas')}
-      rail={
-        <RepresentacaoAuditoriaRail
-          modelName="empresarepresentada"
-          objectId={representadaId}
-          reloadKey={auditReloadKey}
-        />
-      }
     >
       {error && !loading ? (
         <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -912,6 +905,23 @@ const RepresentadaFormPage = () => {
           </TabsContent>
         </Tabs>
       )}
+      {representadaId != null ? (
+        <details className="group mt-8 rounded-xl border border-border bg-card shadow-sm">
+          <summary className="cursor-pointer list-none px-6 py-5 text-base font-semibold md:px-8 [&::-webkit-details-marker]:hidden">
+            Histórico de alterações
+            <span className="block text-sm font-normal text-muted-foreground">
+              Auditoria deste cadastro — abra só quando precisar.
+            </span>
+          </summary>
+          <div className="border-t border-border px-6 py-6 md:px-8">
+            <RepresentacaoAuditoriaRail
+              modelName="empresarepresentada"
+              objectId={representadaId}
+              reloadKey={auditReloadKey}
+            />
+          </div>
+        </details>
+      ) : null}
     </FormShell>
   );
 };

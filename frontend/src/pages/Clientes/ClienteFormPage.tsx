@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Save, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/nexus';
-import { Chatter } from '@/components/layout/Chatter';
+import { HistoricoNotasSection } from '@/components/cadastros/HistoricoNotasSection';
 import { FormShell } from '@/components/layout/FormShell';
 import { clientesService } from '@/services/api/clientes';
 import { apiErrorMessage } from '@/services/api/config';
@@ -91,7 +91,7 @@ const ClienteFormPage = () => {
         await clientesService.update(Number(id), payload);
         navigate('/clientes');
       } else {
-        // Cria já abre o registro novo: é a única forma de o Chatter ter entityId no primeiro salvamento.
+        // Cria já abre o registro novo para o histórico/notas terem o registro salvo.
         const criado = await clientesService.create(payload);
         navigate(`/clientes/${criado.id}/edit`, { replace: true });
       }
@@ -152,7 +152,6 @@ const ClienteFormPage = () => {
         },
       ]}
       onVoltar={() => navigate('/clientes')}
-      rail={<Chatter entityType="cliente" entityId={clienteId} />}
     >
       {error && !loading && (
         <div
@@ -195,6 +194,7 @@ const ClienteFormPage = () => {
           serverCnpjError={serverCnpjError}
         />
       )}
+      <HistoricoNotasSection entityType="cliente" entityId={clienteId} />
     </FormShell>
   );
 };

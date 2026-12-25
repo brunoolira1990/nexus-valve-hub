@@ -61,20 +61,20 @@ function renderComRota(path: string) {
   );
 }
 
-describe('FornecedorFormPage — FormShell + rail do Chatter', () => {
+describe('FornecedorFormPage — FormShell sem rail, histórico recolhido', () => {
   beforeEach(() => {
     createMock.mockReset();
     getByIdMock.mockReset();
     createMock.mockResolvedValue({ id: 1 });
   });
 
-  it('novo fornecedor: rail do Chatter, Badge "Ativo" e sem histórico ainda', async () => {
+  it('novo fornecedor: sem rail lateral nem histórico ocupando espaço, Badge "Ativo"', async () => {
     renderComRota('/fornecedores/novo');
 
-    const rail = await screen.findByTestId('form-shell-rail');
-    expect(rail).toHaveTextContent('Chatter');
+    await screen.findByTestId('form-shell-header');
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('historico-notas-section')).not.toBeInTheDocument();
     expect(screen.getByText('Ativo')).toBeInTheDocument();
-    expect(screen.getByText(/Salve o registro primeiro/i)).toBeInTheDocument();
   });
 
   it('inativo: o Badge do cabeçalho reflete o cadastro carregado', async () => {

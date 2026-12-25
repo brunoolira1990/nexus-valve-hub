@@ -450,7 +450,7 @@ function VinculoForm({
       saveLabel={editing ? 'Salvar' : 'Criar vínculo'}
       error={error}
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
         <WorkspaceField label="Tipo de contrato">
           <select className="erp-select" value={form.tipo_contrato} onChange={(e) => setForm((p) => ({ ...p, tipo_contrato: e.target.value as typeof p.tipo_contrato }))}>
             <option value="">Não informado</option>
@@ -557,7 +557,7 @@ function EventoVinculoForm({
       saveLabel="Registrar"
       error={error}
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
         <WorkspaceField label="Tipo de evento">
           <select className="erp-select" value={form.tipo} onChange={(e) => setForm((p) => ({ ...p, tipo: e.target.value as EventoVinculo['tipo'] }))}>
             <option value="ADMISSAO">Admissão</option>
@@ -811,7 +811,7 @@ function DependenteForm({
       saveLabel={editing ? 'Salvar' : 'Adicionar'}
       error={error}
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
         <WorkspaceField label="Nome completo" required className="md:col-span-2">
           <input className="erp-input" value={form.nome} onChange={(e) => setForm((p) => ({ ...p, nome: e.target.value }))} />
         </WorkspaceField>
@@ -1119,7 +1119,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
           content: (
             <div className="space-y-4">
               <WorkspaceSection title="Identificação" description="Dados que constam em documentos e no cadastro fiscal.">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
                   <WorkspaceField label="Nome completo" required className="md:col-span-2">
                     <input className="erp-input" value={form.nome} onChange={(e) => setForm((p) => ({ ...p, nome: e.target.value }))} />
                   </WorkspaceField>
@@ -1154,7 +1154,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
               </WorkspaceSection>
 
               <WorkspaceSection title="Identidade" description="RG, CIN ou outro documento de identidade. CIN usa o CPF como número.">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
                   <WorkspaceField label="Tipo">
                     <select className="erp-select" value={form.identidade_tipo} onChange={(e) => setForm((p) => ({ ...p, identidade_tipo: e.target.value }))}>
                       <option value="">Não informado</option>
@@ -1182,7 +1182,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
               </WorkspaceSection>
 
               <WorkspaceSection title="Dados pessoais">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
                   <WorkspaceField label="Data de nascimento">
                     <input type="date" className="erp-input" value={form.data_nascimento} onChange={(e) => setForm((p) => ({ ...p, data_nascimento: e.target.value }))} />
                   </WorkspaceField>
@@ -1232,7 +1232,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
           icon: MapPin,
           content: (
             <WorkspaceSection title="Endereço residencial">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-4">
                 <WorkspaceField label="CEP">
                   <input
                     className="erp-input"
@@ -1275,7 +1275,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
           content: (
             <div className="space-y-4">
               <WorkspaceSection title="Contato">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
                   <WorkspaceField label="E-mail corporativo">
                     <input type="email" className="erp-input" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
                   </WorkspaceField>
@@ -1291,7 +1291,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
                 </div>
               </WorkspaceSection>
               <WorkspaceSection title="Contato de emergência">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
                   <WorkspaceField label="Nome">
                     <input className="erp-input" value={form.emergencia_nome} onChange={(e) => setForm((p) => ({ ...p, emergencia_nome: e.target.value }))} />
                   </WorkspaceField>
@@ -1313,7 +1313,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
           content: (
             <div className="space-y-4">
               <WorkspaceSection title="Carteira de Trabalho (CTPS)">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-4">
                   <WorkspaceField label="Número"><input className="erp-input" value={form.ctps_numero} onChange={(e) => setForm((p) => ({ ...p, ctps_numero: e.target.value }))} /></WorkspaceField>
                   <WorkspaceField label="Série"><input className="erp-input" value={form.ctps_serie} onChange={(e) => setForm((p) => ({ ...p, ctps_serie: e.target.value }))} /></WorkspaceField>
                   <WorkspaceField label="UF"><input className="erp-input" maxLength={2} value={form.ctps_uf} onChange={(e) => setForm((p) => ({ ...p, ctps_uf: e.target.value.toUpperCase() }))} /></WorkspaceField>
@@ -1326,7 +1326,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
                 </WorkspaceField>
               </WorkspaceSection>
               <WorkspaceSection title="Título de eleitor">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-4">
                   <WorkspaceField label="Número"><input className="erp-input" value={form.titulo_numero} onChange={(e) => setForm((p) => ({ ...p, titulo_numero: e.target.value }))} /></WorkspaceField>
                   <WorkspaceField label="Zona"><input className="erp-input" value={form.titulo_zona} onChange={(e) => setForm((p) => ({ ...p, titulo_zona: e.target.value }))} /></WorkspaceField>
                   <WorkspaceField label="Seção"><input className="erp-input" value={form.titulo_secao} onChange={(e) => setForm((p) => ({ ...p, titulo_secao: e.target.value }))} /></WorkspaceField>
@@ -1334,7 +1334,7 @@ export default function ColaboradorWorkspace({ colaborador, onClose }: Colaborad
                 </div>
               </WorkspaceSection>
               <WorkspaceSection title="CNH">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
                   <WorkspaceField label="Número"><input className="erp-input" value={form.cnh_numero} onChange={(e) => setForm((p) => ({ ...p, cnh_numero: e.target.value }))} /></WorkspaceField>
                   <WorkspaceField label="Categoria"><input className="erp-input" value={form.cnh_categoria} onChange={(e) => setForm((p) => ({ ...p, cnh_categoria: e.target.value.toUpperCase() }))} /></WorkspaceField>
                   <WorkspaceField label="Validade"><input type="date" className="erp-input" value={form.cnh_validade} onChange={(e) => setForm((p) => ({ ...p, cnh_validade: e.target.value }))} /></WorkspaceField>

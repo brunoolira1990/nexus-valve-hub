@@ -63,14 +63,15 @@ function renderDetalhe() {
   );
 }
 
-describe('ProdutoDetalhe — FormShell + rail do Chatter', () => {
-  it('mostra o rail do Chatter na visualização e o código no título', async () => {
+describe('ProdutoDetalhe — FormShell sem rail, histórico recolhido', () => {
+  it('mostra histórico recolhido no fim da página e o código no título', async () => {
     renderDetalhe();
 
     const header = await screen.findByTestId('form-shell-header');
     expect(header).toHaveTextContent('VAL-ESF-INOX-2');
-    const rail = await screen.findByTestId('form-shell-rail');
-    expect(rail).toHaveTextContent('Chatter');
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
+    const secao = await screen.findByTestId('historico-notas-section');
+    expect(secao).not.toHaveAttribute('open');
     // Com id gravado, o chatter já pergunta o histórico do produto.
     expect(await screen.findByTestId('chatter-tabs')).toBeInTheDocument();
   });

@@ -234,10 +234,10 @@ export function Chatter({ entityType, entityId }: Props) {
       </div>
 
       <Tabs defaultValue="historico" data-testid="chatter-tabs">
-        <TabsList className="w-full">
-          <TabsTrigger value="historico">Histórico</TabsTrigger>
-          <TabsTrigger value="notas">Notas internas</TabsTrigger>
-          <TabsTrigger value="atividades">Atividades</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="historico" className="min-w-0 truncate px-2 text-xs sm:text-sm">Histórico</TabsTrigger>
+          <TabsTrigger value="notas" className="min-w-0 truncate px-2 text-xs sm:text-sm">Notas internas</TabsTrigger>
+          <TabsTrigger value="atividades" className="min-w-0 truncate px-2 text-xs sm:text-sm">Atividades</TabsTrigger>
         </TabsList>
 
         <TabsContent value="historico" className="space-y-3">

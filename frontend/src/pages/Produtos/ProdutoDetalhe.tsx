@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { Chatter } from '@/components/layout/Chatter';
+import { HistoricoNotasSection } from '@/components/cadastros/HistoricoNotasSection';
 import { FormShell } from '@/components/layout/FormShell';
 import { ProdutoWorkspace } from './ProdutoWorkspace';
 import { produtosService } from '@/services/api/produtos';
@@ -97,9 +97,9 @@ export default function ProdutoDetalhe() {
         },
       ]}
       onVoltar={() => navigate('/produtos')}
-      rail={<Chatter entityType="produto" entityId={produto.id} />}
     >
       <ProdutoWorkspace produto={produto} mode="view" />
+      <HistoricoNotasSection entityType="produto" entityId={produto.id} />
     </FormShell>
   );
 }

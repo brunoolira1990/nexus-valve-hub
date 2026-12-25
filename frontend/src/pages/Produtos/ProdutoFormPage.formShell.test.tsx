@@ -72,12 +72,12 @@ function renderComRota(path: string) {
   );
 }
 
-describe('ProdutoFormPage — FormShell + rail do Chatter', () => {
+describe('ProdutoFormPage — FormShell sem rail, histórico recolhido', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('edição: shell com código no título, Salvar/Descartar e rail do Chatter', async () => {
+  it('edição: shell com código no título, Salvar/Descartar e histórico recolhido', async () => {
     renderComRota('/produtos/77/editar');
 
     const header = await screen.findByTestId('form-shell-header');
@@ -85,8 +85,9 @@ describe('ProdutoFormPage — FormShell + rail do Chatter', () => {
     // 'Salvar' existe no cabeçalho e no rodapé mobile: a checagem é a do cabeçalho.
     expect(within(header).getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Descartar' })).toBeInTheDocument();
-    const rail = await screen.findByTestId('form-shell-rail');
-    expect(rail).toHaveTextContent('Chatter');
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
+    const secao = await screen.findByTestId('historico-notas-section');
+    expect(secao).not.toHaveAttribute('open');
     expect(await screen.findByTestId('chatter-tabs')).toBeInTheDocument();
     // Opções de composição não devem ser buscadas na montagem antes de abrir o Painel Avançado.
     expect(produtosService.search).not.toHaveBeenCalled();
@@ -139,11 +140,11 @@ describe('ProdutoFormPage — FormShell + rail do Chatter', () => {
     openSpy.mockRestore();
   });
 
-  it('novo produto: o rail avisa que ainda não há registro', async () => {
+  it('novo produto: histórico vazio não ocupa espaço nem lateral', async () => {
     renderComRota('/produtos/novo');
 
-    const rail = await screen.findByTestId('form-shell-rail');
-    expect(rail).toHaveTextContent('Chatter');
-    expect(screen.getByText(/Salve o registro primeiro/i)).toBeInTheDocument();
+    await screen.findByTestId('form-shell-header');
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('historico-notas-section')).not.toBeInTheDocument();
   });
 });

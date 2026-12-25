@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Badge, NexusButton } from '@/components/nexus';
 import { FormShell } from '@/components/layout/FormShell';
-import { Chatter } from '@/components/layout/Chatter';
+import { HistoricoNotasSection } from '@/components/cadastros/HistoricoNotasSection';
 import {
   Card,
   CardContent,
@@ -781,7 +781,6 @@ const FamiliaFormPage = () => {
         },
       ]}
       onVoltar={() => navigate('/familias')}
-      rail={<Chatter entityType="familia" entityId={familiaId ?? null} />}
     >
       {erro && (
         <div
@@ -1617,6 +1616,7 @@ const FamiliaFormPage = () => {
           </CardContent>
         </Card>
       </div>
+      <HistoricoNotasSection entityType="familia" entityId={familiaId ?? null} />
     </FormShell>
   );
 };

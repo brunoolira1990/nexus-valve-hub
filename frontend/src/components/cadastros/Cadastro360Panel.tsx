@@ -48,8 +48,8 @@ function detalheVinculo(v: Vinculo360): string {
 
 /**
  * Detalhe 360 do cadastro (Bruno 2026-12-25): KPIs úteis, histórico
- * recente clicável, condições por empresa e dados resumidos, acima do
- * formulário de edição. Só leitura — editar continua no formulário.
+ * recente clicável, condições por empresa e dados resumidos, recolhida
+ * acima do formulário (Bruno 25/12). Só leitura — editar é no formulário.
  */
 export function Cadastro360Panel({
   path,
@@ -73,17 +73,36 @@ export function Cadastro360Panel({
     return () => { ativo = false; };
   }, [path, id]);
 
-  if (!id || erro) return null;
-  if (!dados) {
-    return (
-      <section className="nexus-card mb-4 p-5" aria-label="Visão 360">
-        <p className="text-sm text-muted-foreground">Carregando visão 360…</p>
-      </section>
-    );
-  }
+  if (!id || erro || !dados) return null;
+
+  // Bruno 25/12: a visão 360 não pode poluir/espremer o formulário.
+  // Recolhida por padrão, com os KPIs principais na barra; abre sob demanda.
+  const resumo = dados.kpis
+    .slice(0, 3)
+    .map((kpi) => `${kpi.rotulo}: ${fmtKpi(kpi)}`)
+    .join(' · ');
 
   return (
-    <section className="mb-4 space-y-4" aria-label={`Visão 360 de ${dados.nome}`}>
+    <details
+      className="group mb-6 rounded-xl border border-border bg-card shadow-sm"
+      aria-label={`Visão 360 de ${dados.nome}`}
+      data-testid="cadastro-360-recolhida"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-6 py-4 md:px-8 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-base font-semibold text-foreground">Visão 360</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {resumo || 'KPIs, histórico e condições por empresa'}
+          </span>
+        </span>
+        <span className="ml-auto shrink-0 text-sm font-medium text-primary group-open:hidden">
+          Abrir
+        </span>
+        <span className="ml-auto hidden shrink-0 text-sm font-medium text-primary group-open:block">
+          Fechar
+        </span>
+      </summary>
+      <div className="space-y-4 border-t border-border px-6 py-6 md:px-8">
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
         {dados.kpis.map((kpi) => (
           <CadastroKpi
@@ -173,21 +192,39 @@ export function Cadastro360Panel({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {dados.secoes.map((secao) => (
-          <div key={secao.titulo} className="nexus-card p-5">
-            <h2 className="text-base font-semibold text-nexus-petrol">{secao.titulo}</h2>
-            <dl className="mt-2 space-y-1.5 text-sm">
-              {secao.itens.map((item) => (
-                <div key={item.rotulo} className="flex gap-2">
-                  <dt className="w-28 shrink-0 text-muted-foreground">{item.rotulo}</dt>
-                  <dd className="min-w-0 break-words font-medium">{item.valor}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
+      {/* Bruno 25/12: cards de dados largos, valor respirando em 1-2 linhas,
+          campo vazio não vira linha de "—", sem buraco vazio à direita. */}
+      <div className="space-y-4">
+        {dados.secoes.map((secao) => {
+          const itens = secao.itens.filter(
+            (item) => item.valor && !['—', '-', '–'].includes(item.valor.trim()),
+          );
+          if (itens.length === 0) return null;
+          return (
+            <div key={secao.titulo} className="nexus-card p-6 md:p-8">
+              <h2 className="text-base font-semibold text-nexus-petrol">{secao.titulo}</h2>
+              <dl className="mt-5 grid grid-cols-1 gap-x-10 gap-y-5 text-sm sm:grid-cols-2 xl:grid-cols-3">
+                {itens.map((item) => (
+                  <div
+                    key={item.rotulo}
+                    className={
+                      item.valor.length > 42 ? 'sm:col-span-2 xl:col-span-3' : undefined
+                    }
+                  >
+                    <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {item.rotulo}
+                    </dt>
+                    <dd className="mt-1 break-words text-[15px] font-medium leading-relaxed">
+                      {item.valor}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
       </div>
-    </section>
+      </div>
+    </details>
   );
 }

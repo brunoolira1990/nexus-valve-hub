@@ -1,6 +1,7 @@
 /**
- * Cliente na tela FormShell (Sprint 3.16): o rail do Chatter e o "Salvar" do cabeçalho
- * — que não está dentro do <form> — precisam disparar o submit do RHF.
+ * Cliente no FormShell: formulário largo sem rail lateral (Bruno 25/12 —
+ * histórico/notas recolhidos no fim da página) e "Salvar" do cabeçalho
+ * disparando o submit do RHF.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -66,23 +67,23 @@ function renderComRota(path: string) {
   );
 }
 
-describe('ClienteFormPage — FormShell + rail do Chatter', () => {
+describe('ClienteFormPage — FormShell sem rail, histórico recolhido', () => {
   beforeEach(() => {
     createMock.mockReset();
     getByIdMock.mockReset();
     createMock.mockResolvedValue({ id: 1 });
   });
 
-  it('novo cliente: rail do Chatter no cabeçalho, Badge de estado e sem histórico ainda', async () => {
+  it('novo cliente: sem rail lateral nem histórico ocupando espaço, Badge de estado', async () => {
     renderComRota('/clientes/novo');
 
-    const rail = await screen.findByTestId('form-shell-rail');
-    expect(rail).toHaveTextContent('Chatter');
+    await screen.findByLabelText(/Razão Social/i);
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('historico-notas-section')).not.toBeInTheDocument();
     expect(screen.getByText('Ativo')).toBeInTheDocument();
-    expect(screen.getByText(/Salve o registro primeiro/i)).toBeInTheDocument();
   });
 
-  it('edição: com id gravado o rail deixa de pedir o salvamento primeiro', async () => {
+  it('edição: histórico e notas recolhidos no fim da página, sem rail', async () => {
     getByIdMock.mockResolvedValue({
       id: 42,
       razao_social: 'Cliente Rail LTDA',
@@ -92,9 +93,11 @@ describe('ClienteFormPage — FormShell + rail do Chatter', () => {
     });
     renderComRota('/clientes/42/edit');
 
-    await screen.findByTestId('form-shell-rail');
+    const secao = await screen.findByTestId('historico-notas-section');
+    expect(secao).toHaveTextContent('Histórico e notas internas');
+    expect(secao).not.toHaveAttribute('open');
+    expect(screen.queryByTestId('form-shell-rail')).not.toBeInTheDocument();
     expect(await screen.findByTestId('chatter-tabs')).toBeInTheDocument();
-    expect(screen.queryByText(/Salve o registro primeiro/i)).not.toBeInTheDocument();
   });
 
   it('o "Salvar" do cabeçalho cria o cliente e abre o registro novo (chatter com id)', async () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Save, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/nexus';
-import { Chatter } from '@/components/layout/Chatter';
+import { HistoricoNotasSection } from '@/components/cadastros/HistoricoNotasSection';
 import { FormShell } from '@/components/layout/FormShell';
 import { Cadastro360Panel } from '@/components/cadastros/Cadastro360Panel';
 import { fornecedoresService } from '@/services/api/fornecedores';
@@ -67,7 +67,7 @@ const FornecedorFormPage = () => {
         await fornecedoresService.update(Number(id), payload);
         navigate('/fornecedores');
       } else {
-        // Cria já abre o registro novo: é a única forma de o Chatter ter entityId no primeiro salvamento.
+        // Cria já abre o registro novo para o histórico/notas terem o registro salvo.
         const criado = await fornecedoresService.create(payload);
         navigate(`/fornecedores/${criado.id}/edit`, { replace: true });
       }
@@ -112,7 +112,6 @@ const FornecedorFormPage = () => {
         },
       ]}
       onVoltar={() => navigate('/fornecedores')}
-      rail={<Chatter entityType="fornecedor" entityId={fornecedorId} />}
     >
       {error && !loading && (
         <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -131,6 +130,7 @@ const FornecedorFormPage = () => {
           onSubmit={handleSubmit}
         />
       )}
+      <HistoricoNotasSection entityType="fornecedor" entityId={fornecedorId} />
     </FormShell>
   );
 };

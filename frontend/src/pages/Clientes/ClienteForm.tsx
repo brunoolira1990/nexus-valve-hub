@@ -757,7 +757,7 @@ export const ClienteForm = forwardRef<ClienteFormHandle, Props>(function Cliente
   useImperativeHandle(ref, () => ({ salvar: () => void submeter() }), [submeter]);
 
   return (
-    <div className="nexus-card p-[var(--card-padding)]">
+    <div>
       <form onSubmit={submeter} className="space-y-4">
         {errors.root?.message && (
           <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
