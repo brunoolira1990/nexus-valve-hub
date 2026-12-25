@@ -47,7 +47,7 @@ def _norm_status(status: str | None) -> str:
 
 
 def _digits(val: str | None) -> str:
-    return ''.join(c for c in str(val or '') if c.isdigit())
+    return ''.join(c for c in str(val or '').upper() if c.isalnum())
 
 
 def _text(val: str | None) -> str:
@@ -388,7 +388,7 @@ def validar_nfe_saida_para_emissao(
     fin_nfe = (getattr(nf, 'fin_nfe', '1') or '1').strip()
     chave_ref = (getattr(nf, 'chave_nfe_referenciada', '') or '').strip()
     if fin_nfe == '4':
-        if len(chave_ref) != 44 or not chave_ref.isdigit():
+        if len(chave_ref) != 44 or not chave_ref.isalnum():
             _add(
                 grupos,
                 tipo=TIPO_PENDENCIA,

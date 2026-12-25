@@ -23,6 +23,7 @@ from apps.fiscal.atendimento_estoque import montar_saldo_consolidado_produto, vi
 from apps.fiscal.models import (
     AtendimentoEstoque,
     EstoqueCorrida,
+    ItemConferenciaDecisaoFiscal,
     ItemNFeEntradaConferencia,
     ItemNFeEntradaHistoricaImportada,
     NFeEntradaConferencia,
@@ -95,6 +96,24 @@ def _setup_conferencia(suffix: str, *, movimenta=True, corrida='C-APL', qty='10.
         movimenta_estoque=movimenta,
         severidade=RegraFiscalEntrada.Severidade.INFORMATIVO,
     )
+
+    # Trava deliberada: estoque so aplica com decisao fiscal humana registrada.
+    ItemConferenciaDecisaoFiscal.objects.create(
+        item_conferencia=linha,
+        origem=ItemConferenciaDecisaoFiscal.Origem.MANUAL,
+        alterado_manualmente=True,
+        valores_json={
+            'cfop_entrada': '5102',
+            'movimenta_estoque': movimenta,
+            'exige_certificado_fornecedor': False,
+            'permite_credito_fiscal': True,
+        },
+        motivo='Fixture: decisao fiscal humana registrada.',
+        produto_id_snapshot=linha.produto_id,
+        empresa_id_snapshot=nf.empresa_destinataria_id,
+        finalidade_snapshot=conf.finalidade_entrada or '',
+        confirmado_por_nome='Teste',
+    )
     return {'conf': conf, 'linha': linha, 'prod': prod, 'forn': forn, 'nf': nf}
 
 
@@ -150,7 +169,12 @@ class AplicacaoEstoqueConferenciaTests(TestCase):
         self.assertEqual(EstoqueCorrida.objects.filter(produto=ctx['prod']).count(), 0)
 
     def test_fiscal_bloqueado_impede_toda_aplicacao(self):
+        # Trava deliberada: sem decisao fiscal humana registrada, nada aplica
+        # (a decisao manual registrada e o override auditavel do operador).
         ctx = _setup_conferencia('A5')
+        ItemConferenciaDecisaoFiscal.objects.filter(
+            item_conferencia=ctx['linha'],
+        ).delete()
         RegraFiscalEntrada.objects.filter(nome='R-A5').update(
             severidade=RegraFiscalEntrada.Severidade.BLOQUEIO,
         )
@@ -160,12 +184,16 @@ class AplicacaoEstoqueConferenciaTests(TestCase):
         self.assertEqual(EstoqueCorrida.objects.filter(produto=ctx['prod']).count(), 0)
 
     def test_apto_com_alerta_exige_confirmacao(self):
+        # Sem regra e sem decisao humana: bloqueia como pendencia fiscal,
+        # nao aplica com alerta (trava deliberada da decisao humana).
         ctx = _setup_conferencia('A6', corrida='C-ALERTA')
+        ItemConferenciaDecisaoFiscal.objects.filter(
+            item_conferencia=ctx['linha'],
+        ).delete()
         RegraFiscalEntrada.objects.filter(nome='R-A6').delete()
         res = aplicar_estoque_fisico_conferencia(ctx['conf'], confirmar_alertas=False)
         self.assertFalse(res['aplicado'])
-        self.assertTrue(res['alertas'])
-        self.assertFalse(res['pendencias'])
+        self.assertTrue(res['pendencias'])
 
     def test_segunda_chamada_nao_duplica(self):
         ctx = _setup_conferencia('A7')

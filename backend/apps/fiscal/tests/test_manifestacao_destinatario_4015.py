@@ -28,7 +28,11 @@ from apps.fiscal.manifestacao_destinatario.uf_chave import (
     garantir_corgao_ambiente_nacional,
     uf_autorizadora_por_chave,
 )
-from apps.fiscal.models import NFeDestinadaManifestacao, NFeDestinadaManifestacaoEvento
+from apps.fiscal.models import (
+    NFeDestinadaManifestacao,
+    NFeDestinadaManifestacaoEvento,
+    NFeEntradaHistoricaImportada,
+)
 
 
 RESNFE_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -300,7 +304,13 @@ class ManifestacaoDestinatarioTests(TestCase):
             senha_configurada=True,
             cnpj='11111111000111',
         )
-        mock_import.return_value = {'importadas': [{'id': 99}], 'duplicadas': [], 'erros': []}
+        historica = NFeEntradaHistoricaImportada.objects.create(
+            chave_acesso='35260622222222222222550010000001234567890123',
+            numero='123', dh_emissao=self.dh,
+        )
+        mock_import.return_value = {
+            'importadas': [{'id': historica.pk}], 'duplicadas': [], 'erros': [],
+        }
         parsed = ResultadoDistribuicaoDfe(
             sucesso_parse=True,
             cstat='138',
@@ -326,11 +336,10 @@ class ManifestacaoDestinatarioTests(TestCase):
                 format='json',
             )
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)
-        from apps.financeiro.models import ContaPagar, ContaReceber
+        from apps.financeiro.models import TituloFinanceiro
         from apps.expedicao.models import Expedicao
 
-        self.assertEqual(ContaPagar.objects.count(), 0)
-        self.assertEqual(ContaReceber.objects.count(), 0)
+        self.assertEqual(TituloFinanceiro.objects.count(), 0)
         self.assertEqual(Expedicao.objects.count(), 0)
 
     def test_fechamento_preview(self):

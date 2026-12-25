@@ -13,6 +13,7 @@ import {
   Copy,
   Eye,
   RefreshCw,
+  Truck,
 } from 'lucide-react';
 import { UnitPriceDisplay, UnitPriceInput } from '@/components/comercial/fields';
 import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
@@ -521,7 +522,7 @@ const NFeSaida = () => {
               <th className="text-right">Valor</th>
               <th>Status SEFAZ</th>
               <th>Atendimento</th>
-              <th className="w-36">Ações</th>
+              <th className="w-44">Ações</th>
               <th aria-label="Abrir" />
             </tr>
           </thead>
@@ -588,7 +589,7 @@ const NFeSaida = () => {
                       </div>
                     </td>
                     <td onClick={(event) => event.stopPropagation()}>
-                      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-1">
+                      <div className="flex flex-nowrap items-center gap-0.5" aria-label="Ações da NF-e">
                         <button
                           type="button"
                           className="erp-btn-ghost erp-btn-sm text-xs"
@@ -596,8 +597,7 @@ const NFeSaida = () => {
                           title="Abrir conferência da NF-e"
                           aria-label="Abrir Conferência"
                         >
-                          <Pencil className="h-3.5 w-3.5 mr-0.5" />
-                          Abrir Conferência
+                          <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
@@ -606,8 +606,7 @@ const NFeSaida = () => {
                           title="Ver detalhes da NF-e"
                           aria-label="Ver detalhes da NF-e"
                         >
-                          <Eye className="h-3.5 w-3.5 mr-0.5" />
-                          Detalhes
+                          <Eye className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
@@ -616,8 +615,7 @@ const NFeSaida = () => {
                           title="Validar pré-homologação"
                           aria-label="Validar pré-homologação"
                         >
-                          <ClipboardCheck className="h-3.5 w-3.5 mr-0.5" />
-                          Validar
+                          <ClipboardCheck className="h-4 w-4" />
                         </button>
                         {podeSincronizarSefazLinha(e) ? (
                           <button
@@ -627,8 +625,7 @@ const NFeSaida = () => {
                             title="Consultar a situação desta NF-e na SEFAZ e sincronizar o status"
                             aria-label="Sincronizar SEFAZ"
                           >
-                            <RefreshCw className="h-3.5 w-3.5 mr-0.5" />
-                            {LABEL_SINCRONIZAR_SEFAZ}
+                            <RefreshCw className="h-4 w-4" />
                           </button>
                         ) : null}
                         {(() => {
@@ -661,7 +658,7 @@ const NFeSaida = () => {
                               }
                               aria-label={`Expedição NF-e ${e.numero || e.id}`}
                             >
-                              Expedição
+                              <Truck className="h-4 w-4" />
                             </button>
                           );
                         })()}
@@ -695,8 +692,7 @@ const NFeSaida = () => {
                               })
                             }
                           >
-                            <Trash2 className="h-3.5 w-3.5 mr-0.5" />
-                            Excluir rascunho
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         ) : null}
                       </div>

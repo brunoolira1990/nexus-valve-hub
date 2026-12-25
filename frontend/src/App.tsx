@@ -147,6 +147,9 @@ import ExpedicaoDetalhe from "./pages/ExpedicaoDetalhe";
 import { ExpedicaoCancelarPage, ExpedicaoExcluirPage, ExpedicaoStatusPage } from "./pages/ExpedicaoAcoesPage";
 import ApuracaoFiscal from "./pages/ApuracaoFiscal";
 import GuiasDifalFcpListaPage from "./pages/fiscal/GuiasDifalFcpListaPage";
+import FiscalPainelPage from "./pages/fiscal/FiscalPainelPage";
+import { MdfeDetalhePage, MdfeListaPage } from "./pages/fiscal/MdfePages";
+import { CertificadosDigitaisPage, LivrosRelatoriosPage } from "./pages/fiscal/CertificadosLivrosPages";
 import GuiaDifalFcpDetalhePage from "./pages/fiscal/GuiaDifalFcpDetalhePage";
 import NFeSaidaGuiasDifalGerarPage from "./pages/fiscal/NFeSaidaGuiasDifalGerarPage";
 import Contabil, {
@@ -440,6 +443,13 @@ const App = () => (
         <Route path="expedicao/:id/cancelar" element={<ExpedicaoCancelarPage />} />
         <Route path="expedicao/:id/excluir" element={<ExpedicaoExcluirPage />} />
         <Route path="apuracao-fiscal" element={<ApuracaoFiscal />} />
+        <Route path="fiscal/painel" element={<FiscalPainelPage />} />
+        <Route path="fiscal/mdfe" element={<MdfeListaPage />} />
+        <Route path="fiscal/mdfe/novo" element={<MdfeDetalhePage modo="novo" />} />
+        <Route path="fiscal/mdfe/importar-xml" element={<MdfeDetalhePage modo="importar" />} />
+        <Route path="fiscal/mdfe/:id" element={<MdfeDetalhePage modo="detalhe" />} />
+        <Route path="fiscal/certificados-digitais" element={<CertificadosDigitaisPage />} />
+        <Route path="fiscal/livros-relatorios" element={<LivrosRelatoriosPage />} />
         <Route path="fiscal/guias-difal-fcp" element={<GuiasDifalFcpListaPage />} />
         <Route path="fiscal/guias-difal-fcp/:id" element={<GuiaDifalFcpDetalhePage />} />
         <Route path="contabil" element={<Contabil />} />

@@ -23,6 +23,7 @@ from apps.fiscal.composicao_fisica_conferencia import (
 )
 from apps.fiscal.conferencia_pedido import aplicar_pos_save_item_conferencia
 from apps.fiscal.models import (
+    ItemConferenciaDecisaoFiscal,
     ItemNFeEntradaConferencia,
     ItemNFeEntradaConferenciaEquivalencia,
     ItemNFeEntradaHistoricaImportada,
@@ -111,6 +112,23 @@ def _setup_tubo_conferencia(
         movimenta_estoque=True,
         severidade=RegraFiscalEntrada.Severidade.INFORMATIVO,
     )
+    # Trava deliberada: estoque so aplica com decisao fiscal humana registrada.
+    ItemConferenciaDecisaoFiscal.objects.create(
+        item_conferencia=linha,
+        origem=ItemConferenciaDecisaoFiscal.Origem.MANUAL,
+        alterado_manualmente=True,
+        valores_json={
+            'cfop_entrada': '5102',
+            'movimenta_estoque': True,
+            'exige_certificado_fornecedor': False,
+            'permite_credito_fiscal': True,
+        },
+        motivo='Fixture: decisao fiscal humana registrada.',
+        produto_id_snapshot=linha.produto_id,
+        empresa_id_snapshot=nf.empresa_destinataria_id,
+        finalidade_snapshot=conf.finalidade_entrada or '',
+        confirmado_por_nome='Teste',
+    )
     return {'conf': conf, 'linha': linha, 'prod': prod, 'forn': forn, 'nf': nf}
 
 
@@ -181,6 +199,23 @@ def _setup_chapa_conferencia(
         cfop='5102',
         movimenta_estoque=True,
         severidade=RegraFiscalEntrada.Severidade.INFORMATIVO,
+    )
+    # Trava deliberada: estoque so aplica com decisao fiscal humana registrada.
+    ItemConferenciaDecisaoFiscal.objects.create(
+        item_conferencia=linha,
+        origem=ItemConferenciaDecisaoFiscal.Origem.MANUAL,
+        alterado_manualmente=True,
+        valores_json={
+            'cfop_entrada': '5102',
+            'movimenta_estoque': True,
+            'exige_certificado_fornecedor': False,
+            'permite_credito_fiscal': True,
+        },
+        motivo='Fixture: decisao fiscal humana registrada.',
+        produto_id_snapshot=linha.produto_id,
+        empresa_id_snapshot=nf.empresa_destinataria_id,
+        finalidade_snapshot=conf.finalidade_entrada or '',
+        confirmado_por_nome='Teste',
     )
     return {'conf': conf, 'linha': linha, 'prod': prod, 'forn': forn, 'nf': nf}
 

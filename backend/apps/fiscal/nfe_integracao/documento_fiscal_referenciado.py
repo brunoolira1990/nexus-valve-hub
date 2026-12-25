@@ -7,7 +7,7 @@ from xml.etree.ElementTree import Element
 
 
 def digits_chave_acesso(chave: str | None) -> str:
-    return ''.join(c for c in (chave or '') if c.isdigit())
+    return ''.join(c for c in (chave or '').upper() if c.isalnum())
 
 
 def formatar_chave_acesso_nfe(chave: str | None) -> str:

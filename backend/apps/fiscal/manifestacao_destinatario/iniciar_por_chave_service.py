@@ -34,7 +34,7 @@ def iniciar_manifestacao_por_chave(
 
     Não consulta SEFAZ, não envia manifestação e não baixa XML.
     """
-    chave = ''.join(c for c in str(chave_acesso or '') if c.isdigit())
+    chave = ''.join(c for c in str(chave_acesso or '').upper() if c.isalnum())
     if len(chave) != 44:
         raise IniciarPorChaveError('Chave de acesso inválida (44 dígitos).')
 

@@ -120,6 +120,12 @@ from apps.fiscal.central_dfe.views import CentralDfeViewSet
 from apps.fiscal.guia_difal_views import GuiaDifalFcpViewSet
 from apps.fiscal.dfe_recebidos.views import DfeRecebidosCapturaView
 from apps.fiscal.manifestacao_destinatario.views import ManifestacaoDestinatarioViewSet
+from apps.fiscal.redesenho_views import (
+    CertificadosDigitaisView,
+    LivrosRelatoriosView,
+    MdfeViewSet,
+    PainelFiscalView,
+)
 from apps.fiscal.views import (
     AlocacaoAtendimentoEventoViewSet,
     AlocacaoAtendimentoViewSet,
@@ -288,6 +294,7 @@ router.register(r'notificacoes', NotificacaoViewSet, basename='notificacao')
 router.register(r'nf-entradas', NFeEntradaViewSet, basename='nfentrada')
 router.register(r'nf-saidas', NFeSaidaViewSet, basename='nfsaida')
 router.register(r'fiscal/guias-difal-fcp', GuiaDifalFcpViewSet, basename='guia-difal-fcp')
+router.register(r'fiscal/mdfe', MdfeViewSet, basename='fiscal-mdfe')
 router.register(r'nfe-numeracoes', NFeNumeracaoConfiguracaoViewSet, basename='nfe-numeracao')
 router.register(r'nfe-sefaz-status', NFeSefazIntegracaoViewSet, basename='nfe-sefaz-status')
 router.register(
@@ -582,6 +589,17 @@ urlpatterns = [
     path('minha-conta/alterar-senha/', alterar_senha, name='minha-conta-alterar-senha'),
     path('dashboard/resumo/', dashboard_resumo, name='dashboard-resumo'),
     path('fiscal/apuracao/', ApuracaoView.as_view(), name='fiscal-apuracao'),
+    path('fiscal/painel/', PainelFiscalView.as_view(), name='fiscal-painel'),
+    path(
+        'fiscal/certificados-digitais/',
+        CertificadosDigitaisView.as_view(),
+        name='fiscal-certificados-digitais',
+    ),
+    path(
+        'fiscal/livros-relatorios/',
+        LivrosRelatoriosView.as_view(),
+        name='fiscal-livros-relatorios',
+    ),
     path('apuracao/', ApuracaoView.as_view(), name='apuracao'),
     path('balancete/', BalanceteView.as_view(), name='balancete'),
     path('contabil/relatorios/balancete/', BalanceteOnda2View.as_view(), name='contabil-balancete-onda2'),

@@ -123,7 +123,7 @@ class ManifestacaoDestinatarioViewSet(
 
         chave = params.get('chave_acesso')
         if chave:
-            qs = qs.filter(chave_acesso__icontains=''.join(c for c in chave if c.isdigit()))
+            qs = qs.filter(chave_acesso__icontains=''.join(c for c in chave.upper() if c.isalnum()))
 
         ordering = params.get('ordering') or '-dh_emissao'
         if ordering.lstrip('-') in {'dh_emissao', 'valor_nf', 'id', 'consultado_em'}:

@@ -529,7 +529,7 @@ def aplicar_estoque_fisico_conferencia(
             'conferencia_id': conferencia.id,
             'itens_aplicados': [],
             'itens_ignorados': [],
-            'pendencias': [{'item_conferencia_id': None, 'motivo': 'Estoque já aplicado.'}],
+            'pendencias': [{'item_conferencia_id': None, 'motivo': 'Conferência já teve estoque físico aplicado.'}],
             'alertas': [],
             'pedido_compra_baixa': {},
         }

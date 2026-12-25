@@ -101,7 +101,7 @@ def parse_nfe_entrada_xml(xml_bytes: bytes) -> ParsedNFeEntrada:
         nfe_id = inf_nfe.get('Id') or ''
         if nfe_id.upper().startswith('NFE'):
             out.chave_acesso = nfe_id[3:47] if len(nfe_id) >= 47 else nfe_id.replace('NFe', '').replace('nfe', '')[:44]
-    if not out.chave_acesso or len(out.chave_acesso.strip()) != 44 or not out.chave_acesso.isdigit():
+    if not out.chave_acesso or len(out.chave_acesso.strip()) != 44 or not out.chave_acesso.isalnum():
         out.erro = 'Chave de acesso da NF-e não encontrada ou inválida (esperados 44 dígitos).'
         return out
 

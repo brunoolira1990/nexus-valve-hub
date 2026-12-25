@@ -1551,10 +1551,9 @@ def avaliar_item_entrada_fiscal(
 ) -> ResultadoFiscalEntradaDict:
     """Adapta a sugestão segura ao contrato anterior, sem autorizá-la como decisão.
 
-    `regras` é mantido apenas para compatibilidade de assinatura e não é usado:
-    a seleção sempre parte da empresa e do cenário exclusivo da destinatária.
-    Não há ainda registro de decisão humana completa e confiável; até existir,
-    nenhuma sugestão ou override legado autoriza preparação/aplicação de estoque.
+    Sem decisão humana registrada, o resultado é consultivo (regra,
+    divergências e valores esperados) e `decisao_fiscal_confirmada=False`
+    mantém a trava: nenhuma sugestão autoriza preparação/aplicação de estoque.
     """
     from apps.regras_fiscais.sugestao_fiscal_segura import gerar_sugestao_fiscal_seguro
 
@@ -1590,9 +1589,54 @@ def avaliar_item_entrada_fiscal(
             'sugestao_fiscal': sugestao,
         })
         return resultado
+    # Sem decisao humana: resultado consultivo da regra (status, divergencias
+    # e valores esperados para a tela), mas decisao_fiscal_confirmada=False
+    # mantem a trava de preparar/aplicar estoque.
+    candidatas = list(regras or [])
+    if not candidatas:
+        sugestao_valores = sugestao.get('sugestao') or {}
+        ids = sugestao_valores.get('regras_equivalentes') or []
+        if ids:
+            candidatas = list(RegraFiscalEntrada.objects.filter(pk__in=ids))
+    encontrada = encontrar_regra_fiscal_entrada(
+        candidatas,
+        cfop_nf=resultado['cfop_nf'],
+        ncm_nf=resultado['ncm_nf'],
+        contexto=contexto,
+        produto_id=item_conf.produto_id,
+        trib=trib,
+    )
+    if encontrada is None:
+        resultado.update({
+            'status': 'SEM_REGRA',
+            'mensagens': [MSG_SEM_REGRA_FISCAL_ENTRADA],
+            'decisao_fiscal_confirmada': False,
+            'sugestao_fiscal': sugestao,
+        })
+        return resultado
+    regra, especificidade = encontrada
+    divergencias = _comparar_impostos_regra(regra, trib)
+    mensagens = [d['mensagem'] for d in divergencias if d.get('mensagem')]
+    if (regra.mensagem_padrao or '').strip():
+        mensagens.append(regra.mensagem_padrao.strip())
     resultado.update({
-        'status': 'BLOQUEADO',
-        'mensagens': ['Decisão fiscal humana confiável ainda não registrada; estoque bloqueado.'],
+        'status': _status_final(regra.severidade, divergencias),
+        'regra_generico': not _regra_tem_criterio(regra),
+        'regra_id': regra.pk,
+        'regra_nome': regra.nome,
+        'regra_codigo': regra.codigo or '',
+        'descricao_cenario': regra.descricao_cenario or '',
+        'regra_score_especificidade': especificidade.score,
+        'regra_prioridade': regra.prioridade,
+        'regra_match_motivos': especificidade.motivos,
+        'severidade': regra.severidade,
+        'mensagens': mensagens,
+        'movimenta_estoque': regra.movimenta_estoque,
+        'exige_certificado_fornecedor': regra.exige_certificado_fornecedor,
+        'permite_credito_fiscal': regra.permite_credito_fiscal,
+        'cfop_entrada_esperado': _norm_cfop(regra.cfop_entrada or regra.cfop or ''),
+        'impostos_esperados': _montar_impostos_esperados(regra),
+        'divergencias': divergencias,
         'decisao_fiscal_confirmada': False,
         'sugestao_fiscal': sugestao,
     })
@@ -1704,14 +1748,18 @@ def validar_bloqueio_fiscal_preparar_conferencia(
 ) -> list[str]:
     """Impede preparar itens sem decisão fiscal confiável."""
     contexto = montar_contexto_fiscal_entrada(conferencia, conferencia.nf_entrada_historica.empresa_destinataria_id)
-    regras: list[RegraFiscalEntrada] = []
+    regras = carregar_regras_fiscais_entrada_ativas()
     bloqueios: list[str] = []
     for item_conf in itens:
         if item_conf.status == ItemNFeEntradaConferencia.Status.IGNORADO:
             continue
         resultado = avaliar_item_entrada_fiscal(item_conf, contexto, regras)
-        if resultado.get('status') != 'BLOQUEADO':
+        if resultado.get('decisao_fiscal_confirmada') is True and resultado.get('status') != 'BLOQUEADO':
             continue
+        if resultado.get('decisao_fiscal_confirmada') is not True:
+            nota = 'Decisão fiscal humana confiável ainda não registrada; estoque bloqueado.'
+            if nota not in (resultado.get('mensagens') or []):
+                resultado['mensagens'] = [*(resultado.get('mensagens') or []), nota]
         n_item = item_conf.item_nfe_historico.n_item
         bloqueios.append(_mensagem_bloqueio_fiscal_item(n_item, resultado))
     return bloqueios

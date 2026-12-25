@@ -25,6 +25,7 @@ import {
   Handshake,
   History,
   Inbox,
+  KeyRound,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -159,6 +160,10 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'atendimentos-estoque': { icon: ClipboardCheck, color: '#15803D' },
   'fiscal-visao-geral': { icon: Eye, color: '#7C3AED' },
   'inbox-fiscal': { icon: Inbox, color: '#2563EB' },
+  'painel-fiscal': { icon: Gauge, color: '#1F3552' },
+  'mdfe': { icon: ScrollText, color: '#0F766E' },
+  'certificados-digitais': { icon: KeyRound, color: '#B45309' },
+  'livros-relatorios-fiscais': { icon: BookOpen, color: '#475569' },
   'nfe-saida': { icon: ArrowUpCircle, color: '#7C3AED' },
   'status-sefaz': { icon: Landmark, color: '#0369A1' },
   'nfe-entrada-base': { icon: ArrowDownCircle, color: '#0E7490' },
@@ -499,6 +504,7 @@ const estoqueFunctions = [
 
 const fiscalFunctions = [
   fn({ id: 'fiscal-visao-geral', label: 'Visão geral', path: '/modulos/fiscal', description: 'Funções fiscais agrupadas por área.', group: 'Operação', tabId: 'visao-geral', showInHub: false }),
+  fn({ id: 'painel-fiscal', label: 'Painel Fiscal', path: '/fiscal/painel', description: 'KPIs do mês, pendências e vencimentos fiscais.', group: 'Operação', tabId: 'visao-geral' }),
   fn({
     id: 'inbox-fiscal', label: 'Inbox Fiscal', path: '/central-dfe', description: 'Documentos fiscais recebidos e pendências.', group: 'Operação', tabId: 'visao-geral',
     routes: [
@@ -546,6 +552,17 @@ const fiscalFunctions = [
       { pattern: '/fiscal/guias-difal-fcp/:id', label: 'Guia DIFAL/FCP' },
     ],
   }),
+  fn({
+    id: 'mdfe', label: 'MDF-e', path: '/fiscal/mdfe', description: 'Manifesto de documentos fiscais: cadastro, XML, vínculo e encerramento.', group: 'Operação', tabId: 'entrada-cte',
+    routes: [
+      { pattern: '/fiscal/mdfe' },
+      { pattern: '/fiscal/mdfe/novo', label: 'Novo MDF-e' },
+      { pattern: '/fiscal/mdfe/importar-xml', label: 'Importar XML' },
+      { pattern: '/fiscal/mdfe/:id', label: 'Detalhe do MDF-e' },
+    ],
+  }),
+  fn({ id: 'certificados-digitais', label: 'Certificados Digitais', path: '/fiscal/certificados-digitais', description: 'Validade do certificado A1 por empresa e alertas.', group: 'Gestão', tabId: 'visao-geral' }),
+  fn({ id: 'livros-relatorios-fiscais', label: 'Livros e Relatórios', path: '/fiscal/livros-relatorios', description: 'Livro de documentos do período e exportação CSV.', group: 'Gestão', tabId: 'apuracao' }),
   fn({
     id: 'regras-fiscais', label: 'Regras Fiscais', path: '/regras-fiscais', description: 'Cenários, matrizes, simulador e reforma tributária.', group: 'Gestão', tabId: 'regras',
     routes: [

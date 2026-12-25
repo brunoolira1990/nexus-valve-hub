@@ -488,11 +488,14 @@ class EntradaFiscalMotorTests(TestCase):
         r = avaliar_item_entrada_fiscal(self.linha, self.ctx, [regra])
         self.assertEqual(r['cfop_entrada_esperado'], '1102')
         self.assertNotEqual(r['status'], 'BLOQUEADO')
+        # CFOP de entrada nao bloqueia por si; quem bloqueia preparar e a
+        # trava deliberada da decisao fiscal humana ainda nao registrada.
         bloqueios = validar_bloqueio_fiscal_preparar_conferencia(
             self.conf,
             list(self.conf.itens.select_related('item_nfe_historico').all()),
         )
-        self.assertEqual(bloqueios, [])
+        self.assertTrue(bloqueios)
+        self.assertIn('Decisão fiscal humana', bloqueios[0])
 
     def test_cst_ipi_extraido_do_xml(self):
         item_nf = self.linha.item_nfe_historico
@@ -1337,6 +1340,8 @@ class ConferenciaResultadoFiscalAPITests(TestCase):
         self.assertIn('Operação não permitida', pendencias)
 
     def test_alerta_nao_bloqueia_preparar_via_validador(self):
+        # Trava deliberada: sem decisao fiscal humana registrada, preparar
+        # bloqueia mesmo com regra apenas em alerta.
         regra = RegraFiscalEntrada.objects.get(cfop='1102')
         regra.severidade = RegraFiscalEntrada.Severidade.ALERTA
         regra.save(update_fields=['severidade'])
@@ -1344,4 +1349,5 @@ class ConferenciaResultadoFiscalAPITests(TestCase):
             self.conf,
             list(self.conf.itens.select_related('item_nfe_historico').all()),
         )
-        self.assertEqual(bloqueios, [])
+        self.assertTrue(bloqueios)
+        self.assertIn('Decisão fiscal humana', bloqueios[0])

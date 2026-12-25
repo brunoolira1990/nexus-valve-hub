@@ -348,18 +348,17 @@ const NFeEntrada = () => {
                     </td>
                     <td className="nexus-numeric whitespace-nowrap">{formatMoneyBRL(e.valor_total)}</td>
                     <td>
-                                                <div className="flex flex-col sm:flex-row flex-wrap gap-1">
+                                                <div className="flex flex-nowrap items-center gap-0.5" aria-label="Ações da NF-e de entrada">
 
                         {exibirAcaoRevisarDados(e) ? (
                           <button
                             type="button"
-                            className="erp-btn-ghost erp-btn-sm text-xs w-full sm:w-auto justify-center"
+                            className="erp-btn-ghost erp-btn-sm p-1.5"
                             title="Revisar dados importados (somente leitura)"
                             aria-label="Revisar dados da NF-e"
                             onClick={() => abrirRevisao(e.id)}
                           >
                             <FileSearch className="h-3.5 w-3.5 mr-0.5" />
-                            Revisar dados
                           </button>
                         ) : null}
                         <button
@@ -370,7 +369,6 @@ const NFeEntrada = () => {
                           onClick={() => void copiarChaveNfe(e.chave_acesso)}
                         >
                           <Copy className="h-3.5 w-3.5 mr-0.5" />
-                          Copiar chave
                         </button>
                         <button
                           type="button"
@@ -380,7 +378,6 @@ const NFeEntrada = () => {
                           onClick={() => abrirDetalhe(e.id)}
                         >
                           <Eye className="h-3.5 w-3.5 mr-0.5" />
-                          Ver detalhes
                         </button>
                       </div>
                     </td>

@@ -69,7 +69,7 @@ def _cte_pertence_empresa(cte: CTeHistoricoImportado, empresa: Empresa) -> bool:
 
 
 def _normalizar_chave(chave: str | None) -> str:
-    return ''.join(c for c in str(chave or '') if c.isdigit())
+    return ''.join(c for c in str(chave or '').upper() if c.isalnum())
 
 
 def _nf_historica_com_xml_or_raise(nf_id: int | None) -> NFeEntradaHistoricaImportada:

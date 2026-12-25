@@ -311,7 +311,7 @@ def parse_cte_xml(xml_bytes: bytes) -> ParsedCTe:
         out.xmotivo = _text(_find_child(inf_prot, 'xMotivo'))[:255]
         out.prot_json = _element_to_jsonable(inf_prot) or {}
 
-    if not out.chave_acesso or len(out.chave_acesso.strip()) != 44 or not out.chave_acesso.isdigit():
+    if not out.chave_acesso or len(out.chave_acesso.strip()) != 44 or not out.chave_acesso.isalnum():
         out.erro = 'Chave de acesso do CT-e não encontrada ou inválida (esperados 44 dígitos).'
         return out
 

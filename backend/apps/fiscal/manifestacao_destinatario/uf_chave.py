@@ -16,7 +16,8 @@ UF_SERVICO_MANIFESTACAO = 'AN'
 
 
 def _normalizar_chave(chave_acesso: str) -> str:
-    return ''.join(c for c in (chave_acesso or '').strip() if c.isdigit())
+    # CNPJ alfanumerico: a chave pode ter letras nas posicoes do emitente.
+    return ''.join(c for c in (chave_acesso or '').strip().upper() if c.isalnum())
 
 
 def validar_chave_nfe_manifestacao(chave_acesso: str) -> str:
@@ -50,15 +51,36 @@ def _tag_local(tag: str) -> str:
     return tag.split('}')[-1]
 
 
-def extrair_corgao_xml_evento(xml_evento: ET.Element) -> str:
-    for el in xml_evento.iter():
+def _raiz_xml(xml_evento) -> ET.Element | None:
+    if isinstance(xml_evento, ET.Element):
+        return xml_evento
+    if isinstance(xml_evento, (bytes, bytearray)):
+        xml_evento = bytes(xml_evento)
+    elif isinstance(xml_evento, str):
+        xml_evento = xml_evento.encode('utf-8')
+    else:
+        return None
+    try:
+        return ET.fromstring(xml_evento)
+    except ET.ParseError:
+        return None
+
+
+def extrair_corgao_xml_evento(xml_evento) -> str:
+    raiz = _raiz_xml(xml_evento)
+    if raiz is None:
+        return ''
+    for el in raiz.iter():
         if _tag_local(el.tag) == 'cOrgao':
             return (el.text or '').strip()
     return ''
 
 
-def extrair_tp_evento_xml_evento(xml_evento: ET.Element) -> str:
-    for el in xml_evento.iter():
+def extrair_tp_evento_xml_evento(xml_evento) -> str:
+    raiz = _raiz_xml(xml_evento)
+    if raiz is None:
+        return ''
+    for el in raiz.iter():
         if _tag_local(el.tag) == 'tpEvento':
             return (el.text or '').strip()
     return ''

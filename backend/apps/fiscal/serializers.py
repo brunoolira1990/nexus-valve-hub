@@ -1147,7 +1147,9 @@ class NFeSaidaSerializer(serializers.ModelSerializer):
                 )
             # TLocal (leiaute 4.00): choice CNPJ|CPF obrigatorio — exatamente um.
             # Normaliza mascara para digitos (o XML exige TCnpj/TCpf numericos).
-            cnpj = ''.join(ch for ch in str(attrs.get(f'{prefixo}_cnpj') or '') if ch.isdigit())
+            cnpj = ''.join(
+                ch for ch in str(attrs.get(f'{prefixo}_cnpj') or '').upper() if ch.isalnum()
+            )
             cpf = ''.join(ch for ch in str(attrs.get(f'{prefixo}_cpf') or '') if ch.isdigit())
             if f'{prefixo}_cnpj' in attrs:
                 attrs[f'{prefixo}_cnpj'] = cnpj or None
@@ -1163,7 +1165,7 @@ class NFeSaidaSerializer(serializers.ModelSerializer):
                 )
             if cnpj and len(cnpj) != 14:
                 raise serializers.ValidationError(
-                    {f'{prefixo}_cnpj': f'CNPJ de {prefixo} deve conter 14 digitos numericos.'}
+                    {f'{prefixo}_cnpj': f'CNPJ de {prefixo} deve conter 14 caracteres (pode ter letras).'}
                 )
             if cpf and len(cpf) != 11:
                 raise serializers.ValidationError(

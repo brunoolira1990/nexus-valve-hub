@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Eye } from 'lucide-react';
 import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
 import { ListPageShell } from '@/components/pattern/ListPageShell';
@@ -75,7 +75,7 @@ const CTeEntrada = () => {
                 <th>NF-es</th>
                 <th>Data</th>
                 <th>Status</th>
-                <th className="w-24">Ações</th>
+                <th className="w-16">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -101,7 +101,7 @@ const CTeEntrada = () => {
                 </tr>
               ) : (
                 items.map((e) => (
-                  <tr key={e.id}>
+                  <tr key={e.id} className="cursor-pointer" onClick={() => setDetalheId(e.cte_historico_id ?? e.id)}>
                     <td className="font-medium">
                       {e.numero}
                       {e.serie ? `/${e.serie}` : ''}
@@ -109,8 +109,8 @@ const CTeEntrada = () => {
                         <div className="text-xs text-muted-foreground font-normal">CFOP {e.cfop}</div>
                       ) : null}
                     </td>
-                    <td>{e.transportadora_nome}</td>
-                    <td>{e.tomador_nome}</td>
+                    <td className="max-w-[220px]"><span className="block truncate" title={e.transportadora_nome}>{e.transportadora_nome}</span></td>
+                    <td className="max-w-[220px]"><span className="block truncate" title={e.tomador_nome}>{e.tomador_nome}</span></td>
                     <td className="nexus-numeric">{fmtMoney(e.valor_frete)}</td>
                     <td className="text-xs tabular-nums whitespace-nowrap">
                       <div>{fmtMoney(e.impostos?.icms_valor)}</div>
@@ -123,24 +123,25 @@ const CTeEntrada = () => {
                     <td className="tabular-nums">{e.qtd_nfe_referenciadas ?? 0}</td>
                     <td>{e.data ? formatDateBr(e.data) : '—'}</td>
                     <td>
-                      <div className="flex flex-col gap-1 items-start">
+                      <div className="flex flex-wrap gap-1 items-center min-w-[180px]">
                         {e.status_conferencia ? (
                           <StatusBadge status={e.status_conferencia.toLowerCase()} />
                         ) : (
                           <StatusBadge status="conferido" />
                         )}
-                        <DfeClassificacaoBadges classificacao={e.classificacao_dfe} max={4} />
+                        <DfeClassificacaoBadges classificacao={e.classificacao_dfe} max={2} />
                       </div>
                     </td>
                     <td>
-                      <NexusButton
+                      <button
                         type="button"
-                        variant="outline"
-                        className="erp-btn-sm w-full sm:w-auto"
-                        onClick={() => setDetalheId(e.cte_historico_id ?? e.id)}
+                        className="erp-btn-ghost erp-btn-sm p-1.5"
+                        title="Detalhes do CT-e"
+                        aria-label="Detalhes do CT-e"
+                        onClick={(event) => { event.stopPropagation(); setDetalheId(e.cte_historico_id ?? e.id); }}
                       >
-                        Detalhes
-                      </NexusButton>
+                        <Eye className="h-4 w-4" />
+                      </button>
                     </td>
                   </tr>
                 ))

@@ -201,7 +201,7 @@ def consulta_situacao_nfe(
 ) -> Any:
     """Consulta situação da NF-e na SEFAZ (NFeConsultaProtocolo4 / consSitNFe)."""
     chave = (chave_acesso or '').strip()
-    if len(chave) != 44 or not chave.isdigit():
+    if len(chave) != 44 or not chave.isalnum():
         raise PyNFeComunicacaoError('Chave de acesso inválida para consulta SEFAZ.')
     try:
         with requests_sem_proxy_ambiente():
@@ -374,7 +374,7 @@ def consulta_distribuicao_dfe_nfe_por_chave(
 ) -> Any:
     """Distribuição DF-e NF-e por chave de acesso (consChNFe)."""
     doc = ''.join(ch for ch in str(cnpj or '') if ch.isdigit())
-    ch = ''.join(ch for ch in str(chave or '') if ch.isdigit())
+    ch = ''.join(ch for ch in str(chave or '').upper() if ch.isalnum())
     if len(doc) != 14:
         raise PyNFeComunicacaoError('CNPJ inválido para distribuição DF-e NF-e.')
     if len(ch) != 44:
@@ -486,7 +486,7 @@ def criar_comunicacao_contingencia(
     Sobrescreve apenas a resolução de URL; SOAP, certificado A1 e parsing
     de retorno continuam os da PyNFe.
     """
-    tp = ''.join(c for c in str(tp_emis) if c.isdigit())[:1]
+    tp = ''.join(c for c in str(tp_emis).upper() if c.isalnum())[:1]
     if tp not in URLS_CONTINGENCIA_SVC:
         raise PyNFeComunicacaoError(
             f'tpEmis={tp_emis} não é contingência SVC (use 6=SVC-AN ou 7=SVC-RS).',

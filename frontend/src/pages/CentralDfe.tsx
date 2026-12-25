@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink, Eye, FileDown, Inbox, Loader2, Printer, RefreshCw, Stamp } from 'lucide-react';
+import { Copy, ExternalLink, Eye, FileDown, Inbox, Loader2, Printer, RefreshCw, Stamp, ClipboardCheck,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
@@ -95,7 +96,7 @@ const fmtData = (v: string | null | undefined): string => {
 };
 
 const fmtCnpj = (cnpj: string): string => {
-  const d = (cnpj || '').replace(/\D/g, '');
+  const d = (cnpj || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
   if (d.length !== 14) return cnpj || '—';
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
 };
@@ -161,160 +162,116 @@ function CentralDfeAcoesLinha({
   const nfe = isNfeFornecedorAplicavel(row);
 
   return (
-    <div className="flex flex-wrap justify-end gap-1" aria-label="Ações do documento">
+    <div className="flex flex-nowrap justify-end gap-0.5" aria-label="Ações do documento">
         {nfe && (
           <>
-            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalhe}>
-              <span className="flex items-center gap-2">
-                <Eye className="h-4 w-4 shrink-0" />
-                Ver detalhe
-              </span>
-            </button>
+            <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5" title="Ver detalhe" aria-label="Ver detalhe" onClick={onAbrirDetalhe}><Eye className="h-4 w-4 shrink-0" /></button>
             {exibirManifestar && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 disabled={loadingAcaoManual}
-                onClick={onManifestar}
-              >
-                <span className="flex items-center gap-2">
-                  <Stamp className="h-4 w-4 shrink-0" />
-                  Manifestar
-                </span>
-              </button>
+                onClick={onManifestar} title="Manifestar" aria-label="Manifestar">
+                <Stamp className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirArmazenarXml && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 disabled={loadingAcaoManual}
-                title={TOOLTIP_IMPORTAR_XML_NFE}
+                title={TOOLTIP_IMPORTAR_XML_NFE} aria-label={TOOLTIP_IMPORTAR_XML_NFE}
                 onClick={onArmazenarXmlNfe}
               >
-                <span className="flex items-center gap-2">
-                  <FileDown className="h-4 w-4 shrink-0" />
-                  {LABEL_IMPORTAR_XML_NFE}
-                </span>
-              </button>
+                <FileDown className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirBaixarXml && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
-                title={TOOLTIP_BAIXAR_XML}
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
+                title={TOOLTIP_BAIXAR_XML} aria-label={TOOLTIP_BAIXAR_XML}
                 onClick={onBaixarXml}
               >
-                <span className="flex items-center gap-2">
-                  <FileDown className="h-4 w-4 shrink-0" />
-                  {LABEL_BAIXAR_XML}
-                </span>
-              </button>
+                <FileDown className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirImprimirPdf && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
-                title={TOOLTIP_IMPRIMIR_DANFE}
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
+                title={TOOLTIP_IMPRIMIR_DANFE} aria-label={TOOLTIP_IMPRIMIR_DANFE}
                 onClick={onImprimirPdf}
               >
-                <span className="flex items-center gap-2">
-                  <Printer className="h-4 w-4 shrink-0" />
-                  {LABEL_IMPRIMIR_DANFE}
-                </span>
-              </button>
+                <Printer className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirAbrirBaseImportada && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 title={tooltipAbrirBaseImportada(row)}
                 onClick={() => navigate(rotaAbrirBaseImportada(row))}
               >
-                <span className="flex items-center gap-2">
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                  {labelAbrirBaseImportada(row)}
-                </span>
-              </button>
+                <ExternalLink className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {manifestacao && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalhe}>
-                <span className="flex items-center gap-2">
-                  <Eye className="h-4 w-4 shrink-0" />
-                  Histórico
-                </span>
-              </button>
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5" title="Histórico" aria-label="Histórico" onClick={onAbrirDetalhe}>
+                <Eye className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {row.detalhe_rota && !somenteResumo && !exibirAbrirBaseImportada && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 title={tooltipAbrirBaseImportada(row)}
                 onClick={() => navigate(row.detalhe_rota)}
               >
-                <span className="flex items-center gap-2">
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                  Abrir registro
-                </span>
-              </button>
+                <ExternalLink className="h-4 w-4 shrink-0" />
+                                </button>
             )}
           </>
         )}
         {cte && (
           <>
-            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onAbrirDetalheCte}>
-              <span className="flex items-center gap-2" title={TOOLTIP_VER_CTE}>
-                {LABEL_VER_CTE}
-              </span>
+            <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5" title={TOOLTIP_VER_CTE} aria-label={LABEL_VER_CTE} onClick={onAbrirDetalheCte}>
+              <Eye className="h-4 w-4 shrink-0" />
             </button>
             {podeArmazenarXmlCte(row) && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 disabled={loadingAcaoManual}
-                title={TOOLTIP_IMPORTAR_XML_CTE}
+                title={TOOLTIP_IMPORTAR_XML_CTE} aria-label={TOOLTIP_IMPORTAR_XML_CTE}
                 onClick={onArmazenarXmlCte}
               >
-                <span className="flex items-center gap-2">
-                  <FileDown className="h-4 w-4 shrink-0" />
-                  {LABEL_IMPORTAR_XML_CTE}
-                </span>
-              </button>
+                <FileDown className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirBaixarXml && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
-                title={TOOLTIP_BAIXAR_XML}
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
+                title={TOOLTIP_BAIXAR_XML} aria-label={TOOLTIP_BAIXAR_XML}
                 onClick={onBaixarXml}
               >
-                <span className="flex items-center gap-2">
-                  <FileDown className="h-4 w-4 shrink-0" />
-                  {LABEL_BAIXAR_XML}
-                </span>
-              </button>
+                <FileDown className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirImprimirPdf && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
-                title={TOOLTIP_IMPRIMIR_DACTE}
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
+                title={TOOLTIP_IMPRIMIR_DACTE} aria-label={TOOLTIP_IMPRIMIR_DACTE}
                 onClick={onImprimirPdf}
               >
-                <span className="flex items-center gap-2">
-                  <Printer className="h-4 w-4 shrink-0" />
-                  {LABEL_IMPRIMIR_DACTE}
-                </span>
-              </button>
+                <Printer className="h-4 w-4 shrink-0" />
+                                </button>
             )}
             {exibirAbrirBaseImportada && podeAbrirBaseImportada(row) && (
-              <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
+              <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
                 title={tooltipAbrirBaseImportada(row)}
                 onClick={() => navigate(rotaAbrirBaseImportada(row))}
               >
-                <span className="flex items-center gap-2">
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                  {labelAbrirBaseImportada(row)}
-                </span>
-              </button>
+                <ExternalLink className="h-4 w-4 shrink-0" />
+                                </button>
             )}
-            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs"
-              title={TOOLTIP_CONFERIR_CTE}
+            <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5"
+              title={TOOLTIP_CONFERIR_CTE} aria-label={TOOLTIP_CONFERIR_CTE}
               onClick={onConferirCte}
             >
-              <span className="flex items-center gap-2">{LABEL_CONFERIR_CTE}</span>
+              <ClipboardCheck className="h-4 w-4 shrink-0" />
             </button>
           </>
         )}
         {row.chave_acesso && (
           <>
-            <button type="button" className="erp-btn-ghost erp-btn-sm text-xs" onClick={onCopiarChave}>
-              <span className="flex items-center gap-2">
-                <Copy className="h-4 w-4 shrink-0" />
-                {copiadoId === row.id ? 'Chave copiada!' : 'Copiar chave'}
-              </span>
-            </button>
+            <button type="button" className="erp-btn-ghost erp-btn-sm p-1.5" title="Copiar chave" aria-label="Copiar chave" onClick={onCopiarChave}>
+              <Copy className="h-4 w-4 shrink-0" />
+                            </button>
           </>
         )}
     </div>

@@ -210,7 +210,7 @@ def _validar_pre_emissao_entrada_comum(
         pendencias.append(_pendencia('NAT_OP_AUSENTE', 'Natureza da operação (nat_op) obrigatória.'))
 
     if _text(nf.fin_nfe) == '4':
-        ch_ref = ''.join(c for c in _text(nf.chave_nfe_referenciada) if c.isdigit())
+        ch_ref = ''.join(c for c in _text(nf.chave_nfe_referenciada).upper() if c.isalnum())
         if len(ch_ref) != 44:
             pendencias.append(
                 _pendencia(

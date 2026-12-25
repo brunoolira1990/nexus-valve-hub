@@ -46,7 +46,7 @@ def nfe_deve_preservar(nf: NFeSaida) -> tuple[bool, str]:
     if (nf.xml_autorizado or '').strip():
         return True, 'xml_autorizado'
     chave = (nf.chave_acesso or '').strip()
-    if len(chave) == 44 and chave.isdigit():
+    if len(chave) == 44 and chave.isalnum():
         return True, 'chave_acesso'
     return False, ''
 

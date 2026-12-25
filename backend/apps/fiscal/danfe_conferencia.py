@@ -44,7 +44,7 @@ def _text(val: str | None) -> str:
 
 
 def _fmt_serie_local(serie: str | None) -> str:
-    digits = ''.join(c for c in str(serie or '') if c.isdigit())
+    digits = ''.join(c for c in str(serie or '').upper() if c.isalnum())
     return str(int(digits)) if digits else str(serie or '').strip()
 
 
@@ -60,7 +60,7 @@ def _qty(v) -> str:
 
 
 def formatar_chave_acesso(chave: str | None) -> str:
-    digits = ''.join(c for c in str(chave or '') if c.isdigit())
+    digits = ''.join(c for c in str(chave or '').upper() if c.isalnum())
     if len(digits) != 44:
         return ''
     return ' '.join(digits[i : i + 4] for i in range(0, 44, 4))

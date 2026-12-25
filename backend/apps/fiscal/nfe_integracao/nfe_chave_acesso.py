@@ -1,4 +1,9 @@
-"""Geração da chave de acesso NF-e (44 dígitos) — sem protocolo SEFAZ."""
+"""Geração da chave de acesso NF-e (44 posições) — sem protocolo SEFAZ.
+
+CNPJ do emitente pode ser alfanumérico (padrão Receita 2026): as letras
+ficam na chave e o DV usa ASCII-48 módulo 11 (igual ao clássico quando a
+chave é só numérica).
+"""
 
 from __future__ import annotations
 
@@ -24,16 +29,12 @@ class ChaveAcessoNFe:
 
 
 def calcular_digito_verificador(chave_43: str) -> str:
-    if len(chave_43) != 43 or not chave_43.isdigit():
-        raise ChaveAcessoError('Base da chave deve ter 43 dígitos numéricos.')
-    pesos = (2, 3, 4, 5, 6, 7, 8, 9)
-    soma = 0
-    for i, digito in enumerate(reversed(chave_43)):
-        soma += int(digito) * pesos[i % len(pesos)]
-    resto = soma % 11
-    if resto in (0, 1):
-        return '0'
-    return str(11 - resto)
+    from apps.fiscal.cnpj_alfanumerico import digito_verificador_chave
+
+    try:
+        return digito_verificador_chave(chave_43)
+    except ValueError as exc:
+        raise ChaveAcessoError('Base da chave deve ter 43 posições.') from exc
 
 
 def montar_chave_acesso_nfe(
@@ -49,7 +50,7 @@ def montar_chave_acesso_nfe(
 ) -> ChaveAcessoNFe:
     cuf_d = ''.join(c for c in str(cuf) if c.isdigit())[:2].zfill(2)
     aamm_d = ''.join(c for c in str(aamm) if c.isdigit())[:4].zfill(4)
-    cnpj_d = ''.join(c for c in str(cnpj_emitente) if c.isdigit())[:14].zfill(14)
+    cnpj_d = ''.join(c for c in str(cnpj_emitente).upper() if c.isalnum())[:14].rjust(14, '0')
     mod_d = ''.join(c for c in str(modelo) if c.isdigit())[:2].zfill(2)
     ser_d = ''.join(c for c in str(serie) if c.isdigit())[:3].zfill(3)
     nnf_d = ''.join(c for c in str(nnf) if c.isdigit())[:9].zfill(9)
@@ -74,7 +75,7 @@ def aamm_da_emissao(dh_emi: datetime | None = None) -> str:
 
 @dataclass(frozen=True)
 class SerieNumeroChaveDfe:
-    """Série e número extraídos da chave de acesso NF-e/CT-e (44 dígitos)."""
+    """Série e número extraídos da chave de acesso NF-e/CT-e (44 posições)."""
 
     serie: str
     numero: str
@@ -87,7 +88,7 @@ def extrair_serie_numero_da_chave_dfe(chave: str | None) -> SerieNumeroChaveDfe 
 
   Posições: … mod(20-21) | série(22-24) | nNF(25-33) | …
     """
-    digits = ''.join(c for c in str(chave or '') if c.isdigit())
+    digits = ''.join(c for c in str(chave or '').upper() if c.isalnum())
     if len(digits) != 44:
         return None
     modelo = digits[20:22]

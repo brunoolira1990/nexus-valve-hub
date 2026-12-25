@@ -3461,3 +3461,77 @@ class ApontamentoMontagem(models.Model):
 
     def __str__(self) -> str:
         return f'Apontamento {self.tipo} OM #{self.ordem_id}'
+
+
+class Mdfe(models.Model):
+    """MDF-e (modelo 58) — gestão operacional (redesenho Fiscal Onda 2).
+
+    Era o documento que faltava no módulo: NF-e, CT-e e NFS-e existiam,
+    MDF-e não. Esta fase cobre cadastro/importação do XML, vínculo com
+    NF-e/CT-e pela chave, encerramento e cancelamento como registro
+    operacional. Transmissão à SEFAZ fica para decisão do Bruno (ele
+    emite documentos fiscais; nada é transmitido daqui).
+    """
+
+    class Status(models.TextChoices):
+        RASCUNHO = 'RASCUNHO', 'Rascunho'
+        AUTORIZADO = 'AUTORIZADO', 'Autorizado'
+        ENCERRADO = 'ENCERRADO', 'Encerrado'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.PROTECT,
+        related_name='mdfes', default=empresa_padrao_pk,
+    )
+    numero = models.CharField(max_length=16, blank=True)
+    serie = models.CharField(max_length=4, blank=True)
+    chave_acesso = models.CharField(max_length=44, blank=True, db_index=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.RASCUNHO,
+        db_index=True,
+    )
+    data_emissao = models.DateField(null=True, blank=True, db_index=True)
+    uf_inicio = models.CharField(max_length=2, blank=True)
+    uf_fim = models.CharField(max_length=2, blank=True)
+    municipio_inicio = models.CharField(max_length=120, blank=True)
+    municipio_fim = models.CharField(max_length=120, blank=True)
+    placa_veiculo = models.CharField(max_length=16, blank=True)
+    motorista_nome = models.CharField(max_length=160, blank=True)
+    motorista_cpf = models.CharField(max_length=11, blank=True)
+    valor_carga = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    peso_bruto_kg = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_documentos = models.PositiveIntegerField(default=0)
+    chaves_nfe_vinculadas = models.JSONField(default=list, blank=True)
+    chaves_cte_vinculadas = models.JSONField(default=list, blank=True)
+    protocolo_autorizacao = models.CharField(max_length=30, blank=True)
+    protocolo_encerramento = models.CharField(max_length=30, blank=True)
+    encerrado_em = models.DateTimeField(null=True, blank=True)
+    cancelado_em = models.DateTimeField(null=True, blank=True)
+    motivo_cancelamento = models.CharField(max_length=255, blank=True)
+    xml_importado = models.TextField(blank=True)
+    observacoes = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='mdfes_criados',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-data_emissao', '-id']
+        verbose_name = 'MDF-e'
+        verbose_name_plural = 'MDF-e'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['empresa', 'chave_acesso'],
+                condition=models.Q(chave_acesso__gt=''),
+                name='mdfe_empresa_chave_unica',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'MDF-e {self.numero or self.pk} ({self.status})'

@@ -45,19 +45,19 @@ def _nome_usuario(usuario) -> str:
 
 
 def _fmt_nnf(numero: str | None) -> str:
-    digits = ''.join(c for c in str(numero or '') if c.isdigit())
+    digits = ''.join(c for c in str(numero or '').upper() if c.isalnum())
     if not digits:
         return str(numero or '').strip()
     return digits.lstrip('0') or '0'
 
 
 def _fmt_serie(serie: str | None) -> str:
-    digits = ''.join(c for c in str(serie or '') if c.isdigit())
+    digits = ''.join(c for c in str(serie or '').upper() if c.isalnum())
     return str(int(digits)) if digits else str(serie or '').strip()
 
 
 def _fmt_chave(chave: str | None) -> str:
-    digits = ''.join(c for c in str(chave or '') if c.isdigit())
+    digits = ''.join(c for c in str(chave or '').upper() if c.isalnum())
     if len(digits) != 44:
         return str(chave or '').strip()
     return ' '.join(digits[i : i + 4] for i in range(0, 44, 4))
@@ -67,7 +67,7 @@ def resolver_barcode_cce(*, chave_acesso: str, autorizada: bool = True) -> tuple
     """Code128 da chave NF-e (somente CC-e autorizada), rótulo e chave formatada abaixo."""
     if not autorizada:
         return '', '', ''
-    digits = ''.join(c for c in str(chave_acesso or '') if c.isdigit())
+    digits = ''.join(c for c in str(chave_acesso or '').upper() if c.isalnum())
     if len(digits) == 44:
         return digits, 'Chave de acesso da NF-e', _fmt_chave(digits)
     return '', '', ''
@@ -84,7 +84,7 @@ def resolver_id_evento_cce(
     if direct:
         return direct
     tp = str(resumo.get('tp_evento') or '110110').strip()
-    digits = ''.join(c for c in str(chave_acesso or '') if c.isdigit())
+    digits = ''.join(c for c in str(chave_acesso or '').upper() if c.isalnum())
     if sequencia is None or len(digits) != 44:
         return ''
     try:

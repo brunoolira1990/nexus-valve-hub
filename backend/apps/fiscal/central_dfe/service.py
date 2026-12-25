@@ -161,7 +161,7 @@ class DocumentoCentralDfe:
 
 
 def normalizar_cnpj(valor: str | None) -> str:
-    return ''.join(c for c in str(valor or '') if c.isdigit())
+    return ''.join(c for c in str(valor or '').upper() if c.isalnum())
 
 
 def _scalar_query_param(val: Any, default: str = '') -> str:
@@ -271,7 +271,7 @@ def parse_filtros_central_dfe(params: dict[str, Any]) -> FiltrosCentralDfe:
         data_importacao_fim=_date(p.get('data_importacao_fim')),
         emitente_cnpj=normalizar_cnpj(p.get('emitente_cnpj') or p.get('participante_cnpj')),
         emitente_nome=(p.get('emitente_nome') or p.get('participante_nome') or '').strip(),
-        chave_acesso=''.join(c for c in p.get('chave_acesso', '') if c.isdigit()),
+        chave_acesso=''.join(c for c in p.get('chave_acesso', '').upper() if c.isalnum()),
         uf=(p.get('uf') or '').upper()[:2],
         valor_min=_decimal(p.get('valor_min')),
         valor_max=_decimal(p.get('valor_max')),

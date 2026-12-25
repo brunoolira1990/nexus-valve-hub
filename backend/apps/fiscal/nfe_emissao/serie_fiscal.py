@@ -14,7 +14,7 @@ class NFeSerieFiscalError(ValueError):
 
 
 def serie_int(serie: str) -> int:
-    digits = ''.join(c for c in str(serie or '') if c.isdigit())
+    digits = ''.join(c for c in str(serie or '').upper() if c.isalnum())
     if not digits and str(serie or '').strip() == '0':
         return 0
     if not digits:
@@ -48,7 +48,7 @@ def validar_chave_corresponde_numeracao(
     codigo_numerico: str | None = None,
 ) -> None:
     """Garante que a chave de 44 dígitos reflete série/número/cNF da NF-e."""
-    chave = ''.join(c for c in str(chave_44 or '') if c.isdigit())
+    chave = ''.join(c for c in str(chave_44 or '').upper() if c.isalnum())
     if len(chave) != 44:
         raise NFeSerieFiscalError('Chave de acesso inválida ou incompleta.')
     ser_chave = chave[22:25]
@@ -59,14 +59,14 @@ def validar_chave_corresponde_numeracao(
             'Recalcule a chave ou corrija a série de homologação.',
         )
     nnf_chave = int(chave[25:34])
-    nnf_digits = ''.join(c for c in str(nnf or '') if c.isdigit())
+    nnf_digits = ''.join(c for c in str(nnf or '').upper() if c.isalnum())
     if not nnf_digits:
         raise NFeSerieFiscalError('Número fiscal inválido para validação da chave.')
     if nnf_chave != int(nnf_digits):
         raise NFeSerieFiscalError('Chave de acesso não corresponde ao número fiscal da NF-e.')
     if codigo_numerico:
         cnf_chave = chave[35:43]
-        cnf_esper = ''.join(c for c in str(codigo_numerico) if c.isdigit())[:8].zfill(8)
+        cnf_esper = ''.join(c for c in str(codigo_numerico).upper() if c.isalnum())[:8].zfill(8)
         if cnf_chave != cnf_esper:
             raise NFeSerieFiscalError('Chave de acesso não corresponde ao código numérico da NF-e.')
 
