@@ -97,14 +97,14 @@ const RegrasFiscaisSaidaPage = () => {
               className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5"
             >
               <Calculator className="h-4 w-4" />
-              Simulador Dual-Tax
+              Simulador da reforma tributária
             </Link>
             <Link
               to="/regras-fiscais/reforma-2027"
               className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5"
             >
               <Scale className="h-4 w-4" />
-              Cockpit 2027+
+              Reforma tributária 2027 em diante
             </Link>
             <Link
               to="/regras-fiscais/legado"

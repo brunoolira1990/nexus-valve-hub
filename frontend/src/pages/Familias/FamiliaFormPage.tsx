@@ -1267,7 +1267,7 @@ const FamiliaFormPage = () => {
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <CampoLabel>
-                    Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)
+                    Complemento opcional da descrição
                   </CampoLabel>
                   <span className="text-xs font-mono text-muted-foreground">
                     {form.complemento_descricao_padrao.trim().length}/

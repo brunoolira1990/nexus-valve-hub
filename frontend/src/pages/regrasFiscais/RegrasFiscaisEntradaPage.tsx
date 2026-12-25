@@ -99,11 +99,11 @@ const RegrasFiscaisEntradaPage = () => {
           (CFOP, ICMS/ST, IPI, PIS/COFINS e efeitos de estoque/financeiro). Para simular impactos de
           crédito IBS/CBS a partir de 2027 ou consultar vigências oficiais, utilize o{' '}
           <Link to={simuladorEntradaUrl} className="text-primary underline">
-            Simulador Dual-Tax (Entrada)
+            Simulador da reforma (entrada)
           </Link>{' '}
           ou o{' '}
           <Link to="/regras-fiscais/reforma-2027" className="text-primary underline">
-            Cockpit Reforma 2027+
+            Painel da reforma tributária (2027 em diante)
           </Link>
           .
         </p>

@@ -937,8 +937,8 @@ def montar_indicadores(
         'pedidos_nao_faturados': ped_publico,
         'exposicao': {
             'formula': (
-                'exposicao_atual = CR aberto + residual pedidos não faturados; '
-                'exposicao_projetada = exposicao_atual + valor da proposta'
+                'Quanto o cliente já deve: contas a receber em aberto mais pedidos ainda não faturados. '
+                'Com esta proposta, soma o valor dela.'
             ),
             'contas_receber': _dec_str(cr['saldo_aberto']),
             'pedidos_nao_faturados': _dec_str(ped['valor_residual']),

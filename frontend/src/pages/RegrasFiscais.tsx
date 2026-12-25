@@ -54,7 +54,7 @@ const CARDS_OPERACAO_2026: readonly CardCentral[] = [
 const CARDS_REFORMA_2027: readonly CardCentral[] = [
   {
     id: 'simulador',
-    titulo: 'Simulador Dual-Tax (2027+)',
+    titulo: 'Simulador da reforma tributária (2027 em diante)',
     badge: 'Multi-Ano 2026–2033+',
     descricao:
       'Comparativo lado a lado entre regime atual e IBS/CBS/IS com trilha de decisão e memória auditável.',
@@ -63,7 +63,7 @@ const CARDS_REFORMA_2027: readonly CardCentral[] = [
   },
   {
     id: 'reforma-2027',
-    titulo: 'Cockpit Reforma 2027+',
+    titulo: 'Painel da reforma tributária (2027 em diante)',
     badge: 'Vigências & Catálogos',
     descricao:
       'Calendário de transição, catálogos CST/cClassTrib, alíquotas versionadas e regras IBS/CBS/IS.',
@@ -193,7 +193,7 @@ const RegrasFiscais = () => {
                 Reforma Tributária (2027–2033+)
               </h2>
               <p className="text-xs text-muted-foreground">
-                Simulação multi-ano Dual-Tax, calendário de transição, catálogos oficiais e
+                Simulação ano a ano da reforma, calendário de transição, catálogos oficiais e
                 alíquotas versionadas sem impactar 2026.
               </p>
             </div>

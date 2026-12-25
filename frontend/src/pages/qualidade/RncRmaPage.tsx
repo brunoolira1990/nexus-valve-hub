@@ -181,7 +181,7 @@ const RncRmaPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">RNC / RMA — Não conformidades e devoluções</h1>
+      <h1 className="nexus-heading-xl">Problemas de qualidade e devoluções</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
         Registre a não conformidade (cliente, fornecedor ou interna), trate com plano
         de ação e verificação de eficácia e autorize a devolução/troca: o material

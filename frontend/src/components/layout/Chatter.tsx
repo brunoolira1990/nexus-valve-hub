@@ -152,7 +152,7 @@ export function Chatter({ entityType, entityId }: Props) {
       <div data-testid="chatter" className="space-y-4">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-4 w-4 text-muted-foreground" />
-          <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Chatter</h3>
+          <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Histórico e notas</h3>
         </div>
         <p
           className="text-sm text-muted-foreground"
@@ -230,7 +230,7 @@ export function Chatter({ entityType, entityId }: Props) {
     <div data-testid="chatter" className="space-y-3">
       <div className="flex items-center gap-2">
         <MessageSquare className="h-4 w-4 text-muted-foreground" />
-        <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Chatter</h3>
+        <h3 className="font-display text-sm font-semibold tracking-tight text-nexus-petrol">Histórico e notas</h3>
       </div>
 
       <Tabs defaultValue="historico" data-testid="chatter-tabs">

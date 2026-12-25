@@ -6,7 +6,7 @@ import { crmService } from '@/services/api/crm';
 export function CRMLeadExcluirPage() {
   return (
     <ConfirmacaoRegistroPage
-      title="Excluir lead"
+      title="Excluir interessado"
       confirmLabel="Excluir lead"
       backPath="/crm/leads"
       successMessage="Lead excluído."

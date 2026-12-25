@@ -68,7 +68,7 @@ export default function DashboardHome() {
 
   return (
     <BIPageLayout
-      title="Dashboard"
+      title="Painel de indicadores"
       titleVisible={false}
       subtitle="Visão executiva dos módulos permitidos ao seu perfil"
       periodo={data?.periodo}

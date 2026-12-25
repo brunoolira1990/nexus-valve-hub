@@ -254,7 +254,7 @@ export function PedidoFaturamentoPanel({ pedidoId, itens = [], onAtualizado, emb
     <div className={shellClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium text-sm">Faturamento do pedido</h3>
-        <span className={statusBadge(resumo.status)}>{resumo.status || '—'}</span>
+        <span className={statusBadge(resumo.status)}>{{ EM_FATURAMENTO: 'Em faturamento', ABERTO: 'Aberto', FATURADO: 'Faturado', PARCIALMENTE_FATURADO: 'Parcialmente faturado', CANCELADO: 'Cancelado' }[resumo.status] || resumo.status || '—'}</span>
       </div>
       <p className="text-xs text-muted-foreground">{MSG_ETAPA}</p>
       {totalmenteFaturado ? <StatusBadge status="faturado" /> : null}

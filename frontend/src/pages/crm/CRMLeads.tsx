@@ -59,7 +59,7 @@ const CRMLeads = () => {
   return (
     <div>
       <PageHeader
-        title="Leads"
+        title="Interessados"
         description="Prospects, origens de contato e próximos potenciais clientes."
         onAdd={openNew}
         addLabel="Novo lead"

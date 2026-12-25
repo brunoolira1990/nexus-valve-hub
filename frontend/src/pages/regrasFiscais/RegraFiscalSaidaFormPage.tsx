@@ -281,7 +281,7 @@ const RegraFiscalSaidaFormPage = () => {
                 className="erp-btn-outline erp-btn-sm w-full inline-flex items-center justify-center gap-1.5"
               >
                 <Scale className="h-3.5 w-3.5" />
-                Cockpit Reforma 2027+
+                Painel da reforma tributária (2027 em diante)
               </Link>
               {isEdicao && regraNum ? (
                 <button

@@ -133,6 +133,10 @@ def gerar_nfe_saida_from_faturamento(
 
     if not pedido.cliente_id:
         raise ValueError('Pedido de venda sem cliente cadastrado; não é possível gerar NF-e Saída.')
+    if not pedido.empresa_emitente_id:
+        raise ValueError(
+            'Pedido de venda sem empresa emitente; escolha a empresa no pedido antes de gerar a nota fiscal.'
+        )
 
     ambiente_emissao = ''
     if pedido.empresa_emitente_id and pedido.empresa_emitente:
@@ -143,6 +147,7 @@ def gerar_nfe_saida_from_faturamento(
     nf = NFeSaida.objects.create(
         numero=_numero_rascunho_faturamento(fat.pk),
         cliente_id=pedido.cliente_id,
+        empresa_emitente_id=pedido.empresa_emitente_id,
         data=date.today(),
         status=STATUS_NFE_RASCUNHO,
         valor_total=Decimal('0'),

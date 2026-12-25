@@ -14,6 +14,14 @@ export type ColaboradorComercialFieldProps = {
   onClear: () => void;
 };
 
+function codigoExibicao(codigo?: string | null): string {
+  const digitos = (codigo || '').replace(/\D/g, '');
+  // Codigo com cara de CPF/CNPJ nao aparece inteiro na busca.
+  if (digitos.length === 11) return `CPF ***.***.${digitos.slice(6, 9)}-**`;
+  if (digitos.length === 14) return `CNPJ **.***.***/****-${digitos.slice(12)}`;
+  return (codigo || '').trim();
+}
+
 export function ColaboradorComercialField({
   funcao,
   valueId,
@@ -44,7 +52,7 @@ export function ColaboradorComercialField({
         <div>
           <div className="font-medium leading-snug">{c.nome}</div>
           {(c.codigo || '').trim() ? (
-            <div className="text-xs text-muted-foreground">Código: {c.codigo}</div>
+            <div className="text-xs text-muted-foreground">{codigoExibicao(c.codigo)}</div>
           ) : null}
         </div>
       )}

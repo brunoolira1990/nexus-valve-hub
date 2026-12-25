@@ -211,7 +211,7 @@ export function CockpitReforma2027Panel({
       setAliquotasIcmsUf(icmsList);
       setRegrasReforma(regrasList);
     } catch {
-      setErro('Erro ao carregar dados do Cockpit Reforma Tributária 2027+.');
+      setErro('Erro ao carregar dados do Painel da reforma tributária (2027 em diante).');
     } finally {
       setCarregando(false);
     }

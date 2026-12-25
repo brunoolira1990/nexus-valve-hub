@@ -710,7 +710,7 @@ const NFeSefazIntegracao = () => {
           ) : null}
           {(registroDetalhe.xml_resposta || registroDetalhe.raw_response) ? (
             <div>
-              <p className="text-xs font-medium text-muted-foreground">XML / resposta bruta</p>
+              <p className="text-xs font-medium text-muted-foreground">Arquivo da nota e resposta recebida</p>
               <pre className="text-xs p-2 rounded bg-muted overflow-x-auto max-h-48 whitespace-pre-wrap">
                 {(registroDetalhe.xml_resposta || registroDetalhe.raw_response || '').slice(0, 4000)}
               </pre>

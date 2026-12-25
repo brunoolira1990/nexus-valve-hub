@@ -233,7 +233,7 @@ const CRM = () => {
             <>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <NexusCard className="p-3.5">
-                  <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Pipeline aberto</span>
+                  <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Vendas em andamento</span>
                   <span className="mt-1 block text-lg font-bold tabular-nums text-foreground">
                     {formatBrl(kpis.valor_pipeline_aberto)}
                   </span>
@@ -476,7 +476,7 @@ const CRM = () => {
                             <th className="py-2 pr-3">Responsável</th>
                             <th className="py-2 pr-3 text-right">Abertas</th>
                             <th className="py-2 pr-3 text-right">Ganhas</th>
-                            <th className="py-2 pr-3 text-right">Pipeline aberto</th>
+                            <th className="py-2 pr-3 text-right">Vendas em andamento</th>
                             <th className="py-2 pr-3 text-right">Ponderado</th>
                             <th className="py-2 pr-3 text-right">Estag.</th>
                             <th className="py-2 text-right">Pend. agenda</th>

@@ -129,7 +129,7 @@ export default function RelatorioAgingPage() {
 
   return (
       <ReportShell
-        title="Aging de Contas a Receber e Pagar"
+        title="Vencimentos por faixa de atraso"
         description="Envelhecimento de títulos em aberto por faixas de atraso, indicadores PMR/PMP e segregação entre venda própria e comissão de representação."
         actions={
           <div className="flex flex-wrap gap-2 items-center">

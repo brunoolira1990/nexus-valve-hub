@@ -29,13 +29,13 @@ export function resolveRegrasFiscaisBreadcrumbs(
     return [...RAIZ, { label: 'Entrada' }];
   }
   if (pathname === '/regras-fiscais/legado') {
-    return [...RAIZ, { label: 'Regras Legadas' }];
+    return [...RAIZ, { label: 'Regras antigas' }];
   }
   if (pathname === '/regras-fiscais/simulador') {
-    return [...RAIZ, { label: 'Simulador Dual-Tax (2027+)' }];
+    return [...RAIZ, { label: 'Simulador da reforma tributária (2027 em diante)' }];
   }
   if (pathname === '/regras-fiscais/reforma-2027') {
-    return [...RAIZ, { label: 'Cockpit Reforma 2027+' }];
+    return [...RAIZ, { label: 'Painel da reforma tributária (2027 em diante)' }];
   }
 
   const novaRegraMatch = pathname.match(
@@ -46,9 +46,9 @@ export function resolveRegrasFiscaisBreadcrumbs(
     return [
       ...RAIZ,
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: `Cenário #${cenarioId}`, path: `/regras-fiscais/saida/cenarios/${cenarioId}` },
+      { label: `Regra de imposto #${cenarioId}`, path: `/regras-fiscais/saida/cenarios/${cenarioId}` },
       {
-        label: `Escopo #${escopoId}`,
+        label: `Onde vale #${escopoId}`,
         path: `/regras-fiscais/saida/cenarios/${cenarioId}/escopos/${escopoId}`,
       },
       { label: 'Nova Regra' },
@@ -63,8 +63,8 @@ export function resolveRegrasFiscaisBreadcrumbs(
     return [
       ...RAIZ,
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: `Cenário #${cenarioId}`, path: `/regras-fiscais/saida/cenarios/${cenarioId}` },
-      { label: `Escopo #${escopoId}` },
+      { label: `Regra de imposto #${cenarioId}`, path: `/regras-fiscais/saida/cenarios/${cenarioId}` },
+      { label: `Onde vale #${escopoId}` },
     ];
   }
 
@@ -74,7 +74,7 @@ export function resolveRegrasFiscaisBreadcrumbs(
     return [
       ...RAIZ,
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: `Cenário #${cenarioId}` },
+      { label: `Regra de imposto #${cenarioId}` },
     ];
   }
 

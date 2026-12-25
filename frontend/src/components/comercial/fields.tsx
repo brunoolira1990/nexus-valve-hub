@@ -21,6 +21,7 @@ type BaseInputProps = {
   readOnly?: boolean;
   min?: number;
   step?: string;
+  ariaLabel?: string;
 };
 
 type EditableDecimalProps = BaseInputProps & {
@@ -38,6 +39,7 @@ function formatEditableDecimal(value: number): string {
 }
 
 function EditableDecimalInput({
+  ariaLabel,
   value,
   onChange,
   className,
@@ -68,11 +70,12 @@ function EditableDecimalInput({
       readOnly={readOnly}
       className={className || 'erp-input h-9 text-sm w-full mt-1'}
       value={text}
+      aria-label={ariaLabel}
       onFocus={(e) => {
         setFocused(true);
         e.target.select();
       }}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => { setText(e.target.value); const parsed = parseInput(e.target.value.trim()); if (Number.isFinite(parsed)) onChange(Math.max(min, parsed)); }}
       onBlur={() => {
         setFocused(false);
         const raw = text.trim();
@@ -88,9 +91,10 @@ function EditableDecimalInput({
   );
 }
 
-export function QuantityInput({ value, onChange, className, readOnly, min = 0.001 }: BaseInputProps) {
+export function QuantityInput({ value, onChange, className, readOnly, min = 0.001, ariaLabel }: BaseInputProps) {
   return (
     <EditableDecimalInput
+      ariaLabel={ariaLabel}
       value={value}
       onChange={onChange}
       className={className}
@@ -107,9 +111,10 @@ export function QuantityDisplay({ value, unidade, className }: { value: number; 
   return <span className={className}>{formatQuantityBR(value, unidade)}</span>;
 }
 
-export function MoneyInput({ value, onChange, className, readOnly, min = 0 }: BaseInputProps) {
+export function MoneyInput({ value, onChange, className, readOnly, min = 0, ariaLabel }: BaseInputProps) {
   return (
     <EditableDecimalInput
+      ariaLabel={ariaLabel}
       value={value}
       onChange={onChange}
       className={className}
@@ -148,7 +153,7 @@ export function UnitPriceInput({ value, onChange, className, readOnly, min = 0 }
         setFocused(true);
         e.target.select();
       }}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => { setText(e.target.value); const parsed = parseInput(e.target.value.trim()); if (Number.isFinite(parsed)) onChange(Math.max(min, parsed)); }}
       onBlur={() => {
         setFocused(false);
         const raw = text.trim();

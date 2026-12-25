@@ -202,7 +202,7 @@ const EstoqueAvancadoPage = () => {
                     <th>Disponível</th>
                     <th>Mín / Ponto / Máx</th>
                     <th>Sugestão de compra</th>
-                    <th>Lead time</th>
+                    <th>Prazo de entrega do fornecedor</th>
                     <th>Situação</th>
                   </tr>
                 </thead>

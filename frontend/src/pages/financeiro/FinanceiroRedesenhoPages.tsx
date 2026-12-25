@@ -189,10 +189,10 @@ export function FinanceiroAprovacoesPage() {
   };
   return (
     <div>
-      <PageHeader title="Aprovações de pagamento" description="Alçadas: pagamento acima do limite da política só baixa depois de aprovado." />
+      <PageHeader title="Aprovações de pagamento" description="Pagamento acima do limite só baixa depois de aprovado." />
       <Estado loading={loading} erro={erro} carregar={carregar} />
       {msg ? <p className="mb-3 text-sm font-semibold text-nexus-petrol">{msg}</p> : null}
-      {dados && (dados.length === 0 ? <EmptyState title="Nenhuma aprovação" description="Solicitações de alçada aparecem aqui." /> : (
+      {dados && (dados.length === 0 ? <EmptyState title="Nenhuma aprovação" description="Pedidos de aprovação aparecem aqui." /> : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="nexus-table w-full min-w-[760px]">
             <thead><tr><th>Título</th><th>Fornecedor</th><th className="text-right">Valor</th><th>Status</th><th>Solicitado por</th><th>Ações</th></tr></thead>

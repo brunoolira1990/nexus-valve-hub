@@ -9,7 +9,7 @@ import {
 import { mensagemErroApi } from '../estoque/shared';
 import { botaoPrimario, botaoSecundario, fmtTamanho, inputClass, labelClass } from './emailsShared';
 
-/** Admin do servidor de e-mail: criar caixa, trocar senha, apagar e
+/** Caixas de e-mail da empresa: criar caixa, trocar senha, apagar e
  * redirecionamentos — via helper no servidor (sem painel avulso).
  * Só admin global enxerga (backend também barra). */
 const AdminEmailsPage = () => {
@@ -58,7 +58,7 @@ const AdminEmailsPage = () => {
       <Link to="/emails" className={botaoSecundario}>
         <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar aos e-mails
       </Link>
-      <h1 className="nexus-heading-xl mt-4">Admin do servidor de e-mail</h1>
+      <h1 className="nexus-heading-xl mt-4">Caixas de e-mail da empresa</h1>
       <p className="mt-1.5 max-w-[860px] text-[15.5px] text-muted-foreground">
         Criar caixas, trocar senhas, apagar e gerenciar redirecionamentos dos domínios
         Nexus e Vex — direto do ERP, sem painel avulso.

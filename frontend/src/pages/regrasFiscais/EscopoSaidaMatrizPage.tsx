@@ -325,7 +325,7 @@ const EscopoSaidaMatrizPage = () => {
                               ncm: ncmEscopo,
                             })}
                             className="erp-btn-ghost erp-btn-sm inline-flex items-center justify-center"
-                            title="Simular regra no Simulador Dual-Tax"
+                            title="Simular esta regra"
                             data-testid={`btn-simular-regra-${cfg.id}`}
                           >
                             <Calculator className="h-4 w-4" />

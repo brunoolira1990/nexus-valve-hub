@@ -48,7 +48,7 @@ const CockpitReforma2027Page = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Cockpit Reforma Tributária 2027+"
+        title="Painel da reforma tributária (2027 em diante)"
         description="Gerencie calendários de transição, catálogos oficiais CST/cClassTrib, alíquotas versionadas (CBS/IBS/IS/ICMS UF) e regras estruturadas com auditoria."
         badges={
           <span className="erp-badge-info text-[10px]">
@@ -83,7 +83,7 @@ const CockpitReforma2027Page = () => {
               className="erp-btn-primary erp-btn-sm inline-flex items-center gap-1.5"
             >
               <Calculator className="h-4 w-4" />
-              Simulador Dual-Tax
+              Simulador da reforma tributária
             </Link>
           </div>
         }
@@ -98,7 +98,7 @@ const CockpitReforma2027Page = () => {
           Esta camada controla exclusivamente parâmetros versionados da{' '}
           <strong>Reforma Tributária (2027–2033+)</strong> sem alterar as emissões e conferências de
           2026. Em qualquer vigência ou regra estruturada, use <strong>Simular</strong> para testar o
-          efeito no Motor Dual-Tax ou <strong>Auditoria</strong> para inspecionar o histórico de
+          efeito no cálculo da reforma ou <strong>Auditoria</strong> para inspecionar o histórico de
           alterações.
         </p>
       </div>

@@ -183,7 +183,7 @@ export function SimuladorDualTaxPanel({
     } catch (e: unknown) {
       const detail =
         (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Falha ao executar simulação Dual-Tax. Verifique os parâmetros informados.';
+        'Falha ao executar simulação da reforma. Verifique os parâmetros informados.';
       setErro(typeof detail === 'string' ? detail : JSON.stringify(detail));
     } finally {
       setSimulando(false);
@@ -200,7 +200,7 @@ export function SimuladorDualTaxPanel({
           <div className="flex items-center gap-2">
             <Calculator className="h-4 w-4 text-primary" />
             <div>
-              <h2 className="text-sm font-semibold">Simulador Fiscal Dual-Tax & Comparador Multi-Ano</h2>
+              <h2 className="text-sm font-semibold">Simulador da reforma tributária ano a ano</h2>
               <p className="text-xs text-muted-foreground">
                 Executa 100% em modo read-only sobre as vigências, catálogos e calendário cadastrados no banco.
               </p>
@@ -915,7 +915,7 @@ export function SimuladorDualTaxPanel({
                                     onClick={() => onAbrirCockpit('regras')}
                                   >
                                     <ExternalLink className="h-3 w-3" />
-                                    Abrir no Cockpit 2027+
+                                    Abrir no Reforma tributária 2027 em diante
                                   </button>
                                 ) : null}
                               </div>

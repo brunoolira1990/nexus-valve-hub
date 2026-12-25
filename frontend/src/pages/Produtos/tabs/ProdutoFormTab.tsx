@@ -822,7 +822,7 @@ export function ProdutoFormTab({
             return (
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <CampoLabel>Complemento técnico opcional (infAdProd — fora do &lt;xProd&gt;)</CampoLabel>
+                  <CampoLabel>Complemento opcional da descrição</CampoLabel>
                   <span className="text-xs font-mono text-muted-foreground">
                     {compValor.length}/500
                   </span>

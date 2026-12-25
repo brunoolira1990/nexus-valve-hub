@@ -112,7 +112,7 @@ const CRMPonte = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Ponte CRM ↔ Comercial"
+        title="Interessados que viraram proposta"
         description="Conversão do lead ao pedido: funil, origem, follow-up de proposta e rastreabilidade."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -265,7 +265,7 @@ const CRMPonte = () => {
                                 : '/crm/leads',
                             )
                           }
-                          title="Ver leads desta origem"
+                          title="Ver interessados desta origem"
                         >
                           <td className="py-2.5 pr-3 font-medium text-foreground">
                             {origem.label}

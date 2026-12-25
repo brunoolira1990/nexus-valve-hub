@@ -169,7 +169,7 @@ export default function FechamentosComissaoListPage() {
     <div className="space-y-6">
       <PageHeader
         title="Comissões e Fechamentos Periódicos"
-        description="Apuração idempotente de comissões por regras contratuais vigentes, prévia auditável, fechamento com snapshot imutável e exportação PDF/XLSX."
+        description="Cálculo das comissões pelas regras do contrato, prévia para conferir, fechamento travado e arquivo para baixar."
         actions={
           <NexusButton
             variant="outline"

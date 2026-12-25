@@ -236,7 +236,7 @@ describe('Contador redesenho Onda 2', () => {
         <ContadorChecklistPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Checklist de fechamento')).toBeTruthy();
+    expect(await screen.findByText('Lista de conferência do fechamento')).toBeTruthy();
     expect(await screen.findByText(/EFD ICMS\/IPI · 2026-11/)).toBeTruthy();
     const select = screen.getByLabelText(
       'Alterar status de XMLs de NF-e de saída conferidos',

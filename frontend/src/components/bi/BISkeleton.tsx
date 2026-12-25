@@ -40,7 +40,7 @@ export function BISkeletonPainel() {
 export function BISkeletonHome() {
   return (
     <div role="status" aria-label="Carregando dashboard">
-      <span className="sr-only">Carregando dashboard…</span>
+      <span className="sr-only">Carregando painel de indicadores…</span>
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="erp-card p-5">

@@ -47,7 +47,7 @@ describe('Etapa A — Breadcrumbs e navegação para rotas dedicadas de Regras F
       { label: 'Fiscal' },
       { label: 'Regras Fiscais', path: '/regras-fiscais' },
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: 'Cenário #12' },
+      { label: 'Regra de imposto #12' },
     ]);
     expect(
       resolveRegrasFiscaisBreadcrumbs('/regras-fiscais/saida/cenarios/12/escopos/34'),
@@ -55,8 +55,8 @@ describe('Etapa A — Breadcrumbs e navegação para rotas dedicadas de Regras F
       { label: 'Fiscal' },
       { label: 'Regras Fiscais', path: '/regras-fiscais' },
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: 'Cenário #12', path: '/regras-fiscais/saida/cenarios/12' },
-      { label: 'Escopo #34' },
+      { label: 'Regra de imposto #12', path: '/regras-fiscais/saida/cenarios/12' },
+      { label: 'Onde vale #34' },
     ]);
     expect(
       resolveRegrasFiscaisBreadcrumbs('/regras-fiscais/saida/cenarios/12/escopos/34/regras/nova'),
@@ -64,8 +64,8 @@ describe('Etapa A — Breadcrumbs e navegação para rotas dedicadas de Regras F
       { label: 'Fiscal' },
       { label: 'Regras Fiscais', path: '/regras-fiscais' },
       { label: 'Saída', path: '/regras-fiscais/saida' },
-      { label: 'Cenário #12', path: '/regras-fiscais/saida/cenarios/12' },
-      { label: 'Escopo #34', path: '/regras-fiscais/saida/cenarios/12/escopos/34' },
+      { label: 'Regra de imposto #12', path: '/regras-fiscais/saida/cenarios/12' },
+      { label: 'Onde vale #34', path: '/regras-fiscais/saida/cenarios/12/escopos/34' },
       { label: 'Nova Regra' },
     ]);
     expect(resolveRegrasFiscaisBreadcrumbs('/regras-fiscais/saida/regras/99')).toEqual([
@@ -77,12 +77,12 @@ describe('Etapa A — Breadcrumbs e navegação para rotas dedicadas de Regras F
     expect(resolveRegrasFiscaisBreadcrumbs('/regras-fiscais/simulador')).toEqual([
       { label: 'Fiscal' },
       { label: 'Regras Fiscais', path: '/regras-fiscais' },
-      { label: 'Simulador Dual-Tax (2027+)' },
+      { label: 'Simulador da reforma tributária (2027 em diante)' },
     ]);
     expect(resolveRegrasFiscaisBreadcrumbs('/regras-fiscais/reforma-2027')).toEqual([
       { label: 'Fiscal' },
       { label: 'Regras Fiscais', path: '/regras-fiscais' },
-      { label: 'Cockpit Reforma 2027+' },
+      { label: 'Painel da reforma tributária (2027 em diante)' },
     ]);
     expect(resolveRegrasFiscaisBreadcrumbs('/clientes')).toBeNull();
   });

@@ -617,7 +617,7 @@ export function SaidaItemDetalhesTabs({
               <label className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Pedido de Compra do Item (xPed — opcional)
+                    Pedido de compra do cliente neste item (opcional)
                   </span>
                   <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
                     {String(item.pedido_cliente_numero_editavel ?? '').trim().length}/15
@@ -732,7 +732,7 @@ export function SaidaItemDetalhesTabs({
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-muted-foreground">XML &lt;det&gt; (prévia)</p>
+              <p className="text-xs font-semibold text-muted-foreground">Prévia do arquivo da nota</p>
               <pre className="rounded-md border border-border bg-muted/40 p-2.5 text-[11px] font-mono overflow-x-auto max-h-40">
                 {buildXmlDetPreview(item, pedidoClienteCabecalho)}
               </pre>

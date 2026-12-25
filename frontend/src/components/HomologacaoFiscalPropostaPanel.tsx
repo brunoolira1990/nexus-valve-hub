@@ -274,7 +274,7 @@ export function HomologacaoFiscalPropostaPanel({
         className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left"
         onClick={() => setAberto((v) => !v)}
       >
-        <span className="text-xs font-semibold">Homologação fiscal da proposta</span>
+        <span className="text-xs font-semibold">Conferência fiscal da proposta</span>
         <span className="flex items-center gap-2">
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${badgeHomologacaoClass(status)}`}>
             {labelStatusHomologacao(status)}

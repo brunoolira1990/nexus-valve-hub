@@ -109,7 +109,7 @@ const KardexEstoque = () => {
   return (
     <div>
       <PageHeader
-        title="Kardex de Estoque"
+        title="Movimentações do estoque"
         description="Extrato derivado dos efeitos físicos aplicados, por produto e corrida. Consulta somente leitura."
         searchValue={search}
         onSearch={(value) => {

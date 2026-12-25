@@ -205,7 +205,7 @@ export function RegraSaidaReforma2027Section({
               Integração Reforma Tributária 2027+ (IBS / CBS / IS — Catálogo Versionado)
             </h3>
             <p className="text-xs text-muted-foreground">
-              Vínculos relacionais em banco (`RegraReformaTributaria`) consumidos pelo Motor Dual-Tax
+              Regras ligadas e usadas pelo cálculo da reforma
               e pelo XML/DANFE NT 2025.002-RTC. Nenhuma alíquota é fixa em código.
             </p>
           </div>
@@ -510,7 +510,7 @@ export function RegraSaidaReforma2027Section({
         ) : regrasVinculadas.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             Nenhuma regra estruturada 2027+ vinculada diretamente a esta regra de saída. O motor
-            Dual-Tax continuará resolvendo por escopo/NCM ou pelo bloco JSON de compatibilidade
+            O cálculo continuará resolvendo por escopo/NCM ou pelo cadastro antigo
             abaixo.
           </p>
         ) : (

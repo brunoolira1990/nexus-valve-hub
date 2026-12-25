@@ -2122,6 +2122,7 @@ return (
                   <div>
                     <label className="text-xs text-muted-foreground">Quantidade negociada</label>
                     <QuantityInput
+                      ariaLabel="Quantidade negociada"
                       value={Number(inputNumberValue(item.quantidade_negociada ?? item.quantidade, 1))}
                       className={numericClass}
                       onChange={(value) => updateItem(idx, { quantidade_negociada: value || 0 })}
@@ -2130,6 +2131,7 @@ return (
                   <div>
                     <label className="text-xs text-muted-foreground">{labelPrecoPorUnidade(item.unidade_negociada)}</label>
                     <MoneyInput
+                      ariaLabel="Preço por unidade negociada"
                       value={Number(inputNumberValue(item.preco_por_unidade_negociada ?? item.preco_final))}
                       className={numericClass}
                       step="0.0001"

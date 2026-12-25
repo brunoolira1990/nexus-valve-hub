@@ -97,7 +97,7 @@ export default function FechamentoComissaoDetalhePage() {
         toast.success('Contestação registrada.');
       } else if (acao === 'fechar') {
         setFechamento(await fechamentosComissaoService.fechar(fechamento.id, motivoAcao));
-        toast.success('Fechamento encerrado com snapshot imutável congelado.');
+        toast.success('Fechamento encerrado e travado: não muda mais.');
       } else if (acao === 'reabrir') {
         setFechamento(await fechamentosComissaoService.reabrir(fechamento.id, motivoAcao.trim()));
         toast.success('Fechamento reaberto controladamente (nova versão).');
@@ -129,9 +129,9 @@ export default function FechamentoComissaoDetalhePage() {
         destructive: false,
       },
       fechar: {
-        title: 'Fechar fechamento (congelar snapshot)',
+        title: 'Fechar o fechamento (travar os valores)',
         message:
-          'O fechamento é encerrado com snapshot imutável congelado. Alterações futuras em contratos não recalculam este demonstrativo.',
+          'Ao fechar, os valores ficam travados. Mudanças futuras no contrato não recalculam este fechamento.',
         confirmLabel: 'Fechar fechamento',
         destructive: false,
       },
@@ -526,7 +526,7 @@ export default function FechamentoComissaoDetalhePage() {
             </pre>
           ) : (
             <p className="text-sm text-muted-foreground">
-              O snapshot imutável será gerado quando o fechamento for encerrado (`Fechar`).
+              O demonstrativo travado aparece quando o fechamento for encerrado.
             </p>
           )}
         </NexusCard>

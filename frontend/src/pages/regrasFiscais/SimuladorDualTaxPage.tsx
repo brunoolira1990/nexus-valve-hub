@@ -46,7 +46,7 @@ const SimuladorDualTaxPage = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Simulador Dual-Tax (2027+)"
+        title="Simulador da reforma tributária (2027 em diante)"
         description="Simule cenários tributários lado a lado (2026–2033+) com trilha de decisão, vigências e memória de cálculo auditável."
         badges={
           <span className="erp-badge-info text-[10px]">
@@ -81,7 +81,7 @@ const SimuladorDualTaxPage = () => {
               className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5"
             >
               <Scale className="h-4 w-4" />
-              Cockpit Reforma 2027+
+              Painel da reforma tributária (2027 em diante)
             </Link>
           </div>
         }

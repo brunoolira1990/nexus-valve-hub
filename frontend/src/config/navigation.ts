@@ -266,7 +266,7 @@ function tabsFromFunctions(functions: NavigationFunction[]): NavigationTab[] {
 }
 
 const dashboardFunctions = [
-  fn({ id: 'dashboard-geral', label: 'Visão geral', path: '/dashboard', description: 'Indicadores consolidados da operação.', group: 'Painéis' }),
+  fn({ id: 'dashboard-geral', label: 'Visão geral', path: '/dashboard', description: 'Números gerais da operação.', group: 'Painéis' }),
   fn({ id: 'dashboard-comercial', label: 'Comercial', path: '/dashboard/comercial', description: 'Vendas, propostas e pedidos.', group: 'Painéis' }),
   fn({ id: 'dashboard-compras', label: 'Compras', path: '/dashboard/compras', description: 'Pedidos e recebimentos de compra.', group: 'Painéis' }),
   fn({ id: 'dashboard-estoque', label: 'Estoque', path: '/dashboard/estoque', description: 'Saldos, corridas e pendências.', group: 'Painéis' }),
@@ -325,7 +325,7 @@ const cadastrosFunctions = [
   }),
   fn({
     id: 'acessos-rbac', label: 'Acessos por empresa e módulo', path: '/administracao/acessos',
-    description: 'Quem acessa qual empresa e qual módulo (RBAC).', group: 'Cadastros',
+    description: 'Quem acessa qual empresa e qual módulo.', group: 'Cadastros',
     routes: [{ pattern: '/administracao/acessos' }],
   }),
 ];
@@ -342,7 +342,7 @@ const catalogoFunctions = [
     ],
   }),
   fn({
-    id: 'familias', label: 'Famílias', path: '/familias', description: 'Famílias e herança dimensional.', group: 'Catálogo',
+    id: 'familias', label: 'Famílias de produtos', path: '/familias', description: 'Grupos de produtos e medidas padrão de cada grupo.', group: 'Catálogo',
     routes: [
       { pattern: '/familias' },
       { pattern: '/familias/nova', label: 'Nova família' },
@@ -392,7 +392,7 @@ const comprasFunctions = [
     ],
   }),
   fn({
-    id: 'compras-alcadas', label: 'Alçadas de Compras', path: '/compras/alcadas',
+    id: 'compras-alcadas', label: 'Limites de aprovação de compras', path: '/compras/alcadas',
     description: 'Faixas de valor por aprovador e aprovações de pedidos de compra.', group: 'Compras',
     routes: [{ pattern: '/compras/alcadas' }, { pattern: '/compras/alcadas/nova' }, { pattern: '/compras/alcadas/:id' }],
   }),
@@ -441,7 +441,7 @@ const comercialFunctions = [
 ];
 
 const representacaoFunctions = [
-  fn({ id: 'representacao-dashboard', label: 'Painel Gerencial', path: '/representacao/dashboard', description: 'Indicadores da representação comercial.', group: 'Visão geral', tabId: 'visao-geral', routes: [{ pattern: '/representacao/dashboard' }, { pattern: '/representacao' }] }),
+  fn({ id: 'representacao-dashboard', label: 'Resumo da representação', path: '/representacao/dashboard', description: 'Indicadores da representação comercial.', group: 'Visão geral', tabId: 'visao-geral', routes: [{ pattern: '/representacao/dashboard' }, { pattern: '/representacao' }] }),
   fn({ id: 'representacao-relatorios', label: 'Relatórios', path: '/representacao/relatorios', description: 'Relatórios de pedidos e comissões.', group: 'Visão geral', tabId: 'visao-geral' }),
   fn({
     id: 'representadas', label: 'Empresas Representadas', path: '/representacao/representadas', description: 'Empresas representadas e seus dados.', group: 'Cadastros e regras', tabId: 'cadastros-regras',
@@ -471,7 +471,7 @@ const representacaoFunctions = [
       { pattern: '/representacao/pedidos/:id/excluir', label: 'Excluir pedido de representação' },
     ],
   }),
-  fn({ id: 'documentos-terceiros', label: 'XMLs e Docs. de Terceiros', path: '/representacao/documentos-terceiros', description: 'Custódia de documentos fiscais de terceiros.', group: 'Operação', tabId: 'operacao' }),
+  fn({ id: 'documentos-terceiros', label: 'Notas e documentos de terceiros', path: '/representacao/documentos-terceiros', description: 'Notas guardadas de clientes e representadas.', group: 'Operação', tabId: 'operacao' }),
   fn({ id: 'eventos-representacao', label: 'Eventos da Operação', path: '/representacao/eventos', description: 'Eventos e ocorrências da operação.', group: 'Operação', tabId: 'operacao' }),
   fn({
     id: 'fechamentos-comissao', label: 'Comissões e Fechamentos', path: '/representacao/fechamentos', description: 'Apuração e fechamento de comissões.', group: 'Comissões', tabId: 'comissoes',
@@ -480,24 +480,24 @@ const representacaoFunctions = [
       { pattern: '/representacao/fechamentos/:id', label: 'Detalhe do fechamento' },
     ],
   }),
-  fn({ id: 'parametros-tributarios-rep', label: 'Parâmetros Tributários', path: '/representacao/parametros-tributarios', description: 'Parâmetros fiscais da representação.', group: 'Fiscal e NFS-e', tabId: 'fiscal-nfse' }),
-  fn({ id: 'nfse-comissoes', label: 'NFS-e de Comissões', path: '/representacao/nfse', description: 'Notas de serviço das comissões.', group: 'Fiscal e NFS-e', tabId: 'fiscal-nfse' }),
+  fn({ id: 'parametros-tributarios-rep', label: 'Impostos da representação', path: '/representacao/parametros-tributarios', description: 'Impostos que incidem sobre a comissão.', group: 'Fiscal e NFS-e', tabId: 'fiscal-nfse' }),
+  fn({ id: 'nfse-comissoes', label: 'Nota de serviço das comissões (NFS-e)', path: '/representacao/nfse', description: 'Notas de serviço das comissões.', group: 'Fiscal e NFS-e', tabId: 'fiscal-nfse' }),
   fn({ id: 'recebimentos-comissoes', label: 'Recebimentos de Comissões', path: '/representacao/recebimentos', description: 'Recebimentos e baixas de comissões.', group: 'Financeiro de comissões', tabId: 'recebimentos' }),
 ];
 
 const crmFunctions = [
-  fn({ id: 'crm-geral', label: 'Visão geral', path: '/crm', description: 'Pipeline e relacionamento comercial.', group: 'CRM' }),
+  fn({ id: 'crm-geral', label: 'Visão geral', path: '/crm', description: 'Funil de vendas e relacionamento com clientes.', group: 'Relacionamento com clientes' }),
   fn({
-    id: 'crm-leads', label: 'Leads', path: '/crm/leads', description: 'Leads e qualificação comercial.', group: 'CRM',
+    id: 'crm-leads', label: 'Interessados', path: '/crm/leads', description: 'Quem demonstrou interesse e ainda não é cliente.', group: 'Relacionamento com clientes',
     routes: [
       { pattern: '/crm/leads' },
-      { pattern: '/crm/leads/novo', label: 'Novo lead' },
-      { pattern: '/crm/leads/:id', label: 'Detalhe do lead' },
-      { pattern: '/crm/leads/:id/excluir', label: 'Excluir lead' },
+      { pattern: '/crm/leads/novo', label: 'Novo interessado' },
+      { pattern: '/crm/leads/:id', label: 'Detalhe do interessado' },
+      { pattern: '/crm/leads/:id/excluir', label: 'Excluir interessado' },
     ],
   }),
   fn({
-    id: 'crm-oportunidades', label: 'Oportunidades', path: '/crm/oportunidades', description: 'Oportunidades e etapas do pipeline.', group: 'CRM',
+    id: 'crm-oportunidades', label: 'Oportunidades', path: '/crm/oportunidades', description: 'Oportunidades e etapas da venda.', group: 'Relacionamento com clientes',
     routes: [
       { pattern: '/crm/oportunidades' },
       { pattern: '/crm/oportunidades/nova', label: 'Nova oportunidade' },
@@ -506,7 +506,7 @@ const crmFunctions = [
     ],
   }),
   fn({
-    id: 'crm-atividades', label: 'Atividades', path: '/crm/atividades', description: 'Tarefas, contatos e follow-ups.', group: 'CRM',
+    id: 'crm-atividades', label: 'Atividades', path: '/crm/atividades', description: 'Tarefas, contatos e retornos combinados.', group: 'Relacionamento com clientes',
     routes: [
       { pattern: '/crm/atividades' },
       { pattern: '/crm/atividades/nova', label: 'Nova atividade' },
@@ -515,18 +515,18 @@ const crmFunctions = [
     ],
   }),
   fn({
-    id: 'crm-ponte', label: 'Ponte CRM ↔ Comercial', path: '/crm/ponte', description: 'Funil de conversão, origem do lead, follow-up de proposta e rastreabilidade.', group: 'CRM',
+    id: 'crm-ponte', label: 'Interessados que viraram proposta', path: '/crm/ponte', description: 'Quem virou proposta, de onde veio e retorno combinado.', group: 'Relacionamento com clientes',
     routes: [{ pattern: '/crm/ponte' }],
   }),
   fn({
-    id: 'crm-conta', label: 'Conta do cliente', path: '/crm/leads', description: 'Visão consolidada da conta.', group: 'CRM', tabId: 'crm-leads', showInHub: false,
+    id: 'crm-conta', label: 'Conta do cliente', path: '/crm/leads', description: 'Visão consolidada da conta.', group: 'Relacionamento com clientes', tabId: 'crm-leads', showInHub: false,
     routes: [{ pattern: '/crm/contas/:clienteId', label: 'Conta do cliente' }],
   }),
 ];
 
 const estoqueFunctions = [
   fn({ id: 'estoque-saldos', label: 'Saldos', path: '/estoque', description: 'Saldos por produto, corrida e barra.', group: 'Estoque' }),
-  fn({ id: 'estoque-kardex', label: 'Kardex por produto/corrida', path: '/estoque/kardex', description: 'Movimentações e rastreabilidade do estoque.', group: 'Estoque' }),
+  fn({ id: 'estoque-kardex', label: 'Movimentações do estoque', path: '/estoque/kardex', description: 'Movimentações e rastreabilidade do estoque.', group: 'Estoque' }),
   fn({ id: 'estoque-avancado', label: 'Estoque avançado', path: '/estoque/avancado', description: 'Reposição, curva ABC, giro, depósitos e parâmetros.', group: 'Estoque' }),
   fn({ id: 'estoque-reservas', label: 'Reservas de estoque', path: '/estoque/reservas', description: 'Saldo reservado para pedidos de venda.', group: 'Estoque' }),
   fn({ id: 'estoque-inventario', label: 'Inventário rotativo', path: '/estoque/inventario', description: 'Contagem, divergências e ajustes rastreáveis.', group: 'Estoque' }),
@@ -542,7 +542,7 @@ const estoqueFunctions = [
     description: 'Corte de barra/chapa: medidas, peças, sobra calculada e status.', group: 'Estoque',
     routes: [{ pattern: '/estoque/ordens-corte' }, { pattern: '/estoque/ordens-corte/nova' }, { pattern: '/estoque/ordens-corte/:id' }],
   }),
-  fn({ id: 'atendimentos-estoque', label: 'Atendimentos Operacionais', path: '/atendimentos-estoque', description: 'Reservas e atendimentos de material.', group: 'Logística' }),
+  fn({ id: 'atendimentos-estoque', label: 'Separação e atendimento de pedidos', path: '/atendimentos-estoque', description: 'Reservas e atendimentos de material.', group: 'Logística' }),
   fn({
     id: 'expedicao', label: 'Expedição', path: '/expedicao', description: 'Separação, conferência e embarque.', group: 'Logística',
     routes: [
@@ -573,16 +573,16 @@ const estoqueFunctions = [
 
 const fiscalFunctions = [
   fn({ id: 'fiscal-visao-geral', label: 'Visão geral', path: '/modulos/fiscal', description: 'Funções fiscais agrupadas por área.', group: 'Operação', tabId: 'visao-geral', showInHub: false }),
-  fn({ id: 'painel-fiscal', label: 'Painel Fiscal', path: '/fiscal/painel', description: 'KPIs do mês, pendências e vencimentos fiscais.', group: 'Operação', tabId: 'visao-geral' }),
+  fn({ id: 'painel-fiscal', label: 'Painel Fiscal', path: '/fiscal/painel', description: 'Números do mês, pendências e vencimentos fiscais.', group: 'Operação', tabId: 'visao-geral' }),
   fn({
-    id: 'inbox-fiscal', label: 'Inbox Fiscal', path: '/central-dfe', description: 'Documentos fiscais recebidos e pendências.', group: 'Operação', tabId: 'visao-geral',
+    id: 'inbox-fiscal', label: 'Notas recebidas', path: '/central-dfe', description: 'Documentos fiscais recebidos e pendências.', group: 'Operação', tabId: 'visao-geral',
     routes: [
       { pattern: '/central-dfe' },
       { pattern: '/manifestacao-destinatario', label: 'Manifestação do destinatário' },
     ],
   }),
   fn({
-    id: 'nfe-saida', label: 'NF-e Saída', path: '/nfe-saida', description: 'Emissão, conferência e eventos de NF-e de saída.', group: 'Operação', tabId: 'saida',
+    id: 'nfe-saida', label: 'Notas fiscais de venda (NF-e)', path: '/nfe-saida', description: 'Emissão, conferência e eventos de NF-e de saída.', group: 'Operação', tabId: 'saida',
     routes: [
       { pattern: '/nfe-saida' },
       { pattern: '/nfe-saida/:id', label: 'Detalhe da NF-e' },
@@ -597,9 +597,9 @@ const fiscalFunctions = [
       { pattern: '/nfe-saida/:id/excluir', label: 'Excluir rascunho' },
     ],
   }),
-  fn({ id: 'status-sefaz', label: 'Status SEFAZ', path: '/nfe-sefaz', description: 'Ambiente, contingência e integração SEFAZ.', group: 'Operação', tabId: 'visao-geral' }),
+  fn({ id: 'status-sefaz', label: 'Situação na Secretaria da Fazenda', path: '/nfe-sefaz', description: 'Se o serviço da Secretaria da Fazenda está no ar e plano B de emissão.', group: 'Operação', tabId: 'visao-geral' }),
   fn({
-    id: 'nfe-entrada-base', label: 'NF-e Entrada (base)', path: '/nfe-entrada-historica-importada', description: 'Base importada e conferência de entradas.', group: 'Bases e histórico', tabId: 'entrada-cte',
+    id: 'nfe-entrada-base', label: 'Notas de compra antigas (histórico)', path: '/nfe-entrada-historica-importada', description: 'Base importada e conferência de entradas.', group: 'Bases e histórico', tabId: 'entrada-cte',
     routes: [
       { pattern: '/nfe-entrada-historica-importada' },
       { pattern: '/nfe-entrada/:id/conferencia', label: 'Conferência de entrada' },
@@ -607,9 +607,9 @@ const fiscalFunctions = [
       { pattern: '/nfe-entrada/:id/reabrir', label: 'Reabrir conferência' },
     ],
   }),
-  fn({ id: 'cte-base', label: 'CT-e (base)', path: '/cte-historico-importado', description: 'Base histórica de CT-e importado.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
-  fn({ id: 'cte-entrada', label: 'CT-e Entrada', path: '/cte-entrada', description: 'CT-e de entrada e vínculos.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
-  fn({ id: 'nfe-saida-base', label: 'NF-e Saída (base)', path: '/nfe-historica-importada', description: 'Base histórica de NF-e de saída.', group: 'Bases e histórico', tabId: 'saida' }),
+  fn({ id: 'cte-base', label: 'Transportes antigos (CT-e)', path: '/cte-historico-importado', description: 'Base histórica de CT-e importado.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
+  fn({ id: 'cte-entrada', label: 'Conhecimento de transporte (CT-e)', path: '/cte-entrada', description: 'CT-e de entrada e vínculos.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
+  fn({ id: 'nfe-saida-base', label: 'Notas de venda antigas (histórico)', path: '/nfe-historica-importada', description: 'Base histórica de NF-e de saída.', group: 'Bases e histórico', tabId: 'saida' }),
   fn({ id: 'painel-fiscal-historico', label: 'Painel fiscal gerencial', path: '/visao-gerencial-nfe-historica', description: 'Visão gerencial do histórico fiscal.', group: 'Bases e histórico', tabId: 'visao-geral' }),
   fn({ id: 'apuracao-fiscal', label: 'Apuração Fiscal', path: '/apuracao-fiscal', description: 'Apuração de impostos e fechamento do período.', group: 'Gestão', tabId: 'apuracao' }),
   fn({
@@ -622,12 +622,12 @@ const fiscalFunctions = [
     ],
   }),
   fn({
-    id: 'mdfe', label: 'MDF-e', path: '/fiscal/mdfe', description: 'Manifesto de documentos fiscais: cadastro, XML, vínculo e encerramento.', group: 'Operação', tabId: 'entrada-cte',
+    id: 'mdfe', label: 'Manifesto de transporte (MDF-e)', path: '/fiscal/mdfe', description: 'Manifesto de documentos fiscais: cadastro, XML, vínculo e encerramento.', group: 'Operação', tabId: 'entrada-cte',
     routes: [
       { pattern: '/fiscal/mdfe' },
-      { pattern: '/fiscal/mdfe/novo', label: 'Novo MDF-e' },
+      { pattern: '/fiscal/mdfe/novo', label: 'Novo manifesto de transporte' },
       { pattern: '/fiscal/mdfe/importar-xml', label: 'Importar XML' },
-      { pattern: '/fiscal/mdfe/:id', label: 'Detalhe do MDF-e' },
+      { pattern: '/fiscal/mdfe/:id', label: 'Detalhe do manifesto' },
     ],
   }),
   fn({ id: 'certificados-digitais', label: 'Certificados Digitais', path: '/fiscal/certificados-digitais', description: 'Validade do certificado A1 por empresa e alertas.', group: 'Gestão', tabId: 'visao-geral' }),
@@ -637,12 +637,12 @@ const fiscalFunctions = [
     routes: [
       { pattern: '/regras-fiscais' },
       { pattern: '/regras-fiscais/saida', label: 'Saída' },
-      { pattern: '/regras-fiscais/saida/cenarios/:cenarioId', label: 'Cenário' },
-      { pattern: '/regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId', label: 'Escopo' },
+      { pattern: '/regras-fiscais/saida/cenarios/:cenarioId', label: 'Regra de imposto' },
+      { pattern: '/regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId', label: 'Onde a regra vale' },
       { pattern: '/regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId/regras/nova', label: 'Nova regra' },
       { pattern: '/regras-fiscais/saida/regras/:regraId', label: 'Regra' },
       { pattern: '/regras-fiscais/entrada', label: 'Entrada' },
-      { pattern: '/regras-fiscais/legado', label: 'Regras legadas' },
+      { pattern: '/regras-fiscais/legado', label: 'Regras antigas' },
       { pattern: '/regras-fiscais/simulador', label: 'Simulador' },
       { pattern: '/regras-fiscais/reforma-2027', label: 'Reforma 2027+' },
     ],
@@ -660,11 +660,11 @@ const qualidadeFunctions = [
     ],
   }),
   fn({
-    id: 'qualidade-rnc-rma', label: 'RNC / RMA', path: '/qualidade/rnc', description: 'Não conformidades, plano de ação, devoluções e quarentena.', group: 'Qualidade',
+    id: 'qualidade-rnc-rma', label: 'Problemas de qualidade e devoluções', path: '/qualidade/rnc', description: 'Não conformidades, plano de ação, devoluções e quarentena.', group: 'Qualidade',
     routes: [
       { pattern: '/qualidade/rnc' },
-      { pattern: '/qualidade/rnc/:id', label: 'Detalhe do RNC' },
-      { pattern: '/qualidade/rma/:id', label: 'Detalhe do RMA' },
+      { pattern: '/qualidade/rnc/:id', label: 'Detalhe do problema de qualidade' },
+      { pattern: '/qualidade/rma/:id', label: 'Detalhe da devolução' },
     ],
   }),
   fn({
@@ -726,7 +726,7 @@ const financeiroFunctions = [
     id: 'rateio-titulo', label: 'Rateio do título', path: '/financeiro/contas-pagar', description: 'Divisão por categoria e centro de custo.', group: 'Títulos', tabId: 'titulos', showInHub: false,
     routes: [{ pattern: '/financeiro/titulos/:id/rateio', label: 'Rateio do título' }],
   }),
-  fn({ id: 'gestao-resultado-financeiro', label: 'Gestão de Resultado', path: '/gestao-resultado', description: 'DRE e margem, respeitando o rateio.', group: 'Relatórios', tabId: 'resultado', showInHub: false }),
+  fn({ id: 'gestao-resultado-financeiro', label: 'Resultado da empresa', path: '/gestao-resultado', description: 'DRE e margem, respeitando o rateio.', group: 'Relatórios', tabId: 'resultado', showInHub: false }),
   fn({ id: 'conciliacao-bancaria', label: 'Conciliação Bancária', path: '/financeiro/conciliacao', description: 'Extratos, vínculos e pendências de conciliação.', group: 'Conciliação', tabId: 'conciliacao' }),
   fn({ id: 'analises-financeiras', label: 'Análises Financeiras', path: '/financeiro/analises', description: 'Indicadores e análises do financeiro.', group: 'Relatórios', tabId: 'relatorios' }),
   fn({
@@ -768,8 +768,8 @@ const gestaoResultadoFunctions = [
 
 const contadorFunctions = [
   fn({ id: 'contador-painel', label: 'Painel do Contador', path: '/contador/painel', description: 'Pendências do fechamento por competência e empresa.', group: 'Contador' }),
-  fn({ id: 'contador-pacote', label: 'Pacote de fechamento', path: '/contador/pacote-fechamento', description: 'ZIP do mês: XMLs, guias, relatórios e manifesto.', group: 'Contador' }),
-  fn({ id: 'contador-checklist', label: 'Checklist de fechamento', path: '/contador/checklist', description: 'Obrigações com prazo, responsável e SPED integrado.', group: 'Contador' }),
+  fn({ id: 'contador-pacote', label: 'Pacote de fechamento', path: '/contador/pacote-fechamento', description: 'Arquivo do mês com notas, guias e relatórios.', group: 'Contador' }),
+  fn({ id: 'contador-checklist', label: 'Lista de conferência do fechamento', path: '/contador/checklist', description: 'Obrigações com prazo e responsável.', group: 'Contador' }),
   fn({ id: 'contador-historico', label: 'Histórico de envios', path: '/contador/historico', description: 'Downloads e envios ao contador com hash.', group: 'Contador' }),
 ];
 
@@ -803,12 +803,12 @@ const emailsFunctions = [
   fn({ id: 'emails-inbox', label: 'Caixa de entrada', path: '/emails', description: 'Entrada unificada ou por conta, pastas e busca.', group: 'E-mails' }),
   fn({ id: 'emails-compor', label: 'Novo e-mail', path: '/emails/compor', description: 'Enviar como qualquer caixa sua, com assinatura.', group: 'E-mails' }),
   fn({ id: 'emails-caixas', label: 'Minhas caixas', path: '/emails/caixas', description: 'Suas contas Nexus, Vex e outras, com assinatura por caixa.', group: 'E-mails' }),
-  fn({ id: 'emails-admin', label: 'Admin do servidor', path: '/emails/admin', description: 'Criar caixas, senhas e redirecionamentos do servidor.', group: 'E-mails' }),
+  fn({ id: 'emails-admin', label: 'Caixas de e-mail da empresa', path: '/emails/admin', description: 'Criar caixas, trocar senhas e redirecionamentos.', group: 'E-mails' }),
 ];
 
 export const NAVIGATION_MODULES: NavigationModule[] = [
   {
-    id: 'dashboard', label: 'Dashboard', description: 'Indicadores da operação por área.', icon: LayoutDashboard, color: '#1F3552',
+    id: 'dashboard', label: 'Painel de indicadores', description: 'Indicadores da operação por área.', icon: LayoutDashboard, color: '#1F3552',
     homePath: '/dashboard', hubPath: '/dashboard', functions: dashboardFunctions,
     tabs: tabsFromFunctions(dashboardFunctions), showTabs: false, primary: true,
   },
@@ -872,7 +872,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
       { id: 'cobranca', label: 'Cobrança e alçadas', path: '/financeiro/inadimplencia' },
       { id: 'conciliacao', label: 'Conciliação bancária', path: '/financeiro/conciliacao' },
       { id: 'relatorios', label: 'Relatórios', path: '/financeiro/relatorios' },
-      { id: 'resultado', label: 'Gestão de Resultado', path: '/gestao-resultado' },
+      { id: 'resultado', label: 'Resultado da empresa', path: '/gestao-resultado' },
     ],
     primary: true,
   },
@@ -882,12 +882,12 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     tabs: tabsFromFunctions(cadastrosFunctions), showTabs: false,
   },
   {
-    id: 'crm', label: 'CRM', description: 'Oportunidades, contatos e follow-ups.', icon: Users, color: '#C2410C',
+    id: 'crm', label: 'Relacionamento com clientes', description: 'Interessados, oportunidades e retornos para clientes.', icon: Users, color: '#C2410C',
     homePath: '/modulos/crm', hubPath: '/modulos/crm', functions: crmFunctions,
     tabs: tabsFromFunctions(crmFunctions), showTabs: false,
   },
   {
-    id: 'gestao-resultado', label: 'Gestão de Resultado', description: 'DRE, margens e resultado por período.', icon: TrendingUp, color: '#166534',
+    id: 'gestao-resultado', label: 'Resultado da empresa', description: 'Lucro, margens e resultado por período.', icon: TrendingUp, color: '#166534',
     homePath: '/gestao-resultado', hubPath: '/gestao-resultado', functions: gestaoResultadoFunctions,
     tabs: tabsFromFunctions(gestaoResultadoFunctions), showTabs: false,
   },
@@ -900,7 +900,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     id: 'contabil', label: 'Contábil', description: 'Lançamentos, balancete e plano de contas.', icon: BookOpen, color: '#334155',
     homePath: '/contabil', hubPath: '/contabil',
     functions: [
-      fn({ id: 'contabil-painel', label: 'Painel Contábil', path: '/contabil/painel', description: 'KPIs da competência, pendências e geração automática de lançamentos.', group: 'Contábil' }),
+      fn({ id: 'contabil-painel', label: 'Painel Contábil', path: '/contabil/painel', description: 'Números do mês, pendências e lançamentos automáticos.', group: 'Contábil' }),
       fn({
         id: 'contabil-lancamentos', label: 'Lançamentos', path: '/contabil/lancamentos', description: 'Lançamentos manuais e automáticos, postagem e estorno.', group: 'Contábil',
         routes: [
@@ -910,7 +910,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
         ],
       }),
       fn({ id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios', description: 'Balancete, DRE e balanço patrimonial da competência.', group: 'Contábil' }),
-      fn({ id: 'contabil-sped', label: 'SPED', path: '/contabil/sped', description: 'Obrigações SPED: gerar, validar, baixar e marcar entregue.', group: 'Contábil' }),
+      fn({ id: 'contabil-sped', label: 'Arquivos fiscais do governo (SPED)', path: '/contabil/sped', description: 'Arquivos fiscais do governo: gerar, conferir, baixar e marcar entregue.', group: 'Contábil' }),
       fn({
         id: 'contabil-ativos-fixos', label: 'Ativo Fixo / Patrimônio', path: '/contabil/ativos-fixos',
         description: 'Bens com depreciação linear mensal, valor contábil e baixa.', group: 'Contábil',
@@ -920,7 +920,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
           { pattern: '/contabil/ativos-fixos/:id', label: 'Detalhe do ativo fixo' },
         ],
       }),
-      fn({ id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos', description: 'Contas de débito e crédito por evento da operação.', group: 'Contábil' }),
+      fn({ id: 'contabil-mapeamentos', label: 'Contas de cada operação', path: '/contabil/mapeamentos', description: 'Qual conta entra em cada tipo de lançamento.', group: 'Contábil' }),
       fn({
         id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil', description: 'Contas sintéticas e analíticas.', group: 'Contábil',
         routes: [
@@ -936,8 +936,8 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
       { id: 'contabil-painel', label: 'Painel Contábil', path: '/contabil/painel' },
       { id: 'contabil-lancamentos', label: 'Lançamentos', path: '/contabil/lancamentos' },
       { id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios' },
-      { id: 'contabil-sped', label: 'SPED', path: '/contabil/sped' },
-      { id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos' },
+      { id: 'contabil-sped', label: 'Arquivos fiscais do governo (SPED)', path: '/contabil/sped' },
+      { id: 'contabil-mapeamentos', label: 'Contas de cada operação', path: '/contabil/mapeamentos' },
       { id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil' },
       { id: 'contabil-balancete', label: 'Balancete', path: '/contabil/balancete' },
     ],
@@ -1120,8 +1120,8 @@ export function resolveNavigation(pathnameInput: string): ResolvedNavigation {
   if (module.id === 'dashboard') {
     breadcrumbs.push(
       item.id === 'dashboard-geral'
-        ? { label: 'Dashboard' }
-        : { label: 'Dashboard', path: '/dashboard' },
+        ? { label: 'Painel de indicadores' }
+        : { label: 'Painel de indicadores', path: '/dashboard' },
     );
     if (item.id !== 'dashboard-geral') breadcrumbs.push({ label: item.label });
   } else if (module.id === 'notificacoes') {

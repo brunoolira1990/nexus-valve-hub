@@ -248,7 +248,7 @@ const CRMOportunidades = () => {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <NexusCard className="p-3.5">
-          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Pipeline aberto</span>
+          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Vendas em andamento</span>
           <span className="mt-1 block text-lg font-bold tabular-nums text-foreground">
             {formatBrl(resumoFunil.valor_total_aberto)}
           </span>
@@ -528,7 +528,7 @@ const CRMOportunidades = () => {
               }
             >
               <Kanban className="h-3.5 w-3.5" />
-              <span>Pipeline (Kanban)</span>
+              <span>Funil de vendas</span>
             </button>
           </div>
         </div>

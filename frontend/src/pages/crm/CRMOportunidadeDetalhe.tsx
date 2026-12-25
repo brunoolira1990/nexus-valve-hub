@@ -1244,7 +1244,7 @@ const CRMOportunidadeDetalhe = () => {
                     <button
                       type="button"
                       className="erp-btn-ghost erp-btn-sm"
-                      title="Editar stakeholder"
+                      title="Editar contato"
                       aria-label={`Editar stakeholder ${st.nome}`}
                       onClick={() => iniciarEdicaoStakeholder(st)}
                     >
@@ -1253,7 +1253,7 @@ const CRMOportunidadeDetalhe = () => {
                     <button
                       type="button"
                       className="erp-btn-ghost erp-btn-sm text-destructive"
-                      title="Remover stakeholder"
+                      title="Remover contato"
                       aria-label={`Remover stakeholder ${st.nome}`}
                       onClick={() => void removerStakeholder(st)}
                     >

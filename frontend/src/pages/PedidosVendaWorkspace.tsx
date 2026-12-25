@@ -940,17 +940,17 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                     </span>
                   </div>
                   <span className="text-[11px] text-muted-foreground">
-                    Herdado automaticamente ao gerar a NF-e de Saída (&lt;xPed&gt;, &lt;infAdProd&gt; e &lt;infCpl&gt;)
+                    Vai automaticamente para a nota fiscal de venda
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <label htmlFor="pv-pedido-cliente-numero" className="erp-label">
-                        Pedido de Compra do Cliente (xPed)
+                        Número do pedido de compra do cliente
                       </label>
                       <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
-                        {pedidoClienteCabecalhoTrim.length}/15 (XML xPed)
+                        {pedidoClienteCabecalhoTrim.length}/15 caracteres
                       </span>
                     </div>
                     <input
@@ -971,7 +971,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>
                           O valor excede 15 caracteres: será salvo integralmente no pedido e na NF-e, mas a tag
-                          &lt;xPed&gt; do XML NF-e 4.00 utiliza até 15 caracteres.
+                          A nota fiscal aceita até 15 caracteres neste campo.
                         </span>
                       </p>
                     ) : null}
@@ -1279,7 +1279,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                         <div>
                                           <div className="flex items-center justify-between gap-2">
                                             <label className="text-xs text-muted-foreground">
-                                              Pedido de Compra do Item (xPed — opcional)
+                                              Pedido de compra do cliente neste item (opcional)
                                             </label>
                                             <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
                                               {(item.pedido_cliente_numero ?? '').trim().length}/15
@@ -1307,7 +1307,7 @@ export default function PedidoVendaWorkspace({ pedido, onClose }: PedidoVendaWor
                                               className="mt-1 flex items-center gap-1 text-[10px] text-warning-soft-foreground "
                                             >
                                               <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                              XML &lt;xPed&gt; usa até 15 caracteres (valor integral mantido).
+                                              A nota fiscal usa até 15 caracteres (valor integral mantido aqui).
                                             </span>
                                           ) : null}
                                         </div>

@@ -200,7 +200,7 @@ const FinanceiroVisaoGeral = () => {
               { label: 'Títulos', desc: 'Contas a pagar e a receber, com busca e filtros.', to: '/financeiro/contas-receber', icon: List },
               { label: 'Conciliação bancária', desc: 'Importar extrato e vincular aos títulos.', to: '/financeiro/conciliacao', icon: RefreshCw },
               { label: 'Relatórios', desc: 'Fluxo de caixa, aging e demonstrativos.', to: '/financeiro/relatorios', icon: BarChart3 },
-              { label: 'Gestão de Resultado', desc: 'DRE e margem, respeitando o rateio.', to: '/gestao-resultado', icon: TrendingUp },
+              { label: 'Resultado da empresa', desc: 'DRE e margem, respeitando o rateio.', to: '/gestao-resultado', icon: TrendingUp },
               { label: 'Novo título', desc: 'Lançar uma conta a pagar ou receber.', to: '/financeiro/contas-pagar/nova', icon: FileText },
               { label: 'Cadastros financeiros', desc: 'Contas, categorias e centros de custo.', to: '/financeiro/cadastros', icon: Scale },
             ].map((fn) => (

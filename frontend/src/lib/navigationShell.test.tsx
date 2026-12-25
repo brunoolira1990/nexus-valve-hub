@@ -12,7 +12,7 @@ import { ModuleTabs } from '@/components/pattern/ModuleTabs';
 describe('contrato de navegação — módulos e funções', () => {
   it('contém os módulos principais e as demais áreas sem órfãos', () => {
     expect(NAVIGATION_MODULES.filter((module) => module.primary === true).map((module) => module.label)).toEqual([
-      'Dashboard',
+      'Painel de indicadores',
       'Catálogo',
       'Compras',
       'Comercial',
@@ -24,8 +24,8 @@ describe('contrato de navegação — módulos e funções', () => {
     ]);
     expect(NAVIGATION_MODULES.filter((module) => module.primary !== true).map((module) => module.label)).toEqual([
       'Cadastros',
-      'CRM',
-      'Gestão de Resultado',
+      'Relacionamento com clientes',
+      'Resultado da empresa',
       'Folha / RH',
       'Contábil',
       'Contador',
@@ -45,7 +45,7 @@ describe('contrato de navegação — módulos e funções', () => {
     expect(new Set(fiscal?.functions.map((item) => item.group))).toEqual(
       new Set(['Operação', 'Bases e histórico', 'Gestão']),
     );
-    expect(fiscal?.functions.find((item) => item.path === '/central-dfe')?.label).toBe('Inbox Fiscal');
+    expect(fiscal?.functions.find((item) => item.path === '/central-dfe')?.label).toBe('Notas recebidas');
   });
 
   it('Compras exibe Entrada Própria sem bases importadas', () => {
@@ -82,7 +82,7 @@ describe('contrato de navegação — módulo e aba ativos', () => {
   it('conferência da base importada não ativa Entrada Própria de Compras', () => {
     const resolved = resolveNavigation('/nfe-entrada/9/conferencia');
     expect(resolved.module?.label).toBe('Fiscal');
-    expect(resolved.function?.label).toBe('NF-e Entrada (base)');
+    expect(resolved.function?.label).toBe('Notas de compra antigas (histórico)');
   });
 
   it('Dashboard não duplica abas do shell', () => {

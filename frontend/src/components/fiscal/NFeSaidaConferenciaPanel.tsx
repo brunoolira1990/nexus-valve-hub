@@ -1318,7 +1318,7 @@ export function NFeSaidaConferenciaPanel({
                     </div>
                   </div>
 
-                  {/* Acesso rápido: Pedido de Compra do Cliente (xPed) */}
+                  {/* Acesso rápido: Número do pedido de compra do cliente */}
                   <div
                     data-testid="saida-barra-pedido-cliente"
                     className="shrink-0 mb-3.5 rounded-2xl border border-border bg-card px-4 py-3"
@@ -1330,7 +1330,7 @@ export function NFeSaidaConferenciaPanel({
                           htmlFor="saida-pedido-cliente-rapido"
                           className="text-[13.5px] font-semibold text-nexus-petrol whitespace-nowrap shrink-0"
                         >
-                          Pedido de Compra do Cliente (xPed)
+                          Número do pedido de compra do cliente
                         </label>
                         <input
                           id="saida-pedido-cliente-rapido"
@@ -2039,10 +2039,10 @@ export function NFeSaidaConferenciaPanel({
                       <label className="block space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-medium text-muted-foreground">
-                            Pedido de Compra do Cliente (xPed)
+                            Número do pedido de compra do cliente
                           </span>
                           <span className="text-[13px] font-mono text-muted-foreground tabular-nums">
-                            {pedidoClienteNumero.trim().length}/15 (XML xPed)
+                            {pedidoClienteNumero.trim().length}/15 caracteres
                           </span>
                         </div>
                         <input
@@ -2061,7 +2061,7 @@ export function NFeSaidaConferenciaPanel({
                           >
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                             <span>
-                              O valor excede 15 caracteres: será salvo integralmente na NF-e, mas a tag &lt;xPed&gt; do XML NF-e 4.00 utiliza até 15 caracteres.
+                              O valor excede 15 caracteres: será salvo integralmente na NF-e, mas a tag A nota fiscal aceita até 15 caracteres neste campo.
                             </span>
                           </p>
                         ) : null}

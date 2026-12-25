@@ -36,9 +36,9 @@ export function ModuleHubShell({ module, children }: ModuleHubShellProps) {
       <PageHeader title={module.label} description={module.description} />
       {module.id === 'fiscal' ? (
         <div className="nexus-path-note">
-          <b>Como os “subs” funcionam aqui:</b> em vez de abrir submenus na lateral, cada página
-          mostra as próximas opções em cartões e botões. O caminho fica escrito no topo — por
-          exemplo <b>Início › Fiscal › NF-e de saída › NF-e</b> — e o Voltar está sempre ali.
+          <b>Como se anda aqui:</b> cada página mostra as próximas opções em cartões e botões, sem
+          menu escondido na lateral. O caminho fica escrito no topo — por exemplo
+          <b> Início › Fiscal › Notas fiscais de venda</b> — e o Voltar está sempre ali.
         </div>
       ) : null}
       {children}

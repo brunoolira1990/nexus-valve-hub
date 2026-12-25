@@ -94,7 +94,7 @@ const ContadorChecklistPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Checklist de fechamento</h1>
+      <h1 className="nexus-heading-xl">Lista de conferência do fechamento</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
         Obrigações do mês por empresa, com prazo e responsável (interno ou
         contador), e as obrigações SPED do Contábil integradas. Clique no

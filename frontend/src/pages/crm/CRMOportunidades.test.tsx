@@ -191,7 +191,7 @@ describe('CRM hub e CRMOportunidades', () => {
     );
 
     await screen.findByText('Projeto Válvulas Refinaria');
-    expect(screen.getByText('Pipeline aberto')).toBeInTheDocument();
+    expect(screen.getByText('Vendas em andamento')).toBeInTheDocument();
     expect(screen.getByText('Receita ponderada')).toBeInTheDocument();
     expect(screen.getByText('Funil por etapa (oportunidades abertas)')).toBeInTheDocument();
     expect(screen.getByText(/75% · R\$ 33\.750,00/)).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('CRM hub e CRMOportunidades', () => {
     await screen.findByText('Projeto Caldeira Estagnado');
     expect(screen.getByText('Estagnada (20d)')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Pipeline \(Kanban\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Funil de vendas/i }));
 
     const board = await screen.findByTestId('crm-pipeline-kanban');
     expect(board).toBeInTheDocument();
