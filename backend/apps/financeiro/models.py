@@ -1118,3 +1118,7 @@ class ContratoFinanceiro(models.Model):
         if not self.empresa_id:
             self.empresa_id = empresa_padrao_pk_ou_criar()
         super().save(*args, **kwargs)
+
+
+# Gestão orçamentária: orçado x realizado (benchmark leva 2).
+from apps.financeiro.models_orcamento import Orcamento  # noqa: E402,F401
