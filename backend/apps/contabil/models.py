@@ -322,3 +322,10 @@ class ObrigacaoSped(models.Model):
     @property
     def competencia(self) -> str:
         return f'{self.ano:04d}-{self.mes:02d}'
+
+
+# Ativo fixo / patrimônio com depreciação (benchmark leva 2).
+from apps.contabil.models_ativo_fixo import (  # noqa: E402,F401
+    AtivoFixo,
+    DepreciacaoAtivoFixo,
+)
