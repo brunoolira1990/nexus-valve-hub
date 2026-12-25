@@ -10,6 +10,14 @@ import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { toast } from 'sonner';
 import { formatMoneyBRL } from '@/lib/numberFields';
+import { formatDateBr } from '@/lib/dateBr';
+import {
+  CelulaPrincipal,
+  KpiLista,
+  dinheiroResumoLista,
+  numeroResumoLista,
+  useResumoLista,
+} from '@/components/list/resumoLista';
 
 function numSeguro(v: unknown): number {
   const x = Number(v);
@@ -18,6 +26,7 @@ function numSeguro(v: unknown): number {
 
 const PedidosCompra = () => {
   const navigate = useNavigate();
+  const resumo = useResumoLista('pedidos-compra/');
   const {
     items,
     count,
@@ -108,20 +117,26 @@ const PedidosCompra = () => {
         addLabel="Novo Pedido"
         searchValue={search}
         onSearch={setSearch}
-        searchPlaceholder="Digite parte do número do pedido de compra."
+        searchPlaceholder="Buscar por número ou fornecedor…"
         loading={loadingList}
         error={loadError ? 'Não foi possível carregar os pedidos de compra.' : null}
         onRetry={() => void reloadList()}
         pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+        summary={(
+          <>
+            <KpiLista rotulo="Aguardando recebimento" valor={numeroResumoLista(resumo, 'aguardando_recebimento')} detalhe={`${dinheiroResumoLista(resumo, 'valor_aguardando')} em pedidos abertos`} />
+            <KpiLista rotulo="Entrega atrasada" valor={numeroResumoLista(resumo, 'atrasados')} detalhe={`${numeroResumoLista(resumo, 'parcialmente_recebidos')} parcialmente recebido(s)`} alerta={Number(resumo?.atrasados || 0) > 0} />
+            <KpiLista rotulo="Recebidos" valor={numeroResumoLista(resumo, 'recebidos')} detalhe={`${numeroResumoLista(resumo, 'total')} pedidos no total`} />
+          </>
+        )}
       >
         <DataTable mobileMode="cards">
           <thead>
             <tr>
-              <th>Número</th>
+              <th>Pedido</th>
               <th>Fornecedor</th>
-              <th>Data</th>
               <th>Status</th>
-              <th>Valor Total</th>
+              <th className="text-right">Valor total</th>
               <th className="w-36 text-right">Ações</th>
             </tr>
           </thead>
@@ -139,15 +154,14 @@ const PedidosCompra = () => {
             ) : (
             items.map((pedido) => (
               <tr key={pedido.id}>
-                <td data-label="Número" className="font-medium">{pedido.numero ?? '—'}</td>
-                <td data-label="Fornecedor">{pedido.fornecedor_nome ?? '—'}</td>
-                <td data-label="Data">{pedido.data ?? ''}</td>
+                <td data-label="Pedido"><CelulaPrincipal principal={pedido.numero ?? '—'} secundario={formatDateBr(pedido.data)} /></td>
+                <td data-label="Fornecedor"><CelulaPrincipal principal={pedido.fornecedor_nome ?? '—'} /></td>
                 <td data-label="Status">
                   <StatusBadge status={pedido.status ?? ''} />
                 </td>
-                <td data-label="Valor total">{formatMoneyBRL(numSeguro(pedido.valor_total))}</td>
+                <td data-label="Valor total" className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoneyBRL(numSeguro(pedido.valor_total))}</td>
                 <td data-label="Ações" className="text-right">
-                  <div className="flex flex-wrap justify-end gap-1">
+                  <div className="flex flex-nowrap justify-end gap-1">
                     <button type="button" className="erp-btn-ghost erp-btn-sm" aria-label="Editar pedido" title="Editar" onClick={() => void handleEditar(pedido.id)}>
                       <Pencil className="h-4 w-4" />
                     </button>

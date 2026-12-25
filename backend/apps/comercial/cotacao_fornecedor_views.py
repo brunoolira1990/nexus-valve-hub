@@ -42,6 +42,7 @@ from .cotacao_fornecedor_service import (
     registrar_resposta,
     selecionar_referencia,
 )
+from .resumos_lista import resumo_cotacoes
 from .models import (
     CotacaoFornecedor,
     CotacaoFornecedorItem,
@@ -85,7 +86,13 @@ class CotacaoFornecedorViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
         return [cls() for cls in classes] + [RbacPermission()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        # Cotacao manual sem proposta nao tem empresa: e compartilhada
+        # (legado), nao some no recorte da empresa ativa.
+        qs = self.aplicar_escopo_empresa_compartilhado(
+            CotacaoFornecedor.objects.select_related('proposta', 'responsavel').prefetch_related(
+                'itens', 'participantes__fornecedor'
+            )
+        )
         proposta_id = self.request.query_params.get('proposta_id')
         if proposta_id and str(proposta_id).isdigit():
             qs = qs.filter(proposta_id=int(proposta_id))
@@ -93,6 +100,11 @@ class CotacaoFornecedorViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
         if status_f:
             qs = qs.filter(status=status_f)
         return qs.order_by('-data', '-id')
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = self.aplicar_escopo_empresa_compartilhado(CotacaoFornecedor.objects.all())
+        return Response(resumo_cotacoes(qs))
 
     def _novo_numero(self):
         prefixo = f'CF-{timezone.localdate().strftime("%Y%m%d")}-'

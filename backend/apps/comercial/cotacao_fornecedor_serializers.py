@@ -129,13 +129,16 @@ class CotacaoFornecedorParticipanteSerializer(serializers.ModelSerializer):
 
 class CotacaoFornecedorSerializer(serializers.ModelSerializer):
     proposta_id = serializers.PrimaryKeyRelatedField(source='proposta', read_only=True)
+    # Numero da proposta no payload: a lista nao precisa carregar 200
+    # propostas completas so para mapear id->numero (travava a tela).
+    proposta_numero = serializers.CharField(source='proposta.numero', read_only=True, default=None)
     responsavel_nome = serializers.SerializerMethodField(read_only=True)
     itens = CotacaoFornecedorItemSerializer(many=True, read_only=True)
     participantes = CotacaoFornecedorParticipanteSerializer(many=True, read_only=True)
 
     class Meta:
         model = CotacaoFornecedor
-        fields = ('id', 'numero', 'proposta_id', 'data', 'responsavel', 'responsavel_nome', 'prazo_resposta', 'observacao', 'status', 'criado_em', 'atualizado_em', 'itens', 'participantes')
+        fields = ('id', 'numero', 'proposta_id', 'proposta_numero', 'data', 'responsavel', 'responsavel_nome', 'prazo_resposta', 'observacao', 'status', 'criado_em', 'atualizado_em', 'itens', 'participantes')
         read_only_fields = ('numero', 'responsavel', 'responsavel_nome', 'status', 'criado_em', 'atualizado_em', 'itens', 'participantes')
 
     def get_responsavel_nome(self, obj):

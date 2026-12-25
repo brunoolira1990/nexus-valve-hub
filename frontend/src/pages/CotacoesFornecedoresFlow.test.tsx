@@ -287,6 +287,7 @@ describe('home de Cotações com Fornecedores', () => {
       id: 8,
       numero: 'CF-20260831-0008',
       proposta_id: 42,
+      proposta_numero: 'P-0042',
       responsavel_nome: 'Ana',
       status: 'CONCLUIDA',
     });

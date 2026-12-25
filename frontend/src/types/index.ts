@@ -4110,6 +4110,7 @@ export interface CotacaoFornecedor {
   id: number;
   numero: string;
   proposta_id: number | null;
+  proposta_numero?: string | null;
   data: string;
   responsavel: number;
   responsavel_nome: string;

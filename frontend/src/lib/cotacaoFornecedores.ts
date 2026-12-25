@@ -71,7 +71,7 @@ export function filtrarCotacoes(
     if (filtros.status !== 'TODOS' && cotacao.status !== filtros.status) return false;
     if (filtros.origem !== 'TODAS' && origemCotacao(cotacao) !== filtros.origem) return false;
     if (!termo) return true;
-    const proposta = cotacao.proposta_id == null ? '' : propostaNumeroPorId[cotacao.proposta_id] || String(cotacao.proposta_id);
+    const proposta = cotacao.proposta_id == null ? '' : cotacao.proposta_numero || propostaNumeroPorId[cotacao.proposta_id] || String(cotacao.proposta_id);
     return [cotacao.numero, cotacao.responsavel_nome, proposta, labelOrigemCotacao(cotacao), labelStatusCotacao(cotacao.status)]
       .join(' ')
       .toLocaleLowerCase('pt-BR')

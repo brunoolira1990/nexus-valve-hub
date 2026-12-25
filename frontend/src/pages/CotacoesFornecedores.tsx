@@ -7,14 +7,20 @@ import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { formatDateBr } from '@/lib/dateBr';
 import { apiErrorMessage } from '@/services/api/config';
-import { cotacoesFornecedoresService, propostasService } from '@/services/api/comercial';
+import { cotacoesFornecedoresService } from '@/services/api/comercial';
 import {
   filtrarCotacoes,
   labelOrigemCotacao,
   labelStatusCotacao,
   type CotacaoOrigemFiltro,
 } from '@/lib/cotacaoFornecedores';
-import type { CotacaoFornecedor, CotacaoFornecedorStatus, Proposta } from '@/types';
+import type { CotacaoFornecedor, CotacaoFornecedorStatus } from '@/types';
+import {
+  CelulaPrincipal,
+  KpiLista,
+  numeroResumoLista,
+  useResumoLista,
+} from '@/components/list/resumoLista';
 
 type FiltrosCotacao = {
   busca: string;
@@ -32,7 +38,7 @@ function formatDateTime(value: string | null | undefined): string {
 export default function CotacoesFornecedores() {
   const navigate = useNavigate();
   const [cotacoes, setCotacoes] = useState<CotacaoFornecedor[]>([]);
-  const [propostas, setPropostas] = useState<Proposta[]>([]);
+  const resumo = useResumoLista('cotacoes-fornecedores/');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filtros, setFiltros] = useState<FiltrosCotacao>({
@@ -45,12 +51,9 @@ export default function CotacoesFornecedores() {
     setLoading(true);
     setError('');
     try {
-      const [cotacoesRows, propostasRows] = await Promise.all([
-        cotacoesFornecedoresService.list({ limit: 200 }),
-        propostasService.getAll({ limit: 200 }),
-      ]);
+      // Sem carregar propostas: o numero vem no payload (proposta_numero).
+      const cotacoesRows = await cotacoesFornecedoresService.list({ limit: 200 });
       setCotacoes(cotacoesRows);
-      setPropostas(propostasRows);
     } catch (err) {
       setError(apiErrorMessage(err, { fallback: 'Não foi possível carregar as cotações.' }));
     } finally {
@@ -62,17 +65,9 @@ export default function CotacoesFornecedores() {
     void load();
   }, []);
 
-  const propostaNumeroPorId = useMemo(() => {
-    const map: Record<number, string> = {};
-    for (const proposta of propostas) {
-      map[proposta.id] = proposta.numero;
-    }
-    return map;
-  }, [propostas]);
-
   const cotacoesFiltradas = useMemo(
-    () => filtrarCotacoes(cotacoes, filtros, propostaNumeroPorId),
-    [cotacoes, filtros, propostaNumeroPorId],
+    () => filtrarCotacoes(cotacoes, filtros),
+    [cotacoes, filtros],
   );
 
   return (
@@ -98,11 +93,17 @@ export default function CotacoesFornecedores() {
 
       {error ? <div className="erp-alert erp-alert-error mb-4">{error}</div> : null}
 
+      <div className="mb-3.5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <KpiLista rotulo="Cotações abertas" valor={numeroResumoLista(resumo, 'abertas')} detalhe={`${numeroResumoLista(resumo, 'total')} no total`} />
+        <KpiLista rotulo="Prazo de resposta vencido" valor={numeroResumoLista(resumo, 'prazo_vencido')} detalhe="aguardando fornecedor" alerta={Number(resumo?.prazo_vencido || 0) > 0} />
+        <KpiLista rotulo="Concluídas no mês" valor={numeroResumoLista(resumo, 'concluidas_mes')} detalhe="comparativo fechado" />
+      </div>
+
       <div className="space-y-4">
         {/* Filtros */}
         <div className="flex flex-wrap gap-3">
           <input
-            className="erp-input flex-1 min-w-[200px] max-w-md"
+            className="erp-input w-auto flex-1 basis-60"
             placeholder="Buscar por número, Proposta ou responsável..."
             aria-label="Buscar cotação"
             value={filtros.busca}
@@ -112,7 +113,7 @@ export default function CotacoesFornecedores() {
           />
 
           <select
-            className="erp-input min-w-[180px]"
+            className="erp-input w-auto min-w-[180px] flex-none"
             aria-label="Filtrar por status"
             value={filtros.status}
             onChange={(event) =>
@@ -131,7 +132,7 @@ export default function CotacoesFornecedores() {
           </select>
 
           <select
-            className="erp-input min-w-[180px]"
+            className="erp-input w-auto min-w-[180px] flex-none"
             aria-label="Filtrar por origem"
             value={filtros.origem}
             onChange={(event) =>
@@ -174,11 +175,9 @@ export default function CotacoesFornecedores() {
             <DataTable>
               <thead>
                 <tr>
-                  <th>Número</th>
+                  <th>Cotação</th>
                   <th>Origem</th>
                   <th>Proposta</th>
-                  <th>Itens</th>
-                  <th>Fornecedores</th>
                   <th>Status</th>
                   <th>Atualização</th>
                   <th className="w-24">Ação</th>
@@ -187,7 +186,7 @@ export default function CotacoesFornecedores() {
               <tbody>
                 {cotacoesFiltradas.map((cotacao) => (
                   <tr key={cotacao.id}>
-                    <td className="font-medium">{cotacao.numero}</td>
+                    <td><CelulaPrincipal principal={cotacao.numero} secundario={`${cotacao.itens.length} item(ns) · ${cotacao.participantes.length} fornecedor(es)`} /></td>
                     <td>{labelOrigemCotacao(cotacao)}</td>
                     <td>
                       {cotacao.proposta_id == null ? (
@@ -197,20 +196,17 @@ export default function CotacoesFornecedores() {
                           className="text-primary hover:underline"
                           to={`/propostas/${cotacao.proposta_id}`}
                         >
-                          {propostaNumeroPorId[cotacao.proposta_id] ||
-                            `#${cotacao.proposta_id}`}
+                          {cotacao.proposta_numero || `#${cotacao.proposta_id}`}
                         </Link>
                       )}
                     </td>
-                    <td>{cotacao.itens.length}</td>
-                    <td>{cotacao.participantes.length}</td>
                     <td>
                       <StatusBadge
                         status={cotacao.status}
                         label={labelStatusCotacao(cotacao.status)}
                       />
                     </td>
-                    <td className="text-sm">{formatDateTime(cotacao.atualizado_em)}</td>
+                    <td className="whitespace-nowrap text-sm">{formatDateTime(cotacao.atualizado_em)}</td>
                     <td>
                       <button
                         type="button"
