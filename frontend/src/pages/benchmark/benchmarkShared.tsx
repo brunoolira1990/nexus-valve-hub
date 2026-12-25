@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { EmptyState, ErrorState, LoadingState } from '@/components/pattern/PageStates';
@@ -22,6 +23,9 @@ export function ListaBenchmark<T extends { id: number }>({
   vazioTitulo,
   vazioMensagem,
   recarregarSinal = 0,
+  novoHref,
+  novoLabel = 'Novo cadastro',
+  detalheHref,
 }: {
   titulo: string;
   descricao: string;
@@ -30,12 +34,21 @@ export function ListaBenchmark<T extends { id: number }>({
   vazioTitulo: string;
   vazioMensagem: string;
   recarregarSinal?: number;
+  novoHref?: string;
+  novoLabel?: string;
+  detalheHref?: (item: T) => string;
 }) {
   const { dados, carregando, erro, recarregar } = useDados(buscar, [recarregarSinal]);
+  const navigate = useNavigate();
 
   return (
     <div>
-      <PageHeader title={titulo} description={descricao} />
+      <PageHeader
+        title={titulo}
+        description={descricao}
+        onAdd={novoHref ? () => navigate(novoHref) : undefined}
+        addLabel={novoLabel}
+      />
       <DataTableShell>
         {carregando && !dados ? (
           <LoadingState variant="table" message={`Carregando ${titulo.toLowerCase()}…`} />
@@ -61,8 +74,12 @@ export function ListaBenchmark<T extends { id: number }>({
             </thead>
             <tbody>
               {dados.map((item) => (
-                <tr key={item.id}>
-                  {colunas.map((coluna) => (
+                <tr
+                  key={item.id}
+                  className={detalheHref ? 'cursor-pointer' : undefined}
+                  onClick={detalheHref ? () => navigate(detalheHref(item)) : undefined}
+                >
+                  {colunas.map((coluna, indice) => (
                     <td
                       key={coluna.titulo}
                       className={
@@ -70,8 +87,23 @@ export function ListaBenchmark<T extends { id: number }>({
                           ? 'whitespace-nowrap text-right tabular-nums'
                           : undefined
                       }
+                      onClick={
+                        indice > 0 && coluna.titulo === 'Ação'
+                          ? (e) => e.stopPropagation()
+                          : undefined
+                      }
                     >
-                      {coluna.render(item)}
+                      {indice === 0 && detalheHref ? (
+                        <Link
+                          to={detalheHref(item)}
+                          className="font-semibold text-nexus-petrol hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {coluna.render(item)}
+                        </Link>
+                      ) : (
+                        coluna.render(item)
+                      )}
                     </td>
                   ))}
                 </tr>

@@ -431,7 +431,7 @@ const comercialFunctions = [
   fn({
     id: 'comercial-tabelas-preco', label: 'Tabelas de Preço', path: '/comercial/tabelas-preco',
     description: 'Política comercial com vigência, itens por produto/família e desconto máximo.', group: 'Comercial',
-    routes: [{ pattern: '/comercial/tabelas-preco' }],
+    routes: [{ pattern: '/comercial/tabelas-preco' }, { pattern: '/comercial/tabelas-preco/nova' }, { pattern: '/comercial/tabelas-preco/:id' }],
   }),
   fn({
     id: 'comercial-vendas-triangulares', label: 'Vendas Triangulares', path: '/comercial/vendas-triangulares',

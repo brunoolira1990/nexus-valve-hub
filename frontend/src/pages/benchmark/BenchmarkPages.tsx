@@ -35,6 +35,9 @@ export function TabelasPrecoPage() {
       titulo="Tabelas de preço"
       descricao="Política comercial por empresa: vigência, itens por produto/família e desconto máximo para a proposta."
       buscar={benchmarkService.tabelasPreco}
+      novoHref="/comercial/tabelas-preco/nova"
+      novoLabel="Nova tabela"
+      detalheHref={(t) => `/comercial/tabelas-preco/${t.id}`}
       vazioTitulo="Nenhuma tabela de preço."
       vazioMensagem="Cadastre uma tabela vigente para a consulta de preço da proposta usar."
       colunas={[

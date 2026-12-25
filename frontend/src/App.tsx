@@ -71,6 +71,7 @@ import {
   TabelasPrecoPage,
   VendasTriangularesPage,
 } from "./pages/benchmark/BenchmarkPages";
+import { TabelaPrecoFormPage } from "./pages/benchmark/TabelaPrecoForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -409,6 +410,8 @@ const App = () => (
         <Route path="regras-fiscais/reforma-2027" element={<CockpitReforma2027Page />} />
         <Route path="propostas" element={<Propostas />} />
         <Route path="comercial/tabelas-preco" element={<TabelasPrecoPage />} />
+        <Route path="comercial/tabelas-preco/nova" element={<TabelaPrecoFormPage />} />
+        <Route path="comercial/tabelas-preco/:id" element={<TabelaPrecoFormPage />} />
         <Route path="comercial/vendas-triangulares" element={<VendasTriangularesPage />} />
         <Route path="propostas/nova" element={<PropostaDetalhe />} />
         <Route path="propostas/:id" element={<PropostaDetalhe />} />
