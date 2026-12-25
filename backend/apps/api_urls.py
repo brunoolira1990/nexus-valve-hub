@@ -50,6 +50,17 @@ from apps.notificacoes.views import NotificacaoViewSet
 from apps.comercial.analise_financeira_views import AnaliseFinanceiraPropostaViewSet
 from apps.comercial.vendedor_views import VendedorViewSet
 from apps.contabil.views import BalanceteView, ContaViewSet, LancamentoViewSet
+from apps.contabil.views_onda2 import (
+    BalanceteOnda2View,
+    BalancoContabilView,
+    DreContabilView,
+    LancamentoContabilViewSet,
+    MapeamentoContabilViewSet,
+    ObrigacaoSpedViewSet,
+    PeriodoContabilViewSet,
+    RazaoContabilView,
+    SeedPlanoContabilView,
+)
 from apps.financeiro.views import (
     BaixaFinanceiraViewSet,
     CategoriaFinanceiraViewSet,
@@ -313,6 +324,10 @@ router.register(
 )
 router.register(r'contas', ContaViewSet, basename='conta')
 router.register(r'lancamentos', LancamentoViewSet, basename='lancamento')
+router.register(r'contabil/lancamentos-contabeis', LancamentoContabilViewSet, basename='contabil-lancamento')
+router.register(r'contabil/mapeamentos', MapeamentoContabilViewSet, basename='contabil-mapeamento')
+router.register(r'contabil/obrigacoes-sped', ObrigacaoSpedViewSet, basename='contabil-obrigacao-sped')
+router.register(r'contabil/periodos', PeriodoContabilViewSet, basename='contabil-periodo')
 router.register(r'certificados', CertificadoViewSet, basename='certificado')
 router.register(r'certificados-qualidade', CertificadoQualidadeViewSet, basename='certificado-qualidade')
 router.register(r'certificados-fornecedor', CertificadoFornecedorEntradaViewSet, basename='certificado-fornecedor')
@@ -555,6 +570,11 @@ urlpatterns = [
     path('fiscal/apuracao/', ApuracaoView.as_view(), name='fiscal-apuracao'),
     path('apuracao/', ApuracaoView.as_view(), name='apuracao'),
     path('balancete/', BalanceteView.as_view(), name='balancete'),
+    path('contabil/relatorios/balancete/', BalanceteOnda2View.as_view(), name='contabil-balancete-onda2'),
+    path('contabil/relatorios/dre/', DreContabilView.as_view(), name='contabil-dre'),
+    path('contabil/relatorios/balanco/', BalancoContabilView.as_view(), name='contabil-balanco'),
+    path('contabil/relatorios/razao/', RazaoContabilView.as_view(), name='contabil-razao'),
+    path('contabil/plano/seed/', SeedPlanoContabilView.as_view(), name='contabil-plano-seed'),
     path(
         'familias/<int:pk>/propagar-descricoes/',
         FamiliaProdutoViewSet.as_view({'post': 'propagar_descricoes'}),

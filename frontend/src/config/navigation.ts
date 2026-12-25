@@ -195,6 +195,11 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'folha-rh-geral': { icon: UserCircle, color: '#0F766E' },
   'contabil-plano': { icon: BookOpen, color: '#334155' },
   'contabil-balancete': { icon: Scale, color: '#475569' },
+  'contabil-painel': { icon: Gauge, color: '#0F766E' },
+  'contabil-lancamentos': { icon: ClipboardList, color: '#1F3552' },
+  'contabil-relatorios': { icon: BarChart3, color: '#0369A1' },
+  'contabil-sped': { icon: FileText, color: '#7C3AED' },
+  'contabil-mapeamentos': { icon: ArrowRightLeft, color: '#B45309' },
   'notificacoes-lista': { icon: Bell, color: '#B91C1C' },
   'auditoria-eventos': { icon: History, color: '#1F3552' },
 };
@@ -758,6 +763,18 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     id: 'contabil', label: 'Contábil', description: 'Lançamentos, balancete e plano de contas.', icon: BookOpen, color: '#334155',
     homePath: '/contabil', hubPath: '/contabil',
     functions: [
+      fn({ id: 'contabil-painel', label: 'Painel Contábil', path: '/contabil/painel', description: 'KPIs da competência, pendências e geração automática de lançamentos.', group: 'Contábil' }),
+      fn({
+        id: 'contabil-lancamentos', label: 'Lançamentos', path: '/contabil/lancamentos', description: 'Lançamentos manuais e automáticos, postagem e estorno.', group: 'Contábil',
+        routes: [
+          { pattern: '/contabil/lancamentos' },
+          { pattern: '/contabil/lancamentos/novo', label: 'Novo lançamento contábil' },
+          { pattern: '/contabil/lancamentos/:id', label: 'Detalhe do lançamento' },
+        ],
+      }),
+      fn({ id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios', description: 'Balancete, DRE e balanço patrimonial da competência.', group: 'Contábil' }),
+      fn({ id: 'contabil-sped', label: 'SPED', path: '/contabil/sped', description: 'Obrigações SPED: gerar, validar, baixar e marcar entregue.', group: 'Contábil' }),
+      fn({ id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos', description: 'Contas de débito e crédito por evento da operação.', group: 'Contábil' }),
       fn({
         id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil', description: 'Contas sintéticas e analíticas.', group: 'Contábil',
         routes: [
@@ -770,6 +787,11 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
       fn({ id: 'contabil-balancete', label: 'Balancete', path: '/contabil/balancete', description: 'Saldos por conta no período.', group: 'Contábil' }),
     ],
     tabs: [
+      { id: 'contabil-painel', label: 'Painel Contábil', path: '/contabil/painel' },
+      { id: 'contabil-lancamentos', label: 'Lançamentos', path: '/contabil/lancamentos' },
+      { id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios' },
+      { id: 'contabil-sped', label: 'SPED', path: '/contabil/sped' },
+      { id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos' },
       { id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil' },
       { id: 'contabil-balancete', label: 'Balancete', path: '/contabil/balancete' },
     ],

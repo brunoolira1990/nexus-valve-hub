@@ -151,6 +151,13 @@ import Contabil, {
   ContabilContaExcluirPage,
   ContabilContaFormPage,
 } from "./pages/Contabil";
+import ContabilPainelPage from "./pages/contabil/ContabilPainelPage";
+import LancamentosContabeisPage from "./pages/contabil/LancamentosContabeisPage";
+import LancamentoContabilFormPage from "./pages/contabil/LancamentoContabilFormPage";
+import LancamentoContabilDetalhePage from "./pages/contabil/LancamentoContabilDetalhePage";
+import RelatoriosContabeisPage from "./pages/contabil/RelatoriosContabeisPage";
+import ObrigacoesSpedPage from "./pages/contabil/ObrigacoesSpedPage";
+import MapeamentosContabeisPage from "./pages/contabil/MapeamentosContabeisPage";
 import FinanceiroVisaoGeral from "./pages/financeiro/FinanceiroVisaoGeral";
 import ContasReceber from "./pages/financeiro/ContasReceber";
 import ContasPagar from "./pages/financeiro/ContasPagar";
@@ -429,6 +436,13 @@ const App = () => (
         <Route path="fiscal/guias-difal-fcp/:id" element={<GuiaDifalFcpDetalhePage />} />
         <Route path="contabil" element={<Contabil />} />
         <Route path="contabil/balancete" element={<ContabilBalancetePage />} />
+        <Route path="contabil/painel" element={<ContabilPainelPage />} />
+        <Route path="contabil/lancamentos" element={<LancamentosContabeisPage />} />
+        <Route path="contabil/lancamentos/novo" element={<LancamentoContabilFormPage />} />
+        <Route path="contabil/lancamentos/:id" element={<LancamentoContabilDetalhePage />} />
+        <Route path="contabil/relatorios" element={<RelatoriosContabeisPage />} />
+        <Route path="contabil/sped" element={<ObrigacoesSpedPage />} />
+        <Route path="contabil/mapeamentos" element={<MapeamentosContabeisPage />} />
         <Route path="contabil/contas/nova" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
