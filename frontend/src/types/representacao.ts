@@ -1334,6 +1334,14 @@ export interface DashboardRepresentacaoData {
       fechamentos_fechados: number;
       fechamentos_contestados: number;
     };
+    comissoes_mes?: {
+      competencia_inicio: string;
+      competencia_fim: string;
+      quantidade_lancamentos: number;
+      total: string;
+      fechado: string;
+      apurado_disponivel: string;
+    };
     nfse_tributos: {
       quantidade_ativas: number;
       autorizadas: number;

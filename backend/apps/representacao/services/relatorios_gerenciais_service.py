@@ -373,6 +373,24 @@ def montar_dashboard_representacao(params: dict[str, Any], request=None) -> dict
     )['total']
     com_total_liquido = lanc_qs.aggregate(total=Coalesce(Sum('valor_comissao'), ZERO))['total']
 
+    # Comissões do mês corrente (KPI do painel): competência do mês atual,
+    # respeitando escopo de empresa/representada, independente do período
+    # filtrado na tela — é o número que o gestor olha todo dia.
+    inicio_mes = hoje.replace(day=1)
+    fim_mes = (inicio_mes + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    lanc_mes_qs = _filtrar_lancamentos(
+        {**f, 'data_inicio': inicio_mes, 'data_fim': fim_mes, 'situacao': ''}
+    ).exclude(status=LancamentoComissao.Status.CANCELADO)
+    com_mes_agg = lanc_mes_qs.aggregate(
+        qtd=Count('id'), total=Coalesce(Sum('valor_comissao'), ZERO)
+    )
+    com_mes_fechado = lanc_mes_qs.filter(status=LancamentoComissao.Status.FECHADO).aggregate(
+        total=Coalesce(Sum('valor_comissao'), ZERO)
+    )['total']
+    com_mes_apurado = lanc_mes_qs.filter(status=LancamentoComissao.Status.APURADO).aggregate(
+        total=Coalesce(Sum('valor_comissao'), ZERO)
+    )['total']
+
     fech_qs = FechamentoComissao.objects.all()
     fech_qs = _aplicar_escopo_empresa(fech_qs, f)
     if f['representada_id']:
@@ -617,6 +635,14 @@ def montar_dashboard_representacao(params: dict[str, Any], request=None) -> dict
                 'fechado': _s2(com_fechado),
                 'fechamentos_fechados': fech_fechados,
                 'fechamentos_contestados': fech_contestados,
+            },
+            'comissoes_mes': {
+                'competencia_inicio': inicio_mes.isoformat(),
+                'competencia_fim': fim_mes.isoformat(),
+                'quantidade_lancamentos': com_mes_agg['qtd'],
+                'total': _s2(com_mes_agg['total']),
+                'fechado': _s2(com_mes_fechado),
+                'apurado_disponivel': _s2(com_mes_apurado),
             },
             'nfse_tributos': {
                 'quantidade_ativas': nfse_agg['qtd'],

@@ -1,19 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  AlertTriangle,
-  ArrowRight,
-  BarChart3,
-  Briefcase,
-  FileSpreadsheet,
-  FileText,
-  Receipt,
-  RefreshCw,
-  Wallet,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/nexus';
+import { KpiLista } from '@/components/list/resumoLista';
 import { RepresentadaSearchSelect } from '@/components/representacao/RepresentacaoEntitySelects';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,6 +26,43 @@ function formatMoney(v?: string | number | null): string {
   const n = Number(v ?? 0);
   if (Number.isNaN(n)) return 'R$ 0,00';
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+/** Linha compacta de resumo: rótulo + valor, detalhe discreto à direita. */
+function LinhaResumo({
+  rotulo,
+  valor,
+  detalhe,
+  rota,
+}: {
+  rotulo: string;
+  valor: string;
+  detalhe?: string;
+  rota?: string;
+}) {
+  const conteudo = (
+    <>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-foreground">{rotulo}</span>
+        {detalhe ? (
+          <span className="block truncate text-xs text-muted-foreground">{detalhe}</span>
+        ) : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums">
+        {valor}
+        {rota ? <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> : null}
+      </span>
+    </>
+  );
+  const classe =
+    'flex items-center justify-between gap-3 border-b border-border/50 py-2 last:border-0';
+  return rota ? (
+    <Link to={rota} className={`${classe} hover:bg-muted/40`}>
+      {conteudo}
+    </Link>
+  ) : (
+    <div className={classe}>{conteudo}</div>
+  );
 }
 
 export default function RepresentacaoDashboardPage() {
@@ -73,12 +101,14 @@ export default function RepresentacaoDashboardPage() {
   }, [carregar]);
 
   const kpis = dados?.kpis;
+  const comissoesMes = kpis?.comissoes_mes;
+  const periodoFiltrado = Boolean(dataInicio || dataFim);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        title="Painel Gerencial — Representação Comercial"
-        description="Visão executiva consolidada de pedidos intermediados, faturamento de terceiros, eventos (3 domínios), comissões, NFS-e e recebimentos — isolada de venda própria."
+        title="Representação Comercial"
+        description="Comissões, contratos, NFS-e e recebimentos das empresas representadas — separado da venda própria."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => void carregar()} disabled={loading}>
@@ -95,50 +125,76 @@ export default function RepresentacaoDashboardPage() {
         }
       />
 
-      {/* Filtros */}
-      <Card>
-        <CardContent className="pt-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-            <div>
-              <Label className="text-xs">Empresa Representada</Label>
-              <RepresentadaSearchSelect
-                valueId={repId}
-                selectedRepresentada={repObj}
-                showShortcutAction={false}
-                onSelect={(r) => {
-                  setRepId(r.id);
-                  setRepObj(r);
-                }}
-                onClear={() => {
-                  setRepId(null);
-                  setRepObj(null);
-                }}
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Data Início</Label>
-              <Input
-                type="date"
-                value={dataInicio}
-                onChange={(e) => setDataInicio(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Data Fim</Label>
-              <Input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
-            </div>
-            <div>
-              <Label className="text-xs">Janela Alerta Contratos (dias)</Label>
-              <Input
-                type="number"
-                min={0}
-                value={diasVencContrato}
-                onChange={(e) => setDiasVencContrato(e.target.value)}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Filtros compactos em uma linha */}
+      <div className="flex flex-wrap items-end gap-2.5">
+        <div className="min-w-[220px] flex-1 basis-56">
+          <Label className="text-xs">Empresa representada</Label>
+          <RepresentadaSearchSelect
+            valueId={repId}
+            selectedRepresentada={repObj}
+            showShortcutAction={false}
+            onSelect={(r) => {
+              setRepId(r.id);
+              setRepObj(r);
+            }}
+            onClear={() => {
+              setRepId(null);
+              setRepObj(null);
+            }}
+          />
+        </div>
+        <div>
+          <Label className="text-xs" htmlFor="rep-data-inicio">
+            De
+          </Label>
+          <Input
+            id="rep-data-inicio"
+            type="date"
+            className="h-9 w-auto"
+            value={dataInicio}
+            onChange={(e) => setDataInicio(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label className="text-xs" htmlFor="rep-data-fim">
+            Até
+          </Label>
+          <Input
+            id="rep-data-fim"
+            type="date"
+            className="h-9 w-auto"
+            value={dataFim}
+            onChange={(e) => setDataFim(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label className="text-xs" htmlFor="rep-dias-vencimento">
+            Contratos vencendo em (dias)
+          </Label>
+          <Input
+            id="rep-dias-vencimento"
+            type="number"
+            min={0}
+            className="h-9 w-24"
+            value={diasVencContrato}
+            onChange={(e) => setDiasVencContrato(e.target.value)}
+          />
+        </div>
+        {periodoFiltrado || repId ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDataInicio('');
+              setDataFim('');
+              setRepId(null);
+              setRepObj(null);
+            }}
+          >
+            Limpar filtros
+          </Button>
+        ) : null}
+      </div>
 
       {erro && (
         <Card className="border-destructive/50">
@@ -146,13 +202,12 @@ export default function RepresentacaoDashboardPage() {
         </Card>
       )}
 
-      {/* Alertas Operacionais */}
       {dados && dados.alertas_operacionais.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <AlertTriangle className="h-4 w-4 text-warning-soft-foreground" />
-              Alertas Operacionais ({dados.alertas_operacionais.length})
+              Precisa de atenção ({dados.alertas_operacionais.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -161,7 +216,7 @@ export default function RepresentacaoDashboardPage() {
                 <Link
                   key={al.codigo}
                   to={al.rota}
-                  className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm hover:bg-muted/40 transition-colors"
+                  className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm transition-colors hover:bg-muted/40"
                 >
                   <div className="flex items-center gap-2">
                     <Badge
@@ -185,179 +240,123 @@ export default function RepresentacaoDashboardPage() {
         </Card>
       )}
 
-      {/* Cards KPI principais */}
       {kpis && (
         <>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {/* KPIs do dia a dia: o que tem número e pede ação */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Link to="/representacao/fechamentos" aria-label="Ver fechamentos de comissão">
+              <KpiLista
+                rotulo="Comissões do mês"
+                valor={formatMoney(comissoesMes?.total ?? kpis.comissoes.total_liquido)}
+                detalhe={
+                  comissoesMes
+                    ? `Fechado ${formatMoney(comissoesMes.fechado)} · apurado ${formatMoney(comissoesMes.apurado_disponivel)}`
+                    : `Fechado ${formatMoney(kpis.comissoes.fechado)}`
+                }
+              />
+            </Link>
+            <Link to="/representacao/contratos" aria-label="Ver contratos de representação">
+              <KpiLista
+                rotulo="Contratos ativos"
+                valor={String(kpis.contratos.contratos_vigentes)}
+                detalhe={
+                  kpis.contratos.versoes_proximas_vencimento > 0
+                    ? `${kpis.contratos.versoes_proximas_vencimento} vencendo em ${kpis.contratos.janela_dias_vencimento} dias`
+                    : `Nenhum vencendo em ${kpis.contratos.janela_dias_vencimento} dias`
+                }
+                alerta={kpis.contratos.versoes_proximas_vencimento > 0}
+              />
+            </Link>
+            <Link to="/representacao/nfse" aria-label="Ver NFS-e de comissões">
+              <KpiLista
+                rotulo="NFS-e pendentes"
+                valor={String(kpis.nfse_tributos.pendentes_emissao)}
+                detalhe={`${kpis.nfse_tributos.autorizadas} autorizada(s) · líquido ${formatMoney(kpis.nfse_tributos.valor_liquido_nfse)}`}
+                alerta={kpis.nfse_tributos.pendentes_emissao > 0}
+              />
+            </Link>
+            <Link to="/representacao/representadas" aria-label="Ver empresas representadas">
+              <KpiLista
+                rotulo="Representadas"
+                valor={String(kpis.contratos.representadas_ativas)}
+                detalhe={`${kpis.pedidos.quantidade} pedido(s) intermediado(s) no período`}
+              />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Briefcase className="h-3.5 w-3.5" />
-                  Pedidos & Faturamento Terceiros
-                </CardDescription>
-                <CardTitle className="text-xl">
-                  {formatMoney(kpis.faturamento_terceiros.valor_total_nf)}
+              <CardHeader className="pb-1">
+                <CardTitle className="text-base">
+                  {periodoFiltrado ? 'Operação no período filtrado' : 'Operação acumulada'}
                 </CardTitle>
+                <CardDescription>
+                  Pedidos intermediados, faturamento das representadas e dinheiro a receber.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground space-y-1">
-                <div>
-                  Pedidos ativos: <strong className="text-foreground">{kpis.pedidos.quantidade}</strong>{' '}
-                  ({formatMoney(kpis.pedidos.valor_estimado)})
-                </div>
-                <div>
-                  NF-es custodiadas:{' '}
-                  <strong className="text-foreground">
-                    {kpis.faturamento_terceiros.quantidade_documentos}
-                  </strong>{' '}
-                  • Pendentes exceção: {kpis.faturamento_terceiros.pendentes_excecao}
-                </div>
+              <CardContent>
+                <LinhaResumo
+                  rotulo="Faturamento das representadas (NF-e)"
+                  valor={formatMoney(kpis.faturamento_terceiros.valor_total_nf)}
+                  detalhe={`${kpis.faturamento_terceiros.quantidade_documentos} NF-e(s) · ${kpis.pedidos.quantidade} pedido(s) (${formatMoney(kpis.pedidos.valor_estimado)} estimado)`}
+                  rota="/representacao/documentos-terceiros"
+                />
+                <LinhaResumo
+                  rotulo="Comissões apuradas"
+                  valor={formatMoney(kpis.comissoes.total_liquido)}
+                  detalhe={`Fechado ${formatMoney(kpis.comissoes.fechado)} · disponível ${formatMoney(kpis.comissoes.apurado_disponivel)} · em revisão ${formatMoney(kpis.comissoes.aguardando_revisao)}`}
+                  rota="/representacao/fechamentos"
+                />
+                <LinhaResumo
+                  rotulo="Recebido de comissões"
+                  valor={formatMoney(kpis.recebimentos_comissao.total_recebido)}
+                  detalhe={`Em aberto ${formatMoney(kpis.recebimentos_comissao.total_aberto)} · vencido ${formatMoney(kpis.recebimentos_comissao.total_vencido)}`}
+                  rota="/representacao/recebimentos"
+                />
+                <LinhaResumo
+                  rotulo="NFS-e e tributos"
+                  valor={formatMoney(kpis.nfse_tributos.valor_liquido_nfse)}
+                  detalhe={`ISS ${formatMoney(kpis.nfse_tributos.valor_iss)} · retenções ${formatMoney(kpis.nfse_tributos.total_retencoes)}`}
+                  rota="/representacao/nfse"
+                />
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <BarChart3 className="h-3.5 w-3.5" />
-                  Comissões Apuradas e Fechadas
+              <CardHeader className="pb-1">
+                <CardTitle className="text-base">Eventos que afetam a comissão</CardTitle>
+                <CardDescription>
+                  Cancelamentos e devoluções, glosas e acordos, liquidações e inadimplência.
                 </CardDescription>
-                <CardTitle className="text-xl">
-                  {formatMoney(kpis.comissoes.total_liquido)}
-                </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground space-y-1">
-                <div>
-                  Fechado: <strong className="text-foreground">{formatMoney(kpis.comissoes.fechado)}</strong>{' '}
-                  ({kpis.comissoes.fechamentos_fechados} fechamento(s))
-                </div>
-                <div>
-                  Disponível: {formatMoney(kpis.comissoes.apurado_disponivel)} • Em revisão:{' '}
-                  {formatMoney(kpis.comissoes.aguardando_revisao)}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Receipt className="h-3.5 w-3.5" />
-                  NFS-e de Comissões & Tributos
-                </CardDescription>
-                <CardTitle className="text-xl">
-                  {formatMoney(kpis.nfse_tributos.valor_liquido_nfse)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground space-y-1">
-                <div>
-                  Autorizadas:{' '}
-                  <strong className="text-foreground">{kpis.nfse_tributos.autorizadas}</strong> •
-                  Pendentes: {kpis.nfse_tributos.pendentes_emissao}
-                </div>
-                <div>
-                  ISS: {formatMoney(kpis.nfse_tributos.valor_iss)} • Retenções:{' '}
-                  {formatMoney(kpis.nfse_tributos.total_retencoes)}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription className="flex items-center gap-1.5">
-                  <Wallet className="h-3.5 w-3.5" />
-                  Recebimentos de Comissões
-                </CardDescription>
-                <CardTitle className="text-xl text-success-soft-foreground">
-                  {formatMoney(kpis.recebimentos_comissao.total_recebido)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground space-y-1">
-                <div>
-                  Em aberto:{' '}
-                  <strong className="text-warning-soft-foreground">
-                    {formatMoney(kpis.recebimentos_comissao.total_aberto)}
-                  </strong>{' '}
-                  • Vencido: {formatMoney(kpis.recebimentos_comissao.total_vencido)}
-                </div>
-                <div>
-                  Ponte ERP (REP_COMISSAO): {kpis.recebimentos_comissao.quantidade_sincronizadas_erp}{' '}
-                  / {kpis.recebimentos_comissao.quantidade_ativas}
-                </div>
+              <CardContent>
+                <LinhaResumo
+                  rotulo="Fiscais — cancelamentos SEFAZ e devoluções"
+                  valor={String(kpis.eventos_3_dominios.fiscais.total)}
+                  detalhe={`${kpis.eventos_3_dominios.fiscais.cancelamentos_sefaz} cancelamento(s) · ${kpis.eventos_3_dominios.fiscais.devolucoes_fiscais} devolução(ões)`}
+                  rota="/representacao/eventos"
+                />
+                <LinhaResumo
+                  rotulo="Comerciais — glosas, acordos e bonificações"
+                  valor={String(kpis.eventos_3_dominios.comerciais.total)}
+                  detalhe={`${kpis.eventos_3_dominios.comerciais.pendentes_aprovacao} aguardando aprovação · impacto aprovado ${formatMoney(kpis.eventos_3_dominios.comerciais.impacto_aprovado)}`}
+                  rota="/representacao/eventos"
+                />
+                <LinhaResumo
+                  rotulo="Financeiros — liquidações e inadimplência"
+                  valor={String(kpis.eventos_3_dominios.financeiros_operacao.total)}
+                  detalhe={`Liquidado ${formatMoney(kpis.eventos_3_dominios.financeiros_operacao.valor_liquidado)} · ${kpis.eventos_3_dominios.financeiros_operacao.inadimplencias} inadimplência(s)`}
+                  rota="/representacao/eventos"
+                />
               </CardContent>
             </Card>
           </div>
 
-          {/* 3 Domínios de Eventos + Contratos */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Domínio 1 — Eventos Fiscais</CardTitle>
-                <CardDescription className="text-xs">SEFAZ / Devoluções fiscais</CardDescription>
-              </CardHeader>
-              <CardContent className="text-xs space-y-1">
-                <div>Total: <strong>{kpis.eventos_3_dominios.fiscais.total}</strong></div>
-                <div>Cancelamentos SEFAZ: {kpis.eventos_3_dominios.fiscais.cancelamentos_sefaz}</div>
-                <div>Devoluções fiscais: {kpis.eventos_3_dominios.fiscais.devolucoes_fiscais}</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Domínio 2 — Eventos Comerciais</CardTitle>
-                <CardDescription className="text-xs">Glosas / Acordos / Bonificações</CardDescription>
-              </CardHeader>
-              <CardContent className="text-xs space-y-1">
-                <div>Total: <strong>{kpis.eventos_3_dominios.comerciais.total}</strong></div>
-                <div>
-                  Pendentes aprovação: {kpis.eventos_3_dominios.comerciais.pendentes_aprovacao}
-                </div>
-                <div>
-                  Impacto aprovado: {formatMoney(kpis.eventos_3_dominios.comerciais.impacto_aprovado)}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Domínio 3 — Eventos Financeiros</CardTitle>
-                <CardDescription className="text-xs">Liquidações / Inadimplência cliente</CardDescription>
-              </CardHeader>
-              <CardContent className="text-xs space-y-1">
-                <div>Total: <strong>{kpis.eventos_3_dominios.financeiros_operacao.total}</strong></div>
-                <div>
-                  Liquidado:{' '}
-                  {formatMoney(kpis.eventos_3_dominios.financeiros_operacao.valor_liquidado)}
-                </div>
-                <div>
-                  Inadimplências: {kpis.eventos_3_dominios.financeiros_operacao.inadimplencias}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-1.5">
-                  <FileText className="h-3.5 w-3.5" />
-                  Contratos e Representadas
-                </CardTitle>
-                <CardDescription className="text-xs">Governança contratual</CardDescription>
-              </CardHeader>
-              <CardContent className="text-xs space-y-1">
-                <div>Representadas ativas: <strong>{kpis.contratos.representadas_ativas}</strong></div>
-                <div>Contratos vigentes: <strong>{kpis.contratos.contratos_vigentes}</strong></div>
-                <div>
-                  A vencer ({kpis.contratos.janela_dias_vencimento}d):{' '}
-                  {kpis.contratos.versoes_proximas_vencimento}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Consolidado por Representada */}
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Consolidado por Empresa Representada</CardTitle>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Por empresa representada</CardTitle>
               <CardDescription>
-                Comparativo de faturamento de terceiros, comissão líquida apurada, valores recebidos
-                e saldo em aberto.
+                Faturamento, comissão líquida, recebido e saldo em aberto de cada representada.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -367,32 +366,41 @@ export default function RepresentacaoDashboardPage() {
                     <TableRow>
                       <TableHead>Representada</TableHead>
                       <TableHead className="text-right">Faturamento NF-e</TableHead>
-                      <TableHead className="text-right">Comissão Líquida</TableHead>
+                      <TableHead className="text-right">Comissão líquida</TableHead>
                       <TableHead className="text-right">Recebido</TableHead>
-                      <TableHead className="text-right">Em Aberto</TableHead>
+                      <TableHead className="text-right">Em aberto</TableHead>
                       <TableHead className="text-right">Vencido</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {dados.por_representada.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-6">
+                        <TableCell
+                          colSpan={6}
+                          className="py-6 text-center text-sm text-muted-foreground"
+                        >
                           Nenhum movimento registrado no período filtrado.
                         </TableCell>
                       </TableRow>
                     ) : (
                       dados.por_representada.map((row) => (
                         <TableRow key={row.representada_id}>
-                          <TableCell className="font-medium">{row.representada_nome}</TableCell>
-                          <TableCell className="text-right">{formatMoney(row.faturamento_nf)}</TableCell>
-                          <TableCell className="text-right font-medium">
+                          <TableCell className="max-w-[280px] truncate py-2 font-medium" title={row.representada_nome}>
+                            {row.representada_nome}
+                          </TableCell>
+                          <TableCell className="py-2 text-right tabular-nums">
+                            {formatMoney(row.faturamento_nf)}
+                          </TableCell>
+                          <TableCell className="py-2 text-right font-medium tabular-nums">
                             {formatMoney(row.comissao_liquida)}
                           </TableCell>
-                          <TableCell className="text-right text-success-soft-foreground">
+                          <TableCell className="py-2 text-right tabular-nums text-success-soft-foreground">
                             {formatMoney(row.recebido)}
                           </TableCell>
-                          <TableCell className="text-right">{formatMoney(row.em_aberto)}</TableCell>
-                          <TableCell className="text-right text-destructive">
+                          <TableCell className="py-2 text-right tabular-nums">
+                            {formatMoney(row.em_aberto)}
+                          </TableCell>
+                          <TableCell className="py-2 text-right tabular-nums text-destructive">
                             {formatMoney(row.vencido)}
                           </TableCell>
                         </TableRow>

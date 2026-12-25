@@ -240,6 +240,13 @@ class Etapa7DashboardRelatoriosTests(TestCase):
         self.assertEqual(kpis['faturamento_terceiros']['valor_total_nf'], '10000.00')
         self.assertEqual(kpis['eventos_3_dominios']['comerciais']['pendentes_aprovacao'], 1)
         self.assertEqual(kpis['comissoes']['fechado'], '800.00')
+        # KPI "comissões do mês" (item 7 Onda 2): competência do mês corrente
+        self.assertIn('comissoes_mes', kpis)
+        self.assertLessEqual(
+            kpis['comissoes_mes']['competencia_inicio'],
+            kpis['comissoes_mes']['competencia_fim'],
+        )
+        self.assertEqual(kpis['comissoes_mes']['competencia_inicio'][8:], '01')
         self.assertEqual(kpis['nfse_tributos']['autorizadas'], 1)
         self.assertEqual(kpis['nfse_tributos']['valor_servicos'], '800.00')
         self.assertEqual(kpis['nfse_tributos']['total_retencoes'], '12.00')

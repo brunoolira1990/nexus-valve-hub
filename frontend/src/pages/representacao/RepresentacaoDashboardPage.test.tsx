@@ -49,6 +49,14 @@ describe('RepresentacaoDashboardPage', () => {
           fechamentos_fechados: 2,
           fechamentos_contestados: 0,
         },
+        comissoes_mes: {
+          competencia_inicio: '2026-09-01',
+          competencia_fim: '2026-09-30',
+          quantidade_lancamentos: 2,
+          total: '1200.00',
+          fechado: '800.00',
+          apurado_disponivel: '400.00',
+        },
         nfse_tributos: {
           quantidade_ativas: 2,
           autorizadas: 2,
@@ -101,7 +109,7 @@ describe('RepresentacaoDashboardPage', () => {
     });
   });
 
-  it('exibe KPIs consolidados, os 3 domínios de eventos separados, alertas e tabela por representada', async () => {
+  it('exibe KPIs úteis sem jargão de domínio, alertas e tabela por representada', async () => {
     render(
       <MemoryRouter>
         <RepresentacaoDashboardPage />
@@ -111,9 +119,17 @@ describe('RepresentacaoDashboardPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Valvulas Beta Representada LTDA')).toBeTruthy();
     });
-    expect(screen.getByText(/Domínio 1 — Eventos Fiscais/i)).toBeTruthy();
-    expect(screen.getByText(/Domínio 2 — Eventos Comerciais/i)).toBeTruthy();
-    expect(screen.getByText(/Domínio 3 — Eventos Financeiros/i)).toBeTruthy();
+    // KPIs do dia a dia (item 7 da auditoria Onda 2)
+    expect(screen.getByText('Comissões do mês')).toBeTruthy();
+    expect(screen.getByText(/R\$\s*1\.200,00/)).toBeTruthy();
+    expect(screen.getByText('Contratos ativos')).toBeTruthy();
+    expect(screen.getByText('NFS-e pendentes')).toBeTruthy();
+    expect(screen.getByText('Representadas')).toBeTruthy();
+    // Eventos em linguagem do negócio, sem "Domínio 1/2/3"
+    expect(screen.getByText(/Fiscais — cancelamentos SEFAZ e devoluções/i)).toBeTruthy();
+    expect(screen.getByText(/Comerciais — glosas, acordos e bonificações/i)).toBeTruthy();
+    expect(screen.getByText(/Financeiros — liquidações e inadimplência/i)).toBeTruthy();
+    expect(screen.queryByText(/Domínio [123]/i)).toBeNull();
     expect(screen.getByText(/1 evento\(s\) comercial\(is\) aguardando aprovação/i)).toBeTruthy();
   });
 });
