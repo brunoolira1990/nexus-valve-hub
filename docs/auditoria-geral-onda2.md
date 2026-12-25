@@ -85,3 +85,43 @@ cada tela redesenhada antes de reportar (regra visual do Bruno).
 3. Alçada de compras não bloqueia o save do pedido ainda (exigência via
    serviço/endpoint); ativo fixo não gera lançamento contábil automático.
 4. LLM no ERP (provedor/custo/privacidade) é decisão do Bruno — nada contratado.
+
+## Leva formulários benchmark (2026-12-25) — fechada
+
+Formulários completos de cadastro (criar/editar/detalhe em página
+dedicada, sem modal, validações, multiempresa/RBAC, screenshot
+desktop+celular conferido por tela, commit+push por item, sem deploy):
+
+- [x] Tabela de preço/políticas comerciais: vigência, teto de desconto,
+  itens por produto OU família com faixa de quantidade (5108f63).
+- [x] Venda triangular: fornecedor→cliente, NF venda/remessa só
+  referenciadas (nada emitido), itens com margem, cancelar (cb8629a).
+- [x] Alçada de compras + **bloqueio do save do pedido**: primeiro save
+  dentro da faixa registra o pedido `AGUARDANDO_APROVACAO` com
+  solicitação ao aprovador; edição dentro da faixa sem aprovação é
+  bloqueada (save não aplica); aprovador/admin salva; após aprovação o
+  save libera até o valor aprovado; reduzir para fora da faixa libera.
+  Decisão de aprovar/rejeitar reflete no status do pedido
+  (`APROVADO`/`REJEITADO_ALCADA`). Testes novos em
+  `test_alcada_bloqueio.py` (6ea9e47).
+- [x] Ativo fixo + **lançamento contábil da depreciação em rascunho**:
+  contas de despesa de depreciação e depreciação acumulada no cadastro;
+  gerar depreciação cria lançamento `RASCUNHO` idempotente por
+  competência (débito despesa / crédito acumulada, fim do mês,
+  referência `ATIVO-{id}-{AAAAMM}`); sem as duas contas, parcela gera
+  sem lançamento e a tela avisa. Migration contabil 0009 (9ee22e4).
+- [x] Orçamento orçado x realizado: competência, tipo, centro/categoria
+  (vazio = consolidado), comparativo no detalhe (8535556).
+- [x] Ordem de corte: barra/chapa, peças, sobra/aproveitamento ao vivo,
+  plano inviável bloqueia, iniciar/concluir/cancelar, ordem encerrada
+  não edita/exclui (f82ca53).
+
+### Decisões aguardando ok (formulários benchmark)
+1. Alçada: o primeiro save dentro da faixa **registra** o pedido como
+   `AGUARDANDO_APROVACAO` (a solicitação precisa do pedido salvo); o
+   bloqueio vale para saves seguintes sem aprovação. Se o Bruno quiser
+   bloquear já a criação, é mudança de fluxo registrada aqui.
+2. Ativo fixo: lançamento nasce **rascunho** para conferência/postagem
+   manual; contas de depreciação são por bem (cadastro), sem padrão
+   global ainda.
+3. LLM no ERP segue decisão do Bruno (provedor/custo/privacidade).
