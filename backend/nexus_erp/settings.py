@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'apps.qualidade',
     'apps.apuracao_fiscal',
     'apps.contabil',
+    'apps.contador',
     'apps.financeiro',
     'apps.relatorios',
     'apps.core',

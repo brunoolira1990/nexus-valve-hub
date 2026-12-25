@@ -82,6 +82,9 @@ GRUPOS_MODULOS: dict[str, list[str]] = {
         'dashboard', 'fiscal', 'contabil', 'contador', 'cadastros',
         'notificacoes',
     ],
+    # Contador externo: so o modulo Contador (vinculo visualizador =
+    # somente leitura + download do pacote). Nada de fiscal/financeiro.
+    'contador': ['contador'],
 }
 
 _ORDEM_PAPEL = {'visualizador': 0, 'operador': 1, 'gestor': 2, 'admin': 3}

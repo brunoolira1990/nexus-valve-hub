@@ -71,7 +71,7 @@ describe('contrato de navegação — módulo e aba ativos', () => {
     ['/nfe-entrada', 'Compras', 'Entrada Própria'],
     ['/central-dfe', 'Fiscal', 'Visão geral'],
     ['/nfe-entrada-historica-importada', 'Fiscal', 'Entrada'],
-    ['/contador/exportar-xmls', 'Contador', 'Exportar XMLs'],
+    ['/contador/pacote-fechamento', 'Contador', 'Pacote de fechamento'],
   ])('%s resolve %s > %s', (path, moduleLabel, tabLabel) => {
     const resolved = resolveNavigation(path);
     expect(resolved.module?.label).toBe(moduleLabel);

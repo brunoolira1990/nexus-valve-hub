@@ -43,7 +43,10 @@ import {
   CRMOportunidadeExcluirPage,
 } from "./pages/crm/CRMConfirmacoes";
 import Notificacoes from "./pages/Notificacoes";
-import ContadorExportarXmls from "./pages/contador/ContadorExportarXmls";
+import ContadorPainelPage from "./pages/contador/ContadorPainelPage";
+import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
+import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
+import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
 import Empresas from "./pages/Empresas";
 import EmpresaFormPage from "./pages/EmpresaFormPage";
 import {
@@ -281,8 +284,13 @@ const App = () => (
         <Route path="auditoria" element={<AuditoriaEventosPage />} />
         <Route path="auditoria/eventos/:id" element={<AuditoriaEventoDetalhePage />} />
         <Route path="chatter/anexos/:id/excluir" element={<ChatterAnexoExcluirPage />} />
-        <Route path="contador/exportar-xmls" element={<ContadorExportarXmls />} />
-        <Route path="contador/sped" element={<ModuloEmBreve moduloKey="sped" />} />
+        <Route path="contador" element={<Navigate to="/contador/painel" replace />} />
+        <Route path="contador/painel" element={<ContadorPainelPage />} />
+        <Route path="contador/pacote-fechamento" element={<ContadorPacotePage />} />
+        <Route path="contador/exportar-xmls" element={<Navigate to="/contador/pacote-fechamento" replace />} />
+        <Route path="contador/checklist" element={<ContadorChecklistPage />} />
+        <Route path="contador/historico" element={<ContadorHistoricoPage />} />
+        <Route path="contador/sped" element={<Navigate to="/contabil/sped" replace />} />
         <Route path="empresas" element={<Empresas />} />
         <Route path="empresas/nova" element={<EmpresaFormPage />} />
         <Route path="empresas/:id/editar" element={<EmpresaFormPage />} />

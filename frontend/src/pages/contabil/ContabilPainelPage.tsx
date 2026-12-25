@@ -49,9 +49,10 @@ export function competenciaLabel(ano: number, mes: number): string {
 export function mascararCnpj(cnpj?: string | null): string {
   if (!cnpj) return '—';
   if (cnpj.includes('*')) return cnpj;
-  const digitos = cnpj.replace(/\D/g, '');
-  if (digitos.length !== 14) return cnpj;
-  return `${digitos.slice(0, 2)}.***.***/****-${digitos.slice(12)}`;
+  // CNPJ alfanumérico: normaliza sem apagar as letras.
+  const limpo = cnpj.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (limpo.length !== 14) return cnpj;
+  return `${limpo.slice(0, 2)}.***.***/${limpo.slice(8, 12)}-${limpo.slice(12)}`;
 }
 
 export function StatusLancamentoBadge({

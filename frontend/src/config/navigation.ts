@@ -184,7 +184,10 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'cadastros-financeiros': { icon: SlidersHorizontal, color: '#334155' },
   'dre-gerencial': { icon: TrendingUp, color: '#166534' },
   'margem-rentabilidade': { icon: PieChart, color: '#15803D' },
-  'exportar-xmls': { icon: FileDown, color: '#6D28D9' },
+  'contador-painel': { icon: Gauge, color: '#6D28D9' },
+  'contador-pacote': { icon: FileDown, color: '#7C3AED' },
+  'contador-checklist': { icon: ListChecks, color: '#15803D' },
+  'contador-historico': { icon: History, color: '#1F3552' },
   sped: { icon: FileText, color: '#475569' },
   'crm-geral': { icon: LayoutDashboard, color: '#C2410C' },
   'crm-oportunidades': { icon: Target, color: '#B45309' },
@@ -665,8 +668,10 @@ const gestaoResultadoFunctions = [
 ];
 
 const contadorFunctions = [
-  fn({ id: 'exportar-xmls', label: 'Exportar XMLs', path: '/contador/exportar-xmls', description: 'Exportação de XMLs para a contabilidade.', group: 'Contador' }),
-  fn({ id: 'sped', label: 'SPED', path: '/contador/sped', description: 'Arquivos SPED em desenvolvimento.', group: 'Contador' }),
+  fn({ id: 'contador-painel', label: 'Painel do Contador', path: '/contador/painel', description: 'Pendências do fechamento por competência e empresa.', group: 'Contador' }),
+  fn({ id: 'contador-pacote', label: 'Pacote de fechamento', path: '/contador/pacote-fechamento', description: 'ZIP do mês: XMLs, guias, relatórios e manifesto.', group: 'Contador' }),
+  fn({ id: 'contador-checklist', label: 'Checklist de fechamento', path: '/contador/checklist', description: 'Obrigações com prazo, responsável e SPED integrado.', group: 'Contador' }),
+  fn({ id: 'contador-historico', label: 'Histórico de envios', path: '/contador/historico', description: 'Downloads e envios ao contador com hash.', group: 'Contador' }),
 ];
 
 export const NAVIGATION_MODULES: NavigationModule[] = [

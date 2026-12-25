@@ -1,5 +1,13 @@
 from django.urls import include, path
-from nexus_erp.contador_views import contador_exportar_xmls
+from apps.contador.views import (
+    ChecklistItemView,
+    ChecklistView,
+    ExportarXmlsView,
+    HistoricoView,
+    PacoteFechamentoDownloadView,
+    PacoteResumoView,
+    PainelContadorView,
+)
 from nexus_erp.dashboard_views import (
     dashboard_comercial,
     dashboard_compras,
@@ -467,7 +475,13 @@ urlpatterns = [
     path('dashboard/compras/', dashboard_compras, name='dashboard-compras'),
     path('dashboard/qualidade/', dashboard_qualidade, name='dashboard-qualidade'),
     path('dashboard/financeiro/', dashboard_financeiro, name='dashboard-financeiro'),
-    path('contador/exportar-xmls/', contador_exportar_xmls, name='contador-exportar-xmls'),
+    path('contador/painel/', PainelContadorView.as_view(), name='contador-painel'),
+    path('contador/pacote-fechamento/resumo/', PacoteResumoView.as_view(), name='contador-pacote-resumo'),
+    path('contador/pacote-fechamento/baixar/', PacoteFechamentoDownloadView.as_view(), name='contador-pacote-baixar'),
+    path('contador/exportar-xmls/', ExportarXmlsView.as_view(), name='contador-exportar-xmls'),
+    path('contador/checklist/', ChecklistView.as_view(), name='contador-checklist'),
+    path('contador/checklist/<int:pk>/', ChecklistItemView.as_view(), name='contador-checklist-item'),
+    path('contador/historico/', HistoricoView.as_view(), name='contador-historico'),
     path('financeiro/resumo/', financeiro_resumo_operacional, name='financeiro-resumo'),
     path('financeiro/conciliacao/importar/', conciliacao_importar_extrato, name='financeiro-conciliacao-importar'),
     path('financeiro/conciliacao/resumo/', conciliacao_resumo, name='financeiro-conciliacao-resumo'),
