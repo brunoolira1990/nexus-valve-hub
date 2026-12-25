@@ -72,6 +72,7 @@ import {
   VendasTriangularesPage,
 } from "./pages/benchmark/BenchmarkPages";
 import { TabelaPrecoFormPage } from "./pages/benchmark/TabelaPrecoForm";
+import { VendaTriangularFormPage } from "./pages/benchmark/VendaTriangularForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -413,6 +414,8 @@ const App = () => (
         <Route path="comercial/tabelas-preco/nova" element={<TabelaPrecoFormPage />} />
         <Route path="comercial/tabelas-preco/:id" element={<TabelaPrecoFormPage />} />
         <Route path="comercial/vendas-triangulares" element={<VendasTriangularesPage />} />
+        <Route path="comercial/vendas-triangulares/nova" element={<VendaTriangularFormPage />} />
+        <Route path="comercial/vendas-triangulares/:id" element={<VendaTriangularFormPage />} />
         <Route path="propostas/nova" element={<PropostaDetalhe />} />
         <Route path="propostas/:id" element={<PropostaDetalhe />} />
         <Route path="propostas/:id/excluir" element={<PropostaExcluirPage />} />

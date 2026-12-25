@@ -64,6 +64,9 @@ export function VendasTriangularesPage() {
       titulo="Vendas triangulares"
       descricao="Venda à ordem: fornecedor entrega direto ao cliente, com as NF de venda e de remessa referenciadas (sem emissão por aqui)."
       buscar={benchmarkService.vendasTriangulares}
+      novoHref="/comercial/vendas-triangulares/nova"
+      novoLabel="Nova venda triangular"
+      detalheHref={(v) => `/comercial/vendas-triangulares/${v.id}`}
       vazioTitulo="Nenhuma venda triangular."
       vazioMensagem="Registre o fluxo fornecedor → cliente e referencie as duas notas."
       colunas={[

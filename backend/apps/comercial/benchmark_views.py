@@ -29,6 +29,7 @@ from .benchmark_serializers import (
     AlcadaCompraSerializer,
     AprovacaoPedidoCompraSerializer,
     ItemTabelaPrecoSerializer,
+    ItemVendaTriangularSerializer,
     TabelaPrecoSerializer,
     VendaTriangularSerializer,
 )
@@ -37,6 +38,7 @@ from .models_benchmark import (
     AlcadaCompra,
     AprovacaoPedidoCompra,
     ItemTabelaPreco,
+    ItemVendaTriangular,
     TabelaPreco,
     VendaTriangular,
 )
@@ -136,6 +138,15 @@ class VendaTriangularViewSet(_Base):
         except DjangoValidationError as exc:
             raise _erro(exc)
         return Response(self.get_serializer(venda).data)
+
+
+class ItemVendaTriangularViewSet(_Base):
+    rbac_modulo = 'comercial'
+    empresa_campo = 'venda_triangular__empresa'
+    queryset = ItemVendaTriangular.objects.select_related(
+        'venda_triangular', 'produto',
+    )
+    serializer_class = ItemVendaTriangularSerializer
 
 
 class AlcadaCompraViewSet(_Base):

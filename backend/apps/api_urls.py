@@ -123,6 +123,7 @@ from apps.comercial.benchmark_views import (
     AlcadaCompraViewSet,
     AprovacaoPedidoCompraViewSet,
     ItemTabelaPrecoViewSet,
+    ItemVendaTriangularViewSet,
     TabelaPrecoViewSet,
     VendaTriangularViewSet,
 )
@@ -257,6 +258,7 @@ router.register(r'ordens-montagem', OrdemMontagemViewSet, basename='ordem-montag
 router.register(r'comercial/tabelas-preco', TabelaPrecoViewSet, basename='comercial-tabela-preco')
 router.register(r'comercial/itens-tabela-preco', ItemTabelaPrecoViewSet, basename='comercial-item-tabela-preco')
 router.register(r'comercial/vendas-triangulares', VendaTriangularViewSet, basename='comercial-venda-triangular')
+router.register(r'comercial/itens-venda-triangular', ItemVendaTriangularViewSet, basename='comercial-item-venda-triangular')
 router.register(r'compras/alcadas', AlcadaCompraViewSet, basename='compras-alcada')
 router.register(r'compras/aprovacoes', AprovacaoPedidoCompraViewSet, basename='compras-aprovacao')
 router.register(r'contabil/ativos-fixos', AtivoFixoViewSet, basename='contabil-ativo-fixo')

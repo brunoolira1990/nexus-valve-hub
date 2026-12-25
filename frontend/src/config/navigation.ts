@@ -436,7 +436,7 @@ const comercialFunctions = [
   fn({
     id: 'comercial-vendas-triangulares', label: 'Vendas Triangulares', path: '/comercial/vendas-triangulares',
     description: 'Venda à ordem: fornecedor entrega ao cliente, NF de venda e remessa referenciadas.', group: 'Comercial',
-    routes: [{ pattern: '/comercial/vendas-triangulares' }],
+    routes: [{ pattern: '/comercial/vendas-triangulares' }, { pattern: '/comercial/vendas-triangulares/nova' }, { pattern: '/comercial/vendas-triangulares/:id' }],
   }),
 ];
 
