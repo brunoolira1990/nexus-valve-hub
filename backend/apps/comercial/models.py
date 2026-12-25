@@ -1467,3 +1467,15 @@ class FechamentoComissaoVendedor(models.Model):
             f'Comissão {self.vendedor} {self.competencia:%m/%Y}: '
             f'{self.comissao_liquida}'
         )
+
+
+# Funções benchmark (leva 2): tabela de preço, venda triangular, alçada.
+from apps.comercial.models_benchmark import (  # noqa: E402,F401
+    AlcadaCompra,
+    AprovacaoPedidoCompra,
+    HistoricoAprovacaoCompra,
+    ItemTabelaPreco,
+    ItemVendaTriangular,
+    TabelaPreco,
+    VendaTriangular,
+)
