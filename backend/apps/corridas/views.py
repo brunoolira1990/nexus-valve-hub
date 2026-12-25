@@ -1,4 +1,7 @@
+from django.utils import timezone
 from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from django.db.models import Q
 
 from apps.core.empresa_escopo import EmpresaEscopoMixin
@@ -44,6 +47,19 @@ class CorridaViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, viewsets
             {'numero': 'numero', 'material': 'material'},
             '-id',
         )
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = self.aplicar_escopo_empresa(Corrida.objects.all())
+        hoje = timezone.localdate()
+        return Response({
+            'total': qs.count(),
+            'sem_rastreabilidade': qs.filter(numero__istartswith='SEM-RAST').count(),
+            'recebidas_mes': qs.filter(
+                data_recebimento__year=hoje.year,
+                data_recebimento__month=hoje.month,
+            ).count(),
+        })
 
     def perform_create(self, serializer):
         # Empresa ativa do contexto (header X-Empresa-Id); sem contexto,

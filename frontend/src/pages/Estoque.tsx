@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
 import type { ListQueryParams } from '@/lib/apiList';
+import { CelulaPrincipal, KpiLista, numeroResumoLista, useResumoLista } from '@/components/list/resumoLista';
 
 function fmt(v?: string | null): string {
   if (v == null) return '—';
@@ -25,8 +26,18 @@ function alertaParaStatus(alerta: string): string {
   if (a.includes('baixo')) return 'baixo_estoque';
   if (a.includes('ncm')) return 'sem_ncm';
   if (a.includes('moviment')) return 'sem_movimentacao';
-  return alerta;
+  // Alertas de conversao dimensional sao frases longas: badge curto,
+  // detalhe completo no tooltip (linha nao fica gigante).
+  if (a.includes('peso') || a.includes('comprimento') || a.includes('converter') || a.includes('convers')) {
+    return 'conversao_incompleta';
+  }
+  return 'alerta';
 }
+
+const ROTULO_ALERTA: Record<string, string> = {
+  conversao_incompleta: 'Conversão incompleta',
+  alerta: 'Alerta',
+};
 
 function situacaoPrincipal(item: EstoqueSaldoItem): string {
   if (!item.alertas?.length) return 'normal';
@@ -64,6 +75,7 @@ const Estoque = () => {
     fetchPage: fetchSaldosPage,
     initialFilters,
   });
+  const resumo = useResumoLista('estoque/saldos/');
   const [corrida, setCorrida] = useState('');
   const [tipoFisico, setTipoFisico] = useState('');
 
@@ -91,6 +103,12 @@ const Estoque = () => {
         searchValue={search}
         onSearch={setSearch}
       />
+
+      <div className="mb-3.5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <KpiLista rotulo="Produtos com saldo" valor={numeroResumoLista(resumo, 'produtos_com_saldo')} detalhe={`${numeroResumoLista(resumo, 'linhas_saldo')} linha(s) de saldo por corrida`} />
+        <KpiLista rotulo="Saldo negativo" valor={numeroResumoLista(resumo, 'saldo_negativo')} detalhe="corrigir antes de vender" alerta={Number(resumo?.saldo_negativo || 0) > 0} />
+        <KpiLista rotulo="Sem saldo" valor={numeroResumoLista(resumo, 'sem_saldo')} detalhe="produtos zerados no estoque" />
+      </div>
 
       <NexusCard className="mb-4 p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -138,10 +156,9 @@ const Estoque = () => {
           <DataTable mobileMode="cards">
             <thead>
               <tr>
-                <th>Código</th>
                 <th>Produto</th>
                 <th>Corrida</th>
-                <th>Saldo principal</th>
+                <th className="text-right">Saldo</th>
                 <th>Equivalentes</th>
                 <th>Situação</th>
               </tr>
@@ -156,10 +173,9 @@ const Estoque = () => {
               ) : (
                 items.map((e, i) => (
                   <tr key={`${e.produto_id}-${e.corrida || i}`}>
-                    <td className="font-mono">{e.codigo || '—'}</td>
-                    <td className="font-medium">{e.descricao}</td>
-                    <td className="font-mono">{e.corrida || '—'}</td>
-                    <td className="font-bold nexus-numeric">
+                    <td><CelulaPrincipal principal={e.descricao} secundario={e.codigo || null} /></td>
+                    <td className="whitespace-nowrap font-mono text-xs">{e.corrida || '—'}</td>
+                    <td className="whitespace-nowrap text-right font-bold tabular-nums">
                       {fmt(e.saldo_principal)} {e.unidade_principal || 'UN'}
                     </td>
                     <td>
@@ -173,10 +189,16 @@ const Estoque = () => {
                     </td>
                     <td className="max-w-[320px]">
                       <div className="flex flex-wrap gap-1 items-center">
-                        <StatusBadge status={situacaoPrincipal(e)} />
-                        {e.alertas?.slice(1).map((a, idx) => (
-                          <StatusBadge key={idx} status={alertaParaStatus(a)} />
-                        ))}
+                        <StatusBadge
+                          status={situacaoPrincipal(e)}
+                          label={ROTULO_ALERTA[situacaoPrincipal(e)]}
+                          tooltip={e.alertas?.[0]}
+                        />
+                        {e.alertas && e.alertas.length > 1 ? (
+                          <span className="text-xs font-semibold text-muted-foreground" title={e.alertas.slice(1).join('\n')}>
+                            +{e.alertas.length - 1} alerta(s)
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

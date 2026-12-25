@@ -5014,6 +5014,16 @@ class EstoqueSaldosViewSet(EmpresaEscopoMixin, viewsets.ViewSet):
     rbac_modulo = 'estoque-logistica'
     permission_classes = [IsAuthenticated]
 
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = EstoqueCorrida.objects.all()
+        return Response({
+            'linhas_saldo': qs.count(),
+            'produtos_com_saldo': qs.filter(saldo__gt=0).values('produto').distinct().count(),
+            'saldo_negativo': qs.filter(saldo__lt=0).count(),
+            'sem_saldo': qs.filter(saldo=0).values('produto').distinct().count(),
+        })
+
     def _serializar_dimensional(self, row):
         unidade_estoque = (row.produto.get_unidade_estoque_efetiva() or row.produto.unidade or 'UN').upper()
         dim = calcular_saldo_dimensional(
