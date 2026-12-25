@@ -682,7 +682,15 @@ const financeiroFunctions = [
   fn({ id: 'financeiro-painel', label: 'Painel Financeiro', path: '/financeiro/painel', description: 'Saldo em bancos, vencimentos e fluxo projetado de 30 dias.', group: 'Visão geral', tabId: 'visao-geral' }),
   fn({ id: 'financeiro-inadimplencia', label: 'Inadimplência e cobrança', path: '/financeiro/inadimplencia', description: 'Vencidos, régua de cobrança, multa e juros.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({ id: 'financeiro-aprovacoes', label: 'Aprovações de pagamento', path: '/financeiro/aprovacoes', description: 'Alçadas de aprovação de pagamentos.', group: 'Cobrança', tabId: 'cobranca' }),
-  fn({ id: 'financeiro-orcamentos', label: 'Orçamento (orçado x realizado)', path: '/financeiro/orcamentos', description: 'Gestão orçamentária por centro de custo e conta, com o realizado do mês.', group: 'Relatórios', tabId: 'relatorios' }),
+  fn({
+    id: 'financeiro-orcamentos', label: 'Orçamento (orçado x realizado)', path: '/financeiro/orcamentos',
+    description: 'Gestão orçamentária por centro de custo e conta, com o realizado do mês.', group: 'Relatórios', tabId: 'relatorios',
+    routes: [
+      { pattern: '/financeiro/orcamentos' },
+      { pattern: '/financeiro/orcamentos/novo', label: 'Novo orçamento' },
+      { pattern: '/financeiro/orcamentos/:id', label: 'Detalhe do orçamento' },
+    ],
+  }),
   fn({ id: 'financeiro-contratos', label: 'Aplicações e empréstimos', path: '/financeiro/contratos', description: 'Contratos financeiros, saldos e taxas.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({
     id: 'contas-receber', label: 'Contas a Receber', path: '/financeiro/contas-receber', description: 'Títulos, baixas e vencimentos a receber.', group: 'Títulos', tabId: 'titulos',
@@ -903,7 +911,15 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
       }),
       fn({ id: 'contabil-relatorios', label: 'Relatórios', path: '/contabil/relatorios', description: 'Balancete, DRE e balanço patrimonial da competência.', group: 'Contábil' }),
       fn({ id: 'contabil-sped', label: 'SPED', path: '/contabil/sped', description: 'Obrigações SPED: gerar, validar, baixar e marcar entregue.', group: 'Contábil' }),
-      fn({ id: 'contabil-ativos-fixos', label: 'Ativo Fixo / Patrimônio', path: '/contabil/ativos-fixos', description: 'Bens com depreciação linear mensal, valor contábil e baixa.', group: 'Contábil' }),
+      fn({
+        id: 'contabil-ativos-fixos', label: 'Ativo Fixo / Patrimônio', path: '/contabil/ativos-fixos',
+        description: 'Bens com depreciação linear mensal, valor contábil e baixa.', group: 'Contábil',
+        routes: [
+          { pattern: '/contabil/ativos-fixos' },
+          { pattern: '/contabil/ativos-fixos/novo', label: 'Novo ativo fixo' },
+          { pattern: '/contabil/ativos-fixos/:id', label: 'Detalhe do ativo fixo' },
+        ],
+      }),
       fn({ id: 'contabil-mapeamentos', label: 'Mapeamentos', path: '/contabil/mapeamentos', description: 'Contas de débito e crédito por evento da operação.', group: 'Contábil' }),
       fn({
         id: 'contabil-plano', label: 'Plano de Contas', path: '/contabil', description: 'Contas sintéticas e analíticas.', group: 'Contábil',

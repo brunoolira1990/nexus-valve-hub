@@ -21,6 +21,19 @@ class AtivoFixoSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(
         source='get_status_display', read_only=True,
     )
+    conta_contabil_nome = serializers.CharField(
+        source='conta_contabil.nome', read_only=True, default=None,
+    )
+    conta_despesa_depreciacao_nome = serializers.CharField(
+        source='conta_despesa_depreciacao.nome', read_only=True, default=None,
+    )
+    conta_depreciacao_acumulada_nome = serializers.CharField(
+        source='conta_depreciacao_acumulada.nome', read_only=True,
+        default=None,
+    )
+    centro_custo_nome = serializers.CharField(
+        source='centro_custo.nome', read_only=True, default=None,
+    )
     depreciacao_mensal = serializers.SerializerMethodField()
     valor_contabil_atual = serializers.SerializerMethodField()
     depreciacao_acumulada = serializers.SerializerMethodField()
@@ -68,4 +81,22 @@ class AtivoFixoSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'vida_util_meses': 'Deve ser maior que zero.'}
             )
+        if aquisicao is not None and aquisicao <= 0:
+            raise serializers.ValidationError(
+                {'valor_aquisicao': 'Deve ser maior que zero.'}
+            )
+        data_aquisicao = attrs.get(
+            'data_aquisicao', getattr(self.instance, 'data_aquisicao', None),
+        )
+        data_inicio = attrs.get(
+            'data_inicio_depreciacao',
+            getattr(self.instance, 'data_inicio_depreciacao', None),
+        )
+        if data_aquisicao and data_inicio and data_inicio < data_aquisicao:
+            raise serializers.ValidationError(
+                {'data_inicio_depreciacao': 'Anterior à aquisição.'}
+            )
+        codigo = attrs.get('codigo', getattr(self.instance, 'codigo', ''))
+        if codigo is not None and not str(codigo).strip():
+            raise serializers.ValidationError({'codigo': 'Informe o código.'})
         return attrs

@@ -58,6 +58,58 @@ def _competencias(ativo: AtivoFixo, ano: int, mes: int):
             ano_atual, mes_atual = ano_atual + 1, 1
 
 
+def _gerar_lancamento_rascunho(parcela: DepreciacaoAtivoFixo):
+    """Lançamento contábil em rascunho da parcela (idempotente).
+
+    Débito na conta de despesa de depreciação, crédito na conta de
+    depreciação acumulada. Sem as duas contas no cadastro, não gera
+    (retorna None) — a parcela continua válida para conferência.
+    """
+    ativo = parcela.ativo
+    if not (ativo.conta_despesa_depreciacao_id
+            and ativo.conta_depreciacao_acumulada_id):
+        return None
+    if parcela.lancamento_contabil_id:
+        return parcela.lancamento_contabil
+    from .models import LancamentoContabil, PartidaContabil
+
+    referencia = f'ATIVO-{ativo.pk}-{parcela.ano:04d}{parcela.mes:02d}'
+    lancamento, _ = LancamentoContabil.objects.get_or_create(
+        empresa_id=ativo.empresa_id,
+        origem=LancamentoContabil.Origem.ATIVO_FIXO,
+        referencia=referencia,
+        defaults={
+            'data': fim_do_mes(parcela.ano, parcela.mes),
+            'historico': (
+                f'Depreciação {parcela.competencia} - '
+                f'{ativo.codigo} {ativo.descricao}'
+            )[:512],
+            'status': LancamentoContabil.Status.RASCUNHO,
+        },
+    )
+    if not lancamento.partidas.exists():
+        centro = ativo.centro_custo.nome if ativo.centro_custo_id else ''
+        PartidaContabil.objects.create(
+            lancamento=lancamento,
+            conta_id=ativo.conta_despesa_depreciacao_id,
+            tipo=PartidaContabil.Tipo.DEBITO,
+            valor=parcela.valor,
+            historico=lancamento.historico,
+            centro_custo=centro,
+        )
+        PartidaContabil.objects.create(
+            lancamento=lancamento,
+            conta_id=ativo.conta_depreciacao_acumulada_id,
+            tipo=PartidaContabil.Tipo.CREDITO,
+            valor=parcela.valor,
+            historico=lancamento.historico,
+            centro_custo=centro,
+        )
+    parcela.lancamento_contabil = lancamento
+    parcela.save(update_fields=['lancamento_contabil'])
+    return lancamento
+
+
 @transaction.atomic
 def gerar_depreciacoes(ativo: AtivoFixo, *, ano: int, mes: int) -> list:
     """Gera (idempotente) as parcelas do início até a competência.
@@ -86,6 +138,7 @@ def gerar_depreciacoes(ativo: AtivoFixo, *, ano: int, mes: int) -> list:
                 'valor_contabil': _q(ativo.valor_aquisicao - acumulado),
             },
         )
+        _gerar_lancamento_rascunho(parcela)
         if criada:
             criadas.append(parcela)
     if (
@@ -105,15 +158,20 @@ def gerar_depreciacoes_empresa(*, empresa_id, ano: int, mes: int) -> dict:
     )
     total_parcelas = 0
     total_valor = Decimal('0.00')
+    lancamentos = 0
     for ativo in ativos:
-        for parcela in gerar_depreciacoes(ativo, ano=ano, mes=mes):
-            if (parcela.ano, parcela.mes) == (ano, mes):
-                total_parcelas += 1
-                total_valor += parcela.valor
+        gerar_depreciacoes(ativo, ano=ano, mes=mes)
+        parcela = ativo.depreciacoes.filter(ano=ano, mes=mes).first()
+        if parcela is not None:
+            total_parcelas += 1
+            total_valor += parcela.valor
+            if parcela.lancamento_contabil_id:
+                lancamentos += 1
     return {
         'competencia': f'{ano:04d}-{mes:02d}',
         'parcelas_do_mes': total_parcelas,
         'valor_do_mes': _q(total_valor),
+        'lancamentos_rascunho_do_mes': lancamentos,
     }
 
 

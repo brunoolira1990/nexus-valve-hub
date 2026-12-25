@@ -52,6 +52,9 @@ class AtivoFixoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
             'ativo_id': ativo.pk,
             'competencia': f'{ano:04d}-{mes:02d}',
             'parcelas_criadas': len(criadas),
+            'lancamentos_criados': sum(
+                1 for parcela in criadas if parcela.lancamento_contabil_id
+            ),
             'valor_contabil': str(
                 services.valor_contabil_em(ativo, ano=ano, mes=mes)
             ),

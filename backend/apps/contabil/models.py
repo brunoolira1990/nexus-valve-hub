@@ -102,6 +102,7 @@ class LancamentoContabil(models.Model):
         APURACAO = 'APURACAO', 'Apuração fiscal'
         ESTORNO = 'ESTORNO', 'Estorno'
         FOLHA_RH = 'FOLHA_RH', 'Folha / RH'
+        ATIVO_FIXO = 'ATIVO_FIXO', 'Ativo fixo (depreciação)'
 
     class Status(models.TextChoices):
         RASCUNHO = 'RASCUNHO', 'Rascunho'

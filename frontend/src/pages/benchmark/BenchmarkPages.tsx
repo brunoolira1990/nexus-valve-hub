@@ -175,6 +175,9 @@ export function AtivosFixosPage() {
       titulo="Ativo fixo / patrimônio"
       descricao="Bens da empresa com depreciação linear mensal, valor contábil atual e baixa."
       buscar={benchmarkService.ativosFixos}
+      novoHref="/contabil/ativos-fixos/novo"
+      novoLabel="Novo ativo fixo"
+      detalheHref={(a) => `/contabil/ativos-fixos/${a.id}`}
       vazioTitulo="Nenhum ativo fixo."
       vazioMensagem="Cadastre o bem com valor, residual e vida útil para depreciar mês a mês."
       colunas={[

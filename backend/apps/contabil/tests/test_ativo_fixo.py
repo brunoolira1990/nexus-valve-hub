@@ -121,3 +121,71 @@ class AtivoFixoTest(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['status'], 'BAIXADO')
+
+
+class AtivoFixoLancamentoRascunhoTest(TestCase):
+    """Depreciação gera lançamento contábil em rascunho (idempotente)."""
+
+    def setUp(self):
+        from apps.contabil.models import PlanoConta
+
+        self.empresa = Empresa.objects.create(
+            razao_social='NEXUS VALVULAS E CONEXOES INDUSTRIAIS LTDA',
+            cnpj='03.999.102/0001-50',
+        )
+        self.despesa = PlanoConta.objects.create(
+            codigo='3.1.01', nome='Despesa de depreciação',
+            natureza='D', analitica=True,
+        )
+        self.acumulada = PlanoConta.objects.create(
+            codigo='1.2.09', nome='Depreciação acumulada',
+            natureza='C', analitica=True,
+        )
+        self.ativo = AtivoFixo.objects.create(
+            empresa=self.empresa, codigo='AF-010', descricao='Prensa',
+            data_aquisicao=date(2026, 1, 5),
+            data_inicio_depreciacao=date(2026, 1, 1),
+            valor_aquisicao=D('12000'), valor_residual=D('0'),
+            vida_util_meses=12,
+            conta_despesa_depreciacao=self.despesa,
+            conta_depreciacao_acumulada=self.acumulada,
+        )
+
+    def test_lancamento_rascunho_debito_credito_idempotente(self):
+        from apps.contabil.models import LancamentoContabil
+
+        services.gerar_depreciacoes(self.ativo, ano=2026, mes=2)
+        services.gerar_depreciacoes(self.ativo, ano=2026, mes=2)
+        lancamentos = LancamentoContabil.objects.filter(
+            origem=LancamentoContabil.Origem.ATIVO_FIXO,
+        )
+        self.assertEqual(lancamentos.count(), 2)
+        jan = lancamentos.get(referencia=f'ATIVO-{self.ativo.pk}-202601')
+        self.assertEqual(jan.status, LancamentoContabil.Status.RASCUNHO)
+        self.assertEqual(jan.data, date(2026, 1, 31))
+        partidas = {p.tipo: p for p in jan.partidas.all()}
+        self.assertEqual(partidas['D'].conta, self.despesa)
+        self.assertEqual(partidas['D'].valor, D('1000.00'))
+        self.assertEqual(partidas['C'].conta, self.acumulada)
+        self.assertEqual(partidas['C'].valor, D('1000.00'))
+        parcela = self.ativo.depreciacoes.get(ano=2026, mes=1)
+        self.assertEqual(parcela.lancamento_contabil, jan)
+
+    def test_sem_contas_nao_gera_lancamento(self):
+        from apps.contabil.models import LancamentoContabil
+
+        ativo = AtivoFixo.objects.create(
+            empresa=self.empresa, codigo='AF-011', descricao='Serra',
+            data_aquisicao=date(2026, 1, 5),
+            data_inicio_depreciacao=date(2026, 1, 1),
+            valor_aquisicao=D('6000'), valor_residual=D('0'),
+            vida_util_meses=12,
+        )
+        criadas = services.gerar_depreciacoes(ativo, ano=2026, mes=1)
+        self.assertEqual(len(criadas), 1)
+        self.assertIsNone(criadas[0].lancamento_contabil)
+        self.assertEqual(
+            LancamentoContabil.objects.filter(
+                origem=LancamentoContabil.Origem.ATIVO_FIXO,
+            ).count(), 0,
+        )

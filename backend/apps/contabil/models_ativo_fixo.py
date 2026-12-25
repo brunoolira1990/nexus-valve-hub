@@ -3,8 +3,10 @@
 Cadastro por empresa, cálculo mensal linear
 ``(valor_aquisicao - valor_residual) / vida_util_meses``, geração
 idempotente das parcelas de depreciação por competência e baixa
-(alienação/sucata/perda) com valor contábil na data. Não gera
-lançamento contábil automático nesta leva (decisão registrada).
+(alienação/sucata/perda) com valor contábil na data. Com as contas de
+despesa e de depreciação acumulada informadas, cada parcela gera o
+lançamento contábil em RASCUNHO (débito despesa, crédito acumulada)
+para conferência/postagem do contador.
 """
 
 from __future__ import annotations
@@ -49,6 +51,16 @@ class AtivoFixo(models.Model):
     centro_custo = models.ForeignKey(
         'financeiro.CentroCusto', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='ativos_fixos',
+    )
+    conta_despesa_depreciacao = models.ForeignKey(
+        'contabil.PlanoConta', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='ativos_fixos_despesa',
+        help_text='Débito do lançamento de depreciação (rascunho).',
+    )
+    conta_depreciacao_acumulada = models.ForeignKey(
+        'contabil.PlanoConta', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='ativos_fixos_acumulada',
+        help_text='Crédito do lançamento de depreciação (rascunho).',
     )
     data_aquisicao = models.DateField()
     data_inicio_depreciacao = models.DateField(
@@ -113,6 +125,11 @@ class DepreciacaoAtivoFixo(models.Model):
     valor = models.DecimalField(max_digits=14, decimal_places=2)
     acumulado = models.DecimalField(max_digits=14, decimal_places=2)
     valor_contabil = models.DecimalField(max_digits=14, decimal_places=2)
+    lancamento_contabil = models.ForeignKey(
+        'contabil.LancamentoContabil', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='depreciacoes_ativo_fixo',
+        help_text='Lançamento em rascunho gerado para esta parcela.',
+    )
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:

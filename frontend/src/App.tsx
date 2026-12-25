@@ -74,6 +74,7 @@ import {
 import { TabelaPrecoFormPage } from "./pages/benchmark/TabelaPrecoForm";
 import { VendaTriangularFormPage } from "./pages/benchmark/VendaTriangularForm";
 import { AlcadaCompraFormPage } from "./pages/benchmark/AlcadaCompraForm";
+import { AtivoFixoFormPage } from "./pages/benchmark/AtivoFixoForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -529,6 +530,8 @@ const App = () => (
         <Route path="contabil/sped" element={<ObrigacoesSpedPage />} />
         <Route path="contabil/mapeamentos" element={<MapeamentosContabeisPage />} />
         <Route path="contabil/ativos-fixos" element={<AtivosFixosPage />} />
+        <Route path="contabil/ativos-fixos/novo" element={<AtivoFixoFormPage />} />
+        <Route path="contabil/ativos-fixos/:id" element={<AtivoFixoFormPage />} />
         <Route path="contabil/contas/nova" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
