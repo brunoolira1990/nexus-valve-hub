@@ -13,6 +13,13 @@ import { formatMoneyBRL } from '@/lib/numberFields';
 import { MSG_PDF_PEDIDO_SEM_ID, resolvePedidoVendaId } from '@/lib/pedidoVendaId';
 import { pedidosVendaService } from '@/services/api/comercial';
 import type { PedidoVenda } from '@/types';
+import {
+  CelulaPrincipal,
+  KpiLista,
+  dinheiroResumoLista,
+  numeroResumoLista,
+  useResumoLista,
+} from '@/components/list/resumoLista';
 
 /**
  * Lista de pedidos de venda (Lote 4).
@@ -24,6 +31,7 @@ import type { PedidoVenda } from '@/types';
 const PedidosVenda = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const resumo = useResumoLista('pedidos-venda/');
   const statusUrl = searchParams.get('status') || '';
   const pedidoDeepLink = searchParams.get('pedido');
 
@@ -107,7 +115,7 @@ const PedidosVenda = () => {
       addLabel="Novo Pedido"
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Digite parte do número do pedido, como 0006 ou 20260714."
+      searchPlaceholder="Buscar por número ou cliente…"
       loading={loadingList}
       error={loadError ? 'Não foi possível carregar os pedidos de venda.' : null}
       onRetry={() => void load()}
@@ -123,6 +131,13 @@ const PedidosVenda = () => {
         onPageChange: setPage,
         onPageSizeChange: setPageSize,
       }}
+      summary={(
+        <>
+          <KpiLista rotulo="A faturar" valor={numeroResumoLista(resumo, 'a_faturar')} detalhe={`${dinheiroResumoLista(resumo, 'valor_a_faturar')} aguardando faturamento`} />
+          <KpiLista rotulo="Faturados no mês" valor={numeroResumoLista(resumo, 'faturados_mes')} detalhe={dinheiroResumoLista(resumo, 'valor_faturado_mes')} />
+          <KpiLista rotulo="Pedidos no total" valor={numeroResumoLista(resumo, 'total')} detalhe="na empresa selecionada" />
+        </>
+      )}
       filters={
         <FilterBar
           filters={[
@@ -145,12 +160,10 @@ const PedidosVenda = () => {
       <DataTable mobileMode="cards">
         <thead>
           <tr>
-            <th>Número</th>
+            <th>Pedido</th>
             <th>Cliente</th>
-            <th>Data</th>
             <th>Status</th>
-            <th>Atendimento</th>
-            <th>Valor Total</th>
+            <th className="text-right">Valor total</th>
             <th className="w-36 text-right">Ações</th>
           </tr>
         </thead>
@@ -159,22 +172,21 @@ const PedidosVenda = () => {
             const pedidoId = resolvePedidoVendaId(e);
             return (
               <tr key={pedidoId ?? e.numero}>
-                <td data-label="Número" className="font-medium">
-                  {e.numero || '—'}
+                <td data-label="Pedido">
+                  <CelulaPrincipal principal={e.numero || '—'} secundario={formatDateBr(e.data)} />
                 </td>
-                <td data-label="Cliente">{e.cliente_nome || '—'}</td>
-                <td data-label="Data">{formatDateBr(e.data)}</td>
-                <td data-label="Status">
-                  <StatusBadge status={e.status} />
-                </td>
-                <td data-label="Atendimento">
+                <td data-label="Cliente">
+                  <CelulaPrincipal principal={e.cliente_nome || '—'} />
                   <AtendimentoOperacionalInline
                     resumo={e.resumo_atendimento_operacional}
-                    apenasComAlocacao={false}
+                    apenasComAlocacao
                     maxBadges={2}
                   />
                 </td>
-                <td data-label="Valor total">{formatMoneyBRL(e.valor_total ?? 0)}</td>
+                <td data-label="Status">
+                  <StatusBadge status={e.status} />
+                </td>
+                <td data-label="Valor total" className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoneyBRL(e.valor_total ?? 0)}</td>
                 <td data-label="Ações" className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     <button

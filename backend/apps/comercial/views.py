@@ -61,6 +61,11 @@ from .homologacao_cenario_fiscal import (
 )
 from .serializers import PedidoCompraSerializer, PedidoVendaSerializer, PropostaSerializer
 from .vendedor_externo import restringir_ao_vendedor_externo, vendedor_externo_do_usuario
+from .resumos_lista import (
+    resumo_pedidos_compra,
+    resumo_pedidos_venda,
+    resumo_propostas,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -167,6 +172,13 @@ class PropostaViewSet(EmpresaEscopoMixin, PropostaAnaliseFinanceiraActionsMixin,
         else:
             proposta = serializer.save()
         notificar_proposta_aguardando_acao(proposta)
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = restringir_ao_vendedor_externo(
+            self.aplicar_escopo_empresa(Proposta.objects.all()), request.user,
+        )
+        return Response(resumo_propostas(qs))
 
     @action(detail=False, methods=['get'], url_path='sugestao-nova')
     def sugestao_nova(self, request):
@@ -395,6 +407,13 @@ class PedidoVendaViewSet(EmpresaEscopoMixin, FriendlyDestroyMixin, AutocompleteO
             if pid in atualizados:
                 row['status'] = atualizados[pid]
         return response
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = restringir_ao_vendedor_externo(
+            self.aplicar_escopo_empresa(PedidoVenda.objects.all()), request.user,
+        )
+        return Response(resumo_pedidos_venda(qs))
 
     def perform_create(self, serializer):
         externo = vendedor_externo_do_usuario(self.request.user)
@@ -745,6 +764,11 @@ class PedidoCompraViewSet(EmpresaEscopoMixin, AutocompleteOrPaginationMixin, vie
             {'data': 'data', 'numero': 'numero', 'valor_total': 'valor_total', 'status': 'status'},
             '-id',
         )
+
+    @action(detail=False, methods=['get'], url_path='resumo')
+    def resumo(self, request):
+        qs = self.aplicar_escopo_empresa(PedidoCompra.objects.all())
+        return Response(resumo_pedidos_compra(qs))
 
     @action(detail=True, methods=['get'], url_path='pdf')
     def pdf(self, request, pk=None):

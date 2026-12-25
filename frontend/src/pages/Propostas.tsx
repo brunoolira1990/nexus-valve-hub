@@ -22,12 +22,27 @@ import { FilterBar } from '@/components/list/FilterBar';
 import { DataTable } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { toast } from 'sonner';
+import {
+  CelulaPrincipal,
+  KpiLista,
+  dinheiroResumoLista,
+  numeroResumoLista,
+  useResumoLista,
+} from '@/components/list/resumoLista';
 
 const MSG_SALVE_ANTES_PDF =
   'Salve a proposta antes de gerar ou visualizar o PDF. Se você já salvou, recarregue a lista.';
 
+function validadeVencida(e: Proposta): boolean {
+  if (!e.validade) return false;
+  const status = String(e.status || '').toUpperCase();
+  if (status.includes('CONVERT') || status.includes('REJEIT') || status.includes('CANCEL')) return false;
+  return new Date(`${e.validade}T23:59:59`) < new Date();
+}
+
 const Propostas = () => {
   const navigate = useNavigate();
+  const resumo = useResumoLista('propostas/');
   const [searchParams] = useSearchParams();
   const statusUrl = searchParams.get('status') || '';
   const {
@@ -109,7 +124,7 @@ const Propostas = () => {
       addLabel="Nova Proposta"
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Digite parte do número da proposta."
+      searchPlaceholder="Buscar por número ou cliente…"
       loading={loadingList}
       error={loadError ? 'Não foi possível carregar as propostas.' : null}
       onRetry={() => void reloadList()}
@@ -118,6 +133,13 @@ const Propostas = () => {
       emptyActionLabel="Nova proposta"
       onEmptyAction={openNew}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}
+      summary={(
+        <>
+          <KpiLista rotulo="Propostas abertas" valor={numeroResumoLista(resumo, 'abertas')} detalhe={`${dinheiroResumoLista(resumo, 'valor_abertas')} em aberto`} />
+          <KpiLista rotulo="Validade vencida" valor={numeroResumoLista(resumo, 'vencidas')} detalhe={`${numeroResumoLista(resumo, 'vencendo_7d')} vencem em 7 dias`} alerta={Number(resumo?.vencidas || 0) > 0} />
+          <KpiLista rotulo="Convertidas no mês" valor={numeroResumoLista(resumo, 'convertidas_mes')} detalhe={`${numeroResumoLista(resumo, 'total')} propostas no total`} />
+        </>
+      )}
       filters={(
       <FilterBar
         filters={[
@@ -140,7 +162,7 @@ const Propostas = () => {
       )}
     >
         <DataTable mobileMode="cards">
-          <thead><tr><th>Número</th><th>Cliente</th><th>Data</th><th>Validade</th><th>Vendedor</th><th>Status</th><th>Valor Total</th><th className="w-36 text-right">Ações</th></tr></thead>
+          <thead><tr><th>Proposta</th><th>Cliente</th><th>Validade</th><th>Status</th><th className="text-right">Valor total</th><th className="w-36 text-right">Ações</th></tr></thead>
           <tbody>
             {items.map(e => {
               const statusUi = statusPropostaUi(e);
@@ -148,9 +170,11 @@ const Propostas = () => {
               const podeGerar = propostaPodeGerarPedido(e);
               return (
               <tr key={e.id}>
-                <td className="font-medium">{e.numero}</td><td>{e.cliente_nome || e.cliente_avulso_nome || 'Cliente avulso'}</td><td>{formatDateBr(e.data)}</td><td>{formatDateBr(e.validade)}</td><td>{e.vendedor_nome || e.vendedor || '—'}</td>
+                <td><CelulaPrincipal principal={e.numero || '—'} secundario={formatDateBr(e.data)} /></td>
+                <td><CelulaPrincipal principal={e.cliente_nome || e.cliente_avulso_nome || 'Cliente avulso'} secundario={e.vendedor_nome || e.vendedor || null} /></td>
+                <td className="whitespace-nowrap">{formatDateBr(e.validade)}{validadeVencida(e) ? <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">vencida</span> : null}</td>
                 <td><StatusBadge status={statusUi.label} /></td>
-                <td>{formatMoneyBr(e.valor_total)}</td>
+                <td className="whitespace-nowrap text-right font-semibold tabular-nums">{formatMoneyBr(e.valor_total)}</td>
                 <td className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     {temPedido && !podeGerar ? (
