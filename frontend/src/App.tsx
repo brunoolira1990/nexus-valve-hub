@@ -75,6 +75,7 @@ import { TabelaPrecoFormPage } from "./pages/benchmark/TabelaPrecoForm";
 import { VendaTriangularFormPage } from "./pages/benchmark/VendaTriangularForm";
 import { AlcadaCompraFormPage } from "./pages/benchmark/AlcadaCompraForm";
 import { AtivoFixoFormPage } from "./pages/benchmark/AtivoFixoForm";
+import { OrcamentoFormPage } from "./pages/benchmark/OrcamentoForm";
 import ContadorPacotePage from "./pages/contador/ContadorPacotePage";
 import ContadorChecklistPage from "./pages/contador/ContadorChecklistPage";
 import ContadorHistoricoPage from "./pages/contador/ContadorHistoricoPage";
@@ -540,6 +541,8 @@ const App = () => (
         <Route path="financeiro/inadimplencia" element={<FinanceiroInadimplenciaPage />} />
         <Route path="financeiro/aprovacoes" element={<FinanceiroAprovacoesPage />} />
         <Route path="financeiro/orcamentos" element={<OrcamentosPage />} />
+        <Route path="financeiro/orcamentos/novo" element={<OrcamentoFormPage />} />
+        <Route path="financeiro/orcamentos/:id" element={<OrcamentoFormPage />} />
         <Route path="financeiro/contratos" element={<FinanceiroContratosPage />} />
         <Route path="financeiro/contas-receber" element={<ContasReceber />} />
         <Route path="financeiro/contas-pagar" element={<ContasPagar />} />

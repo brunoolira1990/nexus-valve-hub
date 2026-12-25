@@ -200,6 +200,9 @@ export function OrcamentosPage() {
       titulo="Orçamento (orçado x realizado)"
       descricao="Gestão orçamentária por empresa, centro de custo e conta, com o realizado dos títulos do mês."
       buscar={benchmarkService.orcamentos}
+      novoHref="/financeiro/orcamentos/novo"
+      novoLabel="Novo orçamento"
+      detalheHref={(o) => `/financeiro/orcamentos/${o.id}`}
       vazioTitulo="Nenhum orçamento."
       vazioMensagem="Cadastre o orçado do mês por centro de custo/conta para acompanhar o realizado."
       colunas={[
