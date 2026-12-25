@@ -45,9 +45,9 @@ cada tela redesenhada antes de reportar (regra visual do Bruno).
 - [x] 4 Qualidade (certificados)
 - [x] 5 Catálogo (produtos)
 - [x] 6 Administração (acessos)
-- [ ] 7 Representação (painel) — priorizado p/ leva seguinte
-- [ ] 8 Notificações — priorizado p/ leva seguinte
-- [ ] 9 BI ajuste fino — priorizado p/ leva seguinte
+- [x] 7 Representação (painel) — leva seguinte, commit+push, screenshot desktop+celular conferido
+- [x] 8 Notificações — leva seguinte, commit+push, screenshot desktop+celular conferido
+- [x] 9 BI ajuste fino — leva seguinte, commit+push, screenshot desktop+celular conferido
 
 ## Decisões aguardando ok do Bruno
 
@@ -60,3 +60,28 @@ cada tela redesenhada antes de reportar (regra visual do Bruno).
 4. Itens 7–9 e funções novas de benchmark (tabela de preço, ativo fixo,
    orçamento, IA, venda triangular, ordem de corte) ficam para a próxima
    leva, nesta ordem sugerida.
+
+## Leva seguinte (2026-12-25) — fechada
+
+- [x] 7 Representação painel: KPIs reais (comissões do mês, contratos ativos,
+  NFS-e pendentes, representadas), sem jargão "Domínio 1/2/3" (7ad315c).
+- [x] 8 Notificações: agrupamento tipo/empresa/módulo, KPIs, marcar lidas
+  (todas/filtradas), limpar antigas arquivando lidas +30d, empresa na
+  notificação (8b45716, migration notificacoes 0003).
+- [x] 9 BI: filtro de período único (chips), sem KPI duplicado na home (d015d2f).
+- [x] Benchmark função nova: tabela de preço/políticas, venda triangular e
+  alçada de compras (33d55e9); ativo fixo com depreciação (6c82827);
+  orçamento realizado x orçado (fe64269); ordem de corte (99368f4);
+  telas/rotas (573f14b). Cadastro detalhado das funções novas hoje via API;
+  telas de lista entregues — formulários completos = próxima leva.
+- [x] IA no ERP sem custo/credencial: "Perguntar ao ERP" determinístico
+  (faturamento, propostas, pedidos, contas, estoque, comissões) com
+  RBAC/multiempresa; desenho LLM futuro em docs/ia-erp-onda2.md.
+
+### Decisões aguardando ok (leva seguinte)
+1. Limpar antigas arquiva (não apaga) lidas +30 dias; antigas sem empresa
+   aparecem como "Sem empresa vinculada".
+2. Comissões do mês no painel de representação ignora filtro de período.
+3. Alçada de compras não bloqueia o save do pedido ainda (exigência via
+   serviço/endpoint); ativo fixo não gera lançamento contábil automático.
+4. LLM no ERP (provedor/custo/privacidade) é decisão do Bruno — nada contratado.
