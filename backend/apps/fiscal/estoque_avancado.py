@@ -49,7 +49,10 @@ def _moeda(valor: Decimal) -> str:
 
 
 def saldo_fisico_produto(produto_id: int) -> Decimal:
-    total = EstoqueCorrida.objects.filter(produto_id=produto_id).aggregate(
+    # Quarentena (RMA, Modulo 10) nao e saldo vendavel: fora do disponivel.
+    total = EstoqueCorrida.objects.filter(
+        produto_id=produto_id, em_quarentena=False,
+    ).aggregate(
         total=Sum('saldo'),
     )['total']
     return _dec(total)

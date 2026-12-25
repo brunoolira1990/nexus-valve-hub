@@ -170,6 +170,7 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'guias-difal-fcp': { icon: Receipt, color: '#B45309' },
   'regras-fiscais': { icon: Scale, color: '#334155' },
   'certificados-qualidade': { icon: ShieldCheck, color: '#0369A1' },
+  'qualidade-rnc-rma': { icon: ClipboardList, color: '#B91C1C' },
   'certificados-fornecedor': { icon: FileCheck2, color: '#0F766E' },
   'financeiro-geral': { icon: Eye, color: '#F57C00' },
   'contas-receber': { icon: ArrowDownCircle, color: '#15803D' },
@@ -562,6 +563,14 @@ const qualidadeFunctions = [
       { pattern: '/certificados-qualidade/novo', label: 'Novo certificado' },
       { pattern: '/certificados-qualidade/:id', label: 'Detalhe do certificado' },
       { pattern: '/certificados-qualidade/:id/reemitir', label: 'Reemitir certificado' },
+    ],
+  }),
+  fn({
+    id: 'qualidade-rnc-rma', label: 'RNC / RMA', path: '/qualidade/rnc', description: 'Não conformidades, plano de ação, devoluções e quarentena.', group: 'Qualidade',
+    routes: [
+      { pattern: '/qualidade/rnc' },
+      { pattern: '/qualidade/rnc/:id', label: 'Detalhe do RNC' },
+      { pattern: '/qualidade/rma/:id', label: 'Detalhe do RMA' },
     ],
   }),
   fn({

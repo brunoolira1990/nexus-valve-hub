@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 import re
@@ -542,3 +545,476 @@ class ItemCertificadoQualidadeCorrida(models.Model):
 
     class Meta:
         ordering = ['ordem', 'id']
+
+
+# ---------------------------------------------------------------------------
+# RNC/RMA (Onda 2, Modulo 10)
+#
+# Registro de Nao Conformidade + autorizacao de devolucao/troca (RMA),
+# sobre o que ja existia: certificados de qualidade/fornecedor (CQ/CF,
+# este mesmo app), deposito/localizacao e movimentacao rastreavel do
+# estoque avancado (M7), expedicao/canhoto (M5) e pedido/NF-e. O material
+# devolvido entra em QUARENTENA (saldo proprio marcado, fora do
+# disponivel) e so vira estoque bom apos inspecao. Nenhuma NF-e e
+# emitida aqui: credito/vale/reenvio e registro operacional.
+# ---------------------------------------------------------------------------
+
+
+class OrigemRnc(models.TextChoices):
+    CLIENTE = 'CLIENTE', 'Cliente'
+    FORNECEDOR = 'FORNECEDOR', 'Fornecedor'
+    INTERNO = 'INTERNO', 'Interno'
+
+
+class MotivoRnc(models.TextChoices):
+    DEFEITO_PRODUTO = 'DEFEITO_PRODUTO', 'Defeito do produto'
+    DIVERGENCIA_ESPECIFICACAO = 'DIVERGENCIA_ESPECIFICACAO', 'Divergência de especificação'
+    AVARIA_TRANSPORTE = 'AVARIA_TRANSPORTE', 'Avaria no transporte'
+    EMBALAGEM = 'EMBALAGEM', 'Embalagem'
+    QUANTIDADE_DIVERGENTE = 'QUANTIDADE_DIVERGENTE', 'Quantidade divergente'
+    DOCUMENTACAO_CERTIFICADO = 'DOCUMENTACAO_CERTIFICADO', 'Documentação/certificado'
+    ATRASO_ENTREGA = 'ATRASO_ENTREGA', 'Atraso de entrega'
+    OUTRO = 'OUTRO', 'Outro'
+
+
+class SeveridadeRnc(models.TextChoices):
+    BAIXA = 'BAIXA', 'Baixa'
+    MEDIA = 'MEDIA', 'Média'
+    ALTA = 'ALTA', 'Alta'
+    CRITICA = 'CRITICA', 'Crítica'
+
+
+class DisposicaoRnc(models.TextChoices):
+    PENDENTE = 'PENDENTE', 'Pendente de disposição'
+    RETRABALHO = 'RETRABALHO', 'Retrabalho'
+    DEVOLUCAO = 'DEVOLUCAO', 'Devolução'
+    TROCA = 'TROCA', 'Troca'
+    ACEITE_CONCESSAO = 'ACEITE_CONCESSAO', 'Aceite com concessão'
+    DESCARTE = 'DESCARTE', 'Descarte'
+    SEM_ACAO = 'SEM_ACAO', 'Sem ação (improcedente)'
+
+
+class StatusRnc(models.TextChoices):
+    ABERTA = 'ABERTA', 'Aberta'
+    EM_ANALISE = 'EM_ANALISE', 'Em análise'
+    AGUARDANDO_CLIENTE = 'AGUARDANDO_CLIENTE', 'Aguardando cliente'
+    AGUARDANDO_FORNECEDOR = 'AGUARDANDO_FORNECEDOR', 'Aguardando fornecedor'
+    EM_CORRECAO = 'EM_CORRECAO', 'Em correção'
+    CONCLUIDA = 'CONCLUIDA', 'Concluída'
+    CANCELADA = 'CANCELADA', 'Cancelada'
+
+
+class RegistroNaoConformidade(models.Model):
+    """RNC: nao conformidade de cliente, fornecedor ou interna."""
+
+    numero = models.CharField(max_length=32, unique=True, db_index=True)
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    origem = models.CharField(max_length=16, choices=OrigemRnc.choices)
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT, related_name='rncs',
+    )
+    quantidade_afetada = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    fornecedor = models.ForeignKey(
+        'cadastros.Fornecedor', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    item_pedido_venda = models.ForeignKey(
+        'comercial.ItemPedidoVenda', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rncs',
+    )
+    nfe_saida = models.ForeignKey(
+        'fiscal.NFeSaida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    nfe_entrada = models.ForeignKey(
+        'fiscal.NFeEntrada', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    expedicao = models.ForeignKey(
+        'expedicao.Expedicao', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    canhoto = models.ForeignKey(
+        'expedicao.CanhotoEntrega', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rncs',
+    )
+    certificado_qualidade = models.ForeignKey(
+        CertificadoQualidade, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    corrida = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rncs',
+    )
+    titulo = models.CharField(max_length=200)
+    descricao = models.TextField(blank=True)
+    motivo = models.CharField(
+        max_length=32, choices=MotivoRnc.choices, default=MotivoRnc.OUTRO,
+    )
+    severidade = models.CharField(
+        max_length=16, choices=SeveridadeRnc.choices,
+        default=SeveridadeRnc.MEDIA, db_index=True,
+    )
+    disposicao = models.CharField(
+        max_length=24, choices=DisposicaoRnc.choices,
+        default=DisposicaoRnc.PENDENTE,
+    )
+    status = models.CharField(
+        max_length=24, choices=StatusRnc.choices,
+        default=StatusRnc.ABERTA, db_index=True,
+    )
+    responsavel = models.CharField(max_length=160, blank=True)
+    prazo_resolucao = models.DateField(null=True, blank=True)
+    causa_raiz = models.TextField(blank=True)
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+    motivo_cancelamento = models.CharField(max_length=255, blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rncs_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Registro de não conformidade (RNC)'
+        verbose_name_plural = 'Registros de não conformidade (RNC)'
+        indexes = [
+            models.Index(fields=['empresa', 'status']),
+            models.Index(fields=['origem', 'status']),
+            models.Index(fields=['produto', 'status']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantidade_afetada__gte=0),
+                name='ck_rnc_qtd_afetada_nao_neg',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.numero} — {self.titulo} [{self.status}]'
+
+
+class TipoAcaoCorretiva(models.TextChoices):
+    CONTENCAO = 'CONTENCAO', 'Contenção'
+    CORRETIVA = 'CORRETIVA', 'Corretiva'
+    PREVENTIVA = 'PREVENTIVA', 'Preventiva'
+
+
+class StatusAcaoCorretiva(models.TextChoices):
+    ABERTA = 'ABERTA', 'Aberta'
+    EM_ANDAMENTO = 'EM_ANDAMENTO', 'Em andamento'
+    CONCLUIDA = 'CONCLUIDA', 'Concluída'
+    CANCELADA = 'CANCELADA', 'Cancelada'
+
+
+class EficaciaAcaoCorretiva(models.TextChoices):
+    PENDENTE = 'PENDENTE', 'Aguardando verificação'
+    EFICAZ = 'EFICAZ', 'Eficaz'
+    NAO_EFICAZ = 'NAO_EFICAZ', 'Não eficaz'
+
+
+class AcaoCorretiva(models.Model):
+    """Plano de acao do RNC: contencao/corretiva/preventiva + eficacia."""
+
+    rnc = models.ForeignKey(
+        RegistroNaoConformidade, on_delete=models.CASCADE, related_name='acoes',
+    )
+    tipo = models.CharField(
+        max_length=16, choices=TipoAcaoCorretiva.choices,
+        default=TipoAcaoCorretiva.CORRETIVA,
+    )
+    descricao = models.TextField()
+    responsavel = models.CharField(max_length=160, blank=True)
+    prazo = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=16, choices=StatusAcaoCorretiva.choices,
+        default=StatusAcaoCorretiva.ABERTA, db_index=True,
+    )
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    eficacia = models.CharField(
+        max_length=16, choices=EficaciaAcaoCorretiva.choices,
+        default=EficaciaAcaoCorretiva.PENDENTE,
+    )
+    verificada_em = models.DateTimeField(null=True, blank=True)
+    verificada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='acoes_corretivas_verificadas',
+    )
+    observacao_verificacao = models.TextField(blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='acoes_corretivas_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['prazo', 'id']
+        verbose_name = 'Ação corretiva'
+        verbose_name_plural = 'Ações corretivas'
+        indexes = [models.Index(fields=['status', 'prazo'])]
+
+    def __str__(self) -> str:
+        return f'Ação #{self.pk} do {self.rnc.numero} [{self.status}]'
+
+
+class TipoRma(models.TextChoices):
+    DEVOLUCAO_CLIENTE = 'DEVOLUCAO_CLIENTE', 'Devolução do cliente'
+    TROCA_CLIENTE = 'TROCA_CLIENTE', 'Troca para o cliente'
+    GARANTIA_FORNECEDOR = 'GARANTIA_FORNECEDOR', 'Garantia do fornecedor'
+    DEVOLUCAO_FORNECEDOR = 'DEVOLUCAO_FORNECEDOR', 'Devolução ao fornecedor'
+
+
+class StatusRma(models.TextChoices):
+    AUTORIZADA = 'AUTORIZADA', 'Autorizada'
+    AGUARDANDO_RECEBIMENTO = 'AGUARDANDO_RECEBIMENTO', 'Aguardando recebimento'
+    RECEBIDA_PARCIAL = 'RECEBIDA_PARCIAL', 'Recebida parcial'
+    RECEBIDA = 'RECEBIDA', 'Recebida (em quarentena)'
+    EM_INSPECAO = 'EM_INSPECAO', 'Em inspeção'
+    CONCLUIDA = 'CONCLUIDA', 'Concluída'
+    CANCELADA = 'CANCELADA', 'Cancelada'
+
+
+class CompensacaoRma(models.TextChoices):
+    PENDENTE = 'PENDENTE', 'Pendente'
+    CREDITO_VALE = 'CREDITO_VALE', 'Crédito/vale'
+    REENVIO = 'REENVIO', 'Reenvio de material'
+    REEMBOLSO = 'REEMBOLSO', 'Reembolso'
+    SEM_COMPENSACAO = 'SEM_COMPENSACAO', 'Sem compensação'
+
+
+class RessarcimentoRma(models.TextChoices):
+    NAO_APLICAVEL = 'NAO_APLICAVEL', 'Não aplicável'
+    PENDENTE = 'PENDENTE', 'Pendente'
+    ACORDADO = 'ACORDADO', 'Acordado com o fornecedor'
+    RECEBIDO = 'RECEBIDO', 'Recebido'
+    RECUSADO = 'RECUSADO', 'Recusado pelo fornecedor'
+
+
+class AutorizacaoDevolucao(models.Model):
+    """RMA: autorizacao de devolucao/troca com quarentena e inspecao."""
+
+    numero = models.CharField(max_length=32, unique=True, db_index=True)
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    rnc = models.ForeignKey(
+        RegistroNaoConformidade, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rmas',
+    )
+    tipo = models.CharField(
+        max_length=24, choices=TipoRma.choices,
+        default=TipoRma.DEVOLUCAO_CLIENTE,
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    fornecedor = models.ForeignKey(
+        'cadastros.Fornecedor', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+        help_text='Fornecedor do ressarcimento/garantia, quando houver.',
+    )
+    pedido_venda = models.ForeignKey(
+        'comercial.PedidoVenda', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    nfe_saida = models.ForeignKey(
+        'fiscal.NFeSaida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    nfe_entrada = models.ForeignKey(
+        'fiscal.NFeEntrada', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    expedicao = models.ForeignKey(
+        'expedicao.Expedicao', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='rmas',
+    )
+    status = models.CharField(
+        max_length=24, choices=StatusRma.choices,
+        default=StatusRma.AUTORIZADA, db_index=True,
+    )
+    validade_autorizacao = models.DateField(null=True, blank=True)
+    deposito_quarentena = models.ForeignKey(
+        'fiscal.DepositoEstoque', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rmas_quarentena',
+    )
+    localizacao_quarentena = models.ForeignKey(
+        'fiscal.LocalizacaoEstoque', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rmas_quarentena',
+    )
+    compensacao_tipo = models.CharField(
+        max_length=24, choices=CompensacaoRma.choices,
+        default=CompensacaoRma.PENDENTE,
+    )
+    valor_credito = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    compensacao_observacao = models.TextField(blank=True)
+    compensacao_registrada_em = models.DateTimeField(null=True, blank=True)
+    ressarcimento_status = models.CharField(
+        max_length=24, choices=RessarcimentoRma.choices,
+        default=RessarcimentoRma.NAO_APLICAVEL,
+    )
+    valor_ressarcimento = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal('0'),
+    )
+    responsavel = models.CharField(max_length=160, blank=True)
+    observacao = models.TextField(blank=True)
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
+    motivo_cancelamento = models.CharField(max_length=255, blank=True)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rmas_criadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Autorização de devolução (RMA)'
+        verbose_name_plural = 'Autorizações de devolução (RMA)'
+        indexes = [
+            models.Index(fields=['empresa', 'status']),
+            models.Index(fields=['cliente', 'status']),
+            models.Index(fields=['fornecedor', 'status']),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.numero} [{self.status}]'
+
+
+class ItemAutorizacaoDevolucao(models.Model):
+    """Item do RMA: autorizado -> recebido (quarentena) -> inspecionado."""
+
+    rma = models.ForeignKey(
+        AutorizacaoDevolucao, on_delete=models.CASCADE, related_name='itens',
+    )
+    produto = models.ForeignKey(
+        'produtos.Produto', on_delete=models.PROTECT, related_name='itens_rma',
+    )
+    corrida_origem = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_rma_origem',
+    )
+    quantidade_autorizada = models.DecimalField(max_digits=14, decimal_places=3)
+    quantidade_recebida = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_em_quarentena = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_estoque_bom = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_retrabalho = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_descartada = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    quantidade_devolvida_fornecedor = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    valor_unitario = models.DecimalField(
+        max_digits=14, decimal_places=4, default=Decimal('0'),
+        help_text='Snapshot do valor unitario (custo) para valor em quarentena/credito.',
+    )
+    corrida_quarentena = models.ForeignKey(
+        'corridas.Corrida', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='itens_rma_quarentena',
+    )
+    inspecionado_em = models.DateTimeField(null=True, blank=True)
+    inspecionado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='itens_rma_inspecionados',
+    )
+    observacao_inspecao = models.TextField(blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'Item de RMA'
+        verbose_name_plural = 'Itens de RMA'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantidade_autorizada__gt=0),
+                name='ck_item_rma_autorizada_pos',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantidade_recebida__lte=models.F('quantidade_autorizada')),
+                name='ck_item_rma_recebida_lte_autorizada',
+            ),
+        ]
+
+    @property
+    def quantidade_pendente_recebimento(self):
+        return self.quantidade_autorizada - self.quantidade_recebida
+
+    @property
+    def valor_em_quarentena(self):
+        return (self.quantidade_em_quarentena * self.valor_unitario).quantize(
+            Decimal('0.01'),
+        )
+
+    def __str__(self) -> str:
+        return f'Item RMA #{self.pk} produto #{self.produto_id}'
+
+
+class EventoQualidade(models.Model):
+    """Trilha de auditoria do RNC/RMA: quem fez o que, quando."""
+
+    rnc = models.ForeignKey(
+        RegistroNaoConformidade, on_delete=models.CASCADE,
+        null=True, blank=True, related_name='eventos',
+    )
+    rma = models.ForeignKey(
+        AutorizacaoDevolucao, on_delete=models.CASCADE,
+        null=True, blank=True, related_name='eventos',
+    )
+    tipo = models.CharField(max_length=48)
+    descricao = models.TextField(blank=True)
+    status_anterior = models.CharField(max_length=24, blank=True)
+    status_novo = models.CharField(max_length=24, blank=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='eventos_qualidade',
+    )
+    registrado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['registrado_em', 'id']
+        verbose_name = 'Evento de qualidade (RNC/RMA)'
+        verbose_name_plural = 'Eventos de qualidade (RNC/RMA)'
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rnc__isnull=False, rma__isnull=True)
+                    | models.Q(rnc__isnull=True, rma__isnull=False)
+                ),
+                name='ck_evento_qualidade_um_dono',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        dono = self.rnc.numero if self.rnc_id else (self.rma.numero if self.rma_id else '?')
+        return f'{dono} {self.tipo}'

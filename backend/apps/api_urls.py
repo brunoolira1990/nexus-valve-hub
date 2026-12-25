@@ -137,6 +137,11 @@ from apps.produtos.views_equivalencia import (
     FornecedorProdutoEquivalenciaViewSet,
     ProdutoComposicaoViewSet,
 )
+from apps.qualidade.rnc_rma_views import (
+    AcaoCorretivaViewSet,
+    AutorizacaoDevolucaoViewSet,
+    RegistroNaoConformidadeViewSet,
+)
 from apps.qualidade.views import (
     CertificadoFornecedorEntradaViewSet,
     CertificadoQualidadeViewSet,
@@ -197,6 +202,9 @@ router.register(r'estoque-avancado/reservas', ReservaEstoqueViewSet, basename='e
 router.register(r'estoque-avancado/inventarios', InventarioEstoqueViewSet, basename='estoque-avancado-inventario')
 router.register(r'estoque-avancado/movimentacoes', MovimentacaoEstoqueManualViewSet, basename='estoque-avancado-movimentacao')
 router.register(r'ordens-montagem', OrdemMontagemViewSet, basename='ordem-montagem')
+router.register(r'qualidade/rncs', RegistroNaoConformidadeViewSet, basename='qualidade-rnc')
+router.register(r'qualidade/rmas', AutorizacaoDevolucaoViewSet, basename='qualidade-rma')
+router.register(r'qualidade/acoes-corretivas', AcaoCorretivaViewSet, basename='qualidade-acao-corretiva')
 router.register(r'corridas', CorridaViewSet, basename='corrida')
 router.register(r'regras-fiscais', RegraFiscalViewSet, basename='regrafiscal')
 router.register(r'regras-fiscais-entrada', RegraFiscalEntradaViewSet, basename='regrafiscal-entrada')

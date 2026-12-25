@@ -27,6 +27,9 @@ class EstoqueCorrida(models.Model):
         'fiscal.LocalizacaoEstoque', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='saldos',
     )
+    # RNC/RMA (Onda 2, Modulo 10): saldo devolvido aguardando inspecao.
+    # Fica fora do disponivel/reserva/baixa ate ser liberado.
+    em_quarentena = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         unique_together = [['produto', 'corrida']]
@@ -3090,6 +3093,10 @@ class TipoMovimentacaoEstoqueManual(models.TextChoices):
     # entrada do produto montado, sempre com ordem_montagem vinculada.
     BAIXA_MONTAGEM = 'BAIXA_MONTAGEM', 'Baixa de componente (montagem)'
     ENTRADA_MONTAGEM = 'ENTRADA_MONTAGEM', 'Entrada de produto montado'
+    # RNC/RMA (Onda 2, Modulo 10): quarentena da devolucao/troca.
+    ENTRADA_QUARENTENA_RMA = 'ENTRADA_QUARENTENA_RMA', 'Entrada em quarentena (RMA)'
+    SAIDA_QUARENTENA_RMA = 'SAIDA_QUARENTENA_RMA', 'Saída da quarentena (RMA)'
+    LIBERACAO_QUARENTENA_RMA = 'LIBERACAO_QUARENTENA_RMA', 'Liberação da quarentena (RMA)'
 
 
 class MovimentacaoEstoqueManual(models.Model):

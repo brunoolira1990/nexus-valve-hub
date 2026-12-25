@@ -462,7 +462,7 @@ def _baixar_componente(ordem, item, quantidade_baixa, usuario) -> Decimal:
     restante = quantidade_baixa
     saldos = list(
         EstoqueCorrida.objects.select_for_update()
-        .filter(produto_id=item.componente_produto_id, saldo__gt=ZERO)
+        .filter(produto_id=item.componente_produto_id, saldo__gt=ZERO, em_quarentena=False)
         .select_related('corrida')
         .order_by('corrida__data_recebimento', 'corrida_id', 'id')
     )
