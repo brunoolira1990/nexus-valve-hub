@@ -580,7 +580,7 @@ const NFeEntrada = () => {
           {itens.map((item, idx) => (
             <div key={item.id} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 mb-3 items-end border-b border-border pb-3">
               <div>
-                <label className="text-xs text-muted-foreground">Produto ID</label>
+                <label className="text-xs text-muted-foreground">Código do produto</label>
                 <input
                   type="number"
                   className="erp-input h-8 text-sm"

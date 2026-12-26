@@ -26,6 +26,7 @@ export const CanhotosPage = () => {
   const [statusFiltro, setStatusFiltro] = useState<StatusCanhoto | ''>('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [status, setStatus] = useState<StatusCanhoto>('PENDENTE');
@@ -55,6 +56,7 @@ export const CanhotosPage = () => {
   }, [carregar]);
 
   const limparFormulario = () => {
+    setFormularioAberto(false);
     setEditandoId(null);
     setStatus('PENDENTE');
     setRecebedorNome('');
@@ -66,6 +68,8 @@ export const CanhotosPage = () => {
   };
 
   const editar = (canhoto: CanhotoEntrega) => {
+    setFormularioAberto(true);
+    window.setTimeout(() => document.getElementById('formulario-canhoto')?.scrollIntoView({ behavior: 'smooth' }), 50);
     setEditandoId(canhoto.id);
     setStatus(canhoto.status);
     setRecebedorNome(canhoto.recebedor_nome);
@@ -148,69 +152,16 @@ export const CanhotosPage = () => {
         </section>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Formulário de canhoto">
-        <h2 className="font-display text-base font-semibold text-nexus-petrol">
-          {editandoId ? 'Editar canhoto' : 'Novo canhoto'}
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className={labelClass}>
-            Status
-            <select aria-label="Status" className={inputClass} value={status}
-              onChange={(e) => setStatus(e.target.value as StatusCanhoto)}>
-              <option value="PENDENTE">Pendente</option>
-              <option value="RECEBIDO">Recebido</option>
-              <option value="DIVERGENCIA">Divergência</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            Quem recebeu
-            <input aria-label="Quem recebeu" className={inputClass} value={recebedorNome}
-              onChange={(e) => setRecebedorNome(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Documento do recebedor
-            <input aria-label="Documento do recebedor" className={inputClass}
-              value={recebedorDocumento}
-              onChange={(e) => setRecebedorDocumento(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Data e hora da entrega
-            <input aria-label="Data e hora da entrega" type="datetime-local"
-              className={inputClass} value={dataHoraEntrega}
-              onChange={(e) => setDataHoraEntrega(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Expedição (código interno)
-            <input aria-label="Expedição" className={inputClass} value={expedicaoId}
-              inputMode="numeric" placeholder="ID da expedição (opcional)"
-              onChange={(e) => setExpedicaoId(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Foto do canhoto assinado
-            <input aria-label="Foto do canhoto" type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp" className={inputClass}
-              onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
-          </label>
-          <label className={`${labelClass} sm:col-span-3`}>
-            Observações
-            <input aria-label="Observações" className={inputClass} value={observacao}
-              placeholder="Ex.: entregue sem avaria, faltou 1 volume…"
-              onChange={(e) => setObservacao(e.target.value)} />
-          </label>
-        </div>
-        <div className="mt-4 flex gap-3">
-          <button type="button" onClick={() => void salvar()} disabled={salvando}
-            className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">
-            {salvando ? 'Salvando…' : 'Salvar canhoto'}
-          </button>
-          {editandoId ? (
-            <button type="button" onClick={limparFormulario}
-              className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold">
-              Cancelar edição
-            </button>
-          ) : null}
-        </div>
-      </section>
+      <div className="mt-6">
+        <button
+          type="button"
+          aria-expanded={formularioAberto}
+          onClick={() => setFormularioAberto((aberto) => !aberto)}
+          className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white"
+        >
+          {formularioAberto ? 'Fechar formulário' : 'Novo canhoto'}
+        </button>
+      </div>
 
       <section className="nexus-card mt-6 p-5" aria-label="Canhotos">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
@@ -299,6 +250,72 @@ export const CanhotosPage = () => {
           </ul>
         )}
       </section>
+
+      {formularioAberto ? (
+        <section id="formulario-canhoto" className="nexus-card mt-6 p-5" aria-label="Formulário de canhoto">
+          <h2 className="font-display text-base font-semibold text-nexus-petrol">
+            {editandoId ? 'Editar canhoto' : 'Novo canhoto'}
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className={labelClass}>
+              Status
+              <select aria-label="Status" className={inputClass} value={status}
+                onChange={(e) => setStatus(e.target.value as StatusCanhoto)}>
+                <option value="PENDENTE">Pendente</option>
+                <option value="RECEBIDO">Recebido</option>
+                <option value="DIVERGENCIA">Divergência</option>
+              </select>
+            </label>
+            <label className={labelClass}>
+              Quem recebeu
+              <input aria-label="Quem recebeu" className={inputClass} value={recebedorNome}
+                onChange={(e) => setRecebedorNome(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Documento do recebedor
+              <input aria-label="Documento do recebedor" className={inputClass}
+                value={recebedorDocumento}
+                onChange={(e) => setRecebedorDocumento(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Data e hora da entrega
+              <input aria-label="Data e hora da entrega" type="datetime-local"
+                className={inputClass} value={dataHoraEntrega}
+                onChange={(e) => setDataHoraEntrega(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Expedição (opcional)
+              <input aria-label="Expedição" className={inputClass} value={expedicaoId}
+                inputMode="numeric" placeholder="número da expedição, se houver"
+                onChange={(e) => setExpedicaoId(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Foto do canhoto assinado
+              <input aria-label="Foto do canhoto" type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp" className={inputClass}
+                onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+            </label>
+            <label className={`${labelClass} sm:col-span-3`}>
+              Observações
+              <input aria-label="Observações" className={inputClass} value={observacao}
+                placeholder="Ex.: entregue sem avaria, faltou 1 volume…"
+                onChange={(e) => setObservacao(e.target.value)} />
+            </label>
+          </div>
+          <div className="mt-4 flex gap-3">
+            <button type="button" onClick={() => void salvar()} disabled={salvando}
+              className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">
+              {salvando ? 'Salvando…' : 'Salvar canhoto'}
+            </button>
+            {editandoId ? (
+              <button type="button" onClick={limparFormulario}
+                className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold">
+                Cancelar edição
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 };

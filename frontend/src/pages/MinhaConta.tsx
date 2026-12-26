@@ -8,7 +8,7 @@ import { getUsuarioNomeExibicao } from '@/lib/usuarioExibicao';
 import { formatCnpjDisplay } from '@/lib/cnpj';
 
 function tipoUsuarioLabel(usuario: MinhaConta['usuario']): string {
-  if (usuario.is_superuser) return 'Superusuário';
+  if (usuario.is_superuser) return 'Administrador geral';
   if (usuario.is_staff) return 'Staff';
   return 'Usuário';
 }

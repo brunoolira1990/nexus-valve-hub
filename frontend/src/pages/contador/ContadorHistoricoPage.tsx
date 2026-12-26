@@ -43,6 +43,7 @@ const ContadorHistoricoPage = () => {
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
 
   const [ano, setAno] = useState(inicial.ano);
   const [mes, setMes] = useState(inicial.mes);
@@ -84,6 +85,7 @@ const ContadorHistoricoPage = () => {
       setDestinatario('');
       setObservacao('');
       setSucesso('Envio registrado no histórico.');
+      setFormularioAberto(false);
       await carregar();
     } catch (e) {
       setErro(
@@ -140,57 +142,16 @@ const ContadorHistoricoPage = () => {
         />
       </section>
 
-      <section className="nexus-card mt-6 p-5" aria-label="Registrar envio ao contador">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-          <Send className="h-4 w-4" aria-hidden /> Registrar envio ao contador
-        </h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <label className={labelClass}>
-            Ano
-            <input type="number" className={inputClass} value={ano} onChange={(e) => setAno(Number(e.target.value))} />
-          </label>
-          <label className={labelClass}>
-            Mês
-            <input type="number" min={1} max={12} className={inputClass} value={mes} onChange={(e) => setMes(Number(e.target.value))} />
-          </label>
-          <label className={labelClass}>
-            Canal
-            <select className={inputClass} value={canal} onChange={(e) => setCanal(e.target.value)}>
-              <option value="EMAIL">E-mail</option>
-              <option value="WHATSAPP">WhatsApp</option>
-              <option value="PORTAL">Portal do contador</option>
-              <option value="OUTRO">Outro</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            Destinatário
-            <input
-              className={inputClass}
-              value={destinatario}
-              placeholder="contador@escritorio.com.br"
-              onChange={(e) => setDestinatario(e.target.value)}
-            />
-          </label>
-          <label className={labelClass}>
-            Observação
-            <input
-              className={inputClass}
-              value={observacao}
-              placeholder="Pacote de fechamento enviado"
-              onChange={(e) => setObservacao(e.target.value)}
-            />
-          </label>
-        </div>
+      <div className="mt-6">
         <button
           type="button"
-          disabled={salvando}
-          className="mt-4 inline-flex items-center gap-2 rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
-          onClick={() => void registrarEnvio()}
+          aria-expanded={formularioAberto}
+          onClick={() => setFormularioAberto((aberto) => !aberto)}
+          className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white"
         >
-          <Send className="h-4 w-4" aria-hidden />
-          {salvando ? 'Registrando…' : 'Registrar envio'}
+          {formularioAberto ? 'Fechar formulário' : 'Registrar envio'}
         </button>
-      </section>
+      </div>
 
       <section className="nexus-card mt-6 p-5" aria-label="Registros de downloads e envios">
         <div className="flex flex-wrap items-end gap-3">
@@ -273,6 +234,60 @@ const ContadorHistoricoPage = () => {
           </DataTable>
         </div>
       </section>
+
+      {formularioAberto ? (
+        <section id="formulario-envio-contador" className="nexus-card mt-6 p-5" aria-label="Registrar envio ao contador">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-nexus-petrol">
+            <Send className="h-4 w-4" aria-hidden /> Registrar envio ao contador
+          </h2>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <label className={labelClass}>
+              Ano
+              <input type="number" className={inputClass} value={ano} onChange={(e) => setAno(Number(e.target.value))} />
+            </label>
+            <label className={labelClass}>
+              Mês
+              <input type="number" min={1} max={12} className={inputClass} value={mes} onChange={(e) => setMes(Number(e.target.value))} />
+            </label>
+            <label className={labelClass}>
+              Canal
+              <select className={inputClass} value={canal} onChange={(e) => setCanal(e.target.value)}>
+                <option value="EMAIL">E-mail</option>
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="PORTAL">Portal do contador</option>
+                <option value="OUTRO">Outro</option>
+              </select>
+            </label>
+            <label className={labelClass}>
+              Destinatário
+              <input
+                className={inputClass}
+                value={destinatario}
+                placeholder="contador@escritorio.com.br"
+                onChange={(e) => setDestinatario(e.target.value)}
+              />
+            </label>
+            <label className={labelClass}>
+              Observação
+              <input
+                className={inputClass}
+                value={observacao}
+                placeholder="Pacote de fechamento enviado"
+                onChange={(e) => setObservacao(e.target.value)}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={salvando}
+            className="mt-4 inline-flex items-center gap-2 rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
+            onClick={() => void registrarEnvio()}
+          >
+            <Send className="h-4 w-4" aria-hidden />
+            {salvando ? 'Registrando…' : 'Registrar envio'}
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 };

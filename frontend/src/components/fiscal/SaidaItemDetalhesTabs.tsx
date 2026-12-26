@@ -718,7 +718,7 @@ export function SaidaItemDetalhesTabs({
                 <span className="font-mono font-semibold">{item.item_id}</span>
               </div>
               <div className="rounded-md border border-border/70 bg-muted/30 p-2">
-                <span className="text-[10px] uppercase text-muted-foreground block">Produto ID</span>
+                <span className="text-[10px] uppercase text-muted-foreground block">Código do produto</span>
                 <span className="font-mono font-semibold">{item.produto_id ?? '—'}</span>
               </div>
               <div className="rounded-md border border-border/70 bg-muted/30 p-2">

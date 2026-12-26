@@ -27,6 +27,7 @@ export const AcessosPage = () => {
   const [usuarios, setUsuarios] = useState<RbacUsuario[]>([]);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState<number | null>(null);
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
@@ -67,6 +68,7 @@ export const AcessosPage = () => {
   );
 
   const limparFormulario = () => {
+    setFormularioAberto(false);
     setEditandoId(null);
     setUsuarioId('');
     setEmpresaId('');
@@ -75,6 +77,8 @@ export const AcessosPage = () => {
   };
 
   const editar = (acesso: RbacAcesso) => {
+    setFormularioAberto(true);
+    window.setTimeout(() => document.getElementById('formulario-vinculo')?.scrollIntoView({ behavior: 'smooth' }), 50);
     setEditandoId(acesso.id);
     setUsuarioId(String(acesso.usuario));
     setEmpresaId(String(acesso.empresa));
@@ -156,105 +160,16 @@ export const AcessosPage = () => {
         <KpiLista rotulo="Acesso total (legado)" valor={String(usuarios.filter((u) => u.acessos.length === 0).length)} detalhe="sem vínculo: veem tudo" alerta={usuarios.some((u) => u.acessos.length === 0 && !u.is_superuser)} />
       </div>
 
-      <section className="nexus-card mt-6 p-5" aria-label="Formulário de vínculo">
-        <h2 className="font-display text-base font-semibold text-nexus-petrol">
-          {editandoId ? 'Editar vínculo' : 'Novo vínculo'}
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="block text-[13px] font-semibold text-nexus-ink">
-            Usuário
-            <select
-              aria-label="Usuário"
-              className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
-              value={usuarioId}
-              onChange={(event) => setUsuarioId(event.target.value)}
-            >
-              <option value="">Selecione…</option>
-              {usuariosFiltrados.map((usuario) => (
-                <option key={usuario.id} value={usuario.id}>
-                  {usuario.nome} ({usuario.username})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-[13px] font-semibold text-nexus-ink">
-            Empresa
-            <select
-              aria-label="Empresa"
-              className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
-              value={empresaId}
-              onChange={(event) => setEmpresaId(event.target.value)}
-            >
-              <option value="">Selecione…</option>
-              {(catalogo?.empresas ?? []).map((empresa) => (
-                <option key={empresa.id} value={empresa.id}>
-                  {empresa.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-[13px] font-semibold text-nexus-ink">
-            Papel
-            <select
-              aria-label="Papel"
-              className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
-              value={papel}
-              onChange={(event) => setPapel(event.target.value)}
-            >
-              {(catalogo?.papeis ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <fieldset className="mt-5">
-          <legend className="text-[13px] font-semibold text-nexus-ink">
-            Módulos permitidos
-          </legend>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Nenhum marcado = módulos do grupo/perfil atual do usuário. Papel
-            administrador da empresa libera todos os módulos nela.
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {(catalogo?.modulos ?? []).map((modulo) => (
-              <label
-                key={modulo.id}
-                className="flex items-center gap-2 rounded-[10px] border border-border bg-card px-3 py-2 text-[13.5px]"
-              >
-                <input
-                  type="checkbox"
-                  checked={modulos.includes(modulo.id)}
-                  onChange={() => alternarModulo(modulo.id)}
-                />
-                {modulo.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="mt-5 flex gap-3">
-          <button
-            type="button"
-            onClick={() => void salvar()}
-            disabled={salvando}
-            className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
-          >
-            {editandoId ? 'Salvar alterações' : 'Criar vínculo'}
-          </button>
-          {editandoId ? (
-            <button
-              type="button"
-              onClick={limparFormulario}
-              className="rounded-[10px] border border-border bg-card px-4 py-2 text-[14px] font-semibold"
-            >
-              Cancelar edição
-            </button>
-          ) : null}
-        </div>
-      </section>
+      <div className="mt-6">
+        <button
+          type="button"
+          aria-expanded={formularioAberto}
+          onClick={() => setFormularioAberto((aberto) => !aberto)}
+          className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white"
+        >
+          {formularioAberto ? 'Fechar formulário' : 'Novo vínculo'}
+        </button>
+      </div>
 
       <section className="mt-8" aria-label="Usuários e vínculos">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
@@ -268,7 +183,7 @@ export const AcessosPage = () => {
                 <span className="text-[13px] text-muted-foreground">
                   {usuario.username}
                   {usuario.grupos.length > 0 ? ` · ${usuario.grupos.join(', ')}` : ''}
-                  {usuario.is_superuser ? ' · superusuário' : ''}
+                  {usuario.is_superuser ? ' · administrador geral' : ''}
                   {!usuario.is_active ? ' · inativo' : ''}
                 </span>
               </div>
@@ -333,6 +248,108 @@ export const AcessosPage = () => {
           ))}
         </div>
       </section>
+
+      {formularioAberto ? (
+        <section id="formulario-vinculo" className="nexus-card mt-6 p-5" aria-label="Formulário de vínculo">
+          <h2 className="font-display text-base font-semibold text-nexus-petrol">
+            {editandoId ? 'Editar vínculo' : 'Novo vínculo'}
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="block text-[13px] font-semibold text-nexus-ink">
+              Usuário
+              <select
+                aria-label="Usuário"
+                className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
+                value={usuarioId}
+                onChange={(event) => setUsuarioId(event.target.value)}
+              >
+                <option value="">Selecione…</option>
+                {usuariosFiltrados.map((usuario) => (
+                  <option key={usuario.id} value={usuario.id}>
+                    {usuario.nome} ({usuario.username})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-[13px] font-semibold text-nexus-ink">
+              Empresa
+              <select
+                aria-label="Empresa"
+                className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
+                value={empresaId}
+                onChange={(event) => setEmpresaId(event.target.value)}
+              >
+                <option value="">Selecione…</option>
+                {(catalogo?.empresas ?? []).map((empresa) => (
+                  <option key={empresa.id} value={empresa.id}>
+                    {empresa.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-[13px] font-semibold text-nexus-ink">
+              Papel
+              <select
+                aria-label="Papel"
+                className="mt-1 w-full rounded-[10px] border border-border bg-card px-3 py-2 text-[14px]"
+                value={papel}
+                onChange={(event) => setPapel(event.target.value)}
+              >
+                {(catalogo?.papeis ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <fieldset className="mt-5">
+            <legend className="text-[13px] font-semibold text-nexus-ink">
+              Módulos permitidos
+            </legend>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Nenhum marcado = módulos do grupo/perfil atual do usuário. Papel
+              administrador da empresa libera todos os módulos nela.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {(catalogo?.modulos ?? []).map((modulo) => (
+                <label
+                  key={modulo.id}
+                  className="flex items-center gap-2 rounded-[10px] border border-border bg-card px-3 py-2 text-[13.5px]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={modulos.includes(modulo.id)}
+                    onChange={() => alternarModulo(modulo.id)}
+                  />
+                  {modulo.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="mt-5 flex gap-3">
+            <button
+              type="button"
+              onClick={() => void salvar()}
+              disabled={salvando}
+              className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
+            >
+              {editandoId ? 'Salvar alterações' : 'Criar vínculo'}
+            </button>
+            {editandoId ? (
+              <button
+                type="button"
+                onClick={limparFormulario}
+                className="rounded-[10px] border border-border bg-card px-4 py-2 text-[14px] font-semibold"
+              >
+                Cancelar edição
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 };

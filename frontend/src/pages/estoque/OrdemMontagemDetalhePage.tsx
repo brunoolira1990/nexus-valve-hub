@@ -214,7 +214,7 @@ const OrdemMontagemDetalhePage = () => {
                   <tr
                     key={item.id}
                     className="cursor-pointer"
-                    title={`Abrir kardex de ${item.componente_codigo}`}
+                    title={`Ver movimentações de ${item.componente_codigo}`}
                     onClick={() => navigate(`/estoque/kardex?produto_id=${item.componente_produto}`)}
                   >
                     <td>

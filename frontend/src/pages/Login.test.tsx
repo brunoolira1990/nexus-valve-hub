@@ -64,4 +64,31 @@ describe('Login', () => {
       expect(mockLogin).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('placeholder em linguagem simples, sem nome técnico', () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+    expect(screen.getByPlaceholderText('seu usuário')).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/django/i)).toBeNull();
+  });
+
+  it('senha incorreta mostra mensagem clara, sem falar de sessão expirada', async () => {
+    mockLogin.mockRejectedValue({ response: { status: 401, data: {} } });
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'bruno' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'errada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Usuário ou senha incorretos');
+    });
+    expect(screen.getByRole('alert').textContent).not.toContain('Sessão expirada');
+  });
 });

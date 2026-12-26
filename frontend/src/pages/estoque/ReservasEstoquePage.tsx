@@ -206,7 +206,7 @@ const ReservasEstoquePage = () => {
                   <tr
                     key={r.id}
                     className="cursor-pointer"
-                    title={`Abrir kardex de ${r.produto_codigo}`}
+                    title={`Ver movimentações de ${r.produto_codigo}`}
                     onClick={() => navigate(`/estoque/kardex?produto_id=${r.produto}`)}
                   >
                     <td>

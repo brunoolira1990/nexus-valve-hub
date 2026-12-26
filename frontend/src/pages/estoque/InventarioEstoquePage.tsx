@@ -36,6 +36,7 @@ const InventarioEstoquePage = () => {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
 
   const [titulo, setTitulo] = useState('');
   const [depositoId, setDepositoId] = useState('');
@@ -113,7 +114,7 @@ const InventarioEstoquePage = () => {
       <h1 className="nexus-heading-xl">Inventário rotativo</h1>
       <p className="mt-1.5 max-w-[820px] text-[15.5px] text-muted-foreground">
         Conte por depósito ou geral, veja as divergências contra o saldo do sistema
-        e só aplique o ajuste quando conferir — o ajuste fica rastreável no kardex.
+        e só aplique o ajuste quando conferir — o ajuste fica rastreável nas movimentações do estoque.
       </p>
 
       {erro ? (
@@ -136,52 +137,16 @@ const InventarioEstoquePage = () => {
         </section>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Novo inventário">
-        <h2 className="font-display text-base font-semibold text-nexus-petrol">Novo inventário</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-4">
-          <label className={`${labelClass} sm:col-span-2`}>
-            Título do inventário
-            <input aria-label="Título do inventário" className={inputClass} placeholder="Ex.: Rotativo válvulas — janeiro" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Depósito
-            <select aria-label="Depósito do inventário" className={inputClass} value={depositoId} onChange={(e) => setDepositoId(e.target.value)}>
-              <option value="">Todos os depósitos</option>
-              {depositos.map((d) => (
-                <option key={d.id} value={d.id}>{d.codigo} — {d.nome}</option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            Data da contagem
-            <input aria-label="Data da contagem" type="date" className={inputClass} value={dataContagem} onChange={(e) => setDataContagem(e.target.value)} />
-          </label>
-          <label className={`${labelClass} sm:col-span-2`}>
-            Responsável
-            <input aria-label="Responsável pelo inventário" className={inputClass} value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
-          </label>
-        </div>
+      <div className="mt-6">
         <button
           type="button"
-          disabled={salvando || !titulo.trim()}
-          className="mt-4 rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
-          onClick={() =>
-            void executar(async () => {
-              const criado = await estoqueAvancadoService.createInventario({
-                titulo: titulo.trim(),
-                deposito: depositoId ? Number(depositoId) : null,
-                responsavel: responsavel.trim(),
-                data_contagem: dataContagem || null,
-              });
-              const gerado = await estoqueAvancadoService.gerarItensInventario(criado.id);
-              setTitulo('');
-              await abrirItens(gerado.inventario);
-            }, 'Inventário criado com os saldos atuais para contagem.')
-          }
+          aria-expanded={formularioAberto}
+          onClick={() => setFormularioAberto((aberto) => !aberto)}
+          className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white"
         >
-          Criar e gerar itens de contagem
+          {formularioAberto ? 'Fechar formulário' : 'Novo inventário'}
         </button>
-      </section>
+      </div>
 
       <section className="nexus-card mt-6 p-5" aria-label="Inventários">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">Inventários</h2>
@@ -279,7 +244,7 @@ const InventarioEstoquePage = () => {
                             onClick={() =>
                               void executar(
                                 async () => { await estoqueAvancadoService.aplicarAjustesInventario(inv.id); },
-                                'Ajustes aplicados ao saldo e registrados no kardex.',
+                                'Ajustes aplicados ao saldo e registrados nas movimentações do estoque.',
                               )
                             }
                           >
@@ -295,6 +260,56 @@ const InventarioEstoquePage = () => {
           </div>
         )}
       </section>
+
+      {formularioAberto ? (
+        <section id="formulario-inventario" className="nexus-card mt-6 p-5" aria-label="Novo inventário">
+          <h2 className="font-display text-base font-semibold text-nexus-petrol">Novo inventário</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4">
+            <label className={`${labelClass} sm:col-span-2`}>
+              Título do inventário
+              <input aria-label="Título do inventário" className={inputClass} placeholder="Ex.: Rotativo válvulas — janeiro" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Depósito
+              <select aria-label="Depósito do inventário" className={inputClass} value={depositoId} onChange={(e) => setDepositoId(e.target.value)}>
+                <option value="">Todos os depósitos</option>
+                {depositos.map((d) => (
+                  <option key={d.id} value={d.id}>{d.codigo} — {d.nome}</option>
+                ))}
+              </select>
+            </label>
+            <label className={labelClass}>
+              Data da contagem
+              <input aria-label="Data da contagem" type="date" className={inputClass} value={dataContagem} onChange={(e) => setDataContagem(e.target.value)} />
+            </label>
+            <label className={`${labelClass} sm:col-span-2`}>
+              Responsável
+              <input aria-label="Responsável pelo inventário" className={inputClass} value={responsavel} onChange={(e) => setResponsavel(e.target.value)} />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={salvando || !titulo.trim()}
+            className="mt-4 rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
+            onClick={() =>
+              void executar(async () => {
+                const criado = await estoqueAvancadoService.createInventario({
+                  titulo: titulo.trim(),
+                  deposito: depositoId ? Number(depositoId) : null,
+                  responsavel: responsavel.trim(),
+                  data_contagem: dataContagem || null,
+                });
+                const gerado = await estoqueAvancadoService.gerarItensInventario(criado.id);
+                setTitulo('');
+              setFormularioAberto(false);
+                await abrirItens(gerado.inventario);
+              }, 'Inventário criado com os saldos atuais para contagem.')
+            }
+          >
+            Criar e gerar itens de contagem
+          </button>
+        </section>
+      ) : null}
 
       {selecionado ? (
         <section className="nexus-card mt-6 p-5" aria-label="Itens do inventário">

@@ -132,7 +132,7 @@ export function ColaboradorAcessoSection({ colaborador, onRefresh }: Props) {
                   <dt className="text-xs text-muted-foreground">Grupos/perfis</dt>
                   <dd>
                     {c.usuario_is_superuser
-                      ? '— (superusuário)'
+                      ? '— (administrador geral)'
                       : c.usuario_grupos?.filter((g) => g !== 'superusuario').join(', ') || 'nenhum'}
                   </dd>
                 </div>

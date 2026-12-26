@@ -30,6 +30,7 @@ export const VendedoresExternosPage = () => {
   const [comissoes, setComissoes] = useState<RelatorioComissoes | null>(null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [nome, setNome] = useState('');
@@ -85,6 +86,7 @@ export const VendedoresExternosPage = () => {
   }, [selecionadoId]);
 
   const limparFormulario = () => {
+    setFormularioAberto(false);
     setEditandoId(null);
     setNome('');
     setTipo('EXTERNO');
@@ -94,6 +96,8 @@ export const VendedoresExternosPage = () => {
   };
 
   const editar = (vendedor: Vendedor) => {
+    setFormularioAberto(true);
+    window.setTimeout(() => document.getElementById('formulario-vendedor')?.scrollIntoView({ behavior: 'smooth' }), 50);
     setEditandoId(vendedor.id);
     setNome(vendedor.nome);
     setTipo(vendedor.tipo ?? 'INTERNO');
@@ -186,53 +190,16 @@ export const VendedoresExternosPage = () => {
         </p>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Formulário de vendedor">
-        <h2 className="font-display text-base font-semibold text-nexus-petrol">
-          {editandoId ? 'Editar vendedor' : 'Novo vendedor'}
-        </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className={labelClass}>
-            Nome
-            <input aria-label="Nome" className={inputClass} value={nome}
-              onChange={(e) => setNome(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Tipo
-            <select aria-label="Tipo" className={inputClass} value={tipo}
-              onChange={(e) => setTipo(e.target.value as 'INTERNO' | 'EXTERNO')}>
-              <option value="EXTERNO">Externo</option>
-              <option value="INTERNO">Interno</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            Comissão (%)
-            <input aria-label="Comissão (%)" className={inputClass} value={comissao}
-              inputMode="decimal" onChange={(e) => setComissao(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            E-mail
-            <input aria-label="E-mail" className={inputClass} value={email}
-              onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label className={labelClass}>
-            Telefone
-            <input aria-label="Telefone" className={inputClass} value={telefone}
-              onChange={(e) => setTelefone(e.target.value)} />
-          </label>
-        </div>
-        <div className="mt-4 flex gap-3">
-          <button type="button" onClick={() => void salvar()} disabled={salvando}
-            className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">
-            {salvando ? 'Salvando…' : 'Salvar vendedor'}
-          </button>
-          {editandoId ? (
-            <button type="button" onClick={limparFormulario}
-              className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold">
-              Cancelar edição
-            </button>
-          ) : null}
-        </div>
-      </section>
+      <div className="mt-6">
+        <button
+          type="button"
+          aria-expanded={formularioAberto}
+          onClick={() => setFormularioAberto((aberto) => !aberto)}
+          className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white"
+        >
+          {formularioAberto ? 'Fechar formulário' : 'Novo vendedor'}
+        </button>
+      </div>
 
       <section className="nexus-card mt-6 p-5" aria-label="Vendedores">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
@@ -272,6 +239,56 @@ export const VendedoresExternosPage = () => {
           </ul>
         )}
       </section>
+
+      {formularioAberto ? (
+        <section id="formulario-vendedor" className="nexus-card mt-6 p-5" aria-label="Formulário de vendedor">
+          <h2 className="font-display text-base font-semibold text-nexus-petrol">
+            {editandoId ? 'Editar vendedor' : 'Novo vendedor'}
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className={labelClass}>
+              Nome
+              <input aria-label="Nome" className={inputClass} value={nome}
+                onChange={(e) => setNome(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Tipo
+              <select aria-label="Tipo" className={inputClass} value={tipo}
+                onChange={(e) => setTipo(e.target.value as 'INTERNO' | 'EXTERNO')}>
+                <option value="EXTERNO">Externo</option>
+                <option value="INTERNO">Interno</option>
+              </select>
+            </label>
+            <label className={labelClass}>
+              Comissão (%)
+              <input aria-label="Comissão (%)" className={inputClass} value={comissao}
+                inputMode="decimal" onChange={(e) => setComissao(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              E-mail
+              <input aria-label="E-mail" className={inputClass} value={email}
+                onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label className={labelClass}>
+              Telefone
+              <input aria-label="Telefone" className={inputClass} value={telefone}
+                onChange={(e) => setTelefone(e.target.value)} />
+            </label>
+          </div>
+          <div className="mt-4 flex gap-3">
+            <button type="button" onClick={() => void salvar()} disabled={salvando}
+              className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">
+              {salvando ? 'Salvando…' : 'Salvar vendedor'}
+            </button>
+            {editandoId ? (
+              <button type="button" onClick={limparFormulario}
+                className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold">
+                Cancelar edição
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {selecionado ? (
         <section className="nexus-card mt-6 p-5" aria-label="Carteira de clientes">

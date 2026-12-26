@@ -49,14 +49,14 @@ const base: Colaborador = {
 };
 
 describe('colaboradorAcesso 4014102', () => {
-  it('listagem mostra Superusuário', () => {
+  it('listagem mostra Administrador geral', () => {
     expect(
       badgeAcessoListagem({
         acesso_status: 'SUPERUSUARIO',
         usuario_is_superuser: true,
-        perfil_acesso_label: 'Superusuário',
+        perfil_acesso_label: 'Administrador geral',
       }),
-    ).toBe('Superusuário');
+    ).toBe('Administrador geral');
   });
 
   it('listagem mostra nome do perfil', () => {
@@ -93,7 +93,7 @@ describe('ColaboradorAcessoSection 4014102', () => {
           usuario_email: 'fiscal01@nexusvalvulas.com.br',
           usuario_ativo: true,
           usuario_is_superuser: true,
-          perfil_acesso_label: 'Superusuário',
+          perfil_acesso_label: 'Administrador geral',
           acesso_status: 'SUPERUSUARIO',
           pode_editar_acesso: true,
         }}
@@ -104,7 +104,7 @@ describe('ColaboradorAcessoSection 4014102', () => {
     expect(screen.getByText('admin')).toBeInTheDocument();
     expect(screen.getByText('fiscal01@nexusvalvulas.com.br')).toBeInTheDocument();
     expect(screen.getByText('Perfil de acesso')).toBeInTheDocument();
-    expect(screen.getAllByText('Superusuário').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Administrador geral').length).toBeGreaterThan(0);
   });
 
   it('botão Editar acesso aparece para admin', () => {

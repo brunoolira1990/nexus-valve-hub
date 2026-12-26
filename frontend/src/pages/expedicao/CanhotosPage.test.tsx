@@ -46,11 +46,15 @@ describe('Canhotos de entrega (Onda 2, M5)', () => {
     expect(screen.getByText(/Maria Recebedora/)).toBeTruthy();
     expect(screen.getByText(/pendente\(s\)/)).toBeTruthy();
     expect(screen.getByText('Ver foto')).toBeTruthy();
+    // lista primeiro: formulário recolhido atrás do botão
+    expect(screen.queryByLabelText('Status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Novo canhoto' })).toBeTruthy();
   });
 
   it('registra canhoto recebido pelo formulário', async () => {
     render(<MemoryRouter><CanhotosPage /></MemoryRouter>);
     await screen.findByText('Cliente Canhoto');
+    fireEvent.click(screen.getByRole('button', { name: 'Novo canhoto' }));
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'RECEBIDO' } });
     fireEvent.change(screen.getByLabelText('Quem recebeu'), {
       target: { value: 'João Porteiro' },
@@ -65,6 +69,7 @@ describe('Canhotos de entrega (Onda 2, M5)', () => {
   it('não salva recebido sem recebedor', async () => {
     render(<MemoryRouter><CanhotosPage /></MemoryRouter>);
     await screen.findByText('Cliente Canhoto');
+    fireEvent.click(screen.getByRole('button', { name: 'Novo canhoto' }));
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'RECEBIDO' } });
     fireEvent.click(screen.getByText('Salvar canhoto'));
     expect(await screen.findByRole('alert')).toBeTruthy();

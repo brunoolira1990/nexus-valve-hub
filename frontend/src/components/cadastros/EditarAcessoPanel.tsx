@@ -38,7 +38,7 @@ export function EditarAcessoPanel({ colaborador, onSuccess, onClose }: Props) {
 
   const handleSubmit = async () => {
     if (ativo && !isSuperuser && !perfil) {
-      setError('Usuário ativo precisa ter um perfil de acesso ou ser superusuário.');
+      setError('Usuário ativo precisa ter um perfil de acesso ou ser administrador geral.');
       return;
     }
     setLoading(true);
@@ -111,7 +111,7 @@ export function EditarAcessoPanel({ colaborador, onSuccess, onClose }: Props) {
             </select>
           </WorkspaceField>
         ) : (
-          <p className="text-xs text-muted-foreground">Superusuário não exige perfil/grupo.</p>
+          <p className="text-xs text-muted-foreground">Administrador geral não exige perfil/grupo.</p>
         )}
 
         <div className="flex items-center gap-2">
@@ -142,7 +142,7 @@ export function EditarAcessoPanel({ colaborador, onSuccess, onClose }: Props) {
               checked={isSuperuser}
               onChange={(e) => setIsSuperuser(e.target.checked)}
             />
-            <label htmlFor="acesso-super">Superusuário</label>
+            <label htmlFor="acesso-super">Administrador geral</label>
           </div>
         ) : null}
 

@@ -283,7 +283,7 @@ export function OrdemCorteFormPage() {
           <CampoDecimal rotulo="Quantidade original" valor={quantidadeOriginal} aoMudar={setQuantidadeOriginal} ajuda="Quantas barras/chapas serão cortadas." />
           <CampoDecimal rotulo="Perda por corte — kerf (mm)" valor={perdaCorte} aoMudar={setPerdaCorte} ajuda="Só barra." />
           <CampoData rotulo="Data prevista" valor={dataPrevista} aoMudar={setDataPrevista} />
-          <CampoSimNao rotulo="Baixar estoque ao concluir" valor={baixarEstoque} aoMudar={setBaixarEstoque} ajuda="Registra a saída da peça original no kardex." />
+          <CampoSimNao rotulo="Baixar estoque ao concluir" valor={baixarEstoque} aoMudar={setBaixarEstoque} ajuda="Registra a saída da peça original nas movimentações do estoque." />
           <CampoObservacoes valor={observacoes} aoMudar={setObservacoes} />
         </FormSection>
 

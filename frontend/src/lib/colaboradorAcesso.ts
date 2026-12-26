@@ -48,7 +48,7 @@ export function badgeAcessoListagem(c: ColaboradorAcessoCampos): string {
   if (c.badge_acesso) return c.badge_acesso;
   if (c.acesso_status === 'SEM_USUARIO') return 'Sem acesso';
   if (c.acesso_status === 'USUARIO_INATIVO') return 'Acesso inativo';
-  if (c.acesso_status === 'SUPERUSUARIO') return 'Superusuário';
+  if (c.acesso_status === 'SUPERUSUARIO') return 'Administrador geral';
   if (c.acesso_status === 'SEM_PERFIL' || c.sem_perfil) return 'Sem perfil';
   if (c.acesso_status === 'USUARIO_ATIVO') return c.perfil_acesso_label || 'Usuário ativo';
   return c.acesso_status_label || 'Sem acesso';
@@ -68,7 +68,7 @@ export function acessoColaboradorTooltip(c: ColaboradorAcessoCampos): string | u
     c.usuario_grupos?.filter((g) => g !== 'superusuario').join(', ') ||
     (c.usuario_is_superuser ? '—' : 'nenhum');
   linhas.push(`Grupos: ${grupos}`);
-  linhas.push(`Superusuário: ${c.usuario_is_superuser ? 'Sim' : 'Não'}`);
+  linhas.push(`Administrador geral: ${c.usuario_is_superuser ? 'Sim' : 'Não'}`);
   return linhas.join('\n');
 }
 
@@ -86,7 +86,7 @@ export function perfilInicialSugerido(c: {
 }
 
 export function tipoUsuarioLabel(c: ColaboradorAcessoCampos): string {
-  if (c.usuario_is_superuser) return 'Superusuário';
+  if (c.usuario_is_superuser) return 'Administrador geral';
   if (c.usuario_is_staff) return 'Staff';
   return 'Usuário comum';
 }

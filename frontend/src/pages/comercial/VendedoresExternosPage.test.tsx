@@ -68,6 +68,7 @@ describe('Vendedores externos (Onda 2, M4)', () => {
     });
     render(<VendedoresExternosPage />);
     await screen.findByText('Rep Externo');
+    fireEvent.click(screen.getByRole('button', { name: 'Novo vendedor' }));
     fireEvent.change(screen.getByLabelText('Nome'), {
       target: { value: 'Novo Rep' },
     });

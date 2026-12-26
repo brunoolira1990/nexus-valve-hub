@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiErrorMessage } from '@/services/api/config';
+import { apiErrorMessage, getApiErrorStatus } from '@/services/api/config';
 import { login, persistTokens } from '@/services/api/auth';
 import { clearAppContextoCache } from '@/hooks/useAppContexto';
 
@@ -36,7 +36,13 @@ const Login = () => {
       clearAppContextoCache();
       navigate('/apps');
     } catch (err) {
-      setErro(apiErrorMessage(err));
+      // Na tela de entrada, 401 é usuário/senha que não conferem — não
+      // "sessão expirada" (mensagem genérica das telas internas).
+      setErro(
+        getApiErrorStatus(err) === 401
+          ? 'Usuário ou senha incorretos. Confira e tente de novo.'
+          : apiErrorMessage(err, { fallback: 'Não foi possível entrar. Tente novamente em instantes.' }),
+      );
     } finally {
       setLoading(false);
     }
@@ -75,7 +81,7 @@ const Login = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               onKeyDown={handleEnterSubmit}
-              placeholder="mesmo usuário do Django (ex.: admin)"
+              placeholder="seu usuário"
               className="erp-input mt-1"
               required
             />

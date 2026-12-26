@@ -121,11 +121,11 @@ const KardexEstoque = () => {
       <NexusCard className="mb-4 p-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <label className="erp-label" htmlFor="kardex-produto">Produto ID</label>
+            <label className="erp-label" htmlFor="kardex-produto">Código do produto</label>
             <input id="kardex-produto" className="erp-input mt-1 w-full" inputMode="numeric" placeholder="Ex.: 123" value={produtoId} onChange={(event) => setProdutoId(event.target.value)} />
           </div>
           <div>
-            <label className="erp-label" htmlFor="kardex-corrida">Corrida ID</label>
+            <label className="erp-label" htmlFor="kardex-corrida">Código da corrida</label>
             <input id="kardex-corrida" className="erp-input mt-1 w-full" inputMode="numeric" placeholder="Ex.: 45" value={corridaId} onChange={(event) => setCorridaId(event.target.value)} />
           </div>
           <div>

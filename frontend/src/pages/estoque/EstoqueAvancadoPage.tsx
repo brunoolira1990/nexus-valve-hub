@@ -187,7 +187,7 @@ const EstoqueAvancadoPage = () => {
           </h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Disponível = saldo físico − reservas − compromissos de NF-e. Clique numa
-            linha para abrir o kardex do produto.
+            linha para ver as movimentações do produto.
           </p>
           {painel.alertas_reposicao.length === 0 ? (
             <p className="mt-3 text-[14px] text-muted-foreground">
@@ -211,7 +211,7 @@ const EstoqueAvancadoPage = () => {
                     <tr
                       key={p.produto_id}
                       className="cursor-pointer"
-                      title={`Abrir kardex de ${p.codigo}`}
+                      title={`Ver movimentações de ${p.codigo}`}
                       onClick={() => abrirKardex(p)}
                     >
                       <td>
@@ -266,7 +266,7 @@ const EstoqueAvancadoPage = () => {
                     type="button"
                     className="flex w-full items-center gap-3 py-2.5 text-left"
                     onClick={() => abrirKardex(p)}
-                    title={`Abrir kardex de ${p.codigo}`}
+                    title={`Ver movimentações de ${p.codigo}`}
                   >
                     <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12px] font-bold text-primary">
                       {p.classe_abc}
@@ -541,7 +541,7 @@ const EstoqueAvancadoPage = () => {
             Movimentação manual e transferência
           </h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Entrada/saída manual ajusta o saldo da corrida com trilha no kardex.
+            Entrada/saída manual ajusta o saldo da corrida com trilha nas movimentações do estoque.
             Transferência só muda depósito/localização do saldo.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -602,7 +602,7 @@ const EstoqueAvancadoPage = () => {
                   localizacao: movLocalizacao ? Number(movLocalizacao) : null,
                   motivo: movMotivo.trim(),
                 });
-              }, 'Movimentação registrada e rastreável no kardex.')
+              }, 'Movimentação registrada e rastreável nas movimentações do estoque.')
             }
           >
             <ArrowRightLeft className="h-4 w-4" /> Registrar movimentação

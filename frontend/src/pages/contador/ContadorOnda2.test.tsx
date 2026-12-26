@@ -257,7 +257,10 @@ describe('Contador redesenho Onda 2', () => {
     );
     expect(await screen.findByText('Histórico do contador')).toBeTruthy();
     expect(await screen.findByText(/fechamento-2026-11\.zip/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Registrar envio/ }));
+    // formulário recolhido: primeiro clique abre, segundo registra
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar envio' }));
+    const botoesRegistrar = screen.getAllByRole('button', { name: 'Registrar envio' });
+    fireEvent.click(botoesRegistrar[botoesRegistrar.length - 1]);
     await waitFor(() =>
       expect(contadorService.registrarEnvio).toHaveBeenCalled(),
     );
