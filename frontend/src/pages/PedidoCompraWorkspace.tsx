@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Download, FileDown, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
@@ -130,6 +130,7 @@ type PedidoCompraWorkspaceProps = {
 
 export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraWorkspaceProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const editing = pedido;
   const pedidoId = editing?.id;
 
@@ -184,6 +185,36 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
   useEffect(() => {
     if (initialized) return;
     if (pedido == null) {
+      // Atalho "o que falta comprar": produto + quantidade sugerida.
+      const produtoId = Number(searchParams.get('produto_id') || 0);
+      const quantidade = Number(searchParams.get('quantidade') || 0);
+      if (produtoId > 0 && quantidade > 0) {
+        void produtosService
+          .getById(produtoId)
+          .then((produto) => {
+            setProdutoCache(new Map([[produto.id, produto]]));
+            setItens([
+              {
+                id: Date.now(),
+                produto_id: produto.id,
+                produto_nome: produto.descricao,
+                quantidade,
+                quantidade_negociada: quantidade,
+                unidade_negociada: searchParams.get('unidade') || produto.unidade || 'UN',
+                valor_unitario: 0,
+                preco_por_unidade_negociada: 0,
+                ipi_percentual: 0,
+                ipi_valor: 0,
+                icms_st_percentual: 0,
+                icms_st_valor: 0,
+                desconto_valor: 0,
+                frete_valor: 0,
+                outras_despesas_valor: 0,
+              } as ItemPedido,
+            ]);
+          })
+          .catch(() => undefined);
+      }
       setInitialized(true);
       return;
     }

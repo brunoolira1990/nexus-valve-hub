@@ -42,6 +42,7 @@ from apps.cadastros.views import (
     PaisViewSet,
     TransportadoraViewSet,
 )
+from apps.comercial.falta_comprar_views import FaltaComprarViewSet
 from apps.comercial.views import PedidoCompraViewSet, PedidoVendaViewSet, PropostaViewSet
 from apps.comercial.cotacao_fornecedor_views import CotacaoFornecedorViewSet
 from apps.crm.public_views import site_lead_capture
@@ -323,6 +324,7 @@ router.register(r'cotacoes-fornecedores', CotacaoFornecedorViewSet, basename='co
 router.register(r'analises-financeiras', AnaliseFinanceiraPropostaViewSet, basename='analise-financeira')
 router.register(r'pedidos-venda', PedidoVendaViewSet, basename='pedidovenda')
 router.register(r'pedidos-compra', PedidoCompraViewSet, basename='pedidocompra')
+router.register(r'compras/falta-comprar', FaltaComprarViewSet, basename='falta-comprar')
 router.register(r'crm/leads', LeadViewSet, basename='crm-lead')
 router.register(r'crm/oportunidades', OportunidadeViewSet, basename='crm-oportunidade')
 router.register(r'crm/atividades', AtividadeViewSet, basename='crm-atividade')

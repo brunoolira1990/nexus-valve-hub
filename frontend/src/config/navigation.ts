@@ -374,6 +374,11 @@ const catalogoFunctions = [
 
 const comprasFunctions = [
   fn({
+    id: 'falta-comprar', label: 'O que falta comprar', path: '/compras/falta-comprar',
+    description: 'Pedidos abertos + estoque mínimo menos saldo e compras a caminho.', group: 'Compras',
+    routes: [{ pattern: '/compras/falta-comprar' }],
+  }),
+  fn({
     id: 'pedidos-compra', label: 'Pedidos de Compra', path: '/pedidos-compra', description: 'Pedidos, recebimentos e saldos de compra.', group: 'Compras',
     routes: [
       { pattern: '/pedidos-compra' },

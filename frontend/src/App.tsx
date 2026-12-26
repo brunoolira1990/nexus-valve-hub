@@ -8,6 +8,7 @@ import AppsHome from "./pages/Apps/AppsHome";
 import AcessosPage from "./pages/administracao/AcessosPage";
 import VendedoresExternosPage from "./pages/comercial/VendedoresExternosPage";
 import ComissoesMetasPage from "./pages/comercial/ComissoesMetasPage";
+import FaltaComprarPage from "./pages/comercial/FaltaComprarPage";
 import CanhotosPage from "./pages/expedicao/CanhotosPage";
 import MotoristaPage from "./pages/expedicao/MotoristaPage";
 import AssinaturaEntregaPage from "./pages/expedicao/AssinaturaEntregaPage";
@@ -457,6 +458,7 @@ const App = () => (
         <Route path="representacao/nfse" element={<NfseComissoesPage />} />
         <Route path="representacao/recebimentos" element={<FinanceiroComissoesPage />} />
         <Route path="pedidos-compra" element={<PedidosCompra />} />
+        <Route path="compras/falta-comprar" element={<FaltaComprarPage />} />
         <Route path="compras/alcadas" element={<AlcadasComprasPage />} />
         <Route path="compras/alcadas/nova" element={<AlcadaCompraFormPage />} />
         <Route path="compras/alcadas/:id" element={<AlcadaCompraFormPage />} />

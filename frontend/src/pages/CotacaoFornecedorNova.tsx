@@ -110,7 +110,18 @@ export default function CotacaoFornecedorNova() {
   const [propostaId, setPropostaId] = useState<number | null>(propostaInicial);
   const [itensSelecionados, setItensSelecionados] = useState<number[]>([]);
   const methods = useForm<FormItensManual>({
-    defaultValues: { itens: [novaLinhaManual()] },
+    defaultValues: {
+      itens: [
+        params.get('produto_id')
+          ? {
+              descricao_item: params.get('descricao') || '',
+              unidade: params.get('unidade') || 'UN',
+              quantidade: Number(params.get('quantidade')) || '',
+              produto_id: params.get('produto_id') || '',
+            }
+          : novaLinhaManual(),
+      ],
+    },
   });
   // `watch` assina o array: sem isto o resumo lateral e o portão `disabled` não reagem à
   // digitação, porque `useForm` só re-renderiza quem se inscreve nos valores.
