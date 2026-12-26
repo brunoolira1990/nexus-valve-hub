@@ -147,12 +147,12 @@ def verificar_usuarios_colaboradores() -> tuple[list[dict[str, Any]], list[dict[
     sem_senha = 0
     email_invalido = 0
     email_tecnico = 0
-    for user in User.objects.filter(is_active=True).only('pk', 'email', 'password', 'username'):
+    for user in User.objects.filter(is_active=True).only('pk', 'email', 'password', 'username', 'is_superuser'):
         if not user.is_superuser and not is_password_usable(user.password):
             sem_senha += 1
         if not (user.email or '').strip():
             email_invalido += 1
-        elif email_eh_tecnico_local(user.email):
+        elif not user.is_superuser and email_eh_tecnico_local(user.email):
             email_tecnico += 1
         elif not email_operacional_valido(user.email):
             email_invalido += 1

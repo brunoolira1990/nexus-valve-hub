@@ -7,6 +7,7 @@ export const PERFIS_ACESSO = [
   { value: 'compras', label: 'Compras' },
   { value: 'comercial', label: 'Comercial' },
   { value: 'estoque', label: 'Estoque' },
+  { value: 'motorista', label: 'Motorista (só rota e canhotos)' },
   { value: 'produtos', label: 'Produtos' },
   { value: 'consulta', label: 'Consulta' },
 ] as const;

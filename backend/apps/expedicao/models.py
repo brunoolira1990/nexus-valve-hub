@@ -243,6 +243,8 @@ class TipoEventoExpedicao(models.TextChoices):
     COLETA_REALIZADA = 'COLETA_REALIZADA', 'Coleta realizada'
     ENTREGA_ASSINADA = 'ENTREGA_ASSINADA', 'Entrega assinada na tela'
     AVISO_CLIENTE = 'AVISO_CLIENTE', 'Cliente avisado'
+    CONFERENCIA_SEPARACAO = 'CONFERENCIA_SEPARACAO', 'Conferência do conferente'
+    CONFERENCIA_MOTORISTA = 'CONFERENCIA_MOTORISTA', 'Conferência do motorista'
 
 
 class ExpedicaoEvento(models.Model):
@@ -319,6 +321,13 @@ class ItemExpedicao(models.Model):
         blank=True,
         related_name='itens_expedicao',
     )
+    item_pedido_compra = models.ForeignKey(
+        'comercial.ItemPedidoCompra',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao',
+    )
     alocacao_atendimento = models.ForeignKey(
         'fiscal.AlocacaoAtendimento',
         on_delete=models.SET_NULL,
@@ -345,6 +354,23 @@ class ItemExpedicao(models.Model):
         blank=True,
         related_name='itens_expedicao_conferidos',
     )
+    # Divergência apontada pelo conferente (separado != previsto).
+    divergencia_separacao_motivo = models.CharField(max_length=255, blank=True)
+    # Segunda conferência: o motorista confere a carga ao sair e, na
+    # coleta, o que retira no fornecedor (Bruno, 26/12/2026).
+    quantidade_motorista = models.DecimalField(
+        max_digits=14, decimal_places=3, default=Decimal('0'),
+    )
+    motorista_conferido = models.BooleanField(default=False, db_index=True)
+    motorista_conferido_em = models.DateTimeField(null=True, blank=True)
+    motorista_conferido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='itens_expedicao_conferidos_motorista',
+    )
+    divergencia_motorista_motivo = models.CharField(max_length=255, blank=True)
     observacao = models.CharField(max_length=255, blank=True)
 
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -365,6 +391,10 @@ class ItemExpedicao(models.Model):
             models.CheckConstraint(
                 condition=Q(quantidade_separada__gte=Decimal('0')),
                 name='item_exp_qtd_separada_nao_neg',
+            ),
+            models.CheckConstraint(
+                condition=Q(quantidade_motorista__gte=Decimal('0')),
+                name='item_exp_qtd_motorista_nao_neg',
             ),
         ]
 

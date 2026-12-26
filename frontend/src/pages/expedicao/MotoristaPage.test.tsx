@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MotoristaPage from './MotoristaPage';
@@ -12,6 +12,9 @@ vi.mock('@/services/api/motorista', () => ({
     acao: vi.fn(),
     concluir: vi.fn(),
     reordenar: vi.fn(),
+    documentos: vi.fn(),
+    adicionarParada: vi.fn(),
+    conferirCarga: vi.fn(),
   },
   capturarGeo: vi.fn(async () => ({})),
 }));
@@ -103,5 +106,83 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
     expect(screen.getByText('Coletar e assinar')).toBeTruthy();
     expect(screen.getByText('Entregar e assinar')).toBeTruthy();
     expect(screen.getAllByText('Navegar')).toHaveLength(2);
+    expect(screen.getByText('Adicionar parada')).toBeTruthy();
+    expect(screen.getByText('Cadastrar motorista')).toBeTruthy();
+  });
+
+  it('motorista adiciona parada escolhendo a nota', async () => {
+    vi.mocked(motoristaService.documentos).mockResolvedValue({
+      notas: [{
+        id: 9, numero: '9101', cliente_nome: 'Cliente Entrega',
+        transportadora_nome: '', data: '2026-12-26',
+        ja_na_rota: false, motorista_nome: '',
+      }],
+      pedidos_compra: [{
+        id: 7, numero: 'PC-9', fornecedor_nome: 'Fornecedor Coleta',
+        data: '2026-12-26', ja_na_rota: false, motorista_nome: '',
+      }],
+    });
+    vi.mocked(motoristaService.adicionarParada).mockResolvedValue(paradaBase);
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByText('Adicionar parada'));
+    expect(await screen.findByText(/NF-e 9101/)).toBeTruthy();
+    expect(screen.getByText(/PC-9/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Entregar no cliente'));
+    expect(motoristaService.adicionarParada).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documento_tipo: 'nfe', documento_id: 9, destino_tipo: 'CLIENTE',
+      }),
+    );
+  });
+
+  it('motorista confere a carga com divergência apontada', async () => {
+    const paradaComItem: ParadaRota = {
+      ...paradaBase,
+      id: 3,
+      eh_coleta: false,
+      destino_tipo: 'CLIENTE',
+      destino_nome: 'Cliente Entrega',
+      itens_total: 1,
+      itens_conferidos: 1,
+      itens_motorista_conferidos: 0,
+      divergencias: 0,
+      conferencia_separacao: { conferidos: 1, total: 1, por_nome: 'Ana', em: null },
+      conferencia_motorista: { conferidos: 0, total: 1, por_nome: '', em: null },
+      itens: [{
+        id: 31, descricao: 'Valvula esfera', quantidade_prevista: '4.000',
+        quantidade_separada: '4.000', quantidade_motorista: '0.000',
+        unidade: 'UN', lote_corrida: '', conferido: true,
+        conferido_por_nome: 'Ana', conferido_em: null,
+        divergencia_separacao_motivo: '', motorista_conferido: false,
+        motorista_conferido_por_nome: '', motorista_conferido_em: null,
+        divergencia_motorista_motivo: '',
+      }],
+    };
+    vi.mocked(motoristaService.rota).mockResolvedValue({
+      data: '2026-12-26', eh_motorista: true, motorista: 'Carlos',
+      total_paradas: 1, concluidas: 0, pendentes: 1, coletas: 0,
+      entregas: 1, paradas: [paradaComItem],
+    });
+    vi.mocked(motoristaService.conferirCarga).mockResolvedValue({
+      ok: true, conferidos: 1, divergencias: 1, parada: paradaComItem,
+    });
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByText('Conferir carga'));
+    const qtd = await screen.findByLabelText(/Quantidade conferida/);
+    fireEvent.change(qtd, { target: { value: '3' } });
+    const motivo = await screen.findByLabelText(/Motivo da divergência/);
+    fireEvent.change(motivo, { target: { value: 'Faltou 1 caixa' } });
+    fireEvent.click(screen.getByText('Registrar minha conferência'));
+    expect(motoristaService.conferirCarga).toHaveBeenCalledWith(3, [{
+      id: 31, quantidade_motorista: '3', divergencia_motivo: 'Faltou 1 caixa',
+    }]);
   });
 });

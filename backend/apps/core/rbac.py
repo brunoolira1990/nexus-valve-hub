@@ -86,6 +86,8 @@ GRUPOS_MODULOS: dict[str, list[str]] = {
     # Contador externo: so o modulo Contador (vinculo visualizador =
     # somente leitura + download do pacote). Nada de fiscal/financeiro.
     'contador': ['contador'],
+    # Motorista: só rota e canhotos (dentro de Estoque & Logística).
+    'motorista': ['estoque-logistica'],
 }
 
 _ORDEM_PAPEL = {'visualizador': 0, 'operador': 1, 'gestor': 2, 'admin': 3}
@@ -119,12 +121,21 @@ def _consultar_estado_rbac(user) -> tuple[bool, bool]:
             _rbac_restrito=Exists(
                 Acesso.objects.filter(usuario_id=OuterRef('pk'), ativo=True)
             ),
+            _rbac_motorista=Exists(
+                user.groups.model.objects.filter(
+                    user=OuterRef('pk'), name='motorista'
+                )
+            ),
         )
-        .values('_rbac_admin', '_rbac_restrito')
+        .values('_rbac_admin', '_rbac_restrito', '_rbac_motorista')
         .first()
     )
     if linha is None:
         return (False, False)
+    try:
+        user._eh_motorista = bool(linha['_rbac_motorista']) and not linha['_rbac_admin']
+    except Exception:
+        pass
     return (
         bool(linha['_rbac_admin']),
         bool(linha['_rbac_restrito']) and not linha['_rbac_admin'],
@@ -161,6 +172,8 @@ def _atualizar_estado_instancia(user) -> None:
         user._rbac_estado = (
             (True, False) if user.is_superuser else _consultar_estado_rbac(user)
         )
+        if hasattr(user, '_eh_motorista'):
+            del user._eh_motorista
     except Exception:
         pass
 
@@ -183,6 +196,7 @@ def registrar_signals_rbac() -> None:
             # Usuario novo nasce legado (sem grupo/vinculo ainda).
             try:
                 instance._rbac_estado = (True, False) if instance.is_superuser else (False, False)
+                instance._eh_motorista = False
             except Exception:
                 pass
 
@@ -196,6 +210,26 @@ def registrar_signals_rbac() -> None:
     m2m_changed.connect(
         _grupos_mudaram, sender=User.groups.through, dispatch_uid='rbac_grupos_m2m'
     )
+
+
+def usuario_eh_motorista(user) -> bool:
+    """Perfil Motorista (grupo 'motorista'): só rota e canhotos.
+
+    Vale mesmo sem vínculo de empresa — motorista não cai na regra de
+    transição do acesso legado total. Admin global nunca é motorista.
+    """
+    if not usuario_autenticado(user) or user.is_superuser:
+        return False
+    if _estado_rbac(user)[0]:
+        return False
+    cached = getattr(user, '_eh_motorista', None)
+    if cached is None and getattr(user, '_rbac_estado', None) is not None:
+        cached = user.groups.filter(name='motorista').exists()
+        try:
+            user._eh_motorista = cached
+        except Exception:
+            pass
+    return cached
 
 
 def usuario_eh_admin_global(user) -> bool:
@@ -220,8 +254,15 @@ def usuario_restrito(user) -> bool:
 
 
 def acesso_total(user) -> bool:
-    """Admin global ou legado sem vínculo (regra de transição)."""
-    return usuario_autenticado(user) and not usuario_restrito(user)
+    """Admin global ou legado sem vínculo (regra de transição).
+
+    Motorista nunca tem acesso total: o perfil restringe por si só.
+    """
+    return (
+        usuario_autenticado(user)
+        and not usuario_restrito(user)
+        and not usuario_eh_motorista(user)
+    )
 
 
 def empresas_permitidas_ids(user) -> list[int] | None:
@@ -243,6 +284,8 @@ def _modulos_dos_grupos(user) -> list[str]:
 def modulos_do_usuario(user) -> list[str]:
     if not usuario_autenticado(user):
         return []
+    if usuario_eh_motorista(user):
+        return ['estoque-logistica']
     if acesso_total(user):
         return list(TODOS_MODULOS)
     modulos: list[str] = []
@@ -282,7 +325,9 @@ def montar_rbac_contexto(user) -> dict:
             usuario_autenticado(user)
             and not usuario_eh_admin_global(user)
             and not restrito
+            and not usuario_eh_motorista(user)
         ),
+        'eh_motorista': usuario_eh_motorista(user),
         'restrito': restrito,
         'papel': papel_do_usuario(user),
         'papeis_por_empresa': {str(v.empresa_id): v.papel for v in vinculos},
@@ -334,6 +379,17 @@ class RbacPermission(BasePermission):
             return False
         if acesso_total(user):
             return True
+
+        if usuario_eh_motorista(user):
+            # Motorista só entra no módulo da rota/canhotos. Empresa:
+            # sem vínculo vale o escopo da rota dele; com vínculo, o
+            # filtro de empresa abaixo continua valendo.
+            modulo = getattr(view, 'rbac_modulo', None)
+            if modulo != 'estoque-logistica':
+                self.message = 'Seu perfil é de motorista: acesso só à rota e aos canhotos.'
+                return False
+            if not usuario_restrito(user):
+                return True
 
         permitidas = empresas_permitidas_ids(user) or []
 

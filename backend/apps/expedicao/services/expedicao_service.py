@@ -11,7 +11,13 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.auditoria.servico import registrar_expedicao, snapshot_expedicao
-from apps.comercial.models import FaturamentoPedidoVenda, ItemPedidoVenda, PedidoCompra, PedidoVenda
+from apps.comercial.models import (
+    FaturamentoPedidoVenda,
+    ItemPedidoCompra,
+    ItemPedidoVenda,
+    PedidoCompra,
+    PedidoVenda,
+)
 from apps.expedicao.models import (
     CanhotoEntrega,
     Expedicao,
@@ -1240,11 +1246,20 @@ def resumo_itens_expedicao(itens: list[ItemExpedicao]) -> dict[str, Any]:
     total = len(itens)
     conferidos = sum(1 for it in itens if it.conferido)
     pendentes = total - conferidos
+    motorista_conferidos = sum(1 for it in itens if it.motorista_conferido)
+    divergencias = sum(
+        (1 if it.divergencia_separacao_motivo else 0)
+        + (1 if it.divergencia_motorista_motivo else 0)
+        for it in itens
+    )
     return {
         'total': total,
         'conferidos': conferidos,
         'pendentes': pendentes,
         'pronto_para_transito': pendentes == 0,
+        'motorista_conferidos': motorista_conferidos,
+        'motorista_pendentes': total - motorista_conferidos,
+        'divergencias': divergencias,
     }
 
 
@@ -1260,19 +1275,21 @@ def carregar_itens_origem_expedicao(
     _validar_expedicao_editavel_itens(expedicao)
 
     origem_norm = (origem or 'auto').strip().lower()
-    if origem_norm not in ('auto', 'nfe_saida', 'pedido_venda', 'alocacao_atendimento'):
-        raise ExpedicaoErro('Origem inválida. Use auto, nfe_saida, pedido_venda ou alocacao_atendimento.')
+    if origem_norm not in ('auto', 'nfe_saida', 'pedido_venda', 'pedido_compra', 'alocacao_atendimento'):
+        raise ExpedicaoErro('Origem inválida. Use auto, nfe_saida, pedido_venda, pedido_compra ou alocacao_atendimento.')
 
     if origem_norm == 'auto':
         if expedicao.nfe_saida_id:
             origem_efetiva = 'nfe_saida'
         elif expedicao.pedido_venda_id:
             origem_efetiva = 'pedido_venda'
+        elif expedicao.pedido_compra_id:
+            origem_efetiva = 'pedido_compra'
         elif expedicao.alocacao_atendimento_id:
             origem_efetiva = 'alocacao_atendimento'
         else:
             raise ExpedicaoErro(
-                'Vincule uma NF-e de saída, Pedido de venda ou Alocação antes de carregar itens da origem.',
+                'Vincule uma NF-e de saída, Pedido de venda, Pedido de compra ou Alocação antes de carregar itens da origem.',
             )
     else:
         origem_efetiva = origem_norm
@@ -1368,6 +1385,46 @@ def carregar_itens_origem_expedicao(
                     lote_corrida=(it.corrida.numero if it.corrida_id and it.corrida else '')[:120],
                     pedido_cliente_numero=oc_num[:64],
                     pedido_cliente_item=(it.pedido_cliente_item or '').strip()[:64],
+                    quantidade_prevista=it.quantidade or Decimal('0'),
+                    quantidade_separada=Decimal('0'),
+                    conferido=False,
+                ),
+            )
+
+    elif origem_efetiva == 'pedido_compra':
+        if not expedicao.pedido_compra_id:
+            raise ExpedicaoErro('Expedição não possui Pedido de compra vinculado.')
+        itens_pc = list(
+            ItemPedidoCompra.objects.filter(pedido_id=expedicao.pedido_compra_id)
+            .select_related('produto', 'pedido')
+            .order_by('id'),
+        )
+        if not itens_pc:
+            raise ExpedicaoErro('O Pedido de compra vinculado não possui itens.')
+        existentes_ids = (
+            set()
+            if substituir
+            else set(
+                expedicao.itens.exclude(item_pedido_compra_id__isnull=True).values_list(
+                    'item_pedido_compra_id',
+                    flat=True,
+                ),
+            )
+        )
+        for it in itens_pc:
+            if it.pk in existentes_ids:
+                ignorados += 1
+                continue
+            snap = it.snapshot_produto if isinstance(it.snapshot_produto, dict) else {}
+            unidade = (it.unidade_negociada or '').strip()[:16] or _unidade_do_produto(it.produto)
+            novos.append(
+                ItemExpedicao(
+                    expedicao=expedicao,
+                    produto=it.produto,
+                    item_pedido_compra=it,
+                    codigo_produto=_codigo_do_produto(it.produto, snap),
+                    descricao=_descricao_do_produto(it.produto, snap),
+                    unidade=unidade,
                     quantidade_prevista=it.quantidade or Decimal('0'),
                     quantidade_separada=Decimal('0'),
                     conferido=False,
@@ -1556,6 +1613,10 @@ def atualizar_item_expedicao(
         item.lote_corrida = str(dados.get('lote_corrida') or '').strip()[:120]
     if 'observacao' in dados:
         item.observacao = str(dados.get('observacao') or '').strip()[:255]
+    if 'divergencia_separacao_motivo' in dados:
+        item.divergencia_separacao_motivo = str(
+            dados.get('divergencia_separacao_motivo') or ''
+        ).strip()[:255]
     if 'quantidade_prevista' in dados:
         item.quantidade_prevista = _dec_nao_negativo(dados.get('quantidade_prevista'), 'quantidade_prevista')
     if 'quantidade_separada' in dados:
@@ -1564,6 +1625,14 @@ def atualizar_item_expedicao(
     novo_conferido = bool(dados['conferido']) if 'conferido' in dados else item.conferido
     if novo_conferido and item.quantidade_prevista > Decimal('0') and item.quantidade_separada <= Decimal('0'):
         raise ExpedicaoErro('Informe a quantidade separada maior que zero antes de marcar o item como conferido.')
+    if (
+        novo_conferido
+        and item.quantidade_separada != item.quantidade_prevista
+        and not item.divergencia_separacao_motivo
+    ):
+        raise ExpedicaoErro(
+            'Quantidade separada diferente da prevista: informe o motivo da divergência para registrar e seguir.'
+        )
 
     ator = _usuario_autenticado(usuario)
     item.conferido = novo_conferido
@@ -1582,7 +1651,7 @@ def atualizar_item_expedicao(
     )
     _registrar_evento(
         expedicao=expedicao,
-        tipo=TipoEventoExpedicao.ITEM_CONFERIDO,
+        tipo=TipoEventoExpedicao.CONFERENCIA_SEPARACAO,
         status_anterior=expedicao.status,
         status_novo=expedicao.status,
         descricao=acao_desc,
@@ -1591,6 +1660,7 @@ def atualizar_item_expedicao(
             'conferido': item.conferido,
             'quantidade_separada': str(item.quantidade_separada),
             'quantidade_prevista': str(item.quantidade_prevista),
+            'divergencia_motivo': item.divergencia_separacao_motivo,
         },
         usuario=ator,
     )
@@ -1607,10 +1677,19 @@ def conferir_todos_itens_expedicao(expedicao: Expedicao, *, usuario=None) -> dic
     ator = _usuario_autenticado(usuario)
     agora = timezone.now()
     atualizados: list[ItemExpedicao] = []
+    pendentes_divergencia = 0
     for it in itens:
         if not it.conferido:
             if it.quantidade_separada <= Decimal('0') and it.quantidade_prevista > Decimal('0'):
                 it.quantidade_separada = it.quantidade_prevista
+            if (
+                it.quantidade_separada != it.quantidade_prevista
+                and not it.divergencia_separacao_motivo
+            ):
+                # Divergência sem motivo não é conferida em lote: fica
+                # pendente para o conferente apontar o motivo no item.
+                pendentes_divergencia += 1
+                continue
             it.conferido = True
             it.conferido_em = agora
             it.conferido_por = ator
@@ -1623,18 +1702,101 @@ def conferir_todos_itens_expedicao(expedicao: Expedicao, *, usuario=None) -> dic
         )
         _registrar_evento(
             expedicao=expedicao,
-            tipo=TipoEventoExpedicao.ITEM_CONFERIDO,
+            tipo=TipoEventoExpedicao.CONFERENCIA_SEPARACAO,
             status_anterior=expedicao.status,
             status_novo=expedicao.status,
-            descricao=f'Conferência em lote: {len(atualizados)} item(ns) marcado(s) como conferido(s).',
-            dados={'conferidos_lote': len(atualizados), 'total_itens': len(itens)},
+            descricao=f'Conferência do conferente em lote: {len(atualizados)} item(ns) conferido(s).',
+            dados={
+                'conferidos_lote': len(atualizados),
+                'total_itens': len(itens),
+                'pendentes_divergencia': pendentes_divergencia,
+            },
             usuario=ator,
         )
 
     return {
         'conferidos_lote': len(atualizados),
         'total_itens': len(itens),
+        'pendentes_divergencia': pendentes_divergencia,
     }
+
+
+@transaction.atomic
+def registrar_conferencia_motorista(
+    expedicao: Expedicao,
+    itens_payload: list[dict[str, Any]],
+    *,
+    usuario=None,
+    eh_coleta: bool = False,
+) -> dict[str, Any]:
+    """Segunda conferência: o motorista confere a carga (26/12/2026).
+
+    Entrega: confere contra o que o conferente separou (ou o previsto,
+    se a separação ainda não foi apontada). Coleta: confere o que
+    retira no fornecedor contra o pedido de compra. Divergência exige
+    motivo, fica registrada e não trava o fluxo.
+    """
+    _validar_expedicao_editavel_itens(expedicao)
+    if not itens_payload:
+        raise ExpedicaoErro('Informe os itens conferidos.')
+    itens_por_id = {it.pk: it for it in expedicao.itens.all()}
+    ator = _usuario_autenticado(usuario)
+    agora = timezone.now()
+    conferidos = 0
+    divergencias = 0
+    for entrada in itens_payload:
+        item_id = _pk_opcional(entrada.get('id') or entrada.get('item_id'))
+        item = itens_por_id.get(item_id)
+        if item is None:
+            raise ExpedicaoErro('Item não pertence a esta expedição.')
+        qtd = _dec_nao_negativo(
+            entrada.get('quantidade_motorista', item.quantidade_prevista),
+            'quantidade_motorista',
+        )
+        motivo = str(
+            entrada.get('divergencia_motivo')
+            or entrada.get('divergencia_motorista_motivo')
+            or ''
+        ).strip()[:255]
+        referencia = item.quantidade_prevista
+        if not eh_coleta and item.quantidade_separada > Decimal('0'):
+            referencia = item.quantidade_separada
+        if qtd != referencia and not motivo:
+            raise ExpedicaoErro(
+                f'"{item.descricao[:60]}": quantidade conferida diferente '
+                f'de {referencia} {item.unidade}. Informe o motivo da '
+                'divergência para registrar e seguir.'
+            )
+        item.quantidade_motorista = qtd
+        item.motorista_conferido = True
+        item.motorista_conferido_em = agora
+        item.motorista_conferido_por = ator
+        item.divergencia_motorista_motivo = motivo if qtd != referencia else ''
+        item.save(update_fields=[
+            'quantidade_motorista', 'motorista_conferido',
+            'motorista_conferido_em', 'motorista_conferido_por',
+            'divergencia_motorista_motivo', 'atualizado_em',
+        ])
+        conferidos += 1
+        if item.divergencia_motorista_motivo:
+            divergencias += 1
+    _registrar_evento(
+        expedicao=expedicao,
+        tipo=TipoEventoExpedicao.CONFERENCIA_MOTORISTA,
+        status_anterior=expedicao.status,
+        status_novo=expedicao.status,
+        descricao=(
+            f'Conferência do motorista: {conferidos} item(ns) conferido(s)'
+            + (f', {divergencias} com divergência registrada.' if divergencias else '.')
+        ),
+        dados={
+            'conferidos': conferidos,
+            'divergencias': divergencias,
+            'eh_coleta': eh_coleta,
+        },
+        usuario=ator,
+    )
+    return {'conferidos': conferidos, 'divergencias': divergencias}
 
 
 @transaction.atomic

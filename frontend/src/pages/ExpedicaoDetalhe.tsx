@@ -249,6 +249,7 @@ const ExpedicaoDetalhe = () => {
   const [itensError, setItensError] = useState<string | null>(null);
   const [qtdDraft, setQtdDraft] = useState<Record<number, string>>({});
   const [loteDraft, setLoteDraft] = useState<Record<number, string>>({});
+  const [motivoDraft, setMotivoDraft] = useState<Record<number, string>>({});
   const [novoItemDescricao, setNovoItemDescricao] = useState('');
   const [novoItemQtd, setNovoItemQtd] = useState('1');
   const [novoItemUnidade, setNovoItemUnidade] = useState('UN');
@@ -758,7 +759,7 @@ const ExpedicaoDetalhe = () => {
     }
   };
 
-  const handleCarregarItensOrigem = async (origem: 'auto' | 'nfe_saida' | 'pedido_venda' | 'alocacao_atendimento') => {
+  const handleCarregarItensOrigem = async (origem: 'auto' | 'nfe_saida' | 'pedido_venda' | 'pedido_compra' | 'alocacao_atendimento') => {
     if (!expedicao) return;
     setItemActionBusy(true);
     setItensError(null);
@@ -794,6 +795,9 @@ const ExpedicaoDetalhe = () => {
         quantidade_separada: qtdEnviar,
         lote_corrida: (loteDraft[item.id] ?? item.lote_corrida ?? '').trim(),
         conferido: proximoConferido,
+        divergencia_separacao_motivo: (
+          motivoDraft[item.id] ?? item.divergencia_separacao_motivo ?? ''
+        ).trim(),
       });
       const novaLista = itens.map((row) => (row.id === atualizado.id ? atualizado : row));
       sincronizarListaItens(novaLista);
@@ -1407,7 +1411,7 @@ const ExpedicaoDetalhe = () => {
           </label>
 
           <label className="text-sm font-medium">
-            Motorista da rota (usuário do app)
+            Motorista da rota (perfil Motorista)
             <select
               aria-label="Motorista da rota"
               className="erp-select mt-1 w-full"
@@ -1538,10 +1542,10 @@ const ExpedicaoDetalhe = () => {
             <div>
               <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <PackageCheck className="h-4 w-4 text-primary" />
-                <span>Itens &amp; Conferência de Separação</span>
+                <span>Itens e as duas conferências</span>
               </h2>
               <p className="text-xs text-muted-foreground">
-                Lista de conferência da separação. Conferir aqui não mexe no saldo do estoque.
+                1ª conferência: o conferente separa e confere contra a nota/pedido. 2ª: o motorista confere a carga na rota. Divergência pede motivo e fica registrada, sem travar.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1589,6 +1593,17 @@ const ExpedicaoDetalhe = () => {
                   <span>Carregar itens do PV</span>
                 </button>
               ) : null}
+              {expedicao.pedido_compra ? (
+                <button
+                  type="button"
+                  className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1"
+                  disabled={itemActionBusy}
+                  onClick={() => void handleCarregarItensOrigem('pedido_compra')}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Carregar itens do pedido de compra</span>
+                </button>
+              ) : null}
               {expedicao.alocacao_atendimento ? (
                 <button
                   type="button"
@@ -1624,7 +1639,7 @@ const ExpedicaoDetalhe = () => {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-border text-[11px] uppercase text-muted-foreground">
                     <th className="py-2 pr-2">Item / Produto</th>
@@ -1688,15 +1703,48 @@ const ExpedicaoDetalhe = () => {
                             </span>
                             {it.conferido_por_nome ? (
                               <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                                {it.conferido_por_nome} · {fmtDateTimeBr(it.conferido_em)}
+                                Conferente: {it.conferido_por_nome} · {fmtDateTimeBr(it.conferido_em)}
                               </span>
                             ) : null}
                           </div>
                         ) : (
                           <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning-soft-foreground ">
-                            Pendente
+                            Pendente do conferente
                           </span>
                         )}
+                        {it.divergencia_separacao_motivo ? (
+                          <span className="mt-1 block text-[11px] font-semibold text-amber-700">
+                            Divergência: {it.divergencia_separacao_motivo}
+                          </span>
+                        ) : null}
+                        {!terminal &&
+                        Number((qtdDraft[it.id] ?? it.quantidade_separada ?? '0').replace(',', '.')) !==
+                          Number(it.quantidade_prevista) &&
+                        Number((qtdDraft[it.id] ?? it.quantidade_separada ?? '0').replace(',', '.')) > 0 ? (
+                          <input
+                            aria-label={`Motivo da divergência de ${it.descricao}`}
+                            className="erp-input mt-1 h-8 w-44 text-xs"
+                            placeholder="Motivo da divergência"
+                            value={motivoDraft[it.id] ?? it.divergencia_separacao_motivo ?? ''}
+                            onChange={(e) =>
+                              setMotivoDraft((prev) => ({ ...prev, [it.id]: e.target.value }))
+                            }
+                          />
+                        ) : null}
+                        <span className="mt-1 block text-[11px] text-muted-foreground">
+                          {it.motorista_conferido
+                            ? `Motorista conferiu ${it.quantidade_motorista} ${it.unidade}${
+                                it.motorista_conferido_por_nome
+                                  ? ` · ${it.motorista_conferido_por_nome}`
+                                  : ''
+                              } · ${fmtDateTimeBr(it.motorista_conferido_em)}`
+                            : 'Motorista ainda não conferiu'}
+                        </span>
+                        {it.divergencia_motorista_motivo ? (
+                          <span className="mt-0.5 block text-[11px] font-semibold text-amber-700">
+                            Divergência do motorista: {it.divergencia_motorista_motivo}
+                          </span>
+                        ) : null}
                       </td>
                       {!terminal ? (
                         <td className="py-2 text-right align-top">

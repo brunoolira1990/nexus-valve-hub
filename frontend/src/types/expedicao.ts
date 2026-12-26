@@ -154,6 +154,7 @@ export type ItemExpedicao = {
   produto: number | null;
   item_nf_saida: number | null;
   item_pedido_venda: number | null;
+  item_pedido_compra?: number | null;
   alocacao_atendimento: number | null;
   codigo_produto: string;
   descricao: string;
@@ -167,6 +168,13 @@ export type ItemExpedicao = {
   conferido_em: string | null;
   conferido_por_id: number | null;
   conferido_por_nome: string;
+  divergencia_separacao_motivo?: string;
+  quantidade_motorista?: string;
+  motorista_conferido?: boolean;
+  motorista_conferido_em?: string | null;
+  motorista_conferido_por_id?: number | null;
+  motorista_conferido_por_nome?: string;
+  divergencia_motorista_motivo?: string;
   observacao: string;
   criado_em: string;
   atualizado_em: string;
@@ -177,6 +185,9 @@ export type ItemExpedicaoResumo = {
   conferidos: number;
   pendentes: number;
   pronto_para_transito: boolean;
+  motorista_conferidos?: number;
+  motorista_pendentes?: number;
+  divergencias?: number;
 };
 
 export type ItemExpedicaoListResponse = {
@@ -193,6 +204,7 @@ export type ItemExpedicaoPayload = {
   quantidade_prevista?: string | number;
   quantidade_separada?: string | number;
   conferido?: boolean;
+  divergencia_separacao_motivo?: string;
   observacao?: string;
 };
 
@@ -351,17 +363,65 @@ export type ParadaRota = {
   ocorrencia_descricao: string;
   itens_total: number;
   itens_conferidos: number;
-  itens: Array<{
-    descricao: string;
-    quantidade_prevista: string;
-    unidade: string;
-    lote_corrida: string;
-    conferido: boolean;
-  }>;
+  itens_motorista_conferidos?: number;
+  divergencias?: number;
+  conferencia_separacao?: ResumoConferencia;
+  conferencia_motorista?: ResumoConferencia;
+  itens: ItemParadaRota[];
+};
+
+export type ResumoConferencia = {
+  conferidos: number;
+  total: number;
+  por_nome: string;
+  em: string | null;
+};
+
+export type ItemParadaRota = {
+  id: number;
+  descricao: string;
+  quantidade_prevista: string;
+  quantidade_separada: string;
+  quantidade_motorista: string;
+  unidade: string;
+  lote_corrida: string;
+  conferido: boolean;
+  conferido_por_nome: string;
+  conferido_em: string | null;
+  divergencia_separacao_motivo: string;
+  motorista_conferido: boolean;
+  motorista_conferido_por_nome: string;
+  motorista_conferido_em: string | null;
+  divergencia_motorista_motivo: string;
+};
+
+export type DocumentoDisponivelNota = {
+  id: number;
+  numero: string;
+  cliente_nome: string;
+  transportadora_nome: string;
+  data: string | null;
+  ja_na_rota: boolean;
+  motorista_nome: string;
+};
+
+export type DocumentoDisponivelColeta = {
+  id: number;
+  numero: string;
+  fornecedor_nome: string;
+  data: string | null;
+  ja_na_rota: boolean;
+  motorista_nome: string;
+};
+
+export type DocumentosDisponiveis = {
+  notas: DocumentoDisponivelNota[];
+  pedidos_compra: DocumentoDisponivelColeta[];
 };
 
 export type RotaMotorista = {
   data: string;
+  eh_motorista?: boolean;
   motorista: string;
   total_paradas: number;
   concluidas: number;
@@ -371,4 +431,4 @@ export type RotaMotorista = {
   paradas: ParadaRota[];
 };
 
-export type OpcaoMotorista = { id: number; nome: string; username: string };
+export type OpcaoMotorista = { id: number; nome: string; username: string; perfil_motorista?: boolean };

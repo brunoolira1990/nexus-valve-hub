@@ -33,6 +33,10 @@ from apps.expedicao.services.expedicao_service import (
     ExpedicaoErro,
     _registrar_evento,
     _usuario_autenticado,
+    carregar_itens_origem_expedicao,
+    criar_expedicao,
+    montar_prefill_origem_expedicao,
+    registrar_conferencia_motorista,
     validar_transicao_status,
 )
 
@@ -96,6 +100,29 @@ def _endereco_de(obj) -> dict:
             getattr(obj, 'contato_responsavel', '')
             or getattr(obj, 'contato', '')
         ),
+    }
+
+
+def _nome_usuario(usuario) -> str:
+    if not usuario:
+        return ''
+    return usuario.get_full_name() or usuario.username
+
+
+def _resumo_conferencia(itens, etapa: str) -> dict:
+    if etapa == 'motorista':
+        feitos = [i for i in itens if i.motorista_conferido]
+        por = feitos[-1].motorista_conferido_por if feitos else None
+        em = feitos[-1].motorista_conferido_em if feitos else None
+    else:
+        feitos = [i for i in itens if i.conferido]
+        por = feitos[-1].conferido_por if feitos else None
+        em = feitos[-1].conferido_em if feitos else None
+    return {
+        'conferidos': len(feitos),
+        'total': len(itens),
+        'por_nome': _nome_usuario(por),
+        'em': em.isoformat() if em else None,
     }
 
 
@@ -183,15 +210,40 @@ def parada_da_rota(expedicao: Expedicao) -> dict:
         'ocorrencia_descricao': expedicao.ocorrencia_descricao,
         'itens_total': len(itens),
         'itens_conferidos': sum(1 for i in itens if i.conferido),
+        'itens_motorista_conferidos': sum(
+            1 for i in itens if i.motorista_conferido
+        ),
+        'divergencias': sum(
+            (1 if i.divergencia_separacao_motivo else 0)
+            + (1 if i.divergencia_motorista_motivo else 0)
+            for i in itens
+        ),
+        'conferencia_separacao': _resumo_conferencia(itens, 'separacao'),
+        'conferencia_motorista': _resumo_conferencia(itens, 'motorista'),
         'itens': [
             {
+                'id': i.id,
                 'descricao': i.descricao,
                 'quantidade_prevista': str(i.quantidade_prevista),
+                'quantidade_separada': str(i.quantidade_separada),
+                'quantidade_motorista': str(i.quantidade_motorista),
                 'unidade': i.unidade,
                 'lote_corrida': i.lote_corrida,
                 'conferido': i.conferido,
+                'conferido_por_nome': _nome_usuario(i.conferido_por),
+                'conferido_em': i.conferido_em.isoformat() if i.conferido_em else None,
+                'divergencia_separacao_motivo': i.divergencia_separacao_motivo,
+                'motorista_conferido': i.motorista_conferido,
+                'motorista_conferido_por_nome': _nome_usuario(
+                    i.motorista_conferido_por
+                ),
+                'motorista_conferido_em': (
+                    i.motorista_conferido_em.isoformat()
+                    if i.motorista_conferido_em else None
+                ),
+                'divergencia_motorista_motivo': i.divergencia_motorista_motivo,
             }
-            for i in itens[:50]
+            for i in itens[:100]
         ],
     }
 
@@ -202,7 +254,7 @@ def _base_rota(empresas_ids=None):
             'empresa', 'cliente', 'fornecedor', 'transportadora',
             'motorista_usuario', 'pedido_compra', 'pedido_venda', 'nfe_saida',
         )
-        .prefetch_related('itens')
+        .prefetch_related('itens__conferido_por', 'itens__motorista_conferido_por')
         .filter(status__in=_STATUS_ROTA_ATIVA)
     )
     if empresas_ids is not None:
@@ -213,8 +265,13 @@ def _base_rota(empresas_ids=None):
 def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
                 motorista_id: int | None = None) -> dict:
     """Rota do dia: motorista só vê a dele; gestor vê todas/filtra."""
+    from apps.core.rbac import usuario_eh_motorista
+
     qs = _base_rota(empresas_ids).filter(rota_data=data_rota)
-    eh_motorista = Expedicao.objects.filter(motorista_usuario=usuario).exists()
+    perfil_motorista = usuario_eh_motorista(usuario)
+    eh_motorista = perfil_motorista or Expedicao.objects.filter(
+        motorista_usuario=usuario
+    ).exists()
     if motorista_id:
         qs = qs.filter(motorista_usuario_id=motorista_id)
     elif eh_motorista and not usuario.is_superuser:
@@ -230,6 +287,7 @@ def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
     )
     return {
         'data': data_rota.isoformat(),
+        'eh_motorista': perfil_motorista,
         'motorista': (
             usuario.get_full_name() or usuario.username
         ) if eh_motorista else '',
@@ -418,3 +476,278 @@ def concluir_parada(expedicao: Expedicao, *, usuario, recebedor_nome: str,
         usuario=ator,
     )
     return canhoto
+
+
+# ---------------------------------------------------------------------------
+# Motorista monta a própria rota + conferência da carga (26/12/2026)
+# ---------------------------------------------------------------------------
+
+_STATUS_EXP_ATIVA = (
+    StatusExpedicao.RASCUNHO,
+    StatusExpedicao.AGUARDANDO_SEPARACAO,
+    StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
+    StatusExpedicao.MOTORISTA_ENVIADO,
+    StatusExpedicao.CHEGOU_LOCAL,
+    StatusExpedicao.EM_TRANSITO,
+    StatusExpedicao.OCORRENCIA,
+)
+
+
+def documentos_disponiveis(*, empresas_ids=None, busca: str = '') -> dict:
+    """NF-e para entregar e pedidos de compra para coletar.
+
+    Lista o que o motorista pode adicionar à rota dele: notas não
+    entregues/canceladas e pedidos de compra ainda não recebidos.
+    """
+    from django.db.models import Q
+
+    from apps.comercial.models import PedidoCompra
+    from apps.fiscal.models import NFeSaida
+
+    termo = (busca or '').strip()
+    nfe_qs = (
+        NFeSaida.objects.select_related('cliente', 'transportadora')
+        .exclude(cancelada_em__isnull=False)
+        .exclude(status__in=['CANCELADA', 'CANCELADA_PRODUCAO', 'CANCELADA_HOMOLOGACAO'])
+        .exclude(ambiente_emissao__iexact='HOMOLOGACAO')
+        .filter(entregue_em__isnull=True)
+        .order_by('-data', '-id')
+    )
+    pc_qs = (
+        PedidoCompra.objects.select_related('fornecedor')
+        .exclude(status__icontains='cancel')
+        .exclude(status__icontains='recebid')
+        .order_by('-data', '-id')
+    )
+    if empresas_ids:
+        nfe_qs = nfe_qs.filter(empresa_emitente_id__in=tuple(empresas_ids))
+        pc_qs = pc_qs.filter(empresa_id__in=tuple(empresas_ids))
+    if termo:
+        nfe_qs = nfe_qs.filter(
+            Q(numero__icontains=termo)
+            | Q(numero_nfe__icontains=termo)
+            | Q(cliente__razao_social__icontains=termo)
+        )
+        pc_qs = pc_qs.filter(
+            Q(numero__icontains=termo)
+            | Q(fornecedor__razao_social__icontains=termo)
+        )
+    notas = list(nfe_qs[:30])
+    pedidos = list(pc_qs[:30])
+    exp_nfe = {
+        e.nfe_saida_id: e
+        for e in Expedicao.objects.filter(
+            nfe_saida_id__in=[n.pk for n in notas], status__in=_STATUS_EXP_ATIVA,
+        ).select_related('motorista_usuario')
+    }
+    exp_pc = {
+        e.pedido_compra_id: e
+        for e in Expedicao.objects.filter(
+            pedido_compra_id__in=[p.pk for p in pedidos],
+            status__in=_STATUS_EXP_ATIVA,
+        ).select_related('motorista_usuario')
+    }
+
+    def _ja(exp):
+        if exp is None:
+            return {'ja_na_rota': False, 'motorista_nome': ''}
+        return {
+            'ja_na_rota': True,
+            'motorista_nome': _nome_usuario(exp.motorista_usuario),
+        }
+
+    return {
+        'notas': [
+            {
+                'id': n.pk,
+                'numero': str(n.numero_nfe or n.numero or n.pk),
+                'cliente_nome': n.cliente.razao_social if n.cliente_id else '',
+                'transportadora_nome': (
+                    n.transportadora.razao_social if n.transportadora_id else ''
+                ),
+                'data': n.data.isoformat() if n.data else None,
+                **_ja(exp_nfe.get(n.pk)),
+            }
+            for n in notas
+        ],
+        'pedidos_compra': [
+            {
+                'id': p.pk,
+                'numero': p.numero,
+                'fornecedor_nome': (
+                    p.fornecedor.razao_social if p.fornecedor_id else ''
+                ),
+                'data': p.data.isoformat() if p.data else None,
+                **_ja(exp_pc.get(p.pk)),
+            }
+            for p in pedidos
+        ],
+    }
+
+
+def _proxima_ordem(usuario, data_rota) -> int:
+    ultima = (
+        Expedicao.objects.filter(motorista_usuario=usuario, rota_data=data_rota)
+        .order_by('-rota_ordem')
+        .values_list('rota_ordem', flat=True)
+        .first()
+    )
+    return int(ultima or 0) + 1
+
+
+@transaction.atomic
+def adicionar_parada(
+    *,
+    usuario,
+    documento_tipo: str,
+    documento_id: int,
+    destino_tipo: str = '',
+    data_rota: date | None = None,
+    empresas_ids=None,
+) -> Expedicao:
+    """O motorista adiciona com o que ele está saindo (26/12/2026).
+
+    NF-e vira entrega (cliente ou transportadora); pedido de compra
+    vira coleta no fornecedor. Itens carregados do documento. Se já
+    existe expedição ativa do documento sem motorista (montada pelo
+    escritório), ela é assumida por ele em vez de duplicar.
+    """
+    from apps.comercial.models import PedidoCompra
+    from apps.fiscal.models import NFeSaida
+
+    data_rota = data_rota or timezone.localdate()
+    tipo = (documento_tipo or '').strip().lower()
+    nome_motorista = _nome_usuario(usuario)[:120]
+
+    if tipo in ('nfe', 'nfe_saida', 'nota'):
+        nfe = NFeSaida.objects.select_related('cliente', 'transportadora').filter(
+            pk=documento_id
+        ).first()
+        if nfe is None:
+            raise ExpedicaoErro('Nota fiscal não encontrada.')
+        if empresas_ids and nfe.empresa_emitente_id not in tuple(empresas_ids):
+            raise ExpedicaoErro('Esta nota é de outra empresa.')
+        destino = (destino_tipo or '').strip().upper() or (
+            DestinoExpedicao.TRANSPORTADORA
+            if nfe.transportadora_id and not nfe.cliente_id
+            else DestinoExpedicao.CLIENTE
+        )
+        if destino not in (DestinoExpedicao.CLIENTE, DestinoExpedicao.TRANSPORTADORA):
+            raise ExpedicaoErro('Destino da entrega: cliente ou transportadora.')
+        if destino == DestinoExpedicao.TRANSPORTADORA and not nfe.transportadora_id:
+            raise ExpedicaoErro(
+                'Esta nota não tem transportadora cadastrada. '
+                'Entregue no cliente ou peça ao escritório para vincular a transportadora.'
+            )
+        existente = (
+            Expedicao.objects.filter(nfe_saida_id=nfe.pk, status__in=_STATUS_EXP_ATIVA)
+            .order_by('-id')
+            .first()
+        )
+        if existente is not None:
+            return _assumir_parada(existente, usuario, data_rota, destino)
+        prefill = montar_prefill_origem_expedicao(nfe_saida_id=nfe.pk)
+        expedicao = criar_expedicao(
+            {
+                'tipo_operacao': 'ESTOQUE_PROPRIO',
+                'status': StatusExpedicao.AGUARDANDO_SEPARACAO,
+                'cliente': prefill.get('cliente'),
+                'transportadora': prefill.get('transportadora'),
+                'pedido_venda': prefill.get('pedido_venda'),
+                'faturamento': prefill.get('faturamento'),
+                'nfe_saida': nfe.pk,
+                'volumes': prefill.get('volumes') or 0,
+                'peso_bruto': prefill.get('peso_bruto'),
+                'peso_liquido': prefill.get('peso_liquido'),
+                'placa_veiculo': prefill.get('placa_veiculo') or '',
+                'motorista_usuario': usuario.pk,
+                'motorista_nome': nome_motorista,
+                'destino_tipo': destino,
+                'rota_data': data_rota,
+                'rota_ordem': _proxima_ordem(usuario, data_rota),
+            },
+            usuario=usuario,
+        )
+    elif tipo in ('pedido_compra', 'coleta', 'pc'):
+        pc = PedidoCompra.objects.select_related('fornecedor').filter(
+            pk=documento_id
+        ).first()
+        if pc is None:
+            raise ExpedicaoErro('Pedido de compra não encontrado.')
+        if empresas_ids and pc.empresa_id not in tuple(empresas_ids):
+            raise ExpedicaoErro('Este pedido de compra é de outra empresa.')
+        existente = (
+            Expedicao.objects.filter(pedido_compra_id=pc.pk, status__in=_STATUS_EXP_ATIVA)
+            .order_by('-id')
+            .first()
+        )
+        if existente is not None:
+            return _assumir_parada(
+                existente, usuario, data_rota, DestinoExpedicao.FORNECEDOR
+            )
+        expedicao = criar_expedicao(
+            {
+                'tipo_operacao': 'RETIRADA_FORNECEDOR',
+                'status': StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
+                'fornecedor': pc.fornecedor_id,
+                'pedido_compra': pc.pk,
+                'motorista_usuario': usuario.pk,
+                'motorista_nome': nome_motorista,
+                'destino_tipo': DestinoExpedicao.FORNECEDOR,
+                'rota_data': data_rota,
+                'rota_ordem': _proxima_ordem(usuario, data_rota),
+            },
+            usuario=usuario,
+        )
+    else:
+        raise ExpedicaoErro('Escolha uma nota fiscal ou um pedido de compra.')
+
+    try:
+        carregar_itens_origem_expedicao(expedicao, origem='auto', usuario=usuario)
+    except ExpedicaoErro:
+        # Documento sem itens cadastrados: parada entra mesmo assim e a
+        # conferência aponta a falta de itens na tela.
+        pass
+    expedicao.refresh_from_db()
+    return expedicao
+
+
+def _assumir_parada(expedicao, usuario, data_rota, destino) -> Expedicao:
+    if (
+        expedicao.motorista_usuario_id
+        and expedicao.motorista_usuario_id != usuario.pk
+        and not usuario.is_superuser
+    ):
+        raise ExpedicaoErro(
+            'Este documento já está na rota de outro motorista. '
+            'Fale com o escritório se precisar trocar.'
+        )
+    expedicao.motorista_usuario = usuario
+    expedicao.motorista_nome = _nome_usuario(usuario)[:120]
+    expedicao.destino_tipo = destino
+    expedicao.rota_data = data_rota
+    if not expedicao.rota_ordem:
+        expedicao.rota_ordem = _proxima_ordem(usuario, data_rota)
+    expedicao.atualizado_por = _usuario_autenticado(usuario)
+    expedicao.save()
+    if not expedicao.itens.exists():
+        try:
+            carregar_itens_origem_expedicao(
+                expedicao, origem='auto', usuario=usuario
+            )
+        except ExpedicaoErro:
+            pass
+    expedicao.refresh_from_db()
+    return expedicao
+
+
+@transaction.atomic
+def conferir_carga(expedicao: Expedicao, *, usuario, itens_payload) -> dict:
+    """Conferência do motorista na parada dele (carga ou coleta)."""
+    _garantir_dono_da_rota(expedicao, usuario)
+    return registrar_conferencia_motorista(
+        expedicao,
+        itens_payload,
+        usuario=usuario,
+        eh_coleta=destino_da_expedicao(expedicao) == DestinoExpedicao.FORNECEDOR,
+    )

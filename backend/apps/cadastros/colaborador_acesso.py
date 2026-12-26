@@ -37,6 +37,7 @@ GRUPOS_PERFIL: dict[str, str] = {
     'produtos': 'produtos',
     'consulta': 'consulta',
     'operador': 'operador',
+    'motorista': 'motorista',
 }
 
 PERFIL_LABELS: dict[str, str] = {
@@ -50,6 +51,7 @@ PERFIL_LABELS: dict[str, str] = {
     'produtos': 'Produtos',
     'consulta': 'Consulta',
     'operador': 'Operador',
+    'motorista': 'Motorista',
     'superusuario': 'Administrador geral',
 }
 
@@ -60,6 +62,7 @@ PERFIS_DISPONIVEIS = (
     'compras',
     'comercial',
     'estoque',
+    'motorista',
     'produtos',
     'consulta',
 )

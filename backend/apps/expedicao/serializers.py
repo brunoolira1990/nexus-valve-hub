@@ -331,6 +331,8 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
     expedicao_id = serializers.IntegerField(read_only=True)
     conferido_por_id = serializers.IntegerField(read_only=True, allow_null=True)
     conferido_por_nome = serializers.SerializerMethodField()
+    motorista_conferido_por_id = serializers.IntegerField(read_only=True, allow_null=True)
+    motorista_conferido_por_nome = serializers.SerializerMethodField()
 
     class Meta:
         model = ItemExpedicao
@@ -340,6 +342,7 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
             'produto',
             'item_nf_saida',
             'item_pedido_venda',
+            'item_pedido_compra',
             'alocacao_atendimento',
             'codigo_produto',
             'descricao',
@@ -353,6 +356,16 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
             'conferido_em',
             'conferido_por_id',
             'conferido_por_nome',
+            'motorista_conferido_em',
+            'motorista_conferido_por_id',
+            'motorista_conferido_por_nome',
+            'divergencia_separacao_motivo',
+            'quantidade_motorista',
+            'motorista_conferido',
+            'motorista_conferido_em',
+            'motorista_conferido_por_id',
+            'motorista_conferido_por_nome',
+            'divergencia_motorista_motivo',
             'observacao',
             'criado_em',
             'atualizado_em',
@@ -362,6 +375,7 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
             'expedicao_id',
             'item_nf_saida',
             'item_pedido_venda',
+            'item_pedido_compra',
             'alocacao_atendimento',
             'pedido_cliente_numero',
             'pedido_cliente_item',
@@ -371,6 +385,12 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
             'criado_em',
             'atualizado_em',
         )
+
+    def get_motorista_conferido_por_nome(self, obj: ItemExpedicao) -> str:
+        usuario = obj.motorista_conferido_por
+        if not usuario:
+            return ''
+        return usuario.get_full_name() or usuario.username
 
     def get_conferido_por_nome(self, obj: ItemExpedicao) -> str:
         usuario = obj.conferido_por
@@ -387,7 +407,7 @@ class ItemExpedicaoSerializer(serializers.ModelSerializer):
 
 class ExpedicaoCarregarItensSerializer(serializers.Serializer):
     origem = serializers.ChoiceField(
-        choices=['auto', 'nfe_saida', 'pedido_venda', 'alocacao_atendimento'],
+        choices=['auto', 'nfe_saida', 'pedido_venda', 'pedido_compra', 'alocacao_atendimento'],
         required=False,
         default='auto',
     )

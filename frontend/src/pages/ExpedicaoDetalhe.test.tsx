@@ -326,7 +326,7 @@ describe('ExpedicaoDetalhe page (Fase 1B.2)', () => {
   it('carrega itens da NF-e inline, confere item e adiciona item manual (Fase 1B.3)', async () => {
     renderDetalhe('/expedicao/41');
 
-    expect(await screen.findByText('Itens & Conferência de Separação')).toBeInTheDocument();
+    expect(await screen.findByText('Itens e as duas conferências')).toBeInTheDocument();
     expect(screen.getByTestId('expedicao-itens-resumo')).toHaveTextContent('0/0 conferido(s)');
 
     // 1) Carrega itens da NF-e vinculada
@@ -345,6 +345,7 @@ describe('ExpedicaoDetalhe page (Fase 1B.2)', () => {
         quantidade_separada: '4.000',
         lote_corrida: 'COR-2026-9981',
         conferido: true,
+        divergencia_separacao_motivo: '',
       });
     });
     expect(await screen.findByTestId('expedicao-itens-resumo')).toHaveTextContent('1/1 conferido(s)');

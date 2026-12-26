@@ -104,7 +104,7 @@ export const expedicaoService = {
   },
   carregarItensOrigem: async (
     id: number,
-    payload?: { origem?: 'auto' | 'nfe_saida' | 'pedido_venda' | 'alocacao_atendimento'; substituir?: boolean },
+    payload?: { origem?: 'auto' | 'nfe_saida' | 'pedido_venda' | 'pedido_compra' | 'alocacao_atendimento'; substituir?: boolean },
   ) =>
     (await api.post<CarregarItensOrigemResponse>(`${path}${id}/itens/carregar-origem/`, payload || {})).data,
   conferirTodosItens: async (id: number) =>

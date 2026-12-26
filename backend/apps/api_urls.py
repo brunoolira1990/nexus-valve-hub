@@ -114,7 +114,10 @@ from apps.financeiro.views import (
 from apps.expedicao.canhoto_views import CanhotoEntregaViewSet
 from apps.expedicao.motorista_views import (
     AcaoMotoristaView,
+    AdicionarParadaView,
     ConcluirParadaView,
+    ConferirCargaView,
+    DocumentosDisponiveisView,
     OpcoesMotoristaView,
     ReordenarRotaView,
     RotaMotoristaView,
@@ -531,6 +534,9 @@ urlpatterns = [
     path('motorista/rota/reordenar/', ReordenarRotaView.as_view(), name='motorista-rota-reordenar'),
     path('motorista/paradas/<int:pk>/acao/', AcaoMotoristaView.as_view(), name='motorista-parada-acao'),
     path('motorista/paradas/<int:pk>/concluir/', ConcluirParadaView.as_view(), name='motorista-parada-concluir'),
+    path('motorista/documentos/', DocumentosDisponiveisView.as_view(), name='motorista-documentos'),
+    path('motorista/rota/adicionar/', AdicionarParadaView.as_view(), name='motorista-rota-adicionar'),
+    path('motorista/paradas/<int:pk>/conferir-carga/', ConferirCargaView.as_view(), name='motorista-parada-conferir-carga'),
     path('dashboard/compras/', dashboard_compras, name='dashboard-compras'),
     path('dashboard/qualidade/', dashboard_qualidade, name='dashboard-qualidade'),
     path('dashboard/financeiro/', dashboard_financeiro, name='dashboard-financeiro'),

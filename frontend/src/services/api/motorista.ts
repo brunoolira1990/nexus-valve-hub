@@ -1,5 +1,5 @@
 import api from './config';
-import type { OpcaoMotorista, ParadaRota, RotaMotorista } from '@/types/expedicao';
+import type { DocumentosDisponiveis, OpcaoMotorista, ParadaRota, RotaMotorista } from '@/types/expedicao';
 
 export type Geo = { latitude?: number; longitude?: number };
 
@@ -66,4 +66,30 @@ export const motoristaService = {
   },
   reordenar: async (ids: number[]) =>
     (await api.post('motorista/rota/reordenar/', { ids })).data,
+  documentos: async (busca = '') =>
+    (
+      await api.get<DocumentosDisponiveis>('motorista/documentos/', {
+        params: { busca: busca || undefined },
+      })
+    ).data,
+  adicionarParada: async (dados: {
+    documento_tipo: 'nfe' | 'pedido_compra';
+    documento_id: number;
+    destino_tipo?: 'CLIENTE' | 'TRANSPORTADORA';
+    data?: string;
+  }) => (await api.post<ParadaRota>('motorista/rota/adicionar/', dados)).data,
+  conferirCarga: async (
+    id: number,
+    itens: Array<{
+      id: number;
+      quantidade_motorista: string;
+      divergencia_motivo?: string;
+    }>,
+  ) =>
+    (
+      await api.post<{ ok: boolean; conferidos: number; divergencias: number; parada: ParadaRota }>(
+        `motorista/paradas/${id}/conferir-carga/`,
+        { itens },
+      )
+    ).data,
 };

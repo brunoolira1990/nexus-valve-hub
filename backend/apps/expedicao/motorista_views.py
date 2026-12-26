@@ -18,7 +18,10 @@ from apps.expedicao.serializers import CanhotoEntregaSerializer
 from apps.expedicao.services.expedicao_service import ExpedicaoErro
 from apps.expedicao.services.motorista_service import (
     acao_motorista,
+    adicionar_parada,
     concluir_parada,
+    conferir_carga,
+    documentos_disponiveis,
     parada_da_rota,
     rota_do_dia,
 )
@@ -41,7 +44,7 @@ class _MotoristaBase(EmpresaEscopoMixin, APIView):
                 'empresa', 'cliente', 'fornecedor', 'transportadora',
                 'motorista_usuario', 'pedido_compra', 'pedido_venda',
                 'faturamento', 'nfe_saida',
-            ).prefetch_related('itens'),
+            ).prefetch_related('itens__conferido_por', 'itens__motorista_conferido_por'),
         )
         return get_object_or_404(qs, pk=pk)
 
@@ -74,21 +77,99 @@ class RotaMotoristaView(_MotoristaBase):
 
 
 class OpcoesMotoristaView(_MotoristaBase):
-    """Usuários que podem ser atribuídos como motorista da rota."""
+    """Motoristas atribuíveis: perfil Motorista + quem já está numa
+    parada (compatibilidade com atribuições anteriores ao perfil)."""
 
     def get(self, request):
+        from django.db.models import Q
+
         User = get_user_model()
-        usuarios = User.objects.filter(is_active=True).order_by(
-            'first_name', 'username',
-        )[:200]
+        ja_atribuidos = Expedicao.objects.exclude(
+            motorista_usuario__isnull=True
+        ).values_list('motorista_usuario_id', flat=True)
+        usuarios = (
+            User.objects.filter(is_active=True)
+            .filter(Q(groups__name='motorista') | Q(pk__in=ja_atribuidos))
+            .distinct()
+            .prefetch_related('groups')
+            .order_by('first_name', 'username')[:200]
+        )
         return Response([
             {
                 'id': u.id,
                 'nome': u.get_full_name() or u.username,
                 'username': u.username,
+                'perfil_motorista': any(
+                    g.name == 'motorista' for g in u.groups.all()
+                ),
             }
             for u in usuarios
         ])
+
+
+class DocumentosDisponiveisView(_MotoristaBase):
+    """GET /api/motorista/documentos/?busca= — notas e coletas."""
+
+    def get(self, request):
+        return Response(documentos_disponiveis(
+            empresas_ids=self._empresas_ids(),
+            busca=str(request.query_params.get('busca') or ''),
+        ))
+
+
+class AdicionarParadaView(_MotoristaBase):
+    """POST /api/motorista/rota/adicionar/ — motorista monta a rota."""
+
+    def post(self, request):
+        bruto = str(request.data.get('data') or '').strip()
+        data_rota = parse_date(bruto) if bruto else timezone.localdate()
+        if data_rota is None:
+            return Response(
+                {'ok': False, 'mensagem': 'Data inválida.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        documento_id = request.data.get('documento_id')
+        try:
+            documento_id = int(documento_id)
+        except (TypeError, ValueError):
+            return Response(
+                {'ok': False, 'mensagem': 'Escolha o documento.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            expedicao = adicionar_parada(
+                usuario=request.user,
+                documento_tipo=str(request.data.get('documento_tipo') or ''),
+                documento_id=documento_id,
+                destino_tipo=str(request.data.get('destino_tipo') or ''),
+                data_rota=data_rota,
+                empresas_ids=self._empresas_ids(),
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        expedicao = self._expedicao_no_escopo(expedicao.pk)
+        return Response(parada_da_rota(expedicao), status=status.HTTP_201_CREATED)
+
+
+class ConferirCargaView(_MotoristaBase):
+    """POST /api/motorista/paradas/{id}/conferir-carga/ {itens:[...]}"""
+
+    def post(self, request, pk=None):
+        expedicao = self._expedicao_no_escopo(pk)
+        itens = request.data.get('itens') or []
+        if not isinstance(itens, list):
+            return Response(
+                {'ok': False, 'mensagem': 'Informe os itens conferidos.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            resultado = conferir_carga(
+                expedicao, usuario=request.user, itens_payload=itens,
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        expedicao = self._expedicao_no_escopo(pk)
+        return Response({'ok': True, **resultado, 'parada': parada_da_rota(expedicao)})
 
 
 class AcaoMotoristaView(_MotoristaBase):

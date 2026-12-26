@@ -13,7 +13,10 @@ type Props = {
 };
 
 export function CriarUsuarioColaboradorPanel({ colaborador, onSuccess, onClose }: Props) {
-  const sugestao = perfilInicialSugerido(colaborador);
+  const perfilUrl = new URLSearchParams(window.location.search).get('perfil') || '';
+  const sugestao = PERFIS_ACESSO.some((p) => p.value === perfilUrl)
+    ? perfilUrl
+    : perfilInicialSugerido(colaborador);
   const [form, setForm] = useState({
     email: colaborador.email || '',
     nome: colaborador.nome || '',
