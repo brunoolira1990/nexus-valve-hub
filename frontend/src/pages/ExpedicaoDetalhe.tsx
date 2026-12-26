@@ -29,6 +29,7 @@ import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { expedicaoService } from '@/services/api/expedicao';
+import { AvisosClienteExpedicao } from '@/components/expedicao/AvisosClienteExpedicao';
 import { motoristaService } from '@/services/api/motorista';
 import { apiErrorMessage } from '@/services/api/config';
 import { PopupBlockedError, visualizarPdfEmNovaAba } from '@/lib/downloadBlobFile';
@@ -1981,6 +1982,8 @@ const ExpedicaoDetalhe = () => {
           {canhotoError ? <p role="alert" className="mt-2 text-xs text-destructive">{canhotoError}</p> : null}
         </NexusCard>
       ) : null}
+
+      {!isNova && expedicao ? <AvisosClienteExpedicao expedicaoId={expedicao.id} /> : null}
 
       {!isNova && expedicao ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

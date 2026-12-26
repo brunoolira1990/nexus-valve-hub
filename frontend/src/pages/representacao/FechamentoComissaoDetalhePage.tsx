@@ -23,6 +23,7 @@ import {
   type InlineConfirmation,
 } from '@/components/pattern/InlineConfirmationSection';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
+import { ConciliacaoDemonstrativo } from '@/components/representacao/ConciliacaoDemonstrativo';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiErrorMessage } from '@/services/api/config';
@@ -392,6 +393,8 @@ export default function FechamentoComissaoDetalhePage() {
           </div>
         </div>
       </NexusCard>
+
+      <ConciliacaoDemonstrativo fechamentoId={fechamento.id} />
 
       <InlineConfirmationSection
         confirmation={confirmacao}

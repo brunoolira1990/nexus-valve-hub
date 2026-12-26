@@ -475,3 +475,31 @@ class FechamentoComissaoEvento(models.Model):
 
     def __str__(self) -> str:
         return f'{self.fechamento.numero} [{self.tipo_evento}]'
+
+
+class ConciliacaoDemonstrativoRepresentada(models.Model):
+    """Demonstrativo enviado pela representada, conferido × apuração (item 5)."""
+
+    fechamento = models.ForeignKey(
+        FechamentoComissao, on_delete=models.CASCADE, related_name='conciliacoes_demonstrativo'
+    )
+    nome_arquivo = models.CharField(max_length=255, blank=True)
+    total_demonstrativo = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    total_apurado = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    diferenca_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    total_divergencias = models.PositiveIntegerField(default=0)
+    linhas_json = models.JSONField(default=list, blank=True)
+    resumo_json = models.JSONField(default=dict, blank=True)
+    importado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conciliacoes_demonstrativo_importadas',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Conciliação do demonstrativo da representada'
+        verbose_name_plural = 'Conciliações do demonstrativo da representada'
+
+    def __str__(self) -> str:
+        return f'Conciliação {self.fechamento.numero} ({self.total_divergencias} divergência(s))'

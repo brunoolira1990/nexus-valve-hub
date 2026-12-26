@@ -410,6 +410,55 @@ class FechamentoComissaoViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
             raise ValidationError({'detail': str(exc)})
         return Response(FechamentoComissaoDetailSerializer(atualizado).data)
 
+    @action(detail=True, methods=['get', 'post'], url_path='conciliar-demonstrativo')
+    def conciliar_demonstrativo(self, request, pk=None):
+        """Importa o demonstrativo da representada e confere × apuração.
+
+        POST {conteudo_csv} ou {linhas: [{referencia, base, comissao}]},
+        opcional nome_arquivo. GET devolve a última conciliação.
+        """
+        from decimal import Decimal
+
+        from apps.representacao.models import ConciliacaoDemonstrativoRepresentada
+        from apps.representacao.services.conciliacao_demonstrativo import (
+            conciliar_demonstrativo as _conciliar,
+            parse_demonstrativo_csv,
+        )
+
+        fech = self.get_object()
+        if request.method == 'GET':
+            ultima = fech.conciliacoes_demonstrativo.first()
+            if ultima is None:
+                return Response({'conciliacao': None})
+            return Response({'conciliacao': {
+                'id': ultima.id, 'nome_arquivo': ultima.nome_arquivo,
+                'criado_em': ultima.criado_em.isoformat(),
+                'linhas': ultima.linhas_json, 'resumo': ultima.resumo_json,
+            }})
+        linhas = request.data.get('linhas')
+        if not linhas:
+            linhas = parse_demonstrativo_csv(request.data.get('conteudo_csv') or '')
+        if not linhas:
+            raise ValidationError({
+                'detail': 'Cole o demonstrativo (referência; base; comissão por linha) ou envie as linhas.'
+            })
+        resultado = _conciliar(fech, linhas)
+        registro = ConciliacaoDemonstrativoRepresentada.objects.create(
+            fechamento=fech,
+            nome_arquivo=(request.data.get('nome_arquivo') or '')[:255],
+            total_demonstrativo=Decimal(resultado['resumo']['total_demonstrativo']),
+            total_apurado=Decimal(resultado['resumo']['total_apurado']),
+            diferenca_total=Decimal(resultado['resumo']['diferenca_total']),
+            total_divergencias=resultado['resumo']['divergencias'],
+            linhas_json=resultado['linhas'],
+            resumo_json=resultado['resumo'],
+            importado_por=request.user if request.user.is_authenticated else None,
+        )
+        return Response(
+            {'conciliacao': {'id': registro.id, **resultado}},
+            status=status.HTTP_201_CREATED,
+        )
+
     @action(detail=True, methods=['get'], url_path='timeline')
     def timeline(self, request, pk=None):
         fech = self.get_object()

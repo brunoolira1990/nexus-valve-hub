@@ -242,6 +242,7 @@ class TipoEventoExpedicao(models.TextChoices):
     MOTORISTA_CHEGOU = 'MOTORISTA_CHEGOU', 'Motorista chegou ao local'
     COLETA_REALIZADA = 'COLETA_REALIZADA', 'Coleta realizada'
     ENTREGA_ASSINADA = 'ENTREGA_ASSINADA', 'Entrega assinada na tela'
+    AVISO_CLIENTE = 'AVISO_CLIENTE', 'Cliente avisado'
 
 
 class ExpedicaoEvento(models.Model):
@@ -491,3 +492,53 @@ class CanhotoEntrega(models.Model):
 
     def __str__(self) -> str:
         return f'Canhoto #{self.pk} ({self.get_status_display()})'
+
+
+class AvisoClienteExpedicao(models.Model):
+    """Registro de aviso ao cliente na expedição (item 5, 25/12/2026).
+
+    Só registra que o cliente foi avisado (saída/entrega/ocorrência),
+    por qual canal e com qual mensagem. Nenhuma mensagem real é
+    enviada pelo sistema nesta etapa.
+    """
+
+    class Tipo(models.TextChoices):
+        SAIDA = 'SAIDA', 'Aviso de saída'
+        ENTREGA = 'ENTREGA', 'Aviso de entrega'
+        OCORRENCIA = 'OCORRENCIA', 'Aviso de ocorrência'
+        OUTRO = 'OUTRO', 'Outro aviso'
+
+    class Canal(models.TextChoices):
+        WHATSAPP = 'WHATSAPP', 'WhatsApp'
+        EMAIL = 'EMAIL', 'E-mail'
+        TELEFONE = 'TELEFONE', 'Telefone'
+        PESSOAL = 'PESSOAL', 'Pessoalmente'
+        OUTRO = 'OUTRO', 'Outro canal'
+
+    expedicao = models.ForeignKey(
+        Expedicao, on_delete=models.CASCADE, related_name='avisos_cliente'
+    )
+    cliente = models.ForeignKey(
+        'cadastros.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='avisos_expedicao',
+    )
+    tipo = models.CharField(max_length=16, choices=Tipo.choices, default=Tipo.SAIDA, db_index=True)
+    canal = models.CharField(max_length=16, choices=Canal.choices, default=Canal.WHATSAPP)
+    destinatario = models.CharField(
+        max_length=160, blank=True,
+        help_text='Nome, telefone ou e-mail de quem foi avisado.',
+    )
+    mensagem = models.TextField(blank=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='avisos_cliente_expedicao',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-criado_em', '-id']
+        verbose_name = 'Aviso ao cliente (expedição)'
+        verbose_name_plural = 'Avisos ao cliente (expedição)'
+
+    def __str__(self) -> str:
+        return f'{self.get_tipo_display()} — {self.expedicao.codigo}'

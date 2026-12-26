@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from apps.core.usuario_exibicao import resolver_nome_exibicao_usuario
 from apps.expedicao.models import (
+    AvisoClienteExpedicao,
     CanhotoEntrega,
     Expedicao,
     ExpedicaoEvento,
@@ -484,3 +485,21 @@ class CanhotoEntregaSerializer(serializers.ModelSerializer):
                     {'arquivo': 'O arquivo excede o limite de 10 MB.'},
                 )
         return attrs
+
+
+class AvisoClienteExpedicaoSerializer(serializers.ModelSerializer):
+    tipo_label = serializers.CharField(source='get_tipo_display', read_only=True)
+    canal_label = serializers.CharField(source='get_canal_display', read_only=True)
+    registrado_por_nome = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = AvisoClienteExpedicao
+        fields = (
+            'id', 'expedicao', 'cliente', 'tipo', 'tipo_label', 'canal',
+            'canal_label', 'destinatario', 'mensagem', 'registrado_por',
+            'registrado_por_nome', 'criado_em',
+        )
+        read_only_fields = ('id', 'expedicao', 'cliente', 'registrado_por', 'criado_em')
+
+    def get_registrado_por_nome(self, obj) -> str:
+        return resolver_nome_exibicao_usuario(obj.registrado_por, None) if obj.registrado_por else ''

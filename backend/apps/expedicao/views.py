@@ -25,9 +25,17 @@ from apps.core.empresa_escopo import (
     resolver_empresa_nexus,
 )
 from apps.expedicao.etiquetas import ExpedicaoEtiquetaErro, gerar_etiquetas_pdf
-from apps.expedicao.models import Expedicao, ExpedicaoEvento, ItemExpedicao, StatusExpedicao
+from apps.expedicao.models import (
+    AvisoClienteExpedicao,
+    Expedicao,
+    ExpedicaoEvento,
+    ItemExpedicao,
+    StatusExpedicao,
+    TipoEventoExpedicao,
+)
 from apps.expedicao.romaneio import ExpedicaoRomaneioErro, gerar_romaneio_pdf
 from apps.expedicao.serializers import (
+    AvisoClienteExpedicaoSerializer,
     ExpedicaoAlterarStatusSerializer,
     ExpedicaoCancelarSerializer,
     ExpedicaoCarregarItensSerializer,
@@ -393,6 +401,46 @@ class ExpedicaoViewSet(
         except ExpedicaoErro as exc:
             return Response({'ok': False, 'mensagem': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(exp).data)
+
+    @action(detail=True, methods=['get', 'post'], url_path='avisos-cliente')
+    def avisos_cliente(self, request, pk=None):
+        """Registro de aviso ao cliente (saída/entrega). Nada é enviado."""
+        expedicao = self._expedicao_no_escopo(pk)
+        self.check_object_permissions(request, expedicao)
+        if request.method == 'GET':
+            qs = expedicao.avisos_cliente.select_related('registrado_por').all()
+            return Response(AvisoClienteExpedicaoSerializer(qs, many=True).data)
+        ser = AvisoClienteExpedicaoSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        mensagem = (ser.validated_data.get('mensagem') or '').strip()
+        if not mensagem:
+            tipo = ser.validated_data.get('tipo') or 'SAIDA'
+            cliente_nome = (
+                expedicao.cliente.razao_social if expedicao.cliente_id else 'cliente'
+            )
+            if tipo == 'ENTREGA':
+                mensagem = f'Olá, {cliente_nome}: sua entrega da expedição {expedicao.codigo} foi realizada.'
+            elif tipo == 'OCORRENCIA':
+                mensagem = f'Olá, {cliente_nome}: tivemos uma ocorrência na expedição {expedicao.codigo} e já estamos tratando.'
+            else:
+                mensagem = f'Olá, {cliente_nome}: seu pedido saiu para entrega (expedição {expedicao.codigo}).'
+        aviso = ser.save(
+            expedicao=expedicao,
+            cliente_id=expedicao.cliente_id,
+            mensagem=mensagem,
+            registrado_por=request.user if request.user.is_authenticated else None,
+        )
+        ExpedicaoEvento.objects.create(
+            expedicao=expedicao,
+            tipo=TipoEventoExpedicao.AVISO_CLIENTE,
+            descricao=f'Cliente avisado ({aviso.get_tipo_display()} via {aviso.get_canal_display()}).',
+            dados={'aviso_id': aviso.id, 'canal': aviso.canal},
+            usuario=request.user if request.user.is_authenticated else None,
+        )
+        return Response(
+            AvisoClienteExpedicaoSerializer(aviso).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=True, methods=['get'], url_path='eventos')
     def eventos(self, request, pk=None):

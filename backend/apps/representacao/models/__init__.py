@@ -1,4 +1,5 @@
 from .comissao import (
+    ConciliacaoDemonstrativoRepresentada,
     FechamentoComissao,
     FechamentoComissaoEvento,
     FechamentoComissaoItem,
@@ -71,6 +72,7 @@ __all__ = [
     'EventoComercialRepresentacao',
     'EventoFinanceiroOperacaoRepresentacao',
     'LancamentoComissao',
+    'ConciliacaoDemonstrativoRepresentada',
     'FechamentoComissao',
     'FechamentoComissaoItem',
     'FechamentoComissaoEvento',
