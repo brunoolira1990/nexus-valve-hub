@@ -289,7 +289,7 @@ describe('Financeiro Gestão de Resultado — Etapa 1', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Aging de Contas a Receber e Pagar')).toBeInTheDocument();
+      expect(screen.getByText('Vencimentos por faixa de atraso')).toBeInTheDocument();
       expect(screen.getByText('28,5 d')).toBeInTheDocument();
       expect(screen.getByText('15,0 d')).toBeInTheDocument();
       expect(screen.getByText('13,5 d')).toBeInTheDocument();

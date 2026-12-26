@@ -184,7 +184,7 @@ describe('navegação Financeiro — aba ativa', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('link', { name: 'Cadastros' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Gestão de Resultado' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Resultado da empresa' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Visão geral' })).not.toHaveAttribute('aria-current');
   });
 

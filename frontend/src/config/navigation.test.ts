@@ -18,7 +18,7 @@ describe('contrato de navegação do Lote 0', () => {
     expect(resolveNavigation('/nfe-entrada/9/conferencia').breadcrumbs.map((item) => item.label)).toEqual([
       'Início',
       'Fiscal',
-      'NF-e Entrada (base)',
+      'Notas de compra antigas (histórico)',
       'Conferência de entrada',
     ]);
     expect(resolveNavigation('/nfe-saida/122/emitir-contingencia').tab?.id).toBe('saida');
@@ -54,7 +54,7 @@ describe('contrato de navegação do Lote 0', () => {
     expect(rep.breadcrumbs.map((item) => item.label)).toEqual([
       'Início',
       'Representação Comercial',
-      'Painel Gerencial',
+      'Resumo da representação',
     ]);
   });
 
@@ -82,7 +82,7 @@ describe('contrato de navegação do Lote 0', () => {
     expect(resolveNavigation('/nfe-saida/9/itens/31').breadcrumbs.map((item) => item.label)).toEqual([
       'Início',
       'Fiscal',
-      'NF-e Saída',
+      'Notas fiscais de venda (NF-e)',
       'Item da NF-e',
     ]);
     expect(resolveNavigation('/nfe-entrada/10/itens/7').currentLabel).toBe('Item da conferência');

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import ComissoesMetasPage from './ComissoesMetasPage';
 import { vendedoresService } from '@/services/api/vendedores';
 
@@ -77,16 +78,17 @@ describe('Comissões e metas (Onda 2)', () => {
   });
 
   it('mostra ranking com meta batida, faixa e extrato sem modal', async () => {
-    render(<ComissoesMetasPage />);
+    render(<MemoryRouter><ComissoesMetasPage /></MemoryRouter>);
     expect(await screen.findByText(/1º · Vendedor Interno/)).toBeTruthy();
     expect(screen.getByText(/meta batida/)).toBeTruthy();
     expect(screen.getByText(/Bateram a meta/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Extrato' }));
-    expect(await screen.findByText(/PED-1 · Cliente X/)).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'PED-1' })).toBeTruthy();
+    expect(screen.getByText(/Cliente X/)).toBeTruthy();
   });
 
   it('fecha o mês e avisa o título a pagar gerado', async () => {
-    render(<ComissoesMetasPage />);
+    render(<MemoryRouter><ComissoesMetasPage /></MemoryRouter>);
     expect(await screen.findByText(/1º · Vendedor Interno/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar mês' }));
     expect(await screen.findByText(/título a pagar #42/)).toBeTruthy();

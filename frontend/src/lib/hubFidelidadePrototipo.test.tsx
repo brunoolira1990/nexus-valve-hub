@@ -66,7 +66,7 @@ describe('fidelidade ao protótipo — hub, ícones e sessão (2026-12-11)', () 
       </MemoryRouter>,
     );
     expect(screen.getAllByText(/funções?$/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Como os “subs” funcionam aqui/)).toBeInTheDocument();
+    expect(screen.getByText(/Como se anda aqui:/)).toBeInTheDocument();
     unmount();
     render(
       <MemoryRouter>

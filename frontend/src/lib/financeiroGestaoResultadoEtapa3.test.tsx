@@ -19,7 +19,7 @@ describe('Financeiro Gestão de Resultado — Etapa 3 (DRE Gerencial)', () => {
 
   it('resolve /gestao-resultado na seção Gestão de Resultado no contrato de navegação', () => {
     expect(resolveNavigation('/gestao-resultado').module?.label).toBe('Financeiro');
-    expect(resolveNavigation('/gestao-resultado').tab?.label).toBe('Gestão de Resultado');
+    expect(resolveNavigation('/gestao-resultado').tab?.label).toBe('Resultado da empresa');
   });
 
   it('GestaoResultadoPage renderiza DRE, abre drill-down, alterna regime e dispara PDF', async () => {

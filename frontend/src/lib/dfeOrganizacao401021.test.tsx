@@ -162,7 +162,7 @@ describe('dfeOrganizacao401021', () => {
       </Routes>,
       '/cte-entrada',
     );
-    expect(screen.getByText('CT-e Entrada')).toBeInTheDocument();
+    expect(screen.getByText('Conhecimento de transporte (CT-e)')).toBeInTheDocument();
     unmount();
 
     renderWithRouter(
@@ -173,7 +173,7 @@ describe('dfeOrganizacao401021', () => {
       </Routes>,
       '/cte-historico-importado',
     );
-    expect(screen.getByText('CT-e (base)')).toBeInTheDocument();
+    expect(screen.getByText('Transportes antigos (CT-e)')).toBeInTheDocument();
   });
 
   it('DfeClassificacaoBadges — base importada produção', () => {

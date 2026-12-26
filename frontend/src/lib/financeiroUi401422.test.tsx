@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { CreditoDetalhePanel } from '@/components/financeiro/CreditoDetalhePanel';
 import { FinanceiroHistoricoSection } from '@/components/financeiro/FinanceiroHistoricoSection';
 import { TituloFinanceiroDetalhePanel } from '@/components/financeiro/TituloFinanceiroDetalhePanel';
@@ -70,14 +71,16 @@ describe('financeiroUi 4.0.14.2.2 — exclusão após estorno', () => {
       data_vencimento: '2026-06-15',
     });
     render(
-      <TituloFinanceiroDetalhePanel
+      <MemoryRouter>
+        <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
         onClose={vi.fn()}
         onBaixar={vi.fn()}
         onUpdated={vi.fn()}
-      />,
+        />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(getContaReceber).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: FINANCEIRO_ACTION_LABELS.excluirTitulo })).not.toBeInTheDocument();

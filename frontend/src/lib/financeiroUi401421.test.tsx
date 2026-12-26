@@ -223,14 +223,16 @@ describe('financeiroUi 4.0.14.2.1 — acabamento operacional', () => {
   it('drawer título manual exibe ação Excluir título quando permitido', async () => {
     getContaReceber.mockResolvedValue(tituloManual);
     render(
-      <TituloFinanceiroDetalhePanel
+      <MemoryRouter>
+        <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
         onClose={vi.fn()}
         onBaixar={vi.fn()}
         onUpdated={vi.fn()}
-      />,
+        />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(getContaReceber).toHaveBeenCalled());
     expect(await screen.findByRole('button', { name: FINANCEIRO_ACTION_LABELS.excluirTitulo })).toBeInTheDocument();

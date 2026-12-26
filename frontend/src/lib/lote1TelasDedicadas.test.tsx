@@ -18,7 +18,7 @@ describe('Lote 1 — breadcrumb das telas dedicadas', () => {
     ['/corridas/nova', 'Nova corrida'],
     ['/corridas/7/editar', 'Editar corrida'],
     ['/corridas/7/excluir', 'Excluir corrida'],
-    ['/crm/leads/7/excluir', 'Excluir lead'],
+    ['/crm/leads/7/excluir', 'Excluir interessado'],
     ['/crm/oportunidades/7/excluir', 'Excluir oportunidade'],
     ['/crm/atividades/7/excluir', 'Excluir atividade'],
     ['/pedidos-compra/7/excluir', 'Excluir pedido de compra'],

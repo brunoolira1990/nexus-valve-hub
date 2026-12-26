@@ -137,7 +137,8 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('drawer abre modal aplicar crédito via callback', async () => {
     const onAplicar = vi.fn();
     render(
-      <TituloFinanceiroDetalhePanel
+      <MemoryRouter>
+        <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
@@ -146,7 +147,8 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
         onUpdated={() => {}}
         onAplicarCredito={onAplicar}
         onAbaterDevolucao={() => {}}
-      />,
+        />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(getContaReceber).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: FINANCEIRO_ACTION_LABELS.aplicarCredito }));
@@ -156,7 +158,8 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
   it('drawer abre modal abater via callback', async () => {
     const onAbater = vi.fn();
     render(
-      <TituloFinanceiroDetalhePanel
+      <MemoryRouter>
+        <TituloFinanceiroDetalhePanel
         tituloId={10}
         modo="RECEBER"
         open
@@ -165,7 +168,8 @@ describe('financeiroUi 4.0.14.2 — créditos e abatimentos', () => {
         onUpdated={() => {}}
         onAplicarCredito={() => {}}
         onAbaterDevolucao={onAbater}
-      />,
+        />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(getContaReceber).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: FINANCEIRO_ACTION_LABELS.abaterDevolucao }));

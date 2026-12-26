@@ -257,7 +257,7 @@ describe('ERP 4.0.10.2.2 CT-e conferência', () => {
     expect(screen.getAllByText(/Conferido/i).length).toBeGreaterThan(0);
     expect(screen.getByText('ICMS')).toBeTruthy();
     expect(screen.getByText('R$ 180,00')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Detalhes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Detalhes do CT-e' })).toBeTruthy();
   });
 
   it('marcar divergente exige motivo no modal', async () => {

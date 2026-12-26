@@ -11,7 +11,7 @@ describe('Financeiro Gestão de Resultado — Etapa 4 (Margem Realizada × Previ
   });
 
   it('resolve /gestao-resultado/margem na seção Gestão de Resultado no contrato de navegação', () => {
-    expect(resolveNavigation('/gestao-resultado/margem').module?.label).toBe('Gestão de Resultado');
+    expect(resolveNavigation('/gestao-resultado/margem').module?.label).toBe('Resultado da empresa');
   });
 
   it('MargemRentabilidadePage exibe rastreio Proposta→PV→NF-e, custo com CT-e e indisponível', async () => {

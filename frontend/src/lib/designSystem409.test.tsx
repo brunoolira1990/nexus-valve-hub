@@ -145,7 +145,7 @@ describe('ERP 4.0.9 — Design System Nexus', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText('Visão executiva dos módulos permitidos ao seu perfil')).toBeInTheDocument();
-    expect(document.querySelector('h1')?.textContent).toBe('Dashboard');
+    expect(document.querySelector('h1')?.textContent).toBe('Painel de indicadores');
     expect(document.querySelector('h1')?.className).toBe('sr-only');
   });
 });
