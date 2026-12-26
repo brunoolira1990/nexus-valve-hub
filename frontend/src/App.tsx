@@ -90,6 +90,7 @@ import {
   TransportadoraExcluirPage,
 } from "./pages/CadastrosConfirmacoes";
 import ClienteList from "./pages/Clientes/ClienteList";
+import CadastroDetalhePage from "./pages/CadastroDetalhePage";
 import ClienteFormPage from "./pages/Clientes/ClienteFormPage";
 import ClienteExcluirPage from "./pages/Clientes/ClienteExcluirPage";
 import FornecedorList from "./pages/Fornecedores/FornecedorList";
@@ -359,10 +360,12 @@ const App = () => (
         <Route path="empresas/:id/excluir" element={<EmpresaExcluirPage />} />
         <Route path="clientes" element={<ClienteList />} />
         <Route path="clientes/novo" element={<ClienteFormPage />} />
+        <Route path="clientes/:id" element={<CadastroDetalhePage tipo="cliente" />} />
         <Route path="clientes/:id/edit" element={<ClienteFormPage />} />
         <Route path="clientes/:id/excluir" element={<ClienteExcluirPage />} />
         <Route path="fornecedores" element={<FornecedorList />} />
         <Route path="fornecedores/novo" element={<FornecedorFormPage />} />
+        <Route path="fornecedores/:id" element={<CadastroDetalhePage tipo="fornecedor" />} />
         <Route path="fornecedores/:id/edit" element={<FornecedorFormPage />} />
         <Route path="fornecedores/:id/excluir" element={<FornecedorExcluirPage />} />
         <Route path="transportadoras" element={<TransportadoraList />} />

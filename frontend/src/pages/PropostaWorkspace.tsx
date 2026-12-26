@@ -213,10 +213,12 @@ function itemFromBuscaRegra(row: ItemProposta, busca: BuscaRegraFiscalSaida): It
 export default function PropostaWorkspace({
   proposta = null,
   oportunidadeInicial = null,
+  clienteInicialId = null,
   onClose,
 }: {
   proposta?: Proposta | null;
   oportunidadeInicial?: CrmOportunidade | null;
+  clienteInicialId?: number | null;
   onClose?: () => void;
 }) {
   const navigate = useNavigate();
@@ -698,8 +700,8 @@ export default function PropostaWorkspace({
     const prefill = oportunidadeInicial ? buildPrefillFromOportunidade(oportunidadeInicial) : null;
     setEditing(null);
     setClienteAvulso(prefill?.clienteAvulso ?? false);
-    if (prefill?.cliente_id) {
-      hydrateCliente(prefill.cliente_id, prefill.clienteNomeFallback);
+    if (prefill?.cliente_id || clienteInicialId) {
+      hydrateCliente(prefill?.cliente_id ?? clienteInicialId!, prefill?.clienteNomeFallback);
     } else {
       setSelectedCliente(null);
     }
@@ -712,7 +714,7 @@ export default function PropostaWorkspace({
     setProdutoCache(new Map());
     setForm({
       numero: '',
-      cliente_id: prefill?.cliente_id ?? null,
+      cliente_id: prefill?.cliente_id ?? clienteInicialId ?? null,
       cliente_avulso_nome: prefill?.cliente_avulso_nome ?? '',
       oportunidade_id: prefill?.oportunidade_id ?? null,
       empresa_emitente_id: empresas.length === 1 ? empresas[0]?.id ?? null : null,

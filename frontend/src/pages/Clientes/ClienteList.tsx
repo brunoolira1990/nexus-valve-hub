@@ -79,7 +79,7 @@ const ClienteList = () => {
               key={cliente.id}
               className={`cursor-pointer ${!cliente.ativo ? 'opacity-60' : ''}`}
               title="Abrir cliente"
-              onClick={() => navigate(`/clientes/${cliente.id}/edit`)}
+              onClick={() => navigate(`/clientes/${cliente.id}`)}
             >
               <td>
                 <CadastroIdentidade nome={cliente.razao_social} detalhe={cliente.nome_fantasia || null} />

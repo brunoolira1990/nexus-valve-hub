@@ -78,7 +78,7 @@ const FornecedorList = () => {
               key={fornecedor.id}
               className={`cursor-pointer ${!fornecedor.ativo ? 'opacity-60' : ''}`}
               title="Abrir fornecedor"
-              onClick={() => navigate(`/fornecedores/${fornecedor.id}/edit`)}
+              onClick={() => navigate(`/fornecedores/${fornecedor.id}`)}
             >
               <td>
                 <CadastroIdentidade nome={fornecedor.razao_social} detalhe={fornecedor.nome_fantasia || null} />

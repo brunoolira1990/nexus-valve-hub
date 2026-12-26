@@ -215,6 +215,20 @@ export default function PedidoCompraWorkspace({ pedido, onClose }: PedidoCompraW
           })
           .catch(() => undefined);
       }
+      const fornecedorIdParam = Number(searchParams.get('fornecedor_id') || 0);
+      if (fornecedorIdParam > 0) {
+        void fornecedoresService
+          .getById(fornecedorIdParam)
+          .then((f) => {
+            setFornecedorSelecionado(f);
+            setForm((prev) => ({
+              ...prev,
+              fornecedor_id: f.id,
+              fornecedor_nome: f.razao_social,
+            }));
+          })
+          .catch(() => undefined);
+      }
       setInitialized(true);
       return;
     }

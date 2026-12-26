@@ -54,10 +54,13 @@ function detalheVinculo(v: Vinculo360): string {
 export function Cadastro360Panel({
   path,
   id,
+  aberta = false,
 }: {
   /** ex.: 'clientes/' */
   path: string;
   id: number | null;
+  /** Página de detalhe própria: 360 completa já aberta. */
+  aberta?: boolean;
 }) {
   const navigate = useNavigate();
   const [dados, setDados] = useState<Visao360 | null>(null);
@@ -84,6 +87,7 @@ export function Cadastro360Panel({
 
   return (
     <details
+      open={aberta || undefined}
       className="group mb-6 rounded-xl border border-border bg-card shadow-sm"
       aria-label={`Visão 360 de ${dados.nome}`}
       data-testid="cadastro-360-recolhida"

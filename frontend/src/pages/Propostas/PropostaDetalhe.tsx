@@ -10,6 +10,7 @@ export default function PropostaDetalhe() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const rawOportunidadeId = searchParams.get('oportunidade_id');
+  const clienteInicialId = Number(searchParams.get('cliente_id')) || null;
   const isNovo = id === undefined || id === 'nova';
 
   const [result, setResult] = useState<{ id: string; proposta?: Proposta; error?: string } | null>(null);
@@ -76,7 +77,7 @@ export default function PropostaDetalhe() {
         />
       );
     }
-    return <PropostaWorkspace key="nova" proposta={null} onClose={() => navigate('/propostas')} />;
+    return <PropostaWorkspace key="nova" proposta={null} clienteInicialId={clienteInicialId} onClose={() => navigate('/propostas')} />;
   }
 
   if (!result || result.id !== id) return <p role="status">Carregando proposta...</p>;

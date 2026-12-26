@@ -292,6 +292,7 @@ const cadastrosFunctions = [
     routes: [
       { pattern: '/clientes' },
       { pattern: '/clientes/novo', label: 'Novo cliente' },
+      { pattern: '/clientes/:id', label: 'Detalhe do cliente' },
       { pattern: '/clientes/:id/edit', label: 'Editar cliente' },
       { pattern: '/clientes/:id/excluir', label: 'Excluir cliente' },
     ],
@@ -301,6 +302,7 @@ const cadastrosFunctions = [
     routes: [
       { pattern: '/fornecedores' },
       { pattern: '/fornecedores/novo', label: 'Novo fornecedor' },
+      { pattern: '/fornecedores/:id', label: 'Detalhe do fornecedor' },
       { pattern: '/fornecedores/:id/edit', label: 'Editar fornecedor' },
       { pattern: '/fornecedores/:id/excluir', label: 'Excluir fornecedor' },
     ],
