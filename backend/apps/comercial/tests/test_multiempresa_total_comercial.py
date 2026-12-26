@@ -243,7 +243,7 @@ class SequenciaPorEmpresaTests(MultiempresaComercialBaseTests):
 class CotacaoAnaliseEmpresaTests(MultiempresaComercialBaseTests):
     def setUp(self):
         super().setUp()
-        # Superusuário passa nas permissions próprias de cotação/análise;
+        # Administrador geral passa nas permissions próprias de cotação/análise;
         # o recorte por header continua valendo.
         admin = User.objects.create_superuser('me_admin', 'admin@test.com', 'x')
         self.client.force_authenticate(admin)

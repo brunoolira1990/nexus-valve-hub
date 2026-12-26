@@ -50,7 +50,7 @@ PERFIL_LABELS: dict[str, str] = {
     'produtos': 'Produtos',
     'consulta': 'Consulta',
     'operador': 'Operador',
-    'superusuario': 'Superusuário',
+    'superusuario': 'Administrador geral',
 }
 
 PERFIS_DISPONIVEIS = (
@@ -78,7 +78,7 @@ ACESSO_STATUS_LABELS = {
     AcessoStatus.USUARIO_ATIVO: 'Usuário ativo',
     AcessoStatus.USUARIO_INATIVO: 'Acesso inativo',
     AcessoStatus.SEM_PERFIL: 'Sem perfil',
-    AcessoStatus.SUPERUSUARIO: 'Superusuário',
+    AcessoStatus.SUPERUSUARIO: 'Administrador geral',
 }
 
 
@@ -183,7 +183,7 @@ def _validar_usuario_ativo_completo(user: User) -> None:
             raise ValueError('Informe um e-mail válido para produção.')
         return
     if not user.groups.exists():
-        raise ValueError('Usuário ativo precisa ter um perfil de acesso ou ser superusuário.')
+        raise ValueError('Usuário ativo precisa ter um perfil de acesso ou ser administrador geral.')
     if _email_tecnico_usuario(user):
         raise ValueError('Informe um e-mail válido para produção.')
 
@@ -196,7 +196,7 @@ def badge_acesso_listagem(colaborador: Colaborador) -> str:
     if status == AcessoStatus.USUARIO_INATIVO:
         return 'Acesso inativo'
     if status == AcessoStatus.SUPERUSUARIO:
-        return 'Superusuário'
+        return 'Administrador geral'
     if status == AcessoStatus.SEM_PERFIL:
         return 'Sem perfil'
     if status == AcessoStatus.USUARIO_ATIVO:
@@ -330,12 +330,12 @@ def editar_acesso_colaborador(
 
     if is_superuser is False and user.is_superuser and user.is_active:
         if _contar_superusers_ativos(excluir_pk=user.pk) == 0:
-            raise ValueError('Não é permitido remover o último administrador/superusuário ativo.')
+            raise ValueError('Não é permitido remover o último administrador geral ativo.')
         if actor.pk == user.pk:
-            raise ValueError('Não é permitido remover o próprio superusuário se isso deixar o sistema sem administrador.')
+            raise ValueError('Não é permitido remover o próprio administrador geral se isso deixar o sistema sem administrador.')
 
     if ativo is False and user.is_superuser and user.is_active and _contar_superusers_ativos(excluir_pk=user.pk) == 0:
-        raise ValueError('Não é permitido remover o último administrador/superusuário ativo.')
+        raise ValueError('Não é permitido remover o último administrador geral ativo.')
 
     if email is not None:
         ativo_eff = ativo if ativo is not None else user.is_active
@@ -346,7 +346,7 @@ def editar_acesso_colaborador(
 
     if is_superuser is not None:
         if is_superuser and not actor.is_superuser:
-            raise ValueError('Apenas superusuário pode conceder status de superusuário.')
+            raise ValueError('Apenas administrador geral pode conceder status de administrador geral.')
         user.is_superuser = bool(is_superuser)
 
     if ativo is not None:
@@ -373,7 +373,7 @@ def definir_perfil_acesso_colaborador(colaborador: Colaborador, *, perfil: str) 
     if not colaborador.usuario_id or not colaborador.usuario:
         raise ValueError('Colaborador não possui usuário vinculado.')
     if colaborador.usuario.is_superuser:
-        raise ValueError('Superusuário não pode ter perfil alterado por esta tela.')
+        raise ValueError('Administrador geral não pode ter perfil alterado por esta tela.')
     perfil = (perfil or '').strip()
     if not perfil:
         raise ValueError('Selecione um perfil de acesso.')
@@ -465,7 +465,7 @@ def desativar_acesso_colaborador(
     if actor and actor.pk == user.pk:
         raise ValueError('Não é permitido desativar o próprio acesso.')
     if user.is_superuser and user.is_active and _contar_superusers_ativos(excluir_pk=user.pk) == 0:
-        raise ValueError('Não é permitido remover o último administrador/superusuário ativo.')
+        raise ValueError('Não é permitido remover o último administrador geral ativo.')
     user.is_active = False
     user.save(update_fields=['is_active'])
     return colaborador

@@ -57,5 +57,5 @@ class MinhaConta4014941Tests(TestCase):
         r = self.client.get('/api/app/contexto/')
         u = r.data['usuario']
         self.assertTrue(u['is_superuser'])
-        self.assertEqual(u['perfil'], 'Superusuário')
+        self.assertEqual(u['perfil'], 'Administrador geral')
         self.assertEqual(u['nome_exibicao'], 'BRUNO PRADO DE LIRA')
