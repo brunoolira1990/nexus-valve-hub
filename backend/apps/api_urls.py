@@ -499,12 +499,12 @@ urlpatterns = [
     ),
     path(
         'cenarios-fiscais-saida/',
-        CenarioFiscalSaidaViewSet.as_view({'get': 'list'}),
+        CenarioFiscalSaidaViewSet.as_view({'get': 'list', 'post': 'create'}),
         name='cenario-fiscal-saida-list-explicit',
     ),
     path(
         'cenarios-fiscais-saida/<int:pk>/',
-        CenarioFiscalSaidaViewSet.as_view({'get': 'retrieve'}),
+        CenarioFiscalSaidaViewSet.as_view({'get': 'retrieve', 'patch': 'partial_update', 'put': 'update', 'delete': 'destroy'}),
         name='cenario-fiscal-saida-detail-explicit',
     ),
     path(

@@ -123,6 +123,7 @@ import RegrasFiscaisSaidaPage from "./pages/regrasFiscais/RegrasFiscaisSaidaPage
 import CenarioSaidaDetalhePage from "./pages/regrasFiscais/CenarioSaidaDetalhePage";
 import EscopoSaidaMatrizPage from "./pages/regrasFiscais/EscopoSaidaMatrizPage";
 import RegraFiscalSaidaFormPage from "./pages/regrasFiscais/RegraFiscalSaidaFormPage";
+import NovaRegraFiscalPage from "./pages/regrasFiscais/NovaRegraFiscalPage";
 import RegrasFiscaisEntradaPage from "./pages/regrasFiscais/RegrasFiscaisEntradaPage";
 import RegrasFiscaisLegadoPage from "./pages/regrasFiscais/RegrasFiscaisLegadoPage";
 import SimuladorDualTaxPage from "./pages/regrasFiscais/SimuladorDualTaxPage";
@@ -398,6 +399,7 @@ const App = () => (
         <Route path="corridas/:id/editar" element={<CorridaFormPage />} />
         <Route path="corridas/:id/excluir" element={<CorridaExcluirPage />} />
         <Route path="regras-fiscais" element={<RegrasFiscais />} />
+        <Route path="regras-fiscais/nova" element={<NovaRegraFiscalPage />} />
         <Route path="regras-fiscais/saida" element={<RegrasFiscaisSaidaPage />} />
         <Route path="regras-fiscais/saida/cenarios/:cenarioId" element={<CenarioSaidaDetalhePage />} />
         <Route

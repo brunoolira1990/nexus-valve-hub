@@ -109,7 +109,12 @@ const RegrasFiscaisEntradaPage = () => {
         </p>
       </div>
 
-      <RegrasFiscaisEntradaTab autoOpenNew={autoOpenNew} prefill={entradaPrefill} />
+      <RegrasFiscaisEntradaTab
+        autoOpenNew={autoOpenNew}
+        prefill={entradaPrefill}
+        cenarioIdInicial={Number(searchParams.get('cenario')) || undefined}
+        escopoIdInicial={Number(searchParams.get('escopo')) || undefined}
+      />
     </div>
   );
 };

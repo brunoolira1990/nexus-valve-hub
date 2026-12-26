@@ -198,4 +198,17 @@ export const apuracaoPersistidaService = {
     a.click();
     URL.revokeObjectURL(url);
   },
+
+  baixarEfdContribuicoesConferencia: async (apuracaoId: number) => {
+    const res = await api.get<Blob>(
+      `fiscal/apuracoes/${apuracaoId}/sped-efd-contribuicoes/`,
+      { responseType: 'blob' },
+    );
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `efd_contribuicoes_conferencia_ap${apuracaoId}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 };

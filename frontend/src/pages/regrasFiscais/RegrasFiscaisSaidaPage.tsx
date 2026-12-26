@@ -85,6 +85,9 @@ const RegrasFiscaisSaidaPage = () => {
         description="Gerencie cenários, escopos e configurações tributárias de saída (NF-e, propostas e vigências 2027+)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link to="/regras-fiscais/nova" className="erp-btn-primary erp-btn-sm">
+              Nova regra fiscal
+            </Link>
             <Link
               to="/regras-fiscais"
               className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5"

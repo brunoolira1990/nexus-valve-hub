@@ -336,9 +336,12 @@ function formFromRegra(regra: RegraFiscalEntrada): typeof empty {
 type Props = {
   autoOpenNew?: boolean;
   prefill?: RegrasFiscaisEntradaPrefill;
+  /** Cenário/escopo recém-criados na tela Nova regra fiscal. */
+  cenarioIdInicial?: number;
+  escopoIdInicial?: number;
 };
 
-export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
+export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill, cenarioIdInicial, escopoIdInicial }: Props) => {
   const [view, setView] = useState<View>('cenarios');
   const [cenarios, setCenarios] = useState<CenarioFiscalEntrada[]>([]);
   const [cenariosLoading, setCenariosLoading] = useState(true);
@@ -398,7 +401,10 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
 
   useEffect(() => {
     if (!autoOpenNew || prefillHandled.current || !cenarios.length) return;
-    const padrao = cenarios.find((c) => c.padrao) ?? cenarios[0];
+    const padrao =
+      cenarios.find((c) => c.id === cenarioIdInicial) ??
+      cenarios.find((c) => c.padrao) ??
+      cenarios[0];
     if (!padrao) return;
     prefillHandled.current = true;
     void (async () => {
@@ -406,6 +412,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
       const lista = await cenariosFiscaisEntradaService.getEscopos(padrao.id);
       setEscopos(lista);
       let escopo =
+        lista.find((e) => e.id === escopoIdInicial) ??
         (prefill?.ncm
           ? lista.find((e) => e.tipo_escopo === 'NCM' && e.ncm === prefill.ncm)
           : null) ?? lista.find((e) => e.tipo_escopo === 'GERAL');
@@ -427,7 +434,7 @@ export const RegrasFiscaisEntradaTab = ({ autoOpenNew, prefill }: Props) => {
         setModalOpen(true);
       }
     })();
-  }, [autoOpenNew, prefill, cenarios]);
+  }, [autoOpenNew, prefill, cenarios, cenarioIdInicial, escopoIdInicial]);
 
   const abrirCenario = async (c: CenarioFiscalEntrada) => {
     setCenarioAtual(c);

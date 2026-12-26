@@ -636,6 +636,7 @@ const fiscalFunctions = [
     id: 'regras-fiscais', label: 'Regras Fiscais', path: '/regras-fiscais', description: 'Cenários, matrizes, simulador e reforma tributária.', group: 'Gestão', tabId: 'regras',
     routes: [
       { pattern: '/regras-fiscais' },
+      { pattern: '/regras-fiscais/nova', label: 'Nova regra' },
       { pattern: '/regras-fiscais/saida', label: 'Saída' },
       { pattern: '/regras-fiscais/saida/cenarios/:cenarioId', label: 'Regra de imposto' },
       { pattern: '/regras-fiscais/saida/cenarios/:cenarioId/escopos/:escopoId', label: 'Onde a regra vale' },

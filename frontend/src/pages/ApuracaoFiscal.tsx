@@ -2542,13 +2542,36 @@ const ApuracaoFiscalPage = () => {
             >
               Baixar SPED (Prévia)
             </button>
-            <button type="button" className="erp-btn-outline opacity-60 cursor-not-allowed" disabled title="EFD Contribuições ainda não gerada nesta versão">
-              Gerar TXT EFD Contribuições — em preparação
+            <button
+              type="button"
+              className="erp-btn-outline"
+              disabled={
+                loading ||
+                persistLoading ||
+                periodoStatus?.apuracao?.status !== 'FECHADO' ||
+                !periodoStatus?.apuracao?.id
+              }
+              title={
+                periodoStatus?.apuracao?.status === 'FECHADO'
+                  ? 'Arquivo de conferência para o contador. Nada é transmitido.'
+                  : 'Feche o período para gerar o arquivo de conferência'
+              }
+              onClick={() => {
+                const id = periodoStatus?.apuracao?.id;
+                if (!id) return;
+                void apuracaoPersistidaService
+                  .baixarEfdContribuicoesConferencia(id)
+                  .catch((e) => {
+                    setPersistMsg(apiErrorMessage(e));
+                  });
+              }}
+            >
+              Baixar EFD Contribuições (conferência)
             </button>
           </div>
           {periodoStatus?.apuracao?.status === 'FECHADO' ? (
             <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-lg px-3 py-2 leading-relaxed">
-              O botão <span className="font-medium">Baixar SPED (Prévia)</span> gera um TXT estrutural (blocos 0000,
+              Os botões <span className="font-medium">Baixar SPED (Prévia)</span> e <span className="font-medium">EFD Contribuições (conferência)</span> geram TXT estrutural (blocos 0000,
               C100, C170, C190, E110, E111). <span className="font-medium">Não é arquivo oficial</span> para entrega —
               a validação no PVA da SEFAZ é de responsabilidade do contador.
             </p>

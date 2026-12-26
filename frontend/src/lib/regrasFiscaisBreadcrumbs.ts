@@ -22,6 +22,9 @@ export function resolveRegrasFiscaisBreadcrumbs(
     return null;
   }
 
+  if (pathname === '/regras-fiscais/nova') {
+    return [...RAIZ, { label: 'Nova regra' }];
+  }
   if (pathname === '/regras-fiscais/saida') {
     return [...RAIZ, { label: 'Saída' }];
   }

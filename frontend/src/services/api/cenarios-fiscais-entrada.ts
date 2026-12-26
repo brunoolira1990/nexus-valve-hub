@@ -20,6 +20,16 @@ function unwrapList<T>(data: ListResponse<T> | null | undefined): T[] {
 
 export const cenariosFiscaisEntradaService = {
   getAll: async () => unwrapList((await api.get<ListResponse<CenarioFiscalEntrada>>(path)).data),
+  create: async (data: {
+    nome: string;
+    regime_tributario?: string;
+    ativo?: boolean;
+    padrao?: boolean;
+    vigencia_inicio?: string | null;
+    vigencia_fim?: string | null;
+    observacoes?: string;
+    empresa_id?: number | null;
+  }) => (await api.post<CenarioFiscalEntrada>(path, data)).data,
   getById: async (id: number) => (await api.get<CenarioFiscalEntrada>(`${path}${id}/`)).data,
   getEscopos: async (cenarioId: number) =>
     unwrapList((await api.get<ListResponse<CenarioFiscalEntradaEscopo>>(`${path}${cenarioId}/escopos/`)).data),

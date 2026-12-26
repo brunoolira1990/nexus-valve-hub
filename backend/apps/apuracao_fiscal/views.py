@@ -17,6 +17,10 @@ from apps.core.empresa_escopo import (
 )
 from apps.core.rbac import RbacPermission, empresas_permitidas_ids, usuario_restrito
 from apps.fiscal.services.apuracao_fiscal import build_apuracao_fiscal
+from apps.fiscal.services.sped_efd_contribuicoes_txt import (
+    gerar_efd_contribuicoes_conferencia_txt,
+    nome_arquivo_efd_contribuicoes,
+)
 from apps.fiscal.services.sped_efd_icms_ipi_txt import gerar_sped_efd_icms_ipi_txt, nome_arquivo_sped
 
 from .models import ApuracaoFiscal, ApuracaoItem
@@ -348,6 +352,23 @@ class ApuracaoFiscalPersistidaViewSet(
             return _erro_apuracao(exc)
         resp = HttpResponse(txt, content_type='text/plain; charset=utf-8')
         resp['Content-Disposition'] = f'attachment; filename="{nome_arquivo_sped(apuracao)}"'
+        return resp
+
+    @action(detail=True, methods=['get'], url_path='sped-efd-contribuicoes')
+    def sped_efd_contribuicoes(self, request, pk=None):
+        """Download TXT de conferência EFD Contribuições (apuração FECHADA).
+
+        Arquivo de conferência para o contador: nada é transmitido.
+        """
+        apuracao = self.get_object()  # escopo de empresa (404 fora dele)
+        try:
+            txt = gerar_efd_contribuicoes_conferencia_txt(apuracao)
+        except ApuracaoFiscalError as exc:
+            return _erro_apuracao(exc)
+        resp = HttpResponse(txt, content_type='text/plain; charset=utf-8')
+        resp['Content-Disposition'] = (
+            f'attachment; filename="{nome_arquivo_efd_contribuicoes(apuracao)}"'
+        )
         return resp
 
     @action(detail=True, methods=['get'], url_path='reforma')

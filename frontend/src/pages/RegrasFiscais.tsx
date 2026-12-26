@@ -143,6 +143,11 @@ const RegrasFiscais = () => {
     <div className="space-y-5">
       <PageHeader
         title="Regras Fiscais"
+        actions={
+          <Link to="/regras-fiscais/nova" className="erp-btn-primary erp-btn-sm">
+            Nova regra fiscal
+          </Link>
+        }
         description="Central de navegação para as páginas dedicadas de Regras Fiscais (fluxos vigentes de 2026 e camada versionada da Reforma Tributária 2027+)."
       />
 

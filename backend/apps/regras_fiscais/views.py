@@ -58,6 +58,31 @@ from .serializers import (
 )
 
 
+class _CenarioFiscalCriavelMixin:
+    """Criação/edição de cenário pela tela (item 2, 25/12/2026).
+
+    Sem empresa informada, o cenário nasce na empresa ativa da requisição
+    (nunca global por acidente quando há empresa ativa). Excluir cenário
+    com regras é bloqueado: inativar é o caminho seguro.
+    """
+
+    def perform_create(self, serializer):
+        if not serializer.validated_data.get('empresa'):
+            ativa = self.empresa_ativa_da_requisicao()
+            if ativa is not None:
+                serializer.save(empresa=ativa)
+                return
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        total = instance.escopos.filter(configuracoes__isnull=False).count()
+        if total:
+            raise ValidationError(
+                'Este cenário já tem regras. Inative o cenário em vez de excluir.'
+            )
+        instance.delete()
+
+
 class RegraFiscalViewSet(AutocompleteOrPaginationMixin, viewsets.ModelViewSet):
     # RegraFiscal (NCM x UF x operacao) NAO tem empresa: e catalogo
     # global compartilhado entre empresas. Sem escopo de proposito —
@@ -210,7 +235,7 @@ class RegraFiscalEntradaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ModelVie
         )
 
 
-class CenarioFiscalEntradaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ReadOnlyModelViewSet):
+class CenarioFiscalEntradaViewSet(_CenarioFiscalCriavelMixin, _EscopoEmpresaGlobalNulaMixin, viewsets.ModelViewSet):
     """Lista e detalha cenários fiscais de entrada; escopos via actions."""
 
     rbac_modulo = 'fiscal'
@@ -462,7 +487,7 @@ class RegraFiscalSaidaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ModelViewS
         return Response(resultado)
 
 
-class CenarioFiscalSaidaViewSet(_EscopoEmpresaGlobalNulaMixin, viewsets.ReadOnlyModelViewSet):
+class CenarioFiscalSaidaViewSet(_CenarioFiscalCriavelMixin, _EscopoEmpresaGlobalNulaMixin, viewsets.ModelViewSet):
     """Lista e detalha cenários fiscais de saída; escopos via actions."""
 
     rbac_modulo = 'fiscal'
