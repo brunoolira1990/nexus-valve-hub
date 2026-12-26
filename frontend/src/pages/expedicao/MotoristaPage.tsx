@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -68,11 +68,29 @@ export const MotoristaPage = () => {
   const [ocorrenciaId, setOcorrenciaId] = useState<number | null>(null);
   const [ocorrenciaTexto, setOcorrenciaTexto] = useState('');
   const [adicionarAberto, setAdicionarAberto] = useState(false);
+  const [abaDoc, setAbaDoc] = useState<'entregar' | 'coletar'>('entregar');
   const [buscaDoc, setBuscaDoc] = useState('');
   const [documentos, setDocumentos] = useState<DocumentosDisponiveis | null>(null);
   const [carregandoDoc, setCarregandoDoc] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
   const [conferirId, setConferirId] = useState<number | null>(null);
+  // Clique nunca fica morto: toda ação mostra o que está fazendo e,
+  // se falhar, o motivo fica na tela (não só num aviso que some).
+  const [ocupadoRotulo, setOcupadoRotulo] = useState('');
+  const [erroAcao, setErroAcao] = useState('');
+  const [reordenando, setReordenando] = useState(false);
+  const adicionarRef = useRef<HTMLElement | null>(null);
+  const conferirRef = useRef<HTMLDivElement | null>(null);
+  const ocorrenciaRef = useRef<HTMLDivElement | null>(null);
+
+  const mostrarPainel = (ref: React.RefObject<HTMLElement | null>) => {
+    window.setTimeout(() => {
+      ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      ref.current
+        ?.querySelector<HTMLElement>('input, textarea, button')
+        ?.focus({ preventScroll: true });
+    }, 60);
+  };
   const [qtdMot, setQtdMot] = useState<Record<number, string>>({});
   const [motivoMot, setMotivoMot] = useState<Record<number, string>>({});
 
@@ -90,7 +108,10 @@ export const MotoristaPage = () => {
   const abrirAdicionar = () => {
     const abrir = !adicionarAberto;
     setAdicionarAberto(abrir);
-    if (abrir) void carregarDocumentos(buscaDoc);
+    if (abrir) {
+      void carregarDocumentos(buscaDoc);
+      mostrarPainel(adicionarRef);
+    }
   };
 
   const adicionar = async (
@@ -99,17 +120,27 @@ export const MotoristaPage = () => {
     destino_tipo?: 'CLIENTE' | 'TRANSPORTADORA',
   ) => {
     setAdicionando(true);
+    setErroAcao('');
     try {
-      await motoristaService.adicionarParada({
+      const parada = await motoristaService.adicionarParada({
         documento_tipo,
         documento_id,
         destino_tipo,
         data,
+        motorista_id:
+          !rota?.eh_motorista && motoristaFiltro
+            ? Number(motoristaFiltro)
+            : undefined,
       });
-      toast.success('Parada adicionada à sua rota.');
+      toast.success(
+        parada.motorista_nome
+          ? `Parada adicionada à rota de ${parada.motorista_nome}.`
+          : 'Parada adicionada à rota.',
+      );
       setAdicionarAberto(false);
       await carregar();
     } catch (e) {
+      setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
     } finally {
       setAdicionando(false);
@@ -135,10 +166,13 @@ export const MotoristaPage = () => {
     setQtdMot(qtds);
     setMotivoMot({});
     setConferirId(parada.id);
+    mostrarPainel(conferirRef);
   };
 
   const salvarConferencia = async (parada: ParadaRota) => {
     setOcupadoId(parada.id);
+    setOcupadoRotulo('Registrando conferência…');
+    setErroAcao('');
     try {
       const resultado = await motoristaService.conferirCarga(
         parada.id,
@@ -156,9 +190,11 @@ export const MotoristaPage = () => {
       setConferirId(null);
       await carregar();
     } catch (e) {
+      setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
     } finally {
       setOcupadoId(null);
+      setOcupadoRotulo('');
     }
   };
 
@@ -185,6 +221,14 @@ export const MotoristaPage = () => {
 
   const agir = async (p: ParadaRota, acao: 'sair' | 'chegar' | 'ocorrencia') => {
     setOcupadoId(p.id);
+    setOcupadoRotulo(
+      acao === 'sair'
+        ? 'Registrando saída…'
+        : acao === 'chegar'
+          ? 'Registrando chegada…'
+          : 'Registrando ocorrência…',
+    );
+    setErroAcao('');
     try {
       await motoristaService.acao(p.id, acao, ocorrenciaTexto.trim());
       setOcorrenciaId(null);
@@ -198,29 +242,37 @@ export const MotoristaPage = () => {
       );
       await carregar();
     } catch (e) {
+      setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
     } finally {
       setOcupadoId(null);
+      setOcupadoRotulo('');
     }
   };
 
   const mover = async (indice: number, delta: number) => {
-    if (!rota) return;
+    if (!rota || reordenando) return;
     const paradas = [...rota.paradas];
     const alvo = indice + delta;
     if (alvo < 0 || alvo >= paradas.length) return;
     [paradas[indice], paradas[alvo]] = [paradas[alvo], paradas[indice]];
     setRota({ ...rota, paradas });
+    setReordenando(true);
+    setErroAcao('');
     try {
       await motoristaService.reordenar(paradas.map((p) => p.id));
-    } catch {
-      toast.error('Não foi possível reordenar a rota.');
+      toast.success('Ordem da rota salva.');
+    } catch (e) {
+      setErroAcao('Não foi possível reordenar a rota. A ordem anterior voltou.');
+      toast.error(apiErrorMessage(e));
       await carregar();
+    } finally {
+      setReordenando(false);
     }
   };
 
   const btn =
-    'inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[12px] px-3 text-[15px] font-semibold disabled:opacity-50';
+    'inline-flex min-h-[48px] flex-1 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-[12px] px-3 text-[15px] font-semibold active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50';
   const btnPrimario = `${btn} bg-nexus-orange text-white`;
   const btnSecundario = `${btn} border border-border bg-card text-nexus-ink`;
 
@@ -263,15 +315,16 @@ export const MotoristaPage = () => {
         <button
           type="button"
           onClick={abrirAdicionar}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-[12px] bg-nexus-orange px-4 text-[15px] font-semibold text-white"
+          aria-expanded={adicionarAberto}
+          className="inline-flex min-h-[48px] cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] bg-nexus-orange px-4 text-[15px] font-semibold text-white active:scale-[0.98]"
         >
-          <Plus size={18} /> Adicionar parada
+          <Plus size={18} /> {adicionarAberto ? 'Fechar adicionar parada' : 'Adicionar parada'}
         </button>
         {!rota?.eh_motorista ? (
           <>
             <Link
               to="/colaboradores/novo?perfil=motorista"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-[12px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink"
+              className="inline-flex min-h-[48px] cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink active:scale-[0.98]"
             >
               <UserPlus size={18} /> Cadastrar motorista
             </Link>
@@ -293,46 +346,106 @@ export const MotoristaPage = () => {
           {erro}
         </p>
       ) : null}
+      {erroAcao ? (
+        <p role="alert" className="mt-4 rounded-[12px] border border-red-200 bg-red-50 p-3.5 text-[14.5px] font-semibold text-red-800">
+          Não deu certo: {erroAcao}
+        </p>
+      ) : null}
 
       {adicionarAberto ? (
-        <section className="nexus-card mt-5 p-4 sm:p-5" aria-label="Adicionar parada">
+        <section ref={adicionarRef} className="nexus-card mt-5 scroll-mt-24 p-4 sm:p-5" aria-label="Adicionar parada">
           <h2 className="text-[17px] font-bold text-nexus-ink">
             Com o que você está saindo?
           </h2>
           <p className="mt-1 text-[14px] text-muted-foreground">
             Escolha a nota para entregar ou o pedido de compra para coletar.
-            Os itens vêm do documento e a parada entra na sua rota.
+            Os itens vêm do documento.{' '}
+            {rota?.eh_motorista
+              ? 'A parada entra na sua rota.'
+              : motoristaFiltro
+                ? `A parada entra na rota de ${opcoes.find((o) => String(o.id) === motoristaFiltro)?.nome || 'motorista escolhido'}.`
+                : 'Você está como gestor e nenhum motorista foi escolhido acima: a parada entra na sua rota. Para montar a rota de um motorista, escolha ele em "Motorista (gestor)" antes.'}
           </p>
+          <div
+            role="tablist"
+            aria-label="Entregar ou coletar"
+            className="mt-4 grid grid-cols-2 gap-2"
+          >
+            {(
+              [
+                ['entregar', 'Entregar', documentos?.notas.length],
+                ['coletar', 'Coletar', documentos?.pedidos_compra.length],
+              ] as const
+            ).map(([aba, rotulo, total]) => (
+              <button
+                key={aba}
+                type="button"
+                role="tab"
+                aria-selected={abaDoc === aba}
+                onClick={() => setAbaDoc(aba)}
+                className={`min-h-[52px] cursor-pointer touch-manipulation rounded-[12px] px-3 text-[16px] font-bold active:scale-[0.98] ${
+                  abaDoc === aba
+                    ? 'bg-nexus-orange text-white'
+                    : 'border border-border bg-card text-nexus-ink'
+                }`}
+              >
+                {rotulo}
+                {typeof total === 'number' ? ` (${total})` : ''}
+                <span className="block text-[12px] font-semibold opacity-80">
+                  {aba === 'entregar'
+                    ? 'notas fiscais para entregar'
+                    : 'pedidos de compra para coletar'}
+                </span>
+              </button>
+            ))}
+          </div>
           <div className="mt-3 flex gap-2">
             <input
-              aria-label="Buscar nota, cliente, pedido ou fornecedor"
+              aria-label={
+                abaDoc === 'entregar'
+                  ? 'Buscar nota ou cliente para entregar'
+                  : 'Buscar pedido de compra ou fornecedor para coletar'
+              }
               value={buscaDoc}
               onChange={(e) => setBuscaDoc(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void carregarDocumentos(buscaDoc);
               }}
-              placeholder="Buscar nota ou pedido…"
+              placeholder={
+                abaDoc === 'entregar'
+                  ? 'Buscar nota ou cliente…'
+                  : 'Buscar pedido ou fornecedor…'
+              }
               className="min-h-[48px] flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px]"
             />
             <button
               type="button"
               onClick={() => void carregarDocumentos(buscaDoc)}
-              className="min-h-[48px] rounded-[10px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink"
+              className="min-h-[48px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink active:scale-[0.98]"
             >
               Buscar
             </button>
           </div>
+          {!buscaDoc.trim() ? (
+            <p className="mt-2 text-[12.5px] text-muted-foreground">
+              Mostrando os documentos recentes pendentes. Para achar um
+              documento antigo, busque pelo número ou nome.
+            </p>
+          ) : null}
           {carregandoDoc ? (
             <p className="mt-3 text-[14px] text-muted-foreground">Carregando documentos…</p>
           ) : documentos ? (
-            <div className="mt-4 space-y-5">
-              <div>
+            <div className="mt-4">
+              {abaDoc === 'entregar' ? (
+              <div role="tabpanel" aria-label="Notas para entregar">
                 <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">
                   Notas para entregar
                 </h3>
                 {documentos.notas.length === 0 ? (
                   <p className="mt-2 text-[14px] text-muted-foreground">
-                    Nenhuma nota aguardando entrega.
+                    Nenhuma nota recente aguardando entrega. Busque pelo
+                    número ou cliente para achar uma nota antiga, ou toque
+                    em "Coletar" para ver os pedidos de compra.
                   </p>
                 ) : (
                   <ul className="mt-2 divide-y divide-border">
@@ -349,24 +462,26 @@ export const MotoristaPage = () => {
                           ) : null}
                           {nota.ja_na_rota ? (
                             <p className="text-[13px] font-semibold text-amber-700">
-                              Já está numa rota{nota.motorista_nome ? ` (${nota.motorista_nome})` : ''}
+                              Já está na rota{nota.motorista_nome ? ` de ${nota.motorista_nome}` : ''} — não dá para adicionar de novo.
                             </p>
                           ) : null}
                         </div>
                         <button
                           type="button"
-                          disabled={adicionando}
+                          disabled={adicionando || nota.ja_na_rota}
+                          title={nota.ja_na_rota ? 'Esta nota já está numa rota' : undefined}
                           onClick={() => void adicionar('nfe', nota.id, 'CLIENTE')}
-                          className="min-h-[44px] rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:opacity-50"
+                          className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Entregar no cliente
+                          {adicionando ? 'Adicionando…' : 'Entregar no cliente'}
                         </button>
                         {nota.transportadora_nome ? (
                           <button
                             type="button"
-                            disabled={adicionando}
+                            disabled={adicionando || nota.ja_na_rota}
+                            title={nota.ja_na_rota ? 'Esta nota já está numa rota' : undefined}
                             onClick={() => void adicionar('nfe', nota.id, 'TRANSPORTADORA')}
-                            className="min-h-[44px] rounded-[10px] border border-border bg-card px-3 text-[14px] font-semibold text-nexus-ink disabled:opacity-50"
+                            className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-3 text-[14px] font-semibold text-nexus-ink disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Na transportadora
                           </button>
@@ -376,13 +491,16 @@ export const MotoristaPage = () => {
                   </ul>
                 )}
               </div>
-              <div>
+              ) : (
+              <div role="tabpanel" aria-label="Pedidos de compra para coletar">
                 <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">
                   Pedidos de compra para coletar
                 </h3>
                 {documentos.pedidos_compra.length === 0 ? (
                   <p className="mt-2 text-[14px] text-muted-foreground">
-                    Nenhum pedido aguardando coleta.
+                    Nenhum pedido de compra recente aguardando coleta.
+                    Busque pelo número ou fornecedor para achar um pedido
+                    antigo, ou toque em "Entregar" para ver as notas.
                   </p>
                 ) : (
                   <ul className="mt-2 divide-y divide-border">
@@ -394,23 +512,25 @@ export const MotoristaPage = () => {
                           </p>
                           {pedido.ja_na_rota ? (
                             <p className="text-[13px] font-semibold text-amber-700">
-                              Já está numa rota{pedido.motorista_nome ? ` (${pedido.motorista_nome})` : ''}
+                              Já está na rota{pedido.motorista_nome ? ` de ${pedido.motorista_nome}` : ''} — não dá para adicionar de novo.
                             </p>
                           ) : null}
                         </div>
                         <button
                           type="button"
-                          disabled={adicionando}
+                          disabled={adicionando || pedido.ja_na_rota}
+                          title={pedido.ja_na_rota ? 'Este pedido já está numa rota' : undefined}
                           onClick={() => void adicionar('pedido_compra', pedido.id)}
-                          className="min-h-[44px] rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:opacity-50"
+                          className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Coletar no fornecedor
+                          {adicionando ? 'Adicionando…' : 'Coletar no fornecedor'}
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
+              )}
             </div>
           ) : null}
         </section>
@@ -452,6 +572,11 @@ export const MotoristaPage = () => {
 
         {rota?.paradas.map((p, indice) => {
           const concluida = CONCLUIDA.includes(p.status);
+          const ehDono =
+            rota.eh_motorista ||
+            !p.motorista_usuario ||
+            !rota.usuario_id ||
+            p.motorista_usuario === rota.usuario_id;
           const mapa = p.endereco
             ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.destino_nome} ${p.endereco}`)}`
             : '';
@@ -499,7 +624,7 @@ export const MotoristaPage = () => {
                       {p.conferencia_separacao?.por_nome
                         ? ` (${p.conferencia_separacao.por_nome})`
                         : ''}
-                      {' · '}Sua conferência: {p.conferencia_motorista?.conferidos ?? 0}/{p.itens_total}
+                      {' · '}{ehDono ? 'Sua conferência' : 'Conferência do motorista'}: {p.conferencia_motorista?.conferidos ?? 0}/{p.itens_total}
                       {p.divergencias ? ` · ${p.divergencias} divergência(s) registrada(s)` : ''}
                     </p>
                   ) : (
@@ -512,24 +637,48 @@ export const MotoristaPage = () => {
                       Ocorrência: {p.ocorrencia_descricao}
                     </p>
                   ) : null}
+                  {!ehDono ? (
+                    <p className="mt-2 rounded-[10px] bg-sky-50 p-2.5 text-[13.5px] font-semibold text-sky-900">
+                      Parada de {p.motorista_nome || 'outro motorista'}. Você está
+                      como gestor: os botões abaixo funcionam e ficam registrados
+                      no seu nome.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 flex-col gap-1">
                   <button
                     type="button"
                     aria-label="Subir parada"
+                    title={
+                      indice === 0
+                        ? 'Já é a primeira parada da rota'
+                        : 'Subir esta parada na ordem da rota'
+                    }
+                    disabled={indice === 0 || reordenando}
                     onClick={() => void mover(indice, -1)}
-                    className="rounded-[8px] border border-border p-1.5"
+                    className="cursor-pointer touch-manipulation rounded-[8px] border border-border p-2 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ArrowUp size={16} />
                   </button>
                   <button
                     type="button"
                     aria-label="Descer parada"
+                    title={
+                      indice === (rota?.paradas.length ?? 1) - 1
+                        ? 'Já é a última parada da rota'
+                        : 'Descer esta parada na ordem da rota'
+                    }
+                    disabled={indice === (rota?.paradas.length ?? 1) - 1 || reordenando}
                     onClick={() => void mover(indice, 1)}
-                    className="rounded-[8px] border border-border p-1.5"
+                    className="cursor-pointer touch-manipulation rounded-[8px] border border-border p-2 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ArrowDown size={16} />
                   </button>
+                  {(rota?.paradas.length ?? 0) <= 1 ? (
+                    <span className="max-w-[72px] text-center text-[11px] leading-tight text-muted-foreground">
+                      Só uma parada
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
@@ -539,25 +688,38 @@ export const MotoristaPage = () => {
                     <a href={mapa} target="_blank" rel="noreferrer" className={btnSecundario}>
                       <Navigation size={17} /> Navegar
                     </a>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      title="Esta parada não tem endereço cadastrado"
+                      className={btnSecundario}
+                    >
+                      <Navigation size={17} /> Navegar (sem endereço)
+                    </button>
+                  )}
                   {p.status !== 'MOTORISTA_ENVIADO' && p.status !== 'CHEGOU_LOCAL' ? (
                     <button
                       type="button"
                       disabled={ocupadoId === p.id}
+                      aria-busy={ocupadoId === p.id}
                       onClick={() => void agir(p, 'sair')}
                       className={btnSecundario}
                     >
-                      <Truck size={17} /> Saí
+                      <Truck size={17} />{' '}
+                      {ocupadoId === p.id && ocupadoRotulo ? ocupadoRotulo : 'Saí'}
                     </button>
                   ) : null}
                   {p.status !== 'CHEGOU_LOCAL' ? (
                     <button
                       type="button"
                       disabled={ocupadoId === p.id}
+                      aria-busy={ocupadoId === p.id}
                       onClick={() => void agir(p, 'chegar')}
                       className={btnSecundario}
                     >
-                      <MapPin size={17} /> Cheguei
+                      <MapPin size={17} />{' '}
+                      {ocupadoId === p.id && ocupadoRotulo ? ocupadoRotulo : 'Cheguei'}
                     </button>
                   ) : null}
                   <Link to={`/expedicao/motorista/${p.id}/assinar`} className={btnPrimario}>
@@ -567,19 +729,30 @@ export const MotoristaPage = () => {
                   {p.itens_total ? (
                     <button
                       type="button"
+                      aria-expanded={conferirId === p.id}
                       onClick={() => abrirConferir(p)}
                       className={btnSecundario}
                     >
                       <ClipboardCheck size={17} />
-                      {p.eh_coleta ? 'Conferir coleta' : 'Conferir carga'}
+                      {conferirId === p.id
+                        ? 'Fechar conferência'
+                        : p.eh_coleta
+                          ? 'Conferir coleta'
+                          : 'Conferir carga'}
                     </button>
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => setOcorrenciaId(ocorrenciaId === p.id ? null : p.id)}
+                    aria-expanded={ocorrenciaId === p.id}
+                    onClick={() => {
+                      const abrir = ocorrenciaId !== p.id;
+                      setOcorrenciaId(abrir ? p.id : null);
+                      if (abrir) mostrarPainel(ocorrenciaRef);
+                    }}
                     className={btnSecundario}
                   >
-                    <AlertTriangle size={17} /> Ocorrência
+                    <AlertTriangle size={17} />{' '}
+                    {ocorrenciaId === p.id ? 'Fechar ocorrência' : 'Ocorrência'}
                   </button>
                 </div>
               ) : (
@@ -591,7 +764,7 @@ export const MotoristaPage = () => {
               )}
 
               {conferirId === p.id ? (
-                <div className="mt-4 rounded-[12px] border border-border p-3.5">
+                <div ref={conferirRef} className="mt-4 scroll-mt-24 rounded-[12px] border border-border p-3.5">
                   <h3 className="text-[15px] font-bold text-nexus-ink">
                     {p.eh_coleta
                       ? 'Confira o que você está retirando'
@@ -662,16 +835,22 @@ export const MotoristaPage = () => {
                   <button
                     type="button"
                     disabled={ocupadoId === p.id}
+                    aria-busy={ocupadoId === p.id}
                     onClick={() => void salvarConferencia(p)}
                     className={`${btnPrimario} mt-3 w-full`}
                   >
-                    <ClipboardCheck size={17} /> Registrar minha conferência
+                    <ClipboardCheck size={17} />{' '}
+                    {ocupadoId === p.id && ocupadoRotulo
+                      ? ocupadoRotulo
+                      : ehDono
+                        ? 'Registrar minha conferência'
+                        : 'Registrar conferência do motorista'}
                   </button>
                 </div>
               ) : null}
 
               {ocorrenciaId === p.id ? (
-                <div className="mt-3">
+                <div ref={ocorrenciaRef} className="mt-3 scroll-mt-24">
                   <label className="block text-[13px] font-semibold text-nexus-ink">
                     O que aconteceu?
                     <textarea
@@ -682,13 +861,21 @@ export const MotoristaPage = () => {
                       placeholder="Ex.: cliente fechado, mercadoria não pronta, endereço não localizado…"
                     />
                   </label>
+                  {!ocorrenciaTexto.trim() ? (
+                    <p className="mt-2 text-[13px] font-semibold text-muted-foreground">
+                      Escreva o que aconteceu para liberar o registro.
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     disabled={ocupadoId === p.id || !ocorrenciaTexto.trim()}
+                    aria-busy={ocupadoId === p.id}
                     onClick={() => void agir(p, 'ocorrencia')}
                     className={`${btnPrimario} mt-2 w-full`}
                   >
-                    Registrar ocorrência
+                    {ocupadoId === p.id && ocupadoRotulo
+                      ? ocupadoRotulo
+                      : 'Registrar ocorrência'}
                   </button>
                 </div>
               ) : null}

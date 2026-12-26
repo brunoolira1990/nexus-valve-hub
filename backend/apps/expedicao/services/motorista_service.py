@@ -288,6 +288,7 @@ def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
     return {
         'data': data_rota.isoformat(),
         'eh_motorista': perfil_motorista,
+        'usuario_id': usuario.pk,
         'motorista': (
             usuario.get_full_name() or usuario.username
         ) if eh_motorista else '',
@@ -505,6 +506,13 @@ def documentos_disponiveis(*, empresas_ids=None, busca: str = '') -> dict:
     from apps.fiscal.models import NFeSaida
 
     termo = (busca or '').strip()
+    # Sem busca, só o recente/pendente de verdade: nota antiga não
+    # entregue não pode esconder a coleta no fim de uma lista longa
+    # ("só tem entregar?", Bruno 26/12/2026). Buscando pelo número ou
+    # nome, documento antigo aparece.
+    from datetime import timedelta
+
+    hoje = timezone.localdate()
     nfe_qs = (
         NFeSaida.objects.select_related('cliente', 'transportadora')
         .exclude(cancelada_em__isnull=False)
@@ -522,6 +530,9 @@ def documentos_disponiveis(*, empresas_ids=None, busca: str = '') -> dict:
     if empresas_ids:
         nfe_qs = nfe_qs.filter(empresa_emitente_id__in=tuple(empresas_ids))
         pc_qs = pc_qs.filter(empresa_id__in=tuple(empresas_ids))
+    if not termo:
+        nfe_qs = nfe_qs.filter(data__gte=hoje - timedelta(days=60))
+        pc_qs = pc_qs.filter(data__gte=hoje - timedelta(days=180))
     if termo:
         nfe_qs = nfe_qs.filter(
             Q(numero__icontains=termo)
@@ -532,8 +543,8 @@ def documentos_disponiveis(*, empresas_ids=None, busca: str = '') -> dict:
             Q(numero__icontains=termo)
             | Q(fornecedor__razao_social__icontains=termo)
         )
-    notas = list(nfe_qs[:30])
-    pedidos = list(pc_qs[:30])
+    notas = list(nfe_qs[:20])
+    pedidos = list(pc_qs[:20])
     exp_nfe = {
         e.nfe_saida_id: e
         for e in Expedicao.objects.filter(
@@ -604,6 +615,7 @@ def adicionar_parada(
     destino_tipo: str = '',
     data_rota: date | None = None,
     empresas_ids=None,
+    motorista_usuario=None,
 ) -> Expedicao:
     """O motorista adiciona com o que ele está saindo (26/12/2026).
 
@@ -617,7 +629,10 @@ def adicionar_parada(
 
     data_rota = data_rota or timezone.localdate()
     tipo = (documento_tipo or '').strip().lower()
-    nome_motorista = _nome_usuario(usuario)[:120]
+    # Dono da parada: o próprio motorista, ou o motorista que o gestor
+    # escolheu na tela. Sem escolha, entra na rota de quem clicou.
+    dono = motorista_usuario or usuario
+    nome_motorista = _nome_usuario(dono)[:120]
 
     if tipo in ('nfe', 'nfe_saida', 'nota'):
         nfe = NFeSaida.objects.select_related('cliente', 'transportadora').filter(
@@ -645,7 +660,7 @@ def adicionar_parada(
             .first()
         )
         if existente is not None:
-            return _assumir_parada(existente, usuario, data_rota, destino)
+            return _assumir_parada(existente, dono, data_rota, destino)
         prefill = montar_prefill_origem_expedicao(nfe_saida_id=nfe.pk)
         expedicao = criar_expedicao(
             {
@@ -660,11 +675,11 @@ def adicionar_parada(
                 'peso_bruto': prefill.get('peso_bruto'),
                 'peso_liquido': prefill.get('peso_liquido'),
                 'placa_veiculo': prefill.get('placa_veiculo') or '',
-                'motorista_usuario': usuario.pk,
+                'motorista_usuario': dono.pk,
                 'motorista_nome': nome_motorista,
                 'destino_tipo': destino,
                 'rota_data': data_rota,
-                'rota_ordem': _proxima_ordem(usuario, data_rota),
+                'rota_ordem': _proxima_ordem(dono, data_rota),
             },
             usuario=usuario,
         )
@@ -683,7 +698,7 @@ def adicionar_parada(
         )
         if existente is not None:
             return _assumir_parada(
-                existente, usuario, data_rota, DestinoExpedicao.FORNECEDOR
+                existente, dono, data_rota, DestinoExpedicao.FORNECEDOR
             )
         expedicao = criar_expedicao(
             {
@@ -691,11 +706,11 @@ def adicionar_parada(
                 'status': StatusExpedicao.AGUARDANDO_RETIRADA_FORNECEDOR,
                 'fornecedor': pc.fornecedor_id,
                 'pedido_compra': pc.pk,
-                'motorista_usuario': usuario.pk,
+                'motorista_usuario': dono.pk,
                 'motorista_nome': nome_motorista,
                 'destino_tipo': DestinoExpedicao.FORNECEDOR,
                 'rota_data': data_rota,
-                'rota_ordem': _proxima_ordem(usuario, data_rota),
+                'rota_ordem': _proxima_ordem(dono, data_rota),
             },
             usuario=usuario,
         )
@@ -713,14 +728,17 @@ def adicionar_parada(
 
 
 def _assumir_parada(expedicao, usuario, data_rota, destino) -> Expedicao:
+    # Parada que já tem dono não muda de motorista em silêncio — nem
+    # quando quem clica é o gestor. Trocar de motorista é decisão
+    # explícita no painel de expedição, não efeito colateral de clique.
     if (
         expedicao.motorista_usuario_id
         and expedicao.motorista_usuario_id != usuario.pk
-        and not usuario.is_superuser
     ):
+        dono_atual = _nome_usuario(expedicao.motorista_usuario)
         raise ExpedicaoErro(
-            'Este documento já está na rota de outro motorista. '
-            'Fale com o escritório se precisar trocar.'
+            f'Este documento já está na rota de {dono_atual}. '
+            'Para trocar de motorista, use o painel de expedição.'
         )
     expedicao.motorista_usuario = usuario
     expedicao.motorista_nome = _nome_usuario(usuario)[:120]

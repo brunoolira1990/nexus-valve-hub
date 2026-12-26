@@ -122,15 +122,22 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
         data: '2026-12-26', ja_na_rota: false, motorista_nome: '',
       }],
     });
-    vi.mocked(motoristaService.adicionarParada).mockResolvedValue(paradaBase);
+    vi.mocked(motoristaService.adicionarParada).mockResolvedValue({ ...paradaBase, motorista_nome: 'Carlos' });
     render(
       <MemoryRouter>
         <MotoristaPage />
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByText('Adicionar parada'));
+    // Abas claras: Entregar abre com as notas; Coletar mostra os
+    // pedidos de compra sem rolar a lista de notas.
     expect(await screen.findByText(/NF-e 9101/)).toBeTruthy();
-    expect(screen.getByText(/PC-9/)).toBeTruthy();
+    expect(screen.queryByText(/PC-9/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Coletar/ }));
+    expect(await screen.findByText(/PC-9/)).toBeTruthy();
+    expect(screen.getByText('Coletar no fornecedor')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Entregar/ }));
+    expect(await screen.findByText(/NF-e 9101/)).toBeTruthy();
     fireEvent.click(screen.getByText('Entregar no cliente'));
     expect(motoristaService.adicionarParada).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -184,5 +191,56 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
     expect(motoristaService.conferirCarga).toHaveBeenCalledWith(3, [{
       id: 31, quantidade_motorista: '3', divergencia_motivo: 'Faltou 1 caixa',
     }]);
+  });
+
+  it('gestor vê de quem é a parada e setas explicam quando não dá para mover', async () => {
+    vi.mocked(motoristaService.rota).mockResolvedValue({
+      data: '2026-12-26', eh_motorista: false, usuario_id: 99, motorista: '',
+      total_paradas: 1, concluidas: 0, pendentes: 1, coletas: 0,
+      entregas: 1,
+      paradas: [{
+        ...paradaBase, id: 5, eh_coleta: false, destino_tipo: 'CLIENTE',
+        destino_nome: 'Cliente Rota', status: 'AGUARDANDO_SEPARACAO',
+        status_label: 'Aguardando separação', motorista_usuario: 2,
+        motorista_nome: 'Carlos Motorista', itens_total: 1,
+        conferencia_separacao: { conferidos: 1, total: 1, por_nome: 'Carlos Motorista', em: null },
+        conferencia_motorista: { conferidos: 0, total: 1, por_nome: '', em: null },
+      }],
+    });
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Parada de Carlos Motorista/)).toBeTruthy();
+    expect(screen.getByText(/Conferência do motorista: 0\/1/)).toBeTruthy();
+    expect(screen.getByText('Só uma parada')).toBeTruthy();
+    expect((screen.getByLabelText('Subir parada') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Descer parada') as HTMLButtonElement).disabled).toBe(true);
+    // Conferir abre e o botão vira fechar (clique com retorno visível).
+    fireEvent.click(screen.getByText('Conferir carga'));
+    expect(await screen.findByText('Fechar conferência')).toBeTruthy();
+  });
+
+  it('documento que já está numa rota não pode ser adicionado de novo', async () => {
+    vi.mocked(motoristaService.documentos).mockResolvedValue({
+      notas: [{
+        id: 9, numero: '9901', cliente_nome: 'Cliente Rota',
+        transportadora_nome: '', data: '2026-12-26',
+        ja_na_rota: true, motorista_nome: 'Carlos Motorista',
+      }],
+      pedidos_compra: [],
+    });
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByText('Adicionar parada'));
+    expect(await screen.findByText(/Já está na rota de Carlos Motorista/)).toBeTruthy();
+    const botao = screen.getByText('Entregar no cliente') as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.click(botao);
+    expect(motoristaService.adicionarParada).not.toHaveBeenCalled();
   });
 });

@@ -136,9 +136,29 @@ class AdicionarParadaView(_MotoristaBase):
                 {'ok': False, 'mensagem': 'Escolha o documento.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        motorista_usuario = None
+        motorista_id = request.data.get('motorista_id')
+        if motorista_id not in (None, ''):
+            from apps.core.rbac import usuario_eh_motorista
+
+            if usuario_eh_motorista(request.user) and not request.user.is_superuser:
+                return Response(
+                    {'ok': False, 'mensagem': 'Você só monta a sua própria rota.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            User = get_user_model()
+            motorista_usuario = User.objects.filter(
+                pk=motorista_id, is_active=True,
+            ).first()
+            if motorista_usuario is None:
+                return Response(
+                    {'ok': False, 'mensagem': 'Motorista escolhido não encontrado.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         try:
             expedicao = adicionar_parada(
                 usuario=request.user,
+                motorista_usuario=motorista_usuario,
                 documento_tipo=str(request.data.get('documento_tipo') or ''),
                 documento_id=documento_id,
                 destino_tipo=str(request.data.get('destino_tipo') or ''),
@@ -230,6 +250,10 @@ class ReordenarRotaView(_MotoristaBase):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         qs = self.aplicar_escopo_empresa(Expedicao.objects.all())
+        from apps.core.rbac import usuario_eh_motorista
+
+        if usuario_eh_motorista(request.user) and not request.user.is_superuser:
+            qs = qs.filter(motorista_usuario=request.user)
         atualizadas = 0
         for ordem, pk in enumerate(ids, start=1):
             atualizadas += qs.filter(pk=pk).update(rota_ordem=ordem)

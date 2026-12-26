@@ -133,7 +133,7 @@ class MotoristaMontaRotaTests(TestCase):
             'data': self.hoje,
         }, format='json')
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('outro motorista', resp.data['mensagem'])
+        self.assertIn('já está na rota de outrorota', resp.data['mensagem'])
 
     def test_duas_conferencias_com_divergencia_registrada(self):
         self.client.force_authenticate(self.motorista)
@@ -217,3 +217,59 @@ class MotoristaMontaRotaTests(TestCase):
         self.assertIn(self.outro.pk, ids)  # compatibilidade
         self.assertFalse(ids[self.outro.pk]['perfil_motorista'])
         self.assertNotIn(self.admin.pk, ids)
+
+
+class GestorMontaRotaDoMotoristaTests(MotoristaMontaRotaTests):
+    """Gestor clicando na rota de outro motorista (26/12/2026).
+
+    O clique do gestor não pode roubar a parada do motorista nem
+    montar a rota no nome errado em silêncio.
+    """
+
+    def test_gestor_adiciona_parada_para_motorista_escolhido(self):
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post('/api/motorista/rota/adicionar/', {
+            'documento_tipo': 'nfe', 'documento_id': self.nfe.pk,
+            'destino_tipo': 'CLIENTE', 'data': self.hoje,
+            'motorista_id': self.motorista.pk,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['motorista_usuario'], self.motorista.pk)
+
+    def test_gestor_nao_rouba_parada_que_ja_tem_dono(self):
+        Expedicao.objects.create(
+            codigo='EXP-ROTA-DONO', empresa=self.emp,
+            tipo_operacao='ESTOQUE_PROPRIO',
+            status=StatusExpedicao.AGUARDANDO_SEPARACAO,
+            cliente=self.cli, nfe_saida=self.nfe,
+            motorista_usuario=self.motorista, destino_tipo='CLIENTE',
+            rota_data=timezone.localdate(),
+        )
+        self.client.force_authenticate(self.admin)
+        # Sem escolher motorista, entraria na rota do gestor: barrado,
+        # com o nome do dono na mensagem, e o dono não muda.
+        resp = self.client.post('/api/motorista/rota/adicionar/', {
+            'documento_tipo': 'nfe', 'documento_id': self.nfe.pk,
+            'destino_tipo': 'CLIENTE', 'data': self.hoje,
+        }, format='json')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('Carlos Rota', resp.data['mensagem'])
+        exp = Expedicao.objects.get(nfe_saida=self.nfe)
+        self.assertEqual(exp.motorista_usuario, self.motorista)
+        # Escolhendo o próprio dono, é a mesma parada (não duplica).
+        resp = self.client.post('/api/motorista/rota/adicionar/', {
+            'documento_tipo': 'nfe', 'documento_id': self.nfe.pk,
+            'destino_tipo': 'CLIENTE', 'data': self.hoje,
+            'motorista_id': self.motorista.pk,
+        }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['id'], exp.pk)
+
+    def test_motorista_nao_monta_rota_de_outro(self):
+        self.client.force_authenticate(self.motorista)
+        resp = self.client.post('/api/motorista/rota/adicionar/', {
+            'documento_tipo': 'nfe', 'documento_id': self.nfe.pk,
+            'destino_tipo': 'CLIENTE', 'data': self.hoje,
+            'motorista_id': self.outro.pk,
+        }, format='json')
+        self.assertEqual(resp.status_code, 403, resp.data)

@@ -3,16 +3,33 @@ import type { DocumentosDisponiveis, OpcaoMotorista, ParadaRota, RotaMotorista }
 
 export type Geo = { latitude?: number; longitude?: number };
 
-export function capturarGeo(): Promise<Geo> {
+/**
+ * Localização é um extra do registro — nunca pode travar o clique.
+ * Sem permissão já concedida, não abre o pedido do navegador no meio da
+ * ação (o pedido pendente segurava Saí/Cheguei para sempre, sem nenhum
+ * retorno na tela: o "não dá pra clicar" de 26/12/2026). Com permissão,
+ * espera no máximo 2,5 s e segue sem localização se não vier.
+ */
+export async function capturarGeo(): Promise<Geo> {
+  if (!navigator.geolocation) return {};
+  try {
+    const permissao = await navigator.permissions?.query({ name: 'geolocation' });
+    if (permissao && permissao.state !== 'granted') return {};
+  } catch {
+    return {};
+  }
   return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      resolve({});
-      return;
-    }
+    const limite = setTimeout(() => resolve({}), 2500);
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-      () => resolve({}),
-      { timeout: 6000, maximumAge: 60000 },
+      (pos) => {
+        clearTimeout(limite);
+        resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      },
+      () => {
+        clearTimeout(limite);
+        resolve({});
+      },
+      { timeout: 2500, maximumAge: 60000 },
     );
   });
 }
@@ -77,6 +94,7 @@ export const motoristaService = {
     documento_id: number;
     destino_tipo?: 'CLIENTE' | 'TRANSPORTADORA';
     data?: string;
+    motorista_id?: number;
   }) => (await api.post<ParadaRota>('motorista/rota/adicionar/', dados)).data,
   conferirCarga: async (
     id: number,

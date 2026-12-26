@@ -422,6 +422,7 @@ export type DocumentosDisponiveis = {
 export type RotaMotorista = {
   data: string;
   eh_motorista?: boolean;
+  usuario_id?: number;
   motorista: string;
   total_paradas: number;
   concluidas: number;
