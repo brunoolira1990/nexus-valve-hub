@@ -32,4 +32,5 @@ def build_produto_snapshot(produto):
         'polegada_secundaria_snapshot': secundaria.descricao if secundaria else '',
         'codigo_polegada_principal_snapshot': (principal.codigo_oficial if principal else ''),
         'codigo_polegada_secundaria_snapshot': (secundaria.codigo_oficial if secundaria else ''),
+        'foto_snapshot': (produto.foto.name if getattr(produto, 'foto', None) else ''),
     }

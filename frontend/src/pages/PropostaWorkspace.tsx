@@ -316,6 +316,7 @@ export default function PropostaWorkspace({
       item_avulso: itemAvulso,
       produto_id: itemAvulso ? null : (item.produto_id ?? null),
       produto_nome: item.produto_nome ?? '',
+      produto_foto_url: item.produto_foto_url ?? '',
       descricao_avulsa: item.descricao_avulsa ?? '',
       ncm_avulso: item.ncm_avulso ?? '',
       quantidade: toNumber(item.quantidade, 1),
@@ -2017,6 +2018,13 @@ return (
               <div key={item.id} className="mb-4 rounded-md border border-border p-3 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+                    {(item.produto_foto_url || produtoCached?.foto_url) ? (
+                      <img
+                        src={item.produto_foto_url || produtoCached?.foto_url}
+                        alt={`Foto de ${item.produto_nome || 'produto'}`}
+                        className="h-12 w-12 rounded-md border border-border object-cover"
+                      />
+                    ) : null}
                     <label className="text-xs text-muted-foreground">Produto / item</label>
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                       <input
@@ -2088,6 +2096,7 @@ return (
                         updateItem(idx, {
                           produto_id: pr.id,
                           produto_nome: pr.descricao,
+                          produto_foto_url: pr.foto_url || '',
                           descricao_avulsa: '',
                           ncm_avulso: '',
                           unidade_negociada: unidades[0] || item.unidade_negociada,

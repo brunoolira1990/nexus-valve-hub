@@ -468,6 +468,8 @@ export type ProdutoPolegadaResumo = Pick<
 
 export interface Produto {
   id: number;
+  foto?: string | null;
+  foto_url?: string;
   modo_codigo?: ModoCodigoProduto;
   familia_id?: number | null;
   familia_detalhes?: ProdutoFamiliaDetalhes | null;
@@ -2102,6 +2104,7 @@ export interface ItemProposta {
   /** UI: modo avulso explícito (novo item inicia false). */
   item_avulso?: boolean;
   produto_nome: string;
+  produto_foto_url?: string;
   descricao_avulsa?: string;
   /** NCM manual em item avulso (regra fiscal). */
   ncm_avulso?: string;
@@ -2480,7 +2483,9 @@ export interface PainelComissoes {
     meta_valor: string | null;
     base_faturada: string;
     atingimento_percentual: string | null;
+    falta_para_meta?: string | null;
   }>;
+  metas_empresa?: PainelComissoes['metas_equipe'];
   total_base_faturada: string;
   total_comissao_liquida: string;
   vendedores_com_meta: number;

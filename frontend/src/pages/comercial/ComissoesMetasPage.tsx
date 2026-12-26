@@ -227,17 +227,42 @@ export const ComissoesMetasPage = () => {
             </article>
             <article className="nexus-card p-4">
               <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Meta da equipe
+                Meta da empresa
               </p>
-              {painel.metas_equipe.map((meta) => (
-                <p key={meta.empresa_id} className="mt-1 text-[14px] tabular-nums text-nexus-ink">
-                  {meta.empresa_nome}:{' '}
-                  <b>{meta.meta_valor ? moeda(meta.meta_valor) : 'sem meta'}</b>
-                  {meta.atingimento_percentual
-                    ? ` · ${Number(meta.atingimento_percentual).toLocaleString('pt-BR')}%`
-                    : ''}
+              {(painel.metas_empresa ?? painel.metas_equipe).length === 0 ? (
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  Sem meta da empresa neste mês. Cadastre abaixo em Metas do mês.
                 </p>
-              ))}
+              ) : null}
+              {(painel.metas_empresa ?? painel.metas_equipe).map((meta) => {
+                const pct = meta.atingimento_percentual
+                  ? Number(meta.atingimento_percentual)
+                  : null;
+                return (
+                  <div key={meta.empresa_id} className="mt-2">
+                    <p className="text-[13px] tabular-nums text-nexus-ink">
+                      {meta.empresa_nome}: <b>{moeda(meta.base_faturada)}</b>
+                      {meta.meta_valor ? ` de ${moeda(meta.meta_valor)}` : ' · sem meta'}
+                      {pct !== null ? ` · ${pct.toLocaleString('pt-BR')}%` : ''}
+                    </p>
+                    {meta.meta_valor ? (
+                      <>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={`h-full rounded-full ${pct !== null && pct >= 100 ? 'bg-emerald-500' : 'bg-nexus-orange'}`}
+                            style={{ width: `${Math.min(pct ?? 0, 100)}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">
+                          {meta.falta_para_meta && Number(meta.falta_para_meta) > 0
+                            ? `Faltam ${moeda(meta.falta_para_meta)} para a meta da empresa`
+                            : 'Meta da empresa batida'}
+                        </p>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
             </article>
           </section>
 

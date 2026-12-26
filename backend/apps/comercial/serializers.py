@@ -191,6 +191,7 @@ class ItemPropostaSerializer(serializers.ModelSerializer):
         required=False,
     )
     produto_nome = serializers.SerializerMethodField(read_only=True)
+    produto_foto_url = serializers.SerializerMethodField(read_only=True)
     ipi_entrada_valor = serializers.SerializerMethodField(read_only=True)
     custo_carregado = serializers.SerializerMethodField(read_only=True)
     preco_base = serializers.SerializerMethodField(read_only=True)
@@ -218,6 +219,7 @@ class ItemPropostaSerializer(serializers.ModelSerializer):
             'id',
             'produto_id',
             'produto_nome',
+            'produto_foto_url',
             'quantidade',
             'unidade_negociada',
             'quantidade_negociada',
@@ -422,6 +424,17 @@ class ItemPropostaSerializer(serializers.ModelSerializer):
         if obj.produto_id:
             return obj.produto.descricao
         return obj.descricao_avulsa or 'Item avulso'
+
+    def get_produto_foto_url(self, obj):
+        foto = getattr(obj.produto, 'foto', None) if obj.produto_id else None
+        if not foto:
+            return ''
+        try:
+            url = foto.url
+        except Exception:
+            return ''
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        return request.build_absolute_uri(url) if request else url
 
     def get_status_comercial(self, obj):
         from apps.comercial.proposta_comercial_status import status_item_proposta

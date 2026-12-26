@@ -144,6 +144,11 @@ const ProdutoFormPage = () => {
   const ehAdmin = !!contexto.usuario.is_admin;
 
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [fotoUrl, setFotoUrl] = useState('');
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
+  useEffect(() => {
+    setFotoUrl(editing?.foto_url || '');
+  }, [editing?.foto_url]);
   const [abaAtiva, setAbaAtiva] = useState<ProdutoFichaTab>('configuracao');
   // Campo apontado pela validação do salvar(): a página troca de aba, rola até ele e destaca.
   const [campoErro, setCampoErro] = useState<CampoFormProdutoInvalido | null>(null);
@@ -260,6 +265,43 @@ const ProdutoFormPage = () => {
 
       {/* Sprint 3.7: um único formulário em 4 blocos + Painel Avançado. A Família é o
           molde, então Identificação, Medidas, Preços/Estoque e Fiscal ficam na mesma aba. */}
+      {isEdit && produtoId ? (
+        <section className="mb-4 flex flex-wrap items-center gap-4 rounded-md border border-border p-4" aria-label="Foto do produto">
+          {fotoUrl ? (
+            <img src={fotoUrl} alt="Foto do produto" className="h-20 w-20 rounded-md border border-border object-cover" />
+          ) : (
+            <div className="grid h-20 w-20 place-items-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
+              Sem foto
+            </div>
+          )}
+          <div>
+            <p className="text-sm font-semibold">Foto do produto</p>
+            <p className="text-xs text-muted-foreground">Aparece na proposta, na tela e no PDF para o cliente.</p>
+            <label className="erp-btn-outline erp-btn-sm mt-2 inline-block cursor-pointer">
+              {enviandoFoto ? 'Enviando…' : fotoUrl ? 'Trocar foto' : 'Enviar foto'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={enviandoFoto}
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0];
+                  if (!arquivo) return;
+                  setEnviandoFoto(true);
+                  produtosService
+                    .enviarFoto(produtoId, arquivo)
+                    .then((p) => {
+                      setFotoUrl(p.foto_url || '');
+                      toast.success('Foto do produto salva.');
+                    })
+                    .catch(() => toast.error('Não foi possível enviar a foto.'))
+                    .finally(() => setEnviandoFoto(false));
+                }}
+              />
+            </label>
+          </div>
+        </section>
+      ) : null}
       <Tabs
         value={abaAtiva}
         onValueChange={(v) => setAbaAtiva(v as ProdutoFichaTab)}

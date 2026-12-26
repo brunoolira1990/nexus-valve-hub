@@ -166,6 +166,14 @@ export const produtosService = {
     (await api.post<PreviewCodigoResponse>(`${path}preview-codigo/`, body)).data,
   converterMedida: async (body: ConverterMedidaPayload) =>
     (await api.post<ConverterMedidaResponse>(`${path}converter-medida/`, body)).data,
+  enviarFoto: async (id: number, arquivo: File) => {
+    const form = new FormData();
+    form.append('foto', arquivo);
+    const response = await api.patch<Produto>(`${path}${id}/`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
   search: async (term: string, limit = 50) => {
     const response = await api.get<ListResponse<Produto>>(path, { params: { search: term, limit } });
     return unwrapList(response.data);

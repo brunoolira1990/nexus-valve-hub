@@ -514,6 +514,10 @@ class Produto(models.Model):
     preco_custo = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     preco_venda = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     estoque_minimo = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal('0'))
+    foto = models.ImageField(
+        upload_to='produtos/fotos/', null=True, blank=True,
+        help_text='Foto do produto exibida na proposta (tela e PDF).',
+    )
     codigo_completo = models.CharField(max_length=128, blank=True, db_index=True)
     tipo_controle_unidade = models.CharField(
         max_length=24,

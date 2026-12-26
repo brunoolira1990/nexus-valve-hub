@@ -86,6 +86,19 @@ def _desc_item_proposta(it: ItemProposta) -> str:
     return descricao_pdf_com_linha_ncm(_descricao_base_proposta(it), ncm)
 
 
+def _foto_path_item(it: ItemProposta) -> str | None:
+    try:
+        foto = getattr(it.produto, 'foto', None) if it.produto_id else None
+        if foto and foto.name:
+            caminho = foto.path
+            import os
+
+            return caminho if os.path.exists(caminho) else None
+    except Exception:
+        return None
+    return None
+
+
 def _total_linha_proposta(it: ItemProposta) -> Decimal:
     q = dec(it.quantidade_negociada or it.quantidade)
     p = dec(it.preco_por_unidade_negociada or it.preco_final or it.valor_unitario)
@@ -274,6 +287,7 @@ def gerar_proposta_pdf_bytes(proposta: Proposta) -> bytes:
                             total=linha_total,
                             page_w=page_w,
                             ph_small=ph_small,
+                            foto_path=_foto_path_item(it),
                         )
                     ]
                 )

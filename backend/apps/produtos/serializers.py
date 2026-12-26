@@ -940,6 +940,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
     ultimo_preco_compra = serializers.SerializerMethodField(read_only=True)
     ultimo_preco_venda = serializers.SerializerMethodField(read_only=True)
     estoque_atual = serializers.SerializerMethodField(read_only=True)
+    foto_url = serializers.SerializerMethodField(read_only=True)
 
     familia_id = serializers.PrimaryKeyRelatedField(
         queryset=FamiliaProduto.objects.filter(ativo=True).exclude(
@@ -1022,6 +1023,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
             'ultimo_preco_venda',
             'estoque_minimo',
             'estoque_atual',
+            'foto',
+            'foto_url',
             'codigo_completo',
             'tipo_controle_unidade',
             'tipo_fisico',
@@ -1070,6 +1073,16 @@ class ProdutoSerializer(serializers.ModelSerializer):
 
     def get_ultimo_preco_venda(self, obj: Produto) -> float | None:
         return _preco_praticado(obj, 'ultimo_preco_venda', ultimo_preco_venda_produto)
+
+    def get_foto_url(self, obj: Produto) -> str:
+        if not getattr(obj, 'foto', None):
+            return ''
+        try:
+            url = obj.foto.url
+        except Exception:
+            return ''
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        return request.build_absolute_uri(url) if request else url
 
     def get_estoque_atual(self, obj: Produto) -> float:
         """O queryset anota a soma das corridas; instância avulsa (painel, create/PATCH) soma sob demanda."""

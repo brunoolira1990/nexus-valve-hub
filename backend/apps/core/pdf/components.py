@@ -770,6 +770,7 @@ def build_item_line_table(
     descricao_markup: bool = False,
     nota_rodape: str | None = None,
     dense: bool = False,
+    foto_path: str | None = None,
 ) -> Table:
     """Item em formato tabela compacta: descrição em destaque, código secundário, métricas densas."""
     p_cod = ParagraphStyle(
@@ -814,18 +815,24 @@ def build_item_line_table(
         alignment=TA_RIGHT,
     )
 
-    top = Table(
-        [
-            [
-                Paragraph(
-                    descricao if descricao_markup else escape(descricao),
-                    p_desc,
-                ),
-                Paragraph(f'Cód. {escape(codigo)}', p_cod),
-            ]
-        ],
-        colWidths=[page_w * 0.78, page_w * 0.22],
+    desc_cell = Paragraph(
+        descricao if descricao_markup else escape(descricao),
+        p_desc,
     )
+    cod_cell = Paragraph(f'Cód. {escape(codigo)}', p_cod)
+    foto_cell = None
+    if foto_path:
+        try:
+            foto_cell = Image(foto_path, width=16 * mm, height=16 * mm, kind='proportional')
+        except Exception:
+            foto_cell = None
+    if foto_cell is not None:
+        top = Table(
+            [[foto_cell, desc_cell, cod_cell]],
+            colWidths=[18 * mm, page_w - 18 * mm - page_w * 0.22, page_w * 0.22],
+        )
+    else:
+        top = Table([[desc_cell, cod_cell]], colWidths=[page_w * 0.78, page_w * 0.22])
     top.setStyle(
         TableStyle(
             [

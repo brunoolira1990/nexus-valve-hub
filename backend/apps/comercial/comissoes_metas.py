@@ -367,12 +367,17 @@ def painel_comissoes(*, competencia, empresa_ids=None, vendedor_id=None,
                 str(_dec(base_empresa * Decimal('100') / meta.valor_meta))
                 if meta and meta.valor_meta > 0 else None
             ),
+            'falta_para_meta': (
+                str(max(meta.valor_meta - base_empresa, Decimal('0')))
+                if meta else None
+            ),
         })
 
     return {
         'competencia': competencia.strftime('%Y-%m'),
         'linhas': linhas,
         'metas_equipe': metas_equipe,
+        'metas_empresa': metas_equipe,
         'total_base_faturada': str(total_base),
         'total_comissao_liquida': str(total_liquida),
         'vendedores_com_meta': sum(1 for l in linhas if l['meta_valor']),
