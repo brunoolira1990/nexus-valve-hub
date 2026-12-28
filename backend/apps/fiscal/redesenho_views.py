@@ -177,7 +177,7 @@ class PainelFiscalView(_BaseFiscalView):
         pendencias = []
         if manifestacao_pendente.exists():
             pendencias.append({
-                'codigo': 'manifestacao', 'titulo': 'DF-e aguardando manifestação',
+                'codigo': 'manifestacao', 'titulo': 'Documentos aguardando manifestação',
                 'quantidade': manifestacao_pendente.count(), 'rota': '/central-dfe',
                 'severidade': 'alta',
             })
@@ -216,7 +216,7 @@ class PainelFiscalView(_BaseFiscalView):
             })
         if mdfes_abertos.exists():
             pendencias.append({
-                'codigo': 'mdfe_abertos', 'titulo': 'MDF-e autorizados sem encerramento',
+                'codigo': 'mdfe_abertos', 'titulo': 'Manifestos de transporte sem encerramento',
                 'quantidade': mdfes_abertos.count(), 'rota': '/fiscal/mdfe',
                 'severidade': 'media',
             })

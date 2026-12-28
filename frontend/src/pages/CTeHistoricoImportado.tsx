@@ -190,6 +190,9 @@ const CTeHistoricoImportado = () => {
 
   const [detalheId, setDetalheId] = useState<number | null>(null);
   const [detalheRow, setDetalheRow] = useState<CTeHistoricoList | null>(null);
+  const [estadoParams] = useSearchParams();
+  const [estadoFiltro, setEstadoFiltro] = useState(estadoParams.get('estado') || '');
+  const itemsFiltrados = estadoFiltro ? items.filter((r) => (r.status_conferencia || 'IMPORTADO') === estadoFiltro) : items;
   const [secaoDetalhe, setSecaoDetalhe] = useState(false);
   const [abaInicialConferencia, setAbaInicialConferencia] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -308,17 +311,12 @@ const CTeHistoricoImportado = () => {
   return (
     <div>
       <PageHeader
-        title="Base de CT-e Importada"
-        description="XMLs de transporte usados para apuração, análise logística, frete médio e precificação. Não geram contas a pagar ou vínculo operacional automaticamente."
+        title="Conhecimentos de transporte (CT-e)"
+        description="Fretes recebidos numa tela só: a conferir, conferidos, divergentes e arquivo antigo. Rateio e contas a pagar só depois da sua conferência."
         searchValue={search}
         onSearch={setSearch}
       />
 
-      <p className="text-sm text-muted-foreground mb-4">
-        <Link to="/cte-entrada" className="text-primary underline-offset-4 hover:underline">
-          Ir para CT-e de entrada (operacional)
-        </Link>
-      </p>
 
       <NexusCard className="p-6 mb-6 border-dashed border-2 border-border">
         <div className="flex flex-col md:flex-row md:items-center gap-4">
@@ -496,6 +494,17 @@ const CTeHistoricoImportado = () => {
             <input type="checkbox" checked={incluirCancelados} onChange={(e) => setIncluirCancelados(e.target.checked)} />
             Incluir cancelados
           </label>
+          <div>
+            <label className="erp-label">Estado</label>
+            <select className="erp-select mt-1 w-full sm:w-auto" value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)}>
+              <option value="">Todos</option>
+              <option value="IMPORTADO">A conferir</option>
+              <option value="EM_CONFERENCIA">Em conferência</option>
+              <option value="CONFERIDO">Conferido</option>
+              <option value="DIVERGENTE">Divergente</option>
+              <option value="IGNORADO">Arquivo antigo / ignorado</option>
+            </select>
+          </div>
           <button type="button" className="erp-btn-primary w-full sm:w-auto mt-1 sm:mt-5" onClick={() => void refreshHistorico()} disabled={loadingHistorico || loadingList}>
             <RefreshCw className={`h-4 w-4 mr-1 inline ${loadingHistorico ? 'animate-spin' : ''}`} />
             Atualizar
@@ -511,7 +520,7 @@ const CTeHistoricoImportado = () => {
           <div className="erp-card p-3"><div className="text-xs text-muted-foreground">Frete médio</div><div className="font-semibold">{fmtMoney(resumoGerencial.totais.frete_medio)}</div></div>
           <div className="erp-card p-3"><div className="text-xs text-muted-foreground">Peso sobre faturamento</div><div className="font-semibold">{(resumoGerencial.indicadores_gerenciais.peso_frete_sobre_faturamento_pct ?? 0).toFixed(2)}%</div></div>
           <div className="erp-card p-3"><div className="text-xs text-muted-foreground">Peso sobre compras</div><div className="font-semibold">{(resumoGerencial.indicadores_gerenciais.peso_frete_sobre_compras_pct ?? 0).toFixed(2)}%</div></div>
-          <div className="erp-card p-3"><div className="text-xs text-muted-foreground">Faturamento base para comparação</div><div className="font-semibold">{fmtMoney(resumoGerencial.base_comparativa.faturamento)}</div><p className="text-[10px] text-muted-foreground mt-0.5">Peso do frete sobre faturamento (base importada).</p></div>
+          <div className="erp-card p-3"><div className="text-xs text-muted-foreground">Faturamento base para comparação</div><div className="font-semibold">{fmtMoney(resumoGerencial.base_comparativa.faturamento)}</div><p className="text-[10px] text-muted-foreground mt-0.5">Peso do frete sobre faturamento (arquivo antigo).</p></div>
         </div>
       )}
 
@@ -590,14 +599,14 @@ const CTeHistoricoImportado = () => {
             </tr>
           </thead>
           <tbody>
-            {items.length === 0 ? (
+            {itemsFiltrados.length === 0 ? (
               <tr>
                 <td colSpan={8}>
-                  <EmptyState message="Nenhum XML de CT-e encontrado." />
+                  <EmptyState message="Nenhum conhecimento de transporte encontrado." />
                 </td>
               </tr>
             ) : (
-            items.map((r) => (
+            itemsFiltrados.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap text-sm">{r.dh_emissao?.slice(0, 16).replace('T', ' ')}</td>
                 <td className="font-medium">{r.numero}/{r.serie}</td>

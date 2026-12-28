@@ -97,7 +97,7 @@ function renderLista() {
   );
 }
 
-/** Sonda de navegação: é assim que o "Ir para Base NF-e Entrada Importada" é provado. */
+/** Sonda de navegação: é assim que o "Ir para Notas de compra" é provado. */
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location-probe">{location.pathname}</div>;
@@ -151,7 +151,7 @@ describe('NFeEntrada (lista de Entrada Própria) — permanece fora do FormShell
   it('as três ações de listagem seguem no cabeçalho e nenhuma vira ação principal do shell', () => {
     renderLista();
 
-    expect(screen.getByRole('button', { name: /Ir para Base NF-e Entrada Importada/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ir para Notas de compra/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Importar entrada própria já emitida/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Emitir entrada própria$/i })).toBeInTheDocument();
 
@@ -185,7 +185,7 @@ describe('NFeEntrada (lista de Entrada Própria) — permanece fora do FormShell
   it('a ação de navegação leva à página das NF-e importadas (as duas telas continuam separadas)', async () => {
     renderComRotas();
 
-    fireEvent.click(screen.getByRole('button', { name: /Ir para Base NF-e Entrada Importada/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ir para Notas de compra/i }));
     await waitFor(() =>
       expect(screen.getByTestId('location-probe')).toHaveTextContent('/nfe-entrada-historica-importada'),
     );

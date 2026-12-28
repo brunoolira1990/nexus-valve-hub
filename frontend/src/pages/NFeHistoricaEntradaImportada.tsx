@@ -241,8 +241,8 @@ const NFeHistoricaEntradaImportada = () => {
   return (
     <div>
       <PageHeader
-        title="Base de NF-e Entrada Importada"
-        description="XMLs de entrada usados para apuração fiscal, base contábil, relatórios e precificação. Não geram estoque, contas a pagar ou conciliação operacional automaticamente."
+        title="Notas de compra"
+        description="Notas de fornecedor para conferir: novas, em conferência, conferidas e arquivo antigo. É aqui que a compra entra no estoque e gera contas a pagar, depois da sua conferência."
       />
 
       <NexusCard variant="action" className="mb-6">
@@ -508,7 +508,7 @@ const NFeHistoricaEntradaImportada = () => {
             {items.length === 0 ? (
               <tr>
                 <td colSpan={7}>
-                  <EmptyState message="Nenhuma NF-e de entrada importada encontrada para os filtros atuais." />
+                  <EmptyState message="Nenhuma nota de compra encontrada para os filtros atuais." />
                 </td>
               </tr>
             ) : (
@@ -593,7 +593,7 @@ const NFeHistoricaEntradaImportada = () => {
       ) : null}
 
       {secaoDetalhe ? (
-      <DedicatedSection title="NF-e de entrada importada (histórico)" onClose={() => setSecaoDetalhe(false)}>
+      <DedicatedSection title="Nota de compra" onClose={() => setSecaoDetalhe(false)}>
         {detalhe && (
           <div className="space-y-3 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

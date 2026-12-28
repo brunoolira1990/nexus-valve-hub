@@ -41,7 +41,7 @@ const CTeEntrada = () => {
   return (
     <div>
       <ListPageShell
-        title="CT-e Entrada"
+        title="Conhecimentos de transporte (CT-e)"
         description="Conhecimentos conferidos para uso operacional (frete, impostos e NF-es). No detalhe: rateio assistido e geração explícita de Contas a Pagar — a conferência sozinha não gera financeiro."
         searchValue={search}
         onSearch={setSearch}
@@ -49,7 +49,7 @@ const CTeEntrada = () => {
         actions={
           <NexusButton type="button" variant="outline" className="w-full sm:w-auto" onClick={() => navigate(BASE_CTE_IMPORTADA_PATH)}>
             <ExternalLink className="h-4 w-4" />
-            Ir para Base CT-e Importada
+            Ir para Conhecimentos de transporte (CT-e)
           </NexusButton>
         }
         loading={loading}
@@ -85,7 +85,7 @@ const CTeEntrada = () => {
                     <div className="py-10 px-4 text-center">
                       <p className="text-sm font-medium text-foreground">Nenhum CT-e operacional encontrado.</p>
                       <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">
-                        Importe XMLs na Base CT-e Importada e confira os documentos para uso operacional. A conferência
+                        Importe os arquivos em Conhecimentos de transporte (CT-e) e confira os documentos. A conferência
                         não gera contas a pagar, expedição ou rateio.
                       </p>
                       <NexusButton
@@ -94,7 +94,7 @@ const CTeEntrada = () => {
                         onClick={() => navigate(BASE_CTE_IMPORTADA_PATH)}
                       >
                         <ExternalLink className="h-4 w-4" />
-                        Ir para Base CT-e Importada
+                        Ir para Conhecimentos de transporte (CT-e)
                       </NexusButton>
                     </div>
                   </td>

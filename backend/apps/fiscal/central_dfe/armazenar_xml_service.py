@@ -1,4 +1,4 @@
-"""Armazenamento manual de XML na Base DF-e Importada — Central DF-e."""
+"""Armazenamento manual de XML na Notas recebidas — Central DF-e."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ XML_STATUS_PENDENTE = 'PENDENTE'
 XML_STATUS_DISPONIVEL = 'DISPONIVEL'
 XML_STATUS_ERRO = 'ERRO'
 
-MSG_XML_NAO_PERSISTIDO = 'XML não foi persistido na Base NF-e Entrada Importada.'
+MSG_XML_NAO_PERSISTIDO = 'XML não foi persistido na Notas de compra.'
 MSG_CHAVE_INVALIDA = 'Chave de acesso inválida (44 dígitos).'
 MSG_DOCUMENTO_NAO_ENCONTRADO = 'Documento NF-e não encontrado na Central DF-e.'
 MSG_ID_CHAVE_DIVERGENTE = 'O identificador informado não corresponde à chave de acesso.'
@@ -234,7 +234,7 @@ def armazenar_xml_nfe_central(
     usuario=None,
     confirmacao_explicita: bool = False,
 ) -> dict[str, Any]:
-    """Armazena/confirma XML NF-e na Base NF-e Entrada Importada — ação manual explícita."""
+    """Armazena/confirma XML NF-e na Notas de compra — ação manual explícita."""
     if not confirmacao_explicita:
         raise ArmazenarXmlCentralError('Confirmação explícita obrigatória para armazenar XML.')
 
@@ -261,7 +261,7 @@ def armazenar_xml_nfe_central(
             nf=nf,
             manifestacao_id=manifestacao.pk,
             duplicado=True,
-            mensagem='XML já armazenado na Base NF-e Entrada Importada.',
+            mensagem='XML já armazenado na Notas de compra.',
         )
 
     manifestacao = _manifestacao_para_download(empresa=empresa, ctx=ctx, usuario=usuario)
@@ -280,7 +280,7 @@ def armazenar_xml_nfe_central(
                 nf=nf,
                 manifestacao_id=manifestacao.pk,
                 duplicado=True,
-                mensagem='XML já armazenado na Base NF-e Entrada Importada.',
+                mensagem='XML já armazenado na Notas de compra.',
             )
 
     try:
@@ -315,7 +315,7 @@ def armazenar_xml_nfe_central(
         nf=nf,
         manifestacao_id=manifestacao.pk,
         duplicado=bool(resultado.get('duplicado')),
-        mensagem='XML armazenado na Base NF-e Entrada Importada.',
+        mensagem='XML armazenado na Notas de compra.',
     )
 
 
@@ -327,7 +327,7 @@ def armazenar_xml_cte_central(
     usuario=None,
     confirmacao_explicita: bool = False,
 ) -> dict[str, Any]:
-    """Confirma/armazena XML CT-e na Base CT-e Importada — ação manual explícita."""
+    """Confirma/armazena XML CT-e na Conhecimentos de transporte (CT-e) — ação manual explícita."""
     if not confirmacao_explicita:
         raise ArmazenarXmlCentralError('Confirmação explícita obrigatória para armazenar XML.')
 
@@ -351,5 +351,5 @@ def armazenar_xml_cte_central(
         'xml_status': XML_STATUS_ARMAZENADO,
         'cte_historico_id': cte.pk,
         'duplicado': True,
-        'mensagem': 'XML já armazenado na Base CT-e Importada.',
+        'mensagem': 'XML já armazenado na Conhecimentos de transporte (CT-e).',
     }

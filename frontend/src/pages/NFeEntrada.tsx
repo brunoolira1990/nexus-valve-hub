@@ -277,7 +277,7 @@ const NFeEntrada = () => {
     <div>
       <ListPageShell
         title="Entrada Própria"
-        description="Entradas próprias emitidas ou importadas manualmente pela empresa (ex.: devolução). XMLs de fornecedor devem ser tratados no Inbox Fiscal."
+        description="Entradas próprias emitidas ou importadas manualmente pela empresa (ex.: devolução). Nota de fornecedor é tratada em Notas recebidas e conferida em Notas de compra."
         searchValue={search}
         onSearch={setSearch}
         searchPlaceholder="Digite parte do número da NF-e de entrada."
@@ -285,7 +285,7 @@ const NFeEntrada = () => {
           <>
             <NexusButton type="button" variant="outline" onClick={() => navigate(BASE_NFE_ENTRADA_IMPORTADA_PATH)}>
               <ExternalLink className="h-4 w-4" />
-              Ir para Base NF-e Entrada Importada
+              Ir para Notas de compra
             </NexusButton>
             <NexusButton type="button" variant="outline" onClick={openImportEntradaPropria}>
               <FileUp className="h-4 w-4" />
@@ -322,7 +322,7 @@ const NFeEntrada = () => {
                   <td colSpan={9}>
                     <EmptyState
                       title="Nenhuma Entrada Própria encontrada."
-                      message="Use o Inbox Fiscal para receber NF-e de fornecedores. Aqui, importe entrada própria já emitida (ex.: devolução) ou emita uma entrada própria manualmente."
+                      message="Use Notas recebidas para receber nota de fornecedor e Notas de compra para conferir. Aqui, importe entrada própria já emitida (ex.: devolução) ou emita uma entrada própria manualmente."
                     />
                   </td>
                 </tr>

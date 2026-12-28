@@ -115,31 +115,31 @@ describe('dfeOrganizacao401021', () => {
   it('CT-e Entrada não exibe Importar XML CT-e', () => {
     renderWithRouter(<CTeEntrada />);
     expect(screen.queryByRole('button', { name: /Importar XML CT-e/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Ir para Base CT-e Importada/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Ir para Conhecimentos de transporte \(CT-e\)/i }).length).toBeGreaterThanOrEqual(1);
   });
 
   it('CT-e Entrada empty state orienta base importada', () => {
     renderWithRouter(<CTeEntrada />);
     expect(screen.getByText(/Nenhum CT-e operacional encontrado/i)).toBeInTheDocument();
-    expect(screen.getByText(/Importe XMLs na Base CT-e Importada/i)).toBeInTheDocument();
+    expect(screen.getByText(/Importe os arquivos em Conhecimentos de transporte \(CT-e\)/i)).toBeInTheDocument();
   });
 
   it('Entrada Própria exibe Emitir entrada própria e link para base', () => {
     renderWithRouter(<NFeEntrada />);
     expect(screen.getAllByRole('button', { name: /Emitir entrada própria/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByRole('button', { name: /Ir para Base NF-e Entrada Importada/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Ir para Notas de compra/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole('button', { name: /Importar XML de fornecedor/i })).not.toBeInTheDocument();
   });
 
   it('Entrada Própria empty state com duas ações', () => {
     renderWithRouter(<NFeEntrada />);
     expect(screen.getByText(/Nenhuma Entrada Própria encontrada/i)).toBeInTheDocument();
-    expect(screen.getByText(/Use o Inbox Fiscal para receber NF-e de fornecedores/i)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Ir para Base NF-e Entrada Importada/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Use Notas recebidas para receber nota de fornecedor/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Ir para Notas de compra/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole('button', { name: /Emitir entrada própria/i }).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('Base CT-e Importada mantém importador', async () => {
+  it('Conhecimentos de transporte (CT-e) mantém importador', async () => {
     renderWithRouter(<CTeHistoricoImportado />);
     await waitFor(() => {
       expect(screen.getByText(/Importar XMLs de CT-e/i)).toBeInTheDocument();
@@ -147,13 +147,13 @@ describe('dfeOrganizacao401021', () => {
     expect(screen.getByText(/Selecionar XMLs/i)).toBeInTheDocument();
   });
 
-  it('Base NF-e Entrada Importada mantém Selecionar XMLs e Conferir entrada', async () => {
+  it('Notas de compra mantém Selecionar XMLs e Conferir entrada', async () => {
     renderWithRouter(<NFeHistoricaEntradaImportada />);
     expect(await screen.findByText(/Selecionar XMLs/i)).toBeInTheDocument();
     expect(screen.getByText(/Importar XMLs de NF-e de entrada/i)).toBeInTheDocument();
   });
 
-  it('breadcrumbs CT-e Entrada e Base CT-e Importada', () => {
+  it('breadcrumbs CT-e Entrada e Conhecimentos de transporte (CT-e)', () => {
     const { unmount } = renderWithRouter(
       <Routes>
         <Route element={<MainLayout />}>
@@ -162,7 +162,7 @@ describe('dfeOrganizacao401021', () => {
       </Routes>,
       '/cte-entrada',
     );
-    expect(screen.getByText('Conhecimento de transporte (CT-e)')).toBeInTheDocument();
+    expect(screen.getByText('Conhecimentos de transporte (CT-e)')).toBeInTheDocument();
     unmount();
 
     renderWithRouter(
@@ -173,7 +173,7 @@ describe('dfeOrganizacao401021', () => {
       </Routes>,
       '/cte-historico-importado',
     );
-    expect(screen.getByText('Transportes antigos (CT-e)')).toBeInTheDocument();
+    expect(screen.getByText('Conhecimentos de transporte (CT-e)')).toBeInTheDocument();
   });
 
   it('DfeClassificacaoBadges — base importada produção', () => {
@@ -197,7 +197,7 @@ describe('dfeOrganizacao401021', () => {
       </Routes>,
       '/nfe-entrada',
     );
-    fireEvent.click(screen.getAllByRole('button', { name: /Ir para Base NF-e Entrada Importada/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Ir para Notas de compra/i })[0]);
     expect(await screen.findByTestId('base-entrada')).toBeInTheDocument();
   });
 });

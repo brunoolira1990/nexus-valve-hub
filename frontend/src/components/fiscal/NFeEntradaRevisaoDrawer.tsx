@@ -171,7 +171,7 @@ export function NFeEntradaRevisaoSecao({ nfeId, open, onClose }: Props) {
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
           <p>
             <strong>Revisão somente leitura.</strong> Não altera XML, estoque, financeiro ou finalização da conferência. Esta
-            não é a conferência operacional completa da Base NF-e Entrada Importada.
+            não é a conferência completa de Notas de compra.
           </p>
         </div>
 

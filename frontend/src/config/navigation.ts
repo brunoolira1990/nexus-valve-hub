@@ -607,11 +607,12 @@ const fiscalFunctions = [
       { pattern: '/nfe-saida/:id/emitir-homologacao', label: 'Emitir homologação' },
       { pattern: '/nfe-saida/:id/descartar-rascunho', label: 'Descartar rascunho' },
       { pattern: '/nfe-saida/:id/excluir', label: 'Excluir rascunho' },
+      { pattern: '/nfe-historica-importada', label: 'Arquivo antigo' },
     ],
   }),
   fn({ id: 'status-sefaz', label: 'Situação na Secretaria da Fazenda', path: '/nfe-sefaz', description: 'Se o serviço da Secretaria da Fazenda está no ar e plano B de emissão.', group: 'Operação', tabId: 'visao-geral' }),
   fn({
-    id: 'nfe-entrada-base', label: 'Notas de compra antigas (histórico)', path: '/nfe-entrada-historica-importada', description: 'Base importada e conferência de entradas.', group: 'Bases e histórico', tabId: 'entrada-cte',
+    id: 'nfe-entrada-base', label: 'Notas de compra', path: '/nfe-entrada-historica-importada', description: 'Conferência das notas de fornecedor: novas, em conferência, conferidas e arquivo antigo.', group: 'Operação', tabId: 'entrada-cte',
     routes: [
       { pattern: '/nfe-entrada-historica-importada' },
       { pattern: '/nfe-entrada/:id/conferencia', label: 'Conferência de entrada' },
@@ -619,10 +620,14 @@ const fiscalFunctions = [
       { pattern: '/nfe-entrada/:id/reabrir', label: 'Reabrir conferência' },
     ],
   }),
-  fn({ id: 'cte-base', label: 'Transportes antigos (CT-e)', path: '/cte-historico-importado', description: 'Base histórica de CT-e importado.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
-  fn({ id: 'cte-entrada', label: 'Conhecimento de transporte (CT-e)', path: '/cte-entrada', description: 'CT-e de entrada e vínculos.', group: 'Bases e histórico', tabId: 'entrada-cte' }),
-  fn({ id: 'nfe-saida-base', label: 'Notas de venda antigas (histórico)', path: '/nfe-historica-importada', description: 'Base histórica de NF-e de saída.', group: 'Bases e histórico', tabId: 'saida' }),
-  fn({ id: 'painel-fiscal-historico', label: 'Painel fiscal gerencial', path: '/visao-gerencial-nfe-historica', description: 'Visão gerencial do histórico fiscal.', group: 'Bases e histórico', tabId: 'visao-geral' }),
+  fn({
+    id: 'cte', label: 'Conhecimentos de transporte (CT-e)', path: '/cte-historico-importado', description: 'Fretes recebidos: a conferir, conferidos, divergentes e arquivo antigo.', group: 'Operação', tabId: 'entrada-cte',
+    routes: [
+      { pattern: '/cte-historico-importado' },
+      { pattern: '/cte-entrada' },
+    ],
+  }),
+  fn({ id: 'painel-fiscal-historico', label: 'Números das notas antigas', path: '/visao-gerencial-nfe-historica', description: 'Totais das notas do arquivo antigo.', group: 'Arquivo antigo', tabId: 'visao-geral' }),
   fn({ id: 'apuracao-fiscal', label: 'Apuração Fiscal', path: '/apuracao-fiscal', description: 'Apuração de impostos e fechamento do período.', group: 'Gestão', tabId: 'apuracao' }),
   fn({
     id: 'guias-difal-fcp', label: 'Guias DIFAL/FCP', path: '/fiscal/guias-difal-fcp',
@@ -865,7 +870,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     tabs: [
       { id: 'visao-geral', label: 'Visão geral', path: '/modulos/fiscal' },
       { id: 'saida', label: 'Saída', path: '/nfe-saida' },
-      { id: 'entrada-cte', label: 'Entrada', path: '/nfe-entrada-historica-importada' },
+      { id: 'entrada-cte', label: 'Entrada', path: '/central-dfe' },
       { id: 'apuracao', label: 'Apuração', path: '/apuracao-fiscal' },
       { id: 'regras', label: 'Regras', path: '/regras-fiscais' },
     ],

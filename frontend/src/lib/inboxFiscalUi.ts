@@ -6,7 +6,7 @@ import type { StatusTone } from '@/design-system/tokens';
 export const ESTADOS_INBOX_FILTRO: { value: string; label: string }[] = [
   { value: 'RECEBIDO', label: 'Recebido' },
   { value: 'PRECISA_MANIFESTAR', label: 'Precisa manifestar' },
-  { value: 'XML_DISPONIVEL', label: 'XML disponível' },
+  { value: 'XML_DISPONIVEL', label: 'Arquivo da nota disponível' },
   { value: 'EM_CONFERENCIA', label: 'Em conferência' },
   { value: 'CONFERIDO', label: 'Conferido' },
   { value: 'ESTOQUE_APLICADO', label: 'Estoque aplicado' },
@@ -53,7 +53,7 @@ function fallbackEstadoManifestacao(m: NFeDestinadaDocumento): EstadoConsolidado
     return { estado: 'CONCLUIDO', label: 'Concluído' };
   }
   if (['CIENTE', 'CONFIRMADA'].includes(st)) {
-    return { estado: 'XML_DISPONIVEL', label: 'XML disponível' };
+    return { estado: 'XML_DISPONIVEL', label: 'Arquivo da nota disponível' };
   }
   return { estado: 'RECEBIDO', label: 'Recebido' };
 }
@@ -91,7 +91,7 @@ export function textosAlertaEstadoConsolidado(exibicao: EstadoConsolidadoExibica
   if (det.chave_em_nfe_entrada_operacional === true) {
     const msg =
       'Atenção: a mesma chave também existe em Entrada Própria operacional. ' +
-      'Verifique se a conferência foi finalizada e o estoque físico foi aplicado na base importada.';
+      'Verifique se a conferência foi finalizada e o estoque foi aplicado em Notas de compra.';
     if (!linhas.some((l) => l.includes('Entrada Própria operacional'))) {
       linhas.push(msg);
     }

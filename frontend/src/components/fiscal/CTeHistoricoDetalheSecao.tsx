@@ -659,7 +659,7 @@ export function CTeHistoricoDetalheSecao({
                     }
                     setConfirmacaoPendente({
                       title: 'Ignorar CT-e operacionalmente',
-                      message: 'Ignorar operacionalmente? O CT-e permanece na base importada.',
+                      message: 'Ignorar? O CT-e permanece no arquivo antigo.',
                       confirmLabel: 'Ignorar operacionalmente',
                       destructive: true,
                       onConfirm: () => {

@@ -360,7 +360,7 @@ const NFeHistoricaImportada = () => {
   return (
     <div>
       <PageHeader
-        title="Base de NF-e Saída Importada"
+        title="Notas fiscais de venda (NF-e) — arquivo antigo"
         description="XMLs de saída emitidos em sistema anterior, usados para apuração fiscal, base contábil, histórico comercial e precificação. Não geram faturamento ERP, contas a receber, estoque ou expedição automaticamente."
         searchValue={search}
         onSearch={setSearch}
@@ -812,7 +812,7 @@ const NFeHistoricaImportada = () => {
       </div>
 
       {secaoDetalheAberta ? (
-      <DedicatedSection title="NF-e importada (histórico)" onClose={() => setSecaoDetalheAberta(false)}>
+      <DedicatedSection title="Nota de venda antiga" onClose={() => setSecaoDetalheAberta(false)}>
         {detalhe && (
           <div className="space-y-4 text-sm max-h-[70vh] overflow-y-auto">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-border pb-3">

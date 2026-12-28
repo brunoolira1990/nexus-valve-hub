@@ -298,7 +298,7 @@ export function CentralDfeWorkspaceSecao({
               {isNfeFornecedor(row) && !row.xml_armazenado ? (
                 <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 space-y-3">
                   <p className="text-sm text-warning-soft-foreground">
-                    O XML ainda não foi importado para a Base NF-e Entrada Importada. Importe antes de iniciar a conferência.
+                    O arquivo da nota ainda não foi guardado em Notas de compra. Guarde antes de iniciar a conferência.
                   </p>
                   <Button type="button" disabled={loadingAcao} onClick={onIniciarArmazenarXmlNfe}>
                     {loadingAcao ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -311,7 +311,7 @@ export function CentralDfeWorkspaceSecao({
               {isCteTransportadora(row) && !row.xml_armazenado ? (
                 <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 space-y-3">
                   <p className="text-sm text-warning-soft-foreground">
-                    Confirme o XML do CT-e na base importada antes de conferir.
+                    Confirme o arquivo do CT-e em Conhecimentos de transporte antes de conferir.
                   </p>
                   <Button type="button" disabled={loadingAcao} onClick={onIniciarArmazenarXmlCte}>
                     {loadingAcao ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}

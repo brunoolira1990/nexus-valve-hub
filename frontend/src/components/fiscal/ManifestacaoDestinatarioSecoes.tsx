@@ -63,7 +63,7 @@ export function ManifestacaoEventoForm({
         Chave: {chaveNfeResumida(documento.chave_acesso)}
       </p>
       <p className="text-xs text-muted-foreground border rounded-md p-2 bg-muted/40">
-        A atualização da Central DF-e não envia eventos fiscais. Escolha o evento abaixo e confirme
+        A atualização de Notas recebidas não envia eventos fiscais. Escolha o evento abaixo e confirme
         explicitamente para manifestar esta NF-e.
       </p>
       <div className="space-y-3">
@@ -253,7 +253,7 @@ export function ManifestacaoDestinatarioSecoes({
       ) : null}
 
       {dfeDetalheRow ? (
-        <DedicatedSection title="DF-e recebido — NF-e Fornecedor" onClose={() => onDfeDetalheRowChange(null)} className="mt-4">
+        <DedicatedSection title="Nota recebida de fornecedor" onClose={() => onDfeDetalheRowChange(null)} className="mt-4">
           {dfeDetalheRow && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-2">
@@ -269,7 +269,7 @@ export function ManifestacaoDestinatarioSecoes({
               <div className="border rounded-md p-3 space-y-3 bg-muted/30">
                 <p className="font-medium">Manifestação do Destinatário</p>
                 <p className="text-xs text-muted-foreground">
-                  Ações manuais — a atualização automática da Central DF-e não envia eventos fiscais.
+                  Ações manuais — a atualização automática de Notas recebidas não envia eventos fiscais.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <div>
@@ -324,7 +324,7 @@ export function ManifestacaoDestinatarioSecoes({
               ? {
                   title: 'Importar XML da NF-e',
                   message:
-                    'O XML será baixado da SEFAZ (quando disponível) e armazenado na Base NF-e Entrada Importada, sem gerar financeiro, estoque ou apuração automática.',
+                    'O arquivo será baixado da Secretaria da Fazenda (quando disponível) e guardado em Notas de compra, sem gerar financeiro, estoque ou apuração automática.',
                   confirmLabel: LABEL_IMPORTAR_XML_NFE,
                   loading: loadingAcao,
                   onConfirm: onExecutarBaixarXml,

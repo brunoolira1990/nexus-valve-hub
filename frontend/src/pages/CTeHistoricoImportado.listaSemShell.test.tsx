@@ -94,7 +94,7 @@ describe('CTeHistoricoImportado (grade) — permanece fora do FormShell (trava 3
     renderLista();
 
     expect(
-      await screen.findByRole('heading', { name: 'Base de CT-e Importada' }),
+      await screen.findByRole('heading', { name: 'Conhecimentos de transporte (CT-e)' }),
     ).toBeInTheDocument();
 
     // A busca É o PageHeader: SearchInput padrão com placeholder 'Buscar…' ligado ao setSearch.
@@ -113,7 +113,7 @@ describe('CTeHistoricoImportado (grade) — permanece fora do FormShell (trava 3
     renderLista();
 
     expect(
-      await screen.findByText('Nenhum XML de CT-e encontrado.'),
+      await screen.findByText('Nenhum conhecimento de transporte encontrado.'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('status-pipeline')).toBeNull();
     expect(screen.queryByTestId('chatter')).toBeNull();

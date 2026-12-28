@@ -43,7 +43,7 @@ describe('contrato de navegação — módulos e funções', () => {
   it('Fiscal agrupa operação, bases/histórico e gestão no hub', () => {
     const fiscal = getNavigationModule('fiscal');
     expect(new Set(fiscal?.functions.map((item) => item.group))).toEqual(
-      new Set(['Operação', 'Bases e histórico', 'Gestão']),
+      new Set(['Operação', 'Arquivo antigo', 'Gestão']),
     );
     expect(fiscal?.functions.find((item) => item.path === '/central-dfe')?.label).toBe('Notas recebidas');
   });
@@ -82,7 +82,7 @@ describe('contrato de navegação — módulo e aba ativos', () => {
   it('conferência da base importada não ativa Entrada Própria de Compras', () => {
     const resolved = resolveNavigation('/nfe-entrada/9/conferencia');
     expect(resolved.module?.label).toBe('Fiscal');
-    expect(resolved.function?.label).toBe('Notas de compra antigas (histórico)');
+    expect(resolved.function?.label).toBe('Notas de compra');
   });
 
   it('Dashboard não duplica abas do shell', () => {

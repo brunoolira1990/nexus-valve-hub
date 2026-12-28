@@ -172,14 +172,14 @@ describe('dfeOrganizacao40101', () => {
   it('base NF-e saída importada — nova descrição', async () => {
     renderWithRouter(<NFeHistoricaImportada />);
     await waitFor(() => {
-      expect(screen.getByText(/Base de NF-e Saída Importada/i)).toBeInTheDocument();
+      expect(screen.getByText(/Notas fiscais de venda \(NF-e\) — arquivo antigo/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/apuração fiscal, base contábil/i)).toBeInTheDocument();
   });
 
   it('base NF-e entrada importada — empty state sem erro', async () => {
     renderWithRouter(<NFeHistoricaEntradaImportada />);
-    expect(await screen.findByText(/Nenhuma NF-e de entrada importada encontrada/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhuma nota de compra encontrada/i)).toBeInTheDocument();
     expect(screen.queryByText(/Erro ao carregar/i)).not.toBeInTheDocument();
   });
 
@@ -204,17 +204,17 @@ describe('dfeOrganizacao40101', () => {
     ).toBeInTheDocument();
   });
 
-  it('CT-e entrada — orienta Base CT-e Importada (sem importar XML na tela operacional)', () => {
+  it('CT-e entrada — orienta Conhecimentos de transporte (CT-e) (sem importar XML na tela operacional)', () => {
     renderWithRouter(<CTeEntrada />);
     expect(screen.queryByRole('button', { name: /Importar XML CT-e/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Novo CT-e$/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Ir para Base CT-e Importada/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Ir para Conhecimentos de transporte \(CT-e\)/i }).length).toBeGreaterThanOrEqual(1);
   });
 
   it('NF-e entrada — emitir entrada própria e link para base (XML fornecedor no Inbox)', () => {
     renderWithRouter(<NFeEntrada />);
     expect(screen.getByRole('button', { name: /Emitir entrada própria/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Ir para Base NF-e Entrada Importada/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Ir para Notas de compra/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole('button', { name: /Importar XML de fornecedor/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reabrir entrada para correção/i })).not.toBeInTheDocument();
   });

@@ -21,14 +21,14 @@ export const LABEL_ABRIR_BASE_CTE = 'Abrir CT-e';
 export const LABEL_ARMAZENAR_XML_CTE = LABEL_IMPORTAR_XML_CTE;
 export const LABEL_VER_CTE = 'Ver CT-e';
 export const LABEL_CONFERIR_CTE = 'Conferir CT-e';
-export const TOOLTIP_ABRIR_BASE_NFE = 'Abrir na Base NF-e Entrada Importada';
-export const TOOLTIP_ABRIR_BASE_CTE = 'Abrir na Base CT-e Importada';
-export const TOOLTIP_VER_CTE = 'Ver detalhes do CT-e na Central DF-e';
+export const TOOLTIP_ABRIR_BASE_NFE = 'Abrir em Notas de compra';
+export const TOOLTIP_ABRIR_BASE_CTE = 'Abrir em Conhecimentos de transporte (CT-e)';
+export const TOOLTIP_VER_CTE = 'Ver detalhes do CT-e em Notas recebidas';
 export const TOOLTIP_CONFERIR_CTE = 'Conferir, marcar divergente ou ignorar CT-e';
 export const TOOLTIP_IMPORTAR_XML_NFE =
-  'Baixar e armazenar XML na Base NF-e Entrada Importada';
+  'Baixar e guardar o arquivo em Notas de compra';
 export const TOOLTIP_IMPORTAR_XML_CTE =
-  'Armazenar XML na Base CT-e Importada';
+  'Guardar o arquivo em Conhecimentos de transporte (CT-e)';
 export const TOOLTIP_BAIXAR_XML = 'Exportar XML armazenado localmente (sem nova consulta SEFAZ)';
 export const TOOLTIP_IMPRIMIR_DANFE = 'Abrir DANFE em nova aba a partir do XML armazenado';
 export const TOOLTIP_IMPRIMIR_DACTE = 'Abrir DACTE em nova aba a partir do XML armazenado';

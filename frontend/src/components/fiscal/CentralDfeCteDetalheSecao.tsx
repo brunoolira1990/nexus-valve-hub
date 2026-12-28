@@ -54,7 +54,7 @@ export function CentralDfeCteDetalheSecao({ open, row, onClose }: Props) {
 
   if (!open) return null;
   return (
-    <DedicatedSection title="CT-e Transportadora — Central DF-e" onClose={onClose} className="mt-4">
+    <DedicatedSection title="Conhecimento de transporte (CT-e)" onClose={onClose} className="mt-4">
       <div className="space-y-4 text-sm">
         <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-warning-soft-foreground text-xs">
           CT-e não possui Manifestação do Destinatário.
@@ -117,7 +117,7 @@ export function CentralDfeCteDetalheSecao({ open, row, onClose }: Props) {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Use &quot;Abrir CT-e&quot; na listagem para abrir o registro completo na Base CT-e Importada.
+          Use &quot;Abrir CT-e&quot; na listagem para abrir o registro completo em Conhecimentos de transporte.
         </p>
       </div>
     </DedicatedSection>

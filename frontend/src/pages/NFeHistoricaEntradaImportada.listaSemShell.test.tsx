@@ -84,7 +84,7 @@ describe('NFeHistoricaEntradaImportada (grade) — permanece fora do FormShell (
   it('usa PageHeader próprio e não monta shell, pipeline ou chatter', () => {
     renderLista();
 
-    expect(screen.getByRole('heading', { name: 'Base de NF-e Entrada Importada' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Notas de compra' })).toBeInTheDocument();
     expect(screen.queryByTestId('form-shell')).toBeNull();
     expect(screen.queryByTestId('form-shell-header')).toBeNull();
     expect(screen.queryByTestId('form-shell-content')).toBeNull();

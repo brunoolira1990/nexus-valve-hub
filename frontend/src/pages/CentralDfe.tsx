@@ -396,7 +396,7 @@ function resumoParaLinhaCentral(m: NFeDestinadaDocumento): CentralDfeDocumento {
     uf: '',
     valor_total: m.valor_nf,
     status_entrada: 'IMPORTADO_BASE',
-    status_entrada_label: xmlArmazenado ? 'Base NF-e Entrada Importada' : 'Resumo DF-e — pendente XML',
+    status_entrada_label: xmlArmazenado ? 'Já em Notas de compra' : 'Resumo recebido — falta o arquivo da nota',
     tipo_label: 'NF-e Fornecedor',
     detalhe_rota: xmlArmazenado ? '/nfe-entrada-historica-importada' : '',
     empresa_id: m.empresa_id,
@@ -655,7 +655,7 @@ const CentralDfe = () => {
       let syncComSucesso = false;
 
       try {
-        // Sync automático permitido: captura DF-e + consulta resumos destinados (sem manifestar/baixar XML).
+        // Sync automático permitido: captura documentos recebidos + consulta resumos destinados (sem manifestar/baixar XML).
         try {
           const captura = await centralDfeService.capturarSefaz({
             empresa_id: empresaId,
@@ -670,8 +670,8 @@ const CentralDfe = () => {
             const erros = captura.erros ?? [];
             const msgCert = erros.find((e) => /certificado/i.test(e));
             erroMsg = msgCert
-              ? 'Certificado digital não disponível/configurado para atualização DF-e.'
-              : erros[0] || 'Não foi possível atualizar DF-e automaticamente.';
+              ? 'Certificado digital não disponível/configurado para atualização documentos recebidos.'
+              : erros[0] || 'Não foi possível atualizar documentos recebidos automaticamente.';
           } else {
             const avisos = captura.avisos ?? [];
             const mensagens = captura.mensagens ?? [];
@@ -699,10 +699,10 @@ const CentralDfe = () => {
           }
         } catch (err) {
           const msg = apiErrorMessage(err, {
-            fallback: 'Não foi possível atualizar DF-e automaticamente.',
+            fallback: 'Não foi possível atualizar documentos recebidos automaticamente.',
           });
           erroMsg = /certificado/i.test(msg)
-            ? 'Certificado digital não disponível/configurado para atualização DF-e.'
+            ? 'Certificado digital não disponível/configurado para atualização documentos recebidos.'
             : msg;
         }
 
@@ -764,7 +764,7 @@ const CentralDfe = () => {
       },
       {
         key: 'estado_consolidado',
-        label: 'Estado (Inbox)',
+        label: 'Estado',
         value: filters.estado_consolidado ?? '',
         options: ESTADOS_INBOX_FILTRO,
       },
@@ -774,7 +774,7 @@ const CentralDfe = () => {
         value: filters.status_entrada ?? '',
         options: [
           { value: 'PENDENTE_ENTRADA', label: 'Pendente de entrada' },
-          { value: 'IMPORTADO_BASE', label: 'Importado — base DF-e' },
+          { value: 'IMPORTADO_BASE', label: 'Já guardado em Notas de compra / CT-e' },
           { value: 'CONFERIDO', label: 'Conferido' },
           { value: 'DIVERGENTE', label: 'Divergente' },
           { value: 'IGNORADO', label: 'Ignorado' },
@@ -911,7 +911,7 @@ const CentralDfe = () => {
   return (
     <div className="erp-page">
       <PageHeader
-        title="Inbox Fiscal"
+        title="Notas recebidas"
         subtitle="NF-e de fornecedor e CT-e na mesma fila de recebimento. Estados consolidados refletem manifestação, conferência e estoque — sem substituir o detalhe fiscal abaixo de cada badge quando houver alerta."
         icon={Inbox}
       />
@@ -926,7 +926,7 @@ const CentralDfe = () => {
           {atualizandoDfe && (
             <span className="inline-flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Atualizando DF-e…
+              Atualizando documentos recebidos…
             </span>
           )}
           {!atualizandoDfe && ultimaAtualizacao && (
@@ -1089,7 +1089,7 @@ const CentralDfe = () => {
         {!loading && error && <ErrorState message={error} onRetry={() => void reload()} />}
         {!loading && !error && linhasExibidas.length === 0 && (
           <EmptyState
-            title="Nenhum DF-e encontrado no filtro atual"
+            title="Nenhum documento recebido no filtro atual"
             description={
               dataEmissaoInicio || dataEmissaoFim || competenciaEmissao
                 ? `Não há documentos de fornecedores ou transportadoras para ${periodoFiltroLabel}. Tente ampliar o período, use "Atualizar agora" ou marque "Incluir já tratados".`
@@ -1111,7 +1111,7 @@ const CentralDfe = () => {
                   <th className="whitespace-nowrap text-xs min-w-[8.5rem]">CNPJ emitente</th>
                   <th className="whitespace-nowrap w-[5.5rem]">Emissão</th>
                   <th className="text-right whitespace-nowrap w-[5.5rem]">Valor</th>
-                  <th className="min-w-[9rem]">Estado (Inbox)</th>
+                  <th className="min-w-[9rem]">Estado</th>
                   <th className={CLASSE_COLUNA_MANIFEST_TH} title="Manifestação do Destinatário">
                     Manifest.
                   </th>
@@ -1315,7 +1315,7 @@ const CentralDfe = () => {
               ? {
                   title: 'Armazenar XML do CT-e',
                   message:
-                    'O XML será confirmado na Base CT-e Importada, sem gerar financeiro, estoque, expedição, rateio ou apuração automática.',
+                    'O arquivo será confirmado em Conhecimentos de transporte (CT-e), sem gerar financeiro, estoque, expedição, rateio ou apuração automática.',
                   confirmLabel: 'Armazenar XML',
                   loading: loadingAcaoManual,
                   onConfirm: () => void executarArmazenarXmlCte(() => recarregarTudo()),

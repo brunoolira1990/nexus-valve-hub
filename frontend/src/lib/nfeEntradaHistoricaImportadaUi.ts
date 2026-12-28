@@ -11,14 +11,14 @@ export const LABEL_STATUS_OPERACIONAL_NFE_ENTRADA_HISTORICA: Record<
   StatusOperacionalNfeEntradaHistorica,
   string
 > = {
-  aguardando_conferencia: 'Aguardando conferência',
-  conferencia_em_andamento: 'Conferência em andamento',
-  aguardando_estoque: 'Aguardando estoque',
-  entrada_realizada: 'Entrada realizada',
+  aguardando_conferencia: 'Nova — a conferir',
+  conferencia_em_andamento: 'Em conferência',
+  aguardando_estoque: 'Conferida — falta entrar no estoque',
+  entrada_realizada: 'Conferida — já no estoque',
 };
 
 export const STATUS_CONFERENCIA_FILTRO_OPCOES = [
-  { value: '', label: 'Status conferência (todos)' },
+  { value: '', label: 'Estado (todos)' },
   { value: 'sem_conferencia', label: LABEL_STATUS_OPERACIONAL_NFE_ENTRADA_HISTORICA.aguardando_conferencia },
   { value: 'pendente', label: LABEL_STATUS_OPERACIONAL_NFE_ENTRADA_HISTORICA.conferencia_em_andamento },
   { value: 'finalizada', label: LABEL_STATUS_OPERACIONAL_NFE_ENTRADA_HISTORICA.aguardando_estoque },

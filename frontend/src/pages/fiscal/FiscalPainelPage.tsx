@@ -29,11 +29,13 @@ import {
 } from './fiscalShared';
 
 const ATALHOS = [
-  { rota: '/central-dfe', titulo: 'Inbox Fiscal', detalhe: 'DF-e recebidos e manifestação', icon: Inbox },
-  { rota: '/nfe-saida', titulo: 'NF-e de saída', detalhe: 'Emissão, conferência e eventos', icon: ArrowUpCircle },
+  { rota: '/central-dfe', titulo: 'Notas recebidas', detalhe: 'Documentos recebidos e manifestação', icon: Inbox },
+  { rota: '/nfe-entrada-historica-importada', titulo: 'Notas de compra', detalhe: 'Conferência, estoque e contas a pagar', icon: Inbox },
+  { rota: '/nfe-saida', titulo: 'Notas fiscais de venda (NF-e)', detalhe: 'Emissão, conferência e eventos', icon: ArrowUpCircle },
   { rota: '/nfe-entrada', titulo: 'Entrada própria', detalhe: 'Devoluções e entradas emitidas', icon: ArrowDownCircle },
-  { rota: '/cte-entrada', titulo: 'CT-e de entrada', detalhe: 'Frete, rateio e financeiro', icon: Truck },
-  { rota: '/fiscal/mdfe', titulo: 'MDF-e', detalhe: 'Manifesto de documentos fiscais', icon: ScrollText },
+  { rota: '/cte-historico-importado', titulo: 'Conhecimentos de transporte (CT-e)', detalhe: 'Frete, rateio e financeiro', icon: Truck },
+  { rota: '/nfe-historica-importada', titulo: 'Notas fiscais de venda (NF-e) — arquivo antigo', detalhe: 'Notas do sistema anterior, só consulta', icon: ArrowUpCircle },
+  { rota: '/fiscal/mdfe', titulo: 'Manifesto de transporte (MDF-e)', detalhe: 'Manifesto de documentos fiscais', icon: ScrollText },
   { rota: '/apuracao-fiscal', titulo: 'Apuração', detalhe: 'ICMS, IPI, PIS/COFINS e fechamento', icon: Calculator },
   { rota: '/fiscal/guias-difal-fcp', titulo: 'Guias DIFAL/FCP', detalhe: 'Recolhimentos por UF de destino', icon: Receipt },
   { rota: '/fiscal/certificados-digitais', titulo: 'Certificados digitais', detalhe: 'Validade do A1 por empresa', icon: KeyRound },
@@ -104,33 +106,33 @@ const FiscalPainelPage = () => {
         <section aria-label="Indicadores fiscais do mês" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
             icon={<ArrowUpCircle className="h-4 w-4" />}
-            label="NF-e saída autorizadas"
+            label="Notas de venda autorizadas"
             value={String(kpis.nfe_saida_autorizadas)}
             detail={fmtMoeda(kpis.valor_saidas_autorizadas)}
           />
           <KpiCard
             icon={<FileWarning className="h-4 w-4" />}
-            label="NF-e rejeitadas/erro"
+            label="Notas de venda rejeitadas/erro"
             value={String(kpis.nfe_saida_rejeitadas)}
             detail="no mês, precisam de correção"
             tom={kpis.nfe_saida_rejeitadas > 0 ? 'erro' : undefined}
           />
           <KpiCard
             icon={<ArrowDownCircle className="h-4 w-4" />}
-            label="NF-e de entrada"
+            label="Notas de compra"
             value={String(kpis.nfe_entrada_mes)}
             detail={fmtMoeda(kpis.valor_entradas_mes)}
           />
           <KpiCard
             icon={<Inbox className="h-4 w-4" />}
-            label="DF-e aguardando manifestação"
+            label="Documentos aguardando manifestação"
             value={String(kpis.dfe_aguardando_manifestacao)}
-            detail="fila do Inbox Fiscal"
+            detail="fila de Notas recebidas"
             tom={kpis.dfe_aguardando_manifestacao > 0 ? 'alerta' : undefined}
           />
           <KpiCard
             icon={<Truck className="h-4 w-4" />}
-            label="CT-e do mês"
+            label="Conhecimentos de transporte do mês"
             value={String(kpis.cte_mes)}
             detail={`${fmtMoeda(kpis.valor_frete_cte_mes)} em frete`}
           />
@@ -143,7 +145,7 @@ const FiscalPainelPage = () => {
           />
           <KpiCard
             icon={<ScrollText className="h-4 w-4" />}
-            label="MDF-e abertos"
+            label="Manifestos de transporte abertos"
             value={String(kpis.mdfe_abertos)}
             detail="autorizados sem encerramento"
           />

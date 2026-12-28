@@ -34,9 +34,9 @@ def _checar_duplicidade(chave: str) -> str | None:
     if NFeEntrada.objects.filter(chave_acesso=chave).exists():
         return 'Esta chave já consta em NF-e Entrada operacional.'
     if NFeEntradaHistoricaImportada.objects.filter(chave_acesso=chave).exists():
-        return 'Esta chave já consta na Base NF-e Entrada Importada (fornecedor).'
+        return 'Esta chave já consta na Notas de compra (fornecedor).'
     if NFeSaidaHistoricaImportada.objects.filter(chave_acesso=chave).exists():
-        return 'Esta chave já consta na Base NF-e Saída Importada.'
+        return 'Esta chave já consta na Notas fiscais de venda (NF-e) — arquivo antigo.'
     return None
 
 
@@ -86,8 +86,8 @@ def importar_arquivos_entrada_propria_emitida(arquivos: list[tuple[str, bytes]])
                         '(emitente = Empresa cadastrada e tpNF=0).'
                     ),
                     acao_sugerida=(
-                        'Para compras de fornecedor use Base NF-e Entrada Importada. '
-                        'Para vendas históricas use Base NF-e Saída Importada. '
+                        'Para compras de fornecedor use Notas de compra. '
+                        'Para vendas antigas use o arquivo antigo de Notas fiscais de venda. '
                         f'{ACAO_IMPORTAR_ENTRADA_PROPRIA_EMITIDA}'
                     ),
                 )

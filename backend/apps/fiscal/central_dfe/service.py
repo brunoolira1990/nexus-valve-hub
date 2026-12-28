@@ -53,7 +53,7 @@ STATUS_ENTRADA_LABELS = {
     'JA_LANCADO': 'Já lançado no ERP',
 }
 
-LABEL_BASE_NFE_ENTRADA_IMPORTADA = 'Base NF-e Entrada Importada'
+LABEL_BASE_NFE_ENTRADA_IMPORTADA = 'Notas de compra'
 
 # Visão principal: fila de entrada — sem lançamento operacional nem tratamento concluído.
 VISAO_PADRAO_STATUSES = frozenset({'PENDENTE_ENTRADA', 'IMPORTADO_BASE'})
@@ -357,7 +357,7 @@ def _chaves_nfe_historica_importada(empresa_id: int) -> set[str]:
 def _status_xml_manifestacao_label(status_xml: str) -> str:
     st = (status_xml or '').upper()
     labels = {
-        'RESUMO': 'Resumo DF-e',
+        'RESUMO': 'Resumo recebido',
         'DISPONIVEL': 'XML disponível',
         'BAIXADO': 'XML armazenado',
         'PENDENTE': 'Pendente XML',
@@ -490,7 +490,7 @@ def documento_central_nfe_historica(
     chaves_lancadas: set[str] | None = None,
     manifestacao: NFeDestinadaManifestacao | None = None,
 ) -> DocumentoCentralDfe | None:
-    """Monta linha da Central DF-e para NF-e na Base NF-e Entrada Importada."""
+    """Monta linha da Central DF-e para NF-e na Notas de compra."""
     if eh_documento_homologacao(doc):
         return None
     chave = (doc.chave_acesso or '').strip()

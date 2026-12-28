@@ -134,7 +134,7 @@ describe('Shell único — breadcrumb e abas sem submenu lateral', () => {
       <MemoryRouter initialEntries={['/central-dfe']}>
         <Routes>
           <Route element={<MainLayout />}>
-            <Route path="/central-dfe" element={<PageHeader title="Inbox Fiscal" />} />
+            <Route path="/central-dfe" element={<PageHeader title="Notas recebidas" />} />
           </Route>
         </Routes>
       </MemoryRouter>,

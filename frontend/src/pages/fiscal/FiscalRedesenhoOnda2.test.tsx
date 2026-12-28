@@ -37,7 +37,7 @@ beforeEach(() => {
       certificados_em_alerta: 1,
     },
     pendencias: [{
-      codigo: 'manifestacao', titulo: '5 DF-e aguardando manifestação',
+      codigo: 'manifestacao', titulo: '5 Documentos aguardando manifestação',
       quantidade: 5, rota: '/central-dfe', severidade: 'media',
     }],
     apuracao: null, numeracoes: [], certificados: [],
@@ -88,9 +88,9 @@ describe('Fiscal redesenho Onda 2', () => {
   it('painel mostra KPIs e pendências acionáveis', async () => {
     render(<MemoryRouter><FiscalPainelPage /></MemoryRouter>);
     expect(await screen.findByText('Painel Fiscal')).toBeTruthy();
-    expect(await screen.findByText('5 DF-e aguardando manifestação')).toBeTruthy();
-    expect(screen.getByText('NF-e saída autorizadas')).toBeTruthy();
-    expect(screen.getByText('MDF-e')).toBeTruthy();
+    expect(await screen.findByText('5 Documentos aguardando manifestação')).toBeTruthy();
+    expect(screen.getByText('Notas de venda autorizadas')).toBeTruthy();
+    expect(screen.getByText('Manifesto de transporte (MDF-e)')).toBeTruthy();
   });
 
   it('lista de MDF-e mostra documento aberto', async () => {

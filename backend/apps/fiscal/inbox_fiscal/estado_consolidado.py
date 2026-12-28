@@ -231,7 +231,7 @@ def derivar_estado_nfe_fornecedor_historica(
                 meta.setdefault(
                     'observacao',
                     'Chave também registrada em NF-e Entrada operacional; '
-                    'conferência/estoque da base importada ainda não concluídos.',
+                    'conferência/estoque em Notas de compra ainda não concluídos.',
                 )
         return _resultado(estado, motivo=motivo, detalhes=meta or None)
 

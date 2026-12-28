@@ -1,4 +1,4 @@
-"""Download manual de XML completo e classificação como Base DF-e Importada."""
+"""Download manual de XML completo e classificação como Notas recebidas."""
 
 from __future__ import annotations
 
@@ -167,15 +167,15 @@ def baixar_xml_documento_destinatario(
             )
             if not gravou:
                 raise BaixarXmlDestinatarioError(
-                    'Não foi possível gravar o XML na Base NF-e Entrada Importada.',
+                    'Não foi possível gravar o XML na Notas de compra.',
                 )
             nf_hist.refresh_from_db()
             if not (nf_hist.xml_conteudo or '').strip():
                 raise BaixarXmlDestinatarioError(
-                    'XML não foi persistido na Base NF-e Entrada Importada.',
+                    'XML não foi persistido na Notas de compra.',
                 )
     else:
-        raise BaixarXmlDestinatarioError('NF-e não foi vinculada na Base NF-e Entrada Importada.')
+        raise BaixarXmlDestinatarioError('NF-e não foi vinculada na Notas de compra.')
 
     agora = timezone.now()
     documento.status_xml = NFeDestinadaManifestacao.StatusXml.BAIXADO
@@ -196,7 +196,7 @@ def baixar_xml_documento_destinatario(
     evt = registrar_evento_manifestacao(
         documento,
         tipo_acao=NFeDestinadaManifestacaoEvento.TipoAcao.BAIXA_XML,
-        descricao='XML completo baixado e classificado como Base DF-e Importada.',
+        descricao='Arquivo completo baixado e guardado.',
         usuario=usuario,
         resultado_resumido='XML baixado',
         cstat=parsed.cstat,

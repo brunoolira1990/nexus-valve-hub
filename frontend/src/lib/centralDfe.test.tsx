@@ -165,7 +165,7 @@ describe('CentralDfe', () => {
     vi.clearAllMocks();
   });
 
-  it('renderiza Inbox Fiscal com badge de estado consolidado', async () => {
+  it('renderiza Notas recebidas com badge de estado consolidado', async () => {
     vi.mocked(usePaginatedList).mockReturnValue({
       ...paginatedWithData,
       items: [
@@ -190,7 +190,7 @@ describe('CentralDfe', () => {
       ],
     ]);
     renderWithRouter(<CentralDfe />);
-    expect(screen.getByRole('heading', { name: /Inbox Fiscal/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Notas recebidas/i })).toBeInTheDocument();
     await waitFor(() => {
       const tabela = screen.getByRole('table');
       expect(within(tabela).getByText('10 / 1')).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('CentralDfe', () => {
       totalPages: 0,
     });
     renderWithRouter(<CentralDfe />);
-    expect(screen.getByText(/Nenhum DF-e encontrado no filtro atual/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nenhum documento recebido no filtro atual/i)).toBeInTheDocument();
   });
 
   it('abre workspace ao clicar na linha', async () => {

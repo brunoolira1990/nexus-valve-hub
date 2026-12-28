@@ -13,16 +13,16 @@ const routerFuture = {
 describe('ManifestacaoDestinatario', () => {
   afterEach(() => cleanup());
 
-  it('redireciona rota legada para Inbox Fiscal (/central-dfe)', () => {
+  it('redireciona rota legada para Notas recebidas (/central-dfe)', () => {
     render(
       <MemoryRouter initialEntries={['/manifestacao-destinatario']} future={routerFuture}>
         <Routes>
           <Route path="/manifestacao-destinatario" element={<ManifestacaoDestinatario />} />
-          <Route path="/central-dfe" element={<div data-testid="inbox-fiscal">Inbox Fiscal</div>} />
+          <Route path="/central-dfe" element={<div data-testid="inbox-fiscal">Notas recebidas</div>} />
         </Routes>
       </MemoryRouter>,
     );
     expect(screen.getByTestId('inbox-fiscal')).toBeInTheDocument();
-    expect(screen.getByText('Inbox Fiscal')).toBeInTheDocument();
+    expect(screen.getByText('Notas recebidas')).toBeInTheDocument();
   });
 });

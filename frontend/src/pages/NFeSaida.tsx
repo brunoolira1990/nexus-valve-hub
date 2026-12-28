@@ -441,10 +441,15 @@ const NFeSaida = () => {
     <div>
       {!secaoAberta ? (
       <ListPageShell
-        title="NF-e de saída"
+        title="Notas fiscais de venda (NF-e)"
         description="Notas emitidas e o status de cada uma na SEFAZ. Toque numa nota para abrir a página dela. Notas em homologação são teste, sem valor fiscal e fora da apuração."
         onAdd={openNew}
         addLabel="Nova NF-e"
+        actions={
+          <button type="button" className="erp-btn-outline" onClick={() => navigate('/nfe-historica-importada')}>
+            Arquivo antigo
+          </button>
+        }
         searchValue={search}
         onSearch={setSearch}
         searchPlaceholder="Buscar por número ou cliente..."

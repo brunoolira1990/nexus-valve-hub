@@ -169,7 +169,6 @@ import NFeHistoricaImportada from "./pages/NFeHistoricaImportada";
 import NFeHistoricaEntradaImportada from "./pages/NFeHistoricaEntradaImportada";
 import NFeEntradaConferenciaPage from "./pages/NFeEntradaConferencia";
 import PainelFiscalGerencialHistorico from "./pages/PainelFiscalGerencialHistorico";
-import CTeEntrada from "./pages/CTeEntrada";
 import CTeHistoricoImportado from "./pages/CTeHistoricoImportado";
 import Certificados from "./pages/Certificados";
 import CertificadosFornecedor from "./pages/CertificadosFornecedor";
@@ -490,7 +489,7 @@ const App = () => (
         <Route path="nfe-entrada/:id/itens/:itemId" element={<NFeEntradaItemPage />} />
         <Route path="nfe-entrada/:id/reabrir" element={<NFeEntradaReabrirPage />} />
         <Route path="visao-gerencial-nfe-historica" element={<PainelFiscalGerencialHistorico />} />
-        <Route path="cte-entrada" element={<CTeEntrada />} />
+        <Route path="cte-entrada" element={<Navigate to="/cte-historico-importado?estado=CONFERIDO" replace />} />
         <Route path="cte-historico-importado" element={<CTeHistoricoImportado />} />
         <Route path="certificados" element={<Certificados />} />
         <Route path="certificados-fornecedor" element={<CertificadosFornecedor />} />

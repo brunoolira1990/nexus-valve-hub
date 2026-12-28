@@ -165,7 +165,7 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
         <CTeEntrada />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'CT-e Entrada' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Conhecimentos de transporte (CT-e)' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Transportadora' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'ICMS' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum CT-e operacional encontrado.')).toBeInTheDocument();
@@ -183,8 +183,8 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
         <CTeHistoricoImportado />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Base de CT-e Importada' })).toBeInTheDocument();
-    expect(screen.getByText('Nenhum XML de CT-e encontrado.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Conhecimentos de transporte (CT-e)' })).toBeInTheDocument();
+    expect(screen.getByText('Nenhum conhecimento de transporte encontrado.')).toBeInTheDocument();
     expect(screen.queryByText(CHAVE_CTE)).not.toBeInTheDocument();
   });
 
