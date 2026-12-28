@@ -96,14 +96,14 @@ function renderPage() {
   );
 }
 
-describe('ERP 4.0.13.1 — Atendimentos Operacionais', () => {
+describe('ERP 4.0.13.1 — Separação e atendimento de pedidos', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renderiza título Atendimentos Operacionais', () => {
+  it('renderiza título Separação e atendimento de pedidos', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: 'Atendimentos Operacionais' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Separação e atendimento de pedidos' })).toBeInTheDocument();
   });
 
   it('não mostra filtro Produto (ID) nem NF saída (ID)', () => {

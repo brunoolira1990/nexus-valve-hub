@@ -159,7 +159,7 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
     render(<AlocarEntradaParaVendaBlock itemConferenciaId={10} produtoId={1} />);
     await waitFor(() => expect(alocacaoAtendimentoService.resumoEntradaVenda).toHaveBeenCalled());
     abrirBloco();
-    await waitFor(() => expect(screen.getByText('Qty: sem alocação')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Quantidade: sem reserva/separação')).toBeInTheDocument());
     expect(screen.getByPlaceholderText(/Filtrar por nº do PV ou cliente/i)).toBeInTheDocument();
     await waitFor(() =>
       expect(alocacaoAtendimentoService.opcoesPedidosVendaItens).toHaveBeenCalledWith(
@@ -206,7 +206,7 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
     expect(alocacaoAtendimentoService.alocarEntradaVenda).toHaveBeenCalledWith(
       expect.objectContaining({ item_conferencia_id: 10, pedido_venda_item_id: 99 }),
     );
-    await waitFor(() => expect(screen.getByText('Qty: parcial')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Quantidade: parcial')).toBeInTheDocument());
     expect(screen.getByText(/Alocado:\s*4\.000/)).toBeInTheDocument();
     expect(screen.getByText(/qty 4\.000/)).toBeInTheDocument();
   });
@@ -253,7 +253,7 @@ describe('AlocarEntradaParaVendaBlock — lazy load e erro', () => {
     // Confirmação em seção dedicada (sem confirm() do navegador).
     fireEvent.click(await screen.findByRole('button', { name: 'Desvincular alocação' }));
     await waitFor(() => expect(alocacaoAtendimentoService.desvincularEntradaVenda).toHaveBeenCalledWith(1));
-    await waitFor(() => expect(screen.getByText('Qty: sem alocação')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Quantidade: sem reserva/separação')).toBeInTheDocument());
     expect(screen.queryByText(/qty 4\.000/)).not.toBeInTheDocument();
   });
 

@@ -362,6 +362,35 @@ const EstoqueAvancadoPage = () => {
           Mínimo vazio herda o estoque mínimo do cadastro do produto. Ponto de pedido
           vazio usa o mínimo como gatilho do alerta.
         </p>
+        {parametros.length > 0 ? (
+          <ul className="mt-4 divide-y divide-border">
+            {parametros.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
+                <span className="min-w-[240px] flex-1">
+                  <strong>{p.produto_descricao}</strong>
+                  <span className="block text-xs text-muted-foreground">
+                    {p.produto_codigo}
+                    {p.deposito_padrao_nome ? ` · ${p.deposito_padrao_nome}` : ''}
+                    {p.localizacao_padrao_codigo ? ` / ${p.localizacao_padrao_codigo}` : ''}
+                  </span>
+                </span>
+                <span className="tabular-nums text-[13px]">
+                  mín {fmtQtd(p.estoque_minimo ?? p.produto_estoque_minimo_legado)} · ponto{' '}
+                  {fmtQtd(p.ponto_pedido)} · máx {fmtQtd(p.estoque_maximo)} · disponível{' '}
+                  <strong>{fmtQtd(p.disponivel.disponivel)}</strong>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-[14px] text-muted-foreground">
+            Nenhum parâmetro cadastrado ainda — os alertas usam o estoque mínimo do produto.
+          </p>
+        )}
+        <details className="mt-4">
+          <summary className="cursor-pointer text-[14px] font-semibold text-nexus-petrol">
+            Novo parâmetro ou editar parâmetro de um produto
+          </summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <ProdutoBuscaSelect label="Produto do parâmetro" valueId={paramProduto?.id ?? null} onSelect={setParamProduto} />
           <label className={labelClass}>
@@ -377,8 +406,8 @@ const EstoqueAvancadoPage = () => {
             <input aria-label="Ponto de pedido" className={inputClass} inputMode="decimal" value={paramPonto} onChange={(e) => setParamPonto(e.target.value)} />
           </label>
           <label className={labelClass}>
-            Lead time (dias)
-            <input aria-label="Lead time em dias" className={inputClass} inputMode="numeric" value={paramLead} onChange={(e) => setParamLead(e.target.value)} />
+            Prazo de reposição (dias)
+            <input aria-label="Prazo de reposição em dias" className={inputClass} inputMode="numeric" value={paramLead} onChange={(e) => setParamLead(e.target.value)} />
           </label>
           <label className={labelClass}>
             Lote de compra
@@ -429,31 +458,7 @@ const EstoqueAvancadoPage = () => {
         >
           Salvar parâmetro
         </button>
-        {parametros.length > 0 ? (
-          <ul className="mt-4 divide-y divide-border">
-            {parametros.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
-                <span className="min-w-[240px] flex-1">
-                  <strong>{p.produto_descricao}</strong>
-                  <span className="block text-xs text-muted-foreground">
-                    {p.produto_codigo}
-                    {p.deposito_padrao_nome ? ` · ${p.deposito_padrao_nome}` : ''}
-                    {p.localizacao_padrao_codigo ? ` / ${p.localizacao_padrao_codigo}` : ''}
-                  </span>
-                </span>
-                <span className="tabular-nums text-[13px]">
-                  mín {fmtQtd(p.estoque_minimo ?? p.produto_estoque_minimo_legado)} · ponto{' '}
-                  {fmtQtd(p.ponto_pedido)} · máx {fmtQtd(p.estoque_maximo)} · disponível{' '}
-                  <strong>{fmtQtd(p.disponivel.disponivel)}</strong>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-[14px] text-muted-foreground">
-            Nenhum parâmetro cadastrado ainda — os alertas usam o estoque mínimo do produto.
-          </p>
-        )}
+        </details>
       </section>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -461,6 +466,19 @@ const EstoqueAvancadoPage = () => {
           <h2 className="font-display text-base font-semibold text-nexus-petrol">
             Depósitos e localizações
           </h2>
+          <ul className="mt-4 divide-y divide-border">
+            {depositos.map((d) => (
+              <li key={d.id} className="py-2.5 text-[14px]">
+                <strong>{d.codigo} — {d.nome}</strong>
+                <span className="block text-xs text-muted-foreground">
+                  {d.empresa_nome} · {d.localizacoes_count} localização(ões)
+                  {localizacoes.filter((l) => l.deposito === d.id).length
+                    ? ` · ${localizacoes.filter((l) => l.deposito === d.id).map((l) => l.codigo).join(', ')}`
+                    : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className={labelClass}>
               Código do depósito
@@ -521,19 +539,6 @@ const EstoqueAvancadoPage = () => {
           >
             Criar localização
           </button>
-          <ul className="mt-4 divide-y divide-border">
-            {depositos.map((d) => (
-              <li key={d.id} className="py-2.5 text-[14px]">
-                <strong>{d.codigo} — {d.nome}</strong>
-                <span className="block text-xs text-muted-foreground">
-                  {d.empresa_nome} · {d.localizacoes_count} localização(ões)
-                  {localizacoes.filter((l) => l.deposito === d.id).length
-                    ? ` · ${localizacoes.filter((l) => l.deposito === d.id).map((l) => l.codigo).join(', ')}`
-                    : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section className="nexus-card p-5" aria-label="Movimentações manuais">
@@ -544,11 +549,33 @@ const EstoqueAvancadoPage = () => {
             Entrada/saída manual ajusta o saldo da corrida com trilha nas movimentações do estoque.
             Transferência só muda depósito/localização do saldo.
           </p>
+          {movimentacoes.length > 0 ? (
+            <ul className="mt-4 divide-y divide-border">
+              {movimentacoes.slice(0, 8).map((m) => (
+                <li key={m.id} className="py-2.5 text-[14px]">
+                  <strong>{m.tipo_label}</strong> · {m.produto_descricao}
+                  <span className="block text-xs text-muted-foreground">
+                    {m.produto_codigo}
+                    {m.corrida_numero ? ` · corrida ${m.corrida_numero}` : ''} ·{' '}
+                    {fmtQtd(m.quantidade_assinada)} (saldo {fmtQtd(m.saldo_antes)} →{' '}
+                    {fmtQtd(m.saldo_depois)})
+                    {m.deposito_nome ? ` · ${m.deposito_nome}` : ''}
+                    {m.motivo ? ` · ${m.motivo}` : ''}
+                    {m.criado_por_nome ? ` · ${m.criado_por_nome}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 inline-flex items-center gap-2 text-[14px] text-muted-foreground">
+              <Boxes className="h-4 w-4" /> Nenhuma movimentação manual registrada.
+            </p>
+          )}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <ProdutoBuscaSelect label="Produto da movimentação" valueId={movProduto?.id ?? null} onSelect={setMovProduto} />
             <label className={labelClass}>
-              Corrida (ID)
-              <input aria-label="Corrida da movimentação" className={inputClass} inputMode="numeric" placeholder="ID da corrida" value={movCorrida} onChange={(e) => setMovCorrida(e.target.value)} />
+              Código da corrida
+              <input aria-label="Corrida da movimentação" className={inputClass} inputMode="numeric" placeholder="Ex.: 123" value={movCorrida} onChange={(e) => setMovCorrida(e.target.value)} />
             </label>
             <label className={labelClass}>
               Tipo
@@ -607,28 +634,6 @@ const EstoqueAvancadoPage = () => {
           >
             <ArrowRightLeft className="h-4 w-4" /> Registrar movimentação
           </button>
-          {movimentacoes.length > 0 ? (
-            <ul className="mt-4 divide-y divide-border">
-              {movimentacoes.slice(0, 8).map((m) => (
-                <li key={m.id} className="py-2.5 text-[14px]">
-                  <strong>{m.tipo_label}</strong> · {m.produto_descricao}
-                  <span className="block text-xs text-muted-foreground">
-                    {m.produto_codigo}
-                    {m.corrida_numero ? ` · corrida ${m.corrida_numero}` : ''} ·{' '}
-                    {fmtQtd(m.quantidade_assinada)} (saldo {fmtQtd(m.saldo_antes)} →{' '}
-                    {fmtQtd(m.saldo_depois)})
-                    {m.deposito_nome ? ` · ${m.deposito_nome}` : ''}
-                    {m.motivo ? ` · ${m.motivo}` : ''}
-                    {m.criado_por_nome ? ` · ${m.criado_por_nome}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 inline-flex items-center gap-2 text-[14px] text-muted-foreground">
-              <Boxes className="h-4 w-4" /> Nenhuma movimentação manual registrada.
-            </p>
-          )}
         </section>
       </div>
     </div>

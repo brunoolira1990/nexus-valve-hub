@@ -105,9 +105,9 @@ const KPI_CARDS_QUANTITATIVOS: {
   filter?: Record<string, string>;
 }[] = [
   { key: 'total_origens', label: 'Origens de entrada' },
-  { key: 'conciliadas', label: 'Qty: conciliadas', filter: { estado_operacional: 'CONCILIADO' } },
-  { key: 'parciais', label: 'Qty: parciais', filter: { estado_operacional: 'PARCIAL' } },
-  { key: 'divergentes', label: 'Qty: divergentes', filter: { estado_operacional: 'DIVERGENTE' } },
+  { key: 'conciliadas', label: 'Quantidade conciliada', filter: { estado_operacional: 'CONCILIADO' } },
+  { key: 'parciais', label: 'Quantidade parcial', filter: { estado_operacional: 'PARCIAL' } },
+  { key: 'divergentes', label: 'Quantidade divergente', filter: { estado_operacional: 'DIVERGENTE' } },
 ];
 
 /** Preferência S4B-B: bloco quantitativo quando presente; senão só documentais. */
@@ -209,7 +209,7 @@ const AtendimentosEstoque = () => {
   return (
     <div>
       <PageHeader
-        title="Atendimentos Operacionais"
+        title="Separação e atendimento de pedidos"
         description="Atendimento operacional de itens por pedido, faturamento e NF-e. Acompanhe retiradas no fornecedor, entregas diretas, entradas pendentes, entradas conciliadas e vínculos com compras, NF-e entrada e CT-e. Esta tela não movimenta estoque nem gera financeiro automaticamente."
       />
 
@@ -222,7 +222,7 @@ const AtendimentosEstoque = () => {
                 {exibicao.quantitativos && exibicao.bloco ? (
                   <div data-testid="kpis-conciliacao-quantitativa">
                     <p className="text-xs text-muted-foreground mb-1.5">
-                      Conciliação quantitativa (por item de entrada)
+                      Conferência de quantidades (por item de entrada)
                     </p>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                       {exibicao.quantitativos.map((card) => (
@@ -317,17 +317,17 @@ const AtendimentosEstoque = () => {
             </select>
           </div>
           <div>
-            <label className="erp-label">Qty (estado operacional)</label>
+            <label className="erp-label">Quantidade (situação da reserva/separação)</label>
             <select
               className="erp-select mt-1 w-full"
               value={filterParams.estado_operacional}
               onChange={(e) => setFilter('estado_operacional', e.target.value)}
             >
               <option value="">Todos</option>
-              <option value="SEM_ALOCACAO">Qty: sem alocação</option>
-              <option value="PARCIAL">Qty: parcial</option>
-              <option value="CONCILIADO">Qty: conciliado</option>
-              <option value="DIVERGENTE">Qty: divergente</option>
+              <option value="SEM_ALOCACAO">Quantidade: sem reserva/separação</option>
+              <option value="PARCIAL">Quantidade: parcial</option>
+              <option value="CONCILIADO">Quantidade: conciliada</option>
+              <option value="DIVERGENTE">Quantidade: divergente</option>
             </select>
           </div>
           <div>
@@ -458,8 +458,8 @@ const AtendimentosEstoque = () => {
                 <tr>
                   <td colSpan={8}>
                     <EmptyState
-                      title="Nenhum atendimento operacional encontrado."
-                      message="Crie alocações de atendimento a partir de um Pedido de Venda, Faturamento ou NF-e Saída para acompanhar retirada no fornecedor, entrega direta, entrada pendente ou entrada conciliada."
+                      title="Nenhum atendimento encontrado."
+                      message="Crie reservas/separações a partir de um Pedido de Venda, Faturamento ou NF-e Saída para acompanhar retirada no fornecedor, entrega direta, entrada pendente ou entrada conciliada."
                       actionLabel="Limpar filtros"
                       onAction={limparFiltros}
                     />
@@ -493,9 +493,9 @@ const AtendimentosEstoque = () => {
                       </div>
                     </td>
                     <td data-label="Quantidades" className="text-xs tabular-nums whitespace-nowrap">
-                      <div>Nec.: {fmtQty(row.quantidade_necessaria)}</div>
-                      <div>Atend.: {fmtQty(row.quantidade_atendida)}</div>
-                      <div>Pend.: {fmtQty(row.quantidade_pendente)}</div>
+                      <div>Necessário: {fmtQty(row.quantidade_necessaria)}</div>
+                      <div>Atendido: {fmtQty(row.quantidade_atendida)}</div>
+                      <div>Pendente: {fmtQty(row.quantidade_pendente)}</div>
                     </td>
                     <td data-label="Atendimento">
                       <div className="flex max-w-[200px] flex-wrap justify-end gap-1 sm:justify-start">
@@ -583,7 +583,7 @@ const AtendimentosEstoque = () => {
                         <Link
                           to={`/expedicao/nova?alocacao_atendimento_id=${row.id}`}
                           className="erp-btn-outline erp-btn-sm inline-flex w-full items-center justify-center gap-1 sm:w-auto text-primary"
-                          title="Gerar expedição a partir desta alocação"
+                          title="Gerar expedição a partir desta reserva/separação"
                         >
                           <ExternalLink className="h-3 w-3" />
                           Expedição

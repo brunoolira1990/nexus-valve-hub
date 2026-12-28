@@ -98,7 +98,7 @@ const Estoque = () => {
   return (
     <div>
       <PageHeader
-        title="Estoque / Saldos"
+        title="Saldos"
         description="Consulta de saldos, alertas e situação dos produtos em estoque."
         searchValue={search}
         onSearch={setSearch}

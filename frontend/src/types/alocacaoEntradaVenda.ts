@@ -77,10 +77,10 @@ export type ResumoEntradaVenda = {
 };
 
 export const LABEL_ESTADO_OPERACIONAL: Record<EstadoOperacionalEntradaVenda, string> = {
-  SEM_ALOCACAO: 'Qty: sem alocação',
-  PARCIAL: 'Qty: parcial',
-  CONCILIADO: 'Qty: conciliado',
-  DIVERGENTE: 'Qty: divergente',
+  SEM_ALOCACAO: 'Quantidade: sem reserva/separação',
+  PARCIAL: 'Quantidade: parcial',
+  CONCILIADO: 'Quantidade: conciliada',
+  DIVERGENTE: 'Quantidade: divergente',
 };
 
 export type AlocacaoAtendimentoEvento = {
