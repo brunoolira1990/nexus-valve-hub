@@ -178,7 +178,7 @@ describe('Etapa A — Central de Regras Fiscais e Páginas Dedicadas', () => {
     await waitFor(() => {
       expect(screen.getByText('Cenário Padrão SP')).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: 'Abrir cenário' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Abrir' })).toHaveAttribute(
       'href',
       '/regras-fiscais/saida/cenarios/7',
     );

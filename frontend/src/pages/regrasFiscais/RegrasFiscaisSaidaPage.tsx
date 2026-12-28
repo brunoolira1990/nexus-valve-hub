@@ -28,13 +28,11 @@ const RegrasFiscaisSaidaPage = () => {
       setCenarios([]);
       const status = (e as AxiosError)?.response?.status;
       if (status === 404) {
-        setErro(
-          'A API de cenários fiscais de saída não foi encontrada (404). Reinicie o backend para carregar as rotas.',
-        );
+        setErro('Não foi possível carregar as regras fiscais. Tente recarregar a página.');
       } else {
         setErro(
           apiErrorMessage(e, {
-            fallback: 'Não foi possível carregar os cenários fiscais de saída.',
+            fallback: 'Não foi possível carregar as regras fiscais. Tente recarregar a página.',
           }),
         );
       }
@@ -82,7 +80,7 @@ const RegrasFiscaisSaidaPage = () => {
     <div className="space-y-5">
       <PageHeader
         title="Regras Fiscais de Saída"
-        description="Gerencie cenários, escopos e configurações tributárias de saída (NF-e, propostas e vigências 2027+)."
+        description="Regras de imposto de saída por tipo de operação: onde cada regra vale e suas configurações (NF-e, propostas e vigências 2027+)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/regras-fiscais/nova" className="erp-btn-primary erp-btn-sm">
@@ -122,17 +120,17 @@ const RegrasFiscaisSaidaPage = () => {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="kpis-cenarios-saida">
         <div className="erp-card p-3">
-          <p className="text-[11px] text-muted-foreground">Cenários cadastrados</p>
+          <p className="text-[11px] text-muted-foreground">Tipos de operação cadastrados</p>
           <p className="mt-1 text-xl font-semibold font-mono">{metricas.total}</p>
         </div>
         <div className="erp-card p-3">
-          <p className="text-[11px] text-muted-foreground">Cenários ativos</p>
+          <p className="text-[11px] text-muted-foreground">Tipos de operação ativos</p>
           <p className="mt-1 text-xl font-semibold font-mono text-success-soft-foreground ">
             {metricas.ativos}
           </p>
         </div>
         <div className="erp-card p-3">
-          <p className="text-[11px] text-muted-foreground">Escopos mapeados</p>
+          <p className="text-[11px] text-muted-foreground">Onde as regras valem</p>
           <p className="mt-1 text-xl font-semibold font-mono">{metricas.totalEscopos}</p>
         </div>
         <div className="erp-card p-3">
@@ -155,7 +153,7 @@ const RegrasFiscaisSaidaPage = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <FolderKanban className="h-4 w-4 text-primary" />
-            <h2 className="text-base font-semibold">Cenários Fiscais de Saída</h2>
+            <h2 className="text-base font-semibold">Regras por tipo de operação</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -178,7 +176,7 @@ const RegrasFiscaisSaidaPage = () => {
         </div>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground py-6">Carregando cenários fiscais de saída…</p>
+          <p className="text-sm text-muted-foreground py-6">Carregando as regras fiscais de saída…</p>
         ) : null}
 
         {!loading && erro ? (
@@ -223,7 +221,7 @@ const RegrasFiscaisSaidaPage = () => {
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  {c.total_escopos ?? 0} escopo{(c.total_escopos ?? 0) === 1 ? '' : 's'}
+                  Vale para {c.total_escopos ?? 0} caso{(c.total_escopos ?? 0) === 1 ? '' : 's'}
                   {' · '}
                   {c.total_configuracoes ?? 0} configuração
                   {(c.total_configuracoes ?? 0) === 1 ? '' : 'ões'}
@@ -235,7 +233,7 @@ const RegrasFiscaisSaidaPage = () => {
                   to={`/regras-fiscais/saida/cenarios/${c.id}`}
                   className="erp-btn-primary erp-btn-sm"
                 >
-                  Abrir cenário
+                  Abrir
                 </Link>
                 <Link
                   to="/regras-fiscais/simulador?direcao=SAIDA"
@@ -250,7 +248,7 @@ const RegrasFiscaisSaidaPage = () => {
           {!loading && cenariosFiltrados.length === 0 && !erro ? (
             <div className="erp-card p-4 border-dashed opacity-70 flex items-center justify-center min-h-[100px] sm:col-span-2 lg:col-span-3">
               <span className="text-sm text-muted-foreground">
-                Nenhum cenário fiscal de saída encontrado para o filtro atual.
+                Nenhuma regra para tipo de operação encontrada para o filtro atual.
               </span>
             </div>
           ) : null}

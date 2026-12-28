@@ -17,7 +17,7 @@ export {
 } from '@/lib/regrasFiscaisEntradaHelpers';
 
 export const AVISO_CENARIO_SAIDA_CADASTRAL =
-  'Nesta fase, o cenário fiscal de saída é cadastral. Propostas continuam usando as regras fiscais atuais até a migração do motor. Use o comparativo em propostas (botão “Comparar fiscal”) para homologar o cenário novo. Após validar a cobertura, ative o cenário em propostas específicas antes de ligar a flag global.';
+  'Por enquanto, estas regras de saída ficam só cadastradas: as propostas continuam usando as regras fiscais atuais. Use o botão “Comparar fiscal” nas propostas para conferir as regras novas e, depois de validar, ative-as em propostas específicas antes de valer para todas.';
 
 export const DESTINATARIO_OPCOES: { value: DestinatarioContribuinteSaida; label: string }[] = [
   { value: 'QUALQUER', label: 'Qualquer destinatário' },

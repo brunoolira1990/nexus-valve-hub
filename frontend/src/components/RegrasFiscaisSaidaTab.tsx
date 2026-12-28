@@ -53,6 +53,14 @@ function labelEscopoUi(e: CenarioFiscalSaidaEscopo): string {
   return `NCM ${e.ncm || '—'}`;
 }
 
+function rotuloTipoEscopo(tipo: string): string {
+  if (tipo === 'GERAL') return 'Vale para todos';
+  if (tipo === 'NCM') return 'Vale para este NCM';
+  if (tipo === 'NCM_PREFIXO') return 'Vale para NCM começando com o prefixo';
+  if (tipo === 'PRODUTO') return 'Vale para este produto';
+  return tipo;
+}
+
 function formFromEscopo(escopo: CenarioFiscalSaidaEscopo, cenarioId: number): FormRegraFiscalSaida {
   return {
     ...emptyFormRegraFiscalSaida,
@@ -166,11 +174,9 @@ export const RegrasFiscaisSaidaTab = () => {
       setCenarios([]);
       const status = (e as AxiosError)?.response?.status;
       if (status === 404) {
-        setCenariosErro(
-          'A API de cenários fiscais de saída não foi encontrada (404). Reinicie o backend para carregar as rotas: docker compose restart backend',
-        );
+        setCenariosErro('Não foi possível carregar as regras fiscais. Tente recarregar a página.');
       } else {
-        setCenariosErro(apiErrorMessage(e, { fallback: 'Não foi possível carregar os cenários fiscais de saída.' }));
+        setCenariosErro(apiErrorMessage(e, { fallback: 'Não foi possível carregar as regras fiscais. Tente recarregar a página.' }));
       }
     } finally {
       setCenariosLoading(false);
@@ -298,7 +304,7 @@ export const RegrasFiscaisSaidaTab = () => {
       setNovoEscopoProdutoId('');
       void loadEscopos(cenarioAtual.id);
     } catch {
-      setErro('Não foi possível criar o escopo. Verifique NCM ou produto.');
+      setErro('Não foi possível salvar onde a regra vale. Verifique o NCM ou o produto.');
     }
   };
 
@@ -313,7 +319,7 @@ export const RegrasFiscaisSaidaTab = () => {
   return (
     <div>
       <div className="mb-4">
-        <h2 className="text-lg font-semibold">Cenário Fiscal de Saída</h2>
+        <h2 className="text-lg font-semibold">Regras fiscais de saída por tipo de operação</h2>
         <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
           Configura impostos e efeitos para <strong>emissão de NF-e saída</strong> e, no futuro, propostas. Diferente da
           aba de entrada, que apenas <strong>classifica o XML recebido</strong> do fornecedor.
@@ -342,7 +348,7 @@ export const RegrasFiscaisSaidaTab = () => {
       {view === 'cenarios' ? (
         <div>
           {cenariosLoading ? (
-            <p className="text-sm text-muted-foreground py-6">Carregando cenários fiscais de saída…</p>
+            <p className="text-sm text-muted-foreground py-6">Carregando as regras fiscais de saída…</p>
           ) : null}
           {!cenariosLoading && cenariosErro ? (
             <div className="erp-card p-4 border-destructive/30 bg-destructive/5 mb-3">
@@ -365,20 +371,20 @@ export const RegrasFiscaisSaidaTab = () => {
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {c.total_escopos ?? 0} escopo{(c.total_escopos ?? 0) === 1 ? '' : 's'}
+                  Vale para {c.total_escopos ?? 0} caso{(c.total_escopos ?? 0) === 1 ? '' : 's'}
                   {' · '}
                   {c.total_configuracoes ?? 0} configuração
                   {(c.total_configuracoes ?? 0) === 1 ? '' : 'ões'}
                 </p>
                 <button type="button" className="erp-btn-primary erp-btn-sm w-full sm:w-fit mt-1" onClick={() => void abrirCenario(c)}>
-                  Abrir cenário
+                  Abrir
                 </button>
               </div>
             ))}
             {!cenariosLoading && cenarios.length === 0 && !cenariosErro ? (
-              <div className="erp-card p-4 border-dashed opacity-60 flex items-center justify-center min-h-[100px]">
-                <span className="text-sm text-muted-foreground">Novo cenário (em breve)</span>
-              </div>
+              <p className="text-sm text-muted-foreground py-4">
+                Nenhuma regra para tipo de operação cadastrada ainda.
+              </p>
             ) : null}
           </div>
         </div>
@@ -387,10 +393,10 @@ export const RegrasFiscaisSaidaTab = () => {
       {view === 'escopos' && cenarioAtual ? (
         <div>
           <h2 className="text-lg font-semibold mb-1">{cenarioAtual.nome}</h2>
-          <p className="text-xs text-muted-foreground mb-3">Escopos: regra geral, NCM, prefixo ou produto</p>
+          <p className="text-xs text-muted-foreground mb-3">Vale para: regra geral, um NCM, NCM começando com um prefixo ou um produto</p>
           <div className="flex flex-wrap gap-2 mb-3">
             <button type="button" className="erp-btn-primary erp-btn-sm" onClick={() => setModalEscopoOpen(true)}>
-              Novo escopo NCM
+              Nova regra para um NCM
             </button>
             <button
               type="button"
@@ -426,7 +432,7 @@ export const RegrasFiscaisSaidaTab = () => {
             <table className="erp-table text-sm" data-mobile-table-mode="cards">
               <thead>
                 <tr>
-                  <th>Escopo</th>
+                  <th>Vale para</th>
                   <th>Tipo</th>
                   <th>Configurações</th>
                   <th>Ativo</th>
@@ -445,7 +451,7 @@ export const RegrasFiscaisSaidaTab = () => {
                         <span className="erp-badge-secondary text-[9px] ml-1">Recomendações NF-e</span>
                       ) : null}
                     </td>
-                    <td className="text-xs">{e.tipo_escopo}</td>
+                    <td className="text-xs">{rotuloTipoEscopo(e.tipo_escopo)}</td>
                     <td className="font-mono">{e.configuracoes_count ?? 0}</td>
                     <td>{e.ativo ? 'Sim' : 'Não'}</td>
                     <td>
@@ -473,7 +479,7 @@ export const RegrasFiscaisSaidaTab = () => {
           </button>
           {matriz?.ufs_sem_configuracao?.length ? (
             <p className="text-xs text-muted-foreground mb-2">
-              UFs ainda sem configuração neste escopo:{' '}
+              UFs ainda sem configuração nesta regra:{' '}
               <span className="font-mono">{matriz.ufs_sem_configuracao.join(', ')}</span>
             </p>
           ) : null}
@@ -564,7 +570,7 @@ export const RegrasFiscaisSaidaTab = () => {
       <InlineConfirmationSection
         confirmation={excluirPendente ? {
           title: 'Excluir configuração fiscal de saída',
-          message: <>{excluirPendente.label} — a configuração sai da matriz deste escopo.</>,
+          message: <>{excluirPendente.label} — a configuração sai desta regra.</>,
           confirmLabel: 'Excluir configuração',
           destructive: true,
           onConfirm: () => void executarExclusao(),
@@ -572,7 +578,7 @@ export const RegrasFiscaisSaidaTab = () => {
         onCancel={() => setExcluirPendente(null)}
       />
       {modalEscopoOpen ? (
-        <DedicatedSection title="Novo escopo" onClose={() => setModalEscopoOpen(false)} className="mt-4">
+        <DedicatedSection title="Vale para…" onClose={() => setModalEscopoOpen(false)} className="mt-4">
         {erro ? <p className="text-destructive text-sm mb-2">{erro}</p> : null}
         <div className="space-y-3 text-sm">
           <div>
@@ -595,7 +601,7 @@ export const RegrasFiscaisSaidaTab = () => {
           ) : null}
           {novoEscopoTipo === 'PRODUTO' ? (
             <div>
-              <label className="erp-label">ID produto</label>
+              <label className="erp-label">Código do produto</label>
               <input
                 type="number"
                 className="erp-input mt-1 w-full"
@@ -620,7 +626,7 @@ export const RegrasFiscaisSaidaTab = () => {
         <DedicatedSection title={editing ? 'Editar configuração de saída' : 'Nova configuração de saída'} onClose={() => setModalOpen(false)} className="mt-4">
         {escopoAtual ? (
           <p className="text-xs text-muted-foreground mb-2">
-            Escopo: <strong>{labelEscopoUi(escopoAtual)}</strong>
+            Vale para: <strong>{labelEscopoUi(escopoAtual)}</strong>
           </p>
         ) : null}
         {erro ? <p className="text-destructive text-sm mb-3">{erro}</p> : null}
