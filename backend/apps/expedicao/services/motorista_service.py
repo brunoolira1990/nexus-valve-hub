@@ -104,6 +104,7 @@ def _endereco_de(obj) -> dict:
         ),
         'latitude': str(getattr(obj, 'latitude', '') or ''),
         'longitude': str(getattr(obj, 'longitude', '') or ''),
+        'bairro': getattr(obj, 'bairro', ''),
         'cidade': getattr(obj, 'cidade', ''),
         'uf': getattr(obj, 'uf', ''),
         'cep': cep,
@@ -146,6 +147,16 @@ def parada_da_rota(expedicao: Expedicao) -> dict:
         DestinoExpedicao.FORNECEDOR: expedicao.fornecedor,
     }.get(destino)
     info = _endereco_de(alvo)
+    # Coordenada guardada da melhor rota (localizada uma vez, fica no
+    # aparelho junto da rota salva para ordenar sem internet).
+    if not info.get('latitude') and info.get('endereco'):
+        from apps.expedicao.services.melhor_rota_service import coordenada_guardada
+
+        guardada = coordenada_guardada(info['endereco'])
+        if guardada:
+            info['latitude'] = guardada['latitude']
+            info['longitude'] = guardada['longitude']
+            info['fonte_localizacao'] = guardada['fonte']
     itens = list(expedicao.itens.all()) if hasattr(expedicao, 'itens') else []
     return {
         'id': expedicao.id,
@@ -162,6 +173,8 @@ def parada_da_rota(expedicao: Expedicao) -> dict:
         'endereco_completo': bool(info.get('endereco_completo')),
         'destino_latitude': info.get('latitude', ''),
         'destino_longitude': info.get('longitude', ''),
+        'fonte_localizacao': info.get('fonte_localizacao', ''),
+        'bairro': info.get('bairro', ''),
         'cidade': info.get('cidade', ''),
         'uf': info.get('uf', ''),
         'cep': info.get('cep', ''),
@@ -278,7 +291,7 @@ def _base_rota(empresas_ids=None):
 
 
 def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
-                motorista_id: int | None = None) -> dict:
+                motorista_id: int | None = None, empresa_ativa=None) -> dict:
     """Rota do dia: motorista só vê a dele; gestor vê todas/filtra."""
     from apps.core.rbac import usuario_eh_motorista
 
@@ -291,7 +304,20 @@ def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
         qs = qs.filter(motorista_usuario_id=motorista_id)
     elif eh_motorista and not usuario.is_superuser:
         qs = qs.filter(motorista_usuario=usuario)
-    paradas = [parada_da_rota(e) for e in qs.order_by('rota_ordem', 'id')]
+    expedicoes = list(qs.order_by('rota_ordem', 'id'))
+    paradas = [parada_da_rota(e) for e in expedicoes]
+    # Saída e volta da rota: empresa dona das paradas; sem parada (ou
+    # visão do gestor), a empresa ativa da tela. Paradas de empresas
+    # diferentes: sem saída única, a tela avisa para escolher a empresa.
+    from apps.expedicao.services.melhor_rota_service import empresa_saida_dict
+
+    empresas_rota = {e.empresa_id: e.empresa for e in expedicoes}
+    if len(empresas_rota) == 1:
+        empresa_saida = empresa_saida_dict(next(iter(empresas_rota.values())))
+    elif len(empresas_rota) > 1:
+        empresa_saida = None
+    else:
+        empresa_saida = empresa_saida_dict(empresa_ativa)
     concluidas = sum(
         1 for p in paradas
         if p['status'] in (
@@ -313,6 +339,7 @@ def rota_do_dia(*, usuario, data_rota: date, empresas_ids=None,
         'coletas': sum(1 for p in paradas if p['eh_coleta']),
         'entregas': sum(1 for p in paradas if not p['eh_coleta']),
         'paradas': paradas,
+        'empresa_saida': empresa_saida,
     }
 
 

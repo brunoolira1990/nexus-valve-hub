@@ -20,6 +20,7 @@ from apps.expedicao.models import (
 )
 from apps.expedicao.serializers import CanhotoEntregaSerializer
 from apps.expedicao.services.expedicao_service import ExpedicaoErro
+from apps.expedicao.services.melhor_rota_service import preparar_melhor_rota
 from apps.expedicao.services.motorista_service import (
     acao_motorista,
     adicionar_parada,
@@ -90,6 +91,7 @@ class RotaMotoristaView(_MotoristaBase):
             data_rota=data_rota,
             empresas_ids=self._empresas_ids(),
             motorista_id=int(motorista) if motorista.isdigit() else None,
+            empresa_ativa=self.empresa_ativa_da_requisicao(),
         )
         return Response(dados)
 
@@ -420,3 +422,34 @@ class ComprovanteDespesaView(_MotoristaBase):
         resp = HttpResponse(conteudo, content_type=ctype or 'application/octet-stream')
         resp['Content-Disposition'] = f'inline; filename="{nome}"'
         return resp
+
+
+class MelhorRotaView(_MotoristaBase):
+    """POST /api/motorista/rota/melhor-rota/ {data, motorista_id?}
+
+    Localiza os endereços (uma vez, fica guardado) e sugere a melhor
+    ordem saindo da empresa e voltando para ela. Não muda a ordem
+    sozinho: a tela mostra antes/depois e a pessoa confirma; a
+    confirmação usa a reordenação normal (que também funciona sem
+    internet, pela fila do aparelho).
+    """
+
+    def post(self, request):
+        bruto = str(request.data.get('data') or '').strip()
+        data_rota = parse_date(bruto) if bruto else timezone.localdate()
+        if data_rota is None:
+            return Response(
+                {'ok': False, 'mensagem': 'Data inválida.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        motorista_id = request.data.get('motorista_id')
+        try:
+            resultado = preparar_melhor_rota(
+                usuario=request.user,
+                data_rota=data_rota,
+                empresas_ids=self._empresas_ids(),
+                motorista_id=int(motorista_id) if str(motorista_id or '').isdigit() else None,
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        return Response(resultado)

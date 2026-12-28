@@ -15,6 +15,7 @@ import {
 } from './motoristaOffline';
 import type {
   DespesasRota,
+  MelhorRotaPreparada,
   DocumentosDisponiveis,
   OpcaoMotorista,
   RotaMotorista,
@@ -166,6 +167,18 @@ export const motoristaService = {
       arquivos,
     });
   },
+  /**
+   * Localiza os endereços da rota (uma vez; fica guardado) e traz a
+   * sugestão de melhor ordem saindo da empresa e voltando para ela.
+   * Precisa de internet só para endereço novo; com as coordenadas já
+   * guardadas na rota salva, a tela ordena no aparelho, sem internet.
+   * Não muda a ordem: quem confirma usa reordenar (fila do aparelho).
+   */
+  prepararMelhorRota: async (dados: {
+    data: string;
+    motorista_id?: number;
+  }): Promise<MelhorRotaPreparada> =>
+    (await api.post<MelhorRotaPreparada>('motorista/rota/melhor-rota/', dados)).data,
   reordenar: async (ids: number[]): Promise<ResultadoRegistro> =>
     registrarEEnviar({
       tipo: 'reordenar',

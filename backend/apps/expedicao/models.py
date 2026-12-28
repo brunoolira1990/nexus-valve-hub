@@ -744,3 +744,42 @@ class QuilometragemRota(_RegistroRotaDia):
 
     def __str__(self) -> str:
         return f'{self.get_momento_display()}: {self.km} km ({self.rota_data})'
+
+
+class CoordenadaEndereco(models.Model):
+    """Coordenada guardada de um endereço (melhor rota, 27/12/2026).
+
+    O endereço é localizado uma única vez (serviço gratuito do mapa
+    aberto) e fica guardado aqui: nas próximas rotas a ordenação usa a
+    coordenada guardada, inclusive sem internet no aparelho. ``fonte``
+    diz o quanto confiar: endereço exato, centro do bairro ou estimativa
+    pela faixa de CEP/cidade quando o mapa não conhece a rua. Linha sem
+    coordenada = tentou e não achou (não pergunta de novo toda hora).
+    """
+
+    class Fonte(models.TextChoices):
+        ENDERECO = 'endereco', 'Endereço localizado no mapa'
+        BAIRRO = 'bairro', 'Centro do bairro'
+        ESTIMATIVA = 'estimativa', 'Estimativa pela faixa de CEP/cidade'
+
+    chave = models.CharField(max_length=64, unique=True, db_index=True)
+    endereco = models.CharField(max_length=512)
+    latitude = models.DecimalField(
+        max_digits=10, decimal_places=7, null=True, blank=True,
+    )
+    longitude = models.DecimalField(
+        max_digits=10, decimal_places=7, null=True, blank=True,
+    )
+    fonte = models.CharField(
+        max_length=16, choices=Fonte.choices, blank=True,
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['endereco']
+        verbose_name = 'Coordenada de endereço'
+        verbose_name_plural = 'Coordenadas de endereços'
+
+    def __str__(self) -> str:
+        return self.endereco

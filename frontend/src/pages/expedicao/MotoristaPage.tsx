@@ -13,6 +13,7 @@ import {
   PenLine,
   Phone,
   Plus,
+  Route,
   Truck,
   UserPlus,
   MessageCircle,
@@ -27,6 +28,7 @@ import {
   atualizarParadaNaRotaSalva,
   descartarRegistro,
   enviarRegistrosPendentes,
+  guardarRota,
   lerDocumentosGuardados,
   lerRotaSalva,
   ligarEnvioAutomatico,
@@ -41,10 +43,15 @@ import {
   enderecoDaParadaServeParaNavegar,
   linkLigar,
   linkNavegarParada,
-  linkNavegarPelaRota,
+  trechosNavegarPelaRota,
   linkWazeParada,
   linkWhatsApp,
 } from '@/lib/navegacaoRota';
+import {
+  formatarKm,
+  sugerirMelhorRota,
+  type SugestaoMelhorRota,
+} from '@/lib/melhorRota';
 import type {
   DocumentosDisponiveis,
   OpcaoMotorista,
@@ -124,6 +131,14 @@ export const MotoristaPage = () => {
   const [ocupadoRotulo, setOcupadoRotulo] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [reordenando, setReordenando] = useState(false);
+  // Melhor rota: sugestão antes/depois aguardando confirmação — a ordem
+  // manual continua valendo até a pessoa tocar em "Usar esta ordem".
+  const [sugestaoMelhor, setSugestaoMelhor] = useState<SugestaoMelhorRota | null>(null);
+  const [avisosMelhor, setAvisosMelhor] = useState<string[]>([]);
+  const [ordenandoMelhor, setOrdenandoMelhor] = useState(false);
+  const [oferecerReordenar, setOferecerReordenar] = useState(false);
+  const [ordemAnterior, setOrdemAnterior] = useState<number[] | null>(null);
+  const melhorRef = useRef<HTMLElement | null>(null);
   // Sem internet: rota salva neste aparelho + registros aguardando envio.
   const [semInternet, setSemInternet] = useState(semInternetAgora());
   const [usandoRotaSalva, setUsandoRotaSalva] = useState(false);
@@ -216,7 +231,12 @@ export const MotoristaPage = () => {
           : 'Parada adicionada à rota.',
       );
       setAdicionarAberto(false);
-      if (!resultado.pendente) await carregar();
+      if (!resultado.pendente) {
+        await carregar();
+        // Parada nova entra no fim; oferecer a melhor ordem sem mexer
+        // sozinho na ordem que já estava montada.
+        setOferecerReordenar(true);
+      }
     } catch (e) {
       setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
@@ -493,6 +513,182 @@ export const MotoristaPage = () => {
     }
   };
 
+  const pendentesRota = (rota?.paradas || []).filter(
+    (p) => !CONCLUIDA.includes(p.status),
+  );
+  // Gestor vendo todos: paradas de motoristas diferentes não viram
+  // uma rota só — escolher o motorista acima para ordenar/navegar.
+  const motoristasNaRota = new Set(
+    pendentesRota.map((p) => p.motorista_usuario),
+  );
+  const rotaDeVariosMotoristas = motoristasNaRota.size > 1;
+  const trechosMapa = rota && !rotaDeVariosMotoristas
+    ? trechosNavegarPelaRota(rota.paradas, rota.empresa_saida)
+    : [];
+  const semEnderecoMapa = pendentesRota.filter(
+    (p) => !enderecoDaParadaServeParaNavegar(p),
+  );
+
+  const ordenarMelhorRota = async () => {
+    if (!rota || ordenandoMelhor) return;
+    setErroAcao('');
+    setOferecerReordenar(false);
+    if (pendentesRota.length < 2) {
+      setErroAcao('A rota precisa de pelo menos 2 paradas pendentes para ordenar.');
+      return;
+    }
+    if (rotaDeVariosMotoristas) {
+      setErroAcao(
+        'Estas paradas são de motoristas diferentes. Escolha o ' +
+          'motorista acima para ordenar a rota dele.',
+      );
+      return;
+    }
+    const empresa = rota.empresa_saida;
+    if (!empresa) {
+      setErroAcao(
+        'Estas paradas são de empresas diferentes. Escolha uma empresa ' +
+          'para ordenar a rota saindo dela e voltando para ela.',
+      );
+      return;
+    }
+    if (!empresa.endereco_completo) {
+      setErroAcao(
+        `Falta o endereço completo da empresa ${empresa.nome} no cadastro ` +
+          'para sair e voltar por ela. Complete rua e cidade em ' +
+          'Cadastros > Empresas e tente de novo.',
+      );
+      return;
+    }
+    setOrdenandoMelhor(true);
+    try {
+      let paradas = rota.paradas;
+      let empresaAtual = empresa;
+      let avisos: string[] = [];
+      let sugestao = sugerirMelhorRota(paradas, empresaAtual);
+      const faltaLocalizar =
+        !sugestao ||
+        sugestao.semLocalizacao.some((p) => p.endereco_completo);
+      if (faltaLocalizar) {
+        if (semInternetAgora()) {
+          if (!sugestao) {
+            setErroAcao(
+              'Precisa de internet para localizar os endereços desta rota ' +
+                'pela primeira vez. Depois de localizados, ordenar funciona ' +
+                'sem internet com a rota guardada neste aparelho.',
+            );
+            return;
+          }
+          avisos = [
+            'Sem internet: endereço novo ainda não localizado ficou no fim ' +
+              'da ordem. Com internet, toque em ordenar de novo para ' +
+              'localizar e guardar.',
+          ];
+        } else {
+          // Escritório localiza endereço novo uma vez e guarda; a
+          // coordenada volta na rota e fica no aparelho.
+          const preparada = await motoristaService.prepararMelhorRota({
+            data,
+            motorista_id:
+              !rota.eh_motorista && motoristaFiltro
+                ? Number(motoristaFiltro)
+                : undefined,
+          });
+          const porId = new Map(preparada.paradas.map((p) => [p.id, p]));
+          paradas = rota.paradas.map((p) => porId.get(p.id) || p);
+          empresaAtual = preparada.empresa_saida;
+          avisos = preparada.avisos;
+          const rotaAtualizada = {
+            ...rota,
+            paradas,
+            empresa_saida: empresaAtual,
+          };
+          setRota(rotaAtualizada);
+          await guardarRota(rotaAtualizada);
+          sugestao = sugerirMelhorRota(paradas, empresaAtual);
+        }
+      }
+      if (!sugestao) {
+        setErroAcao(
+          'Não foi possível localizar o endereço da empresa no mapa. ' +
+            'Confira rua, bairro, cidade e CEP no cadastro da empresa.',
+        );
+        return;
+      }
+      if (sugestao.semLocalizacao.length > 0 && avisos.length === 0) {
+        avisos = [
+          `Sem endereço completo para ordenar: ${sugestao.semLocalizacao
+            .map((p) => p.destino_nome || p.codigo)
+            .join(', ')}. Fica no fim da ordem — confira o endereço no cadastro.`,
+        ];
+      }
+      if (sugestao.aproximada && !avisos.some((a) => a.includes('aproximada'))) {
+        avisos = [
+          ...avisos,
+          'Ordem aproximada: algum endereço foi localizado pelo bairro ou ' +
+            'pela faixa de CEP, porque o mapa não conhece a rua. No Google ' +
+            'Maps o destino continua sendo o endereço completo.',
+        ];
+      }
+      setAvisosMelhor(avisos);
+      setSugestaoMelhor(sugestao);
+      mostrarPainel(melhorRef);
+    } catch (e) {
+      setErroAcao(apiErrorMessage(e));
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setOrdenandoMelhor(false);
+    }
+  };
+
+  const aplicarOrdem = async (ids: number[], rotuloSucesso: string) => {
+    if (!rota || reordenando) return false;
+    const porId = new Map(rota.paradas.map((p) => [p.id, p]));
+    const paradas = ids
+      .map((id) => porId.get(id))
+      .filter((p): p is ParadaRota => Boolean(p));
+    const rotaNova = { ...rota, paradas };
+    setRota(rotaNova);
+    setReordenando(true);
+    setErroAcao('');
+    try {
+      const resultado = await motoristaService.reordenar(ids);
+      await guardarRota(rotaNova);
+      toast.success(
+        resultado.pendente
+          ? 'Ordem guardada neste aparelho — será enviada sozinha quando a internet voltar.'
+          : rotuloSucesso,
+      );
+      return true;
+    } catch (e) {
+      setErroAcao('Não foi possível salvar a ordem. A ordem anterior voltou.');
+      toast.error(apiErrorMessage(e));
+      await carregar();
+      return false;
+    } finally {
+      setReordenando(false);
+    }
+  };
+
+  const usarMelhorOrdem = async () => {
+    if (!rota || !sugestaoMelhor) return;
+    const anterior = rota.paradas.map((p) => p.id);
+    const ok = await aplicarOrdem(
+      sugestaoMelhor.idsOrdemCompleta,
+      'Rota ordenada pela melhor rota: sai da empresa, passa nas paradas e volta para a empresa.',
+    );
+    if (ok) {
+      setOrdemAnterior(anterior);
+      setSugestaoMelhor(null);
+    }
+  };
+
+  const voltarOrdemAnterior = async () => {
+    if (!ordemAnterior) return;
+    const ok = await aplicarOrdem(ordemAnterior, 'Ordem anterior de volta.');
+    if (ok) setOrdemAnterior(null);
+  };
+
   const btn =
     'inline-flex min-h-[48px] flex-1 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-[12px] px-3 text-[15px] font-semibold active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50';
   const btnPrimario = `${btn} bg-nexus-orange text-white`;
@@ -567,16 +763,28 @@ export const MotoristaPage = () => {
         >
           Pedágios e combustível
         </Link>
-        {rota && linkNavegarPelaRota(rota.paradas) ? (
+        {rota && pendentesRota.length >= 2 ? (
+          <button
+            type="button"
+            disabled={ordenandoMelhor || reordenando}
+            onClick={() => void ordenarMelhorRota()}
+            className="inline-flex min-h-[48px] cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] border border-nexus-petrol bg-card px-4 text-[15px] font-semibold text-nexus-petrol active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Route size={18} />
+            {ordenandoMelhor ? 'Localizando endereços…' : 'Ordenar pela melhor rota'}
+          </button>
+        ) : null}
+        {trechosMapa.map((trecho) => (
           <a
-            href={linkNavegarPelaRota(rota.paradas)}
+            key={trecho.rotulo}
+            href={trecho.link}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-[48px] cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] bg-nexus-petrol px-4 text-[15px] font-semibold text-white active:scale-[0.98]"
           >
-            <Navigation size={18} /> Navegar pela rota
+            <Navigation size={18} /> {trecho.rotulo}
           </a>
-        ) : null}
+        ))}
       </div>
 
       {erro ? (
@@ -590,6 +798,200 @@ export const MotoristaPage = () => {
         </p>
       ) : null}
 
+
+      {rota && pendentesRota.length > 0 ? (
+        <div className="mt-4 rounded-[12px] border border-border bg-card p-3.5 text-[14.5px] text-nexus-ink">
+          {rota.empresa_saida?.endereco_completo ? (
+            <p>
+              <strong>Saída e volta:</strong> {rota.empresa_saida.nome} —{' '}
+              {rota.empresa_saida.endereco}. "Navegar pela rota" abre o
+              Google Maps com todas as paradas pendentes nessa ordem,
+              saindo da empresa e voltando para ela.
+            </p>
+          ) : rota.empresa_saida ? (
+            <p role="alert" className="font-semibold text-amber-800">
+              Falta o endereço completo da empresa {rota.empresa_saida.nome}{' '}
+              no cadastro para sair e voltar por ela. Complete rua e cidade
+              em Cadastros &gt; Empresas. Por enquanto o mapa vai só entre
+              as paradas.
+            </p>
+          ) : (
+            <p role="alert" className="font-semibold text-amber-800">
+              Estas paradas são de empresas diferentes. Escolha uma empresa
+              para navegar saindo dela e voltando para ela.
+            </p>
+          )}
+          {rotaDeVariosMotoristas ? (
+            <p role="alert" className="mt-1.5 font-semibold text-amber-800">
+              Estas paradas são de motoristas diferentes. Escolha o
+              motorista acima para ordenar e navegar pela rota dele,
+              saindo da empresa e voltando para ela.
+            </p>
+          ) : null}
+          {semEnderecoMapa.length > 0 ? (
+            <p className="mt-1.5 font-semibold text-amber-800">
+              {semEnderecoMapa.length === 1
+                ? '1 parada sem endereço completo não entra no mapa: '
+                : `${semEnderecoMapa.length} paradas sem endereço completo não entram no mapa: `}
+              {semEnderecoMapa.map((p) => p.destino_nome || p.codigo).join(', ')}.
+            </p>
+          ) : null}
+          {trechosMapa.length > 1 ? (
+            <p className="mt-1.5 text-muted-foreground">
+              São muitas paradas para um link só do Google Maps: navegue
+              pelo trecho 1 e depois pelo trecho 2 — cada um começa onde o
+              anterior terminou e o último volta para a empresa.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {oferecerReordenar && pendentesRota.length >= 2 && !sugestaoMelhor ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[12px] border border-sky-300 bg-sky-50 p-3.5">
+          <p className="w-full min-w-0 text-[14.5px] font-semibold text-sky-950 sm:w-auto sm:flex-1">
+            Parada adicionada no fim da rota. Quer ordenar pela melhor rota,
+            saindo da empresa e voltando para ela?
+          </p>
+          <button
+            type="button"
+            disabled={ordenandoMelhor}
+            onClick={() => void ordenarMelhorRota()}
+            className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-petrol px-4 text-[14px] font-semibold text-white disabled:opacity-50"
+          >
+            {ordenandoMelhor ? 'Localizando endereços…' : 'Ordenar pela melhor rota'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOferecerReordenar(false)}
+            className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] border border-sky-300 bg-white px-4 text-[14px] font-semibold text-sky-950"
+          >
+            Agora não
+          </button>
+        </div>
+      ) : null}
+
+      {sugestaoMelhor ? (
+        <section
+          ref={melhorRef}
+          aria-label="Melhor rota sugerida"
+          className="nexus-card mt-4 scroll-mt-24 border-nexus-petrol p-4 sm:p-5"
+        >
+          <h2 className="flex items-center gap-2 text-[17px] font-bold text-nexus-ink">
+            <Route size={19} /> Melhor rota sugerida
+          </h2>
+          <p className="mt-1 text-[14px] text-muted-foreground">
+            Sai da empresa, passa nas paradas nesta ordem e volta para a
+            empresa. Nada muda até você tocar em "Usar esta ordem" — e
+            depois você continua podendo mudar com as setas de cada parada.
+          </p>
+          {sugestaoMelhor.mudou ? (
+            <>
+              <p className="mt-3 text-[15px] font-bold text-nexus-ink">
+                Cerca de {formatarKm(sugestaoMelhor.kmDepois)} km no giro
+                completo
+                {sugestaoMelhor.kmAntes > sugestaoMelhor.kmDepois
+                  ? ` — hoje são cerca de ${formatarKm(sugestaoMelhor.kmAntes)} km, economia de cerca de ${formatarKm(sugestaoMelhor.kmAntes - sugestaoMelhor.kmDepois)} km`
+                  : ''}
+                {' '}(estimativa pelo endereço, contando a volta).
+              </p>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground">
+                    Ordem de agora
+                  </h3>
+                  <ol className="mt-1.5 space-y-1 text-[14.5px] text-nexus-ink">
+                    {sugestaoMelhor.antes.map((p, i) => (
+                      <li key={p.id}>
+                        {i + 1}. {p.destino_nome || p.codigo}
+                        {p.bairro || p.cidade
+                          ? ` — ${[p.bairro, p.cidade].filter(Boolean).join(', ')}`
+                          : ''}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+                <div>
+                  <h3 className="text-[13px] font-bold uppercase tracking-wide text-nexus-petrol">
+                    Ordem sugerida
+                  </h3>
+                  <ol className="mt-1.5 space-y-1 text-[14.5px] font-semibold text-nexus-ink">
+                    <li>Saída: {rota?.empresa_saida?.nome || 'empresa'}</li>
+                    {sugestaoMelhor.depois.map((p, i) => (
+                      <li key={p.id}>
+                        {i + 1}. {p.destino_nome || p.codigo}
+                        {p.bairro || p.cidade
+                          ? ` — ${[p.bairro, p.cidade].filter(Boolean).join(', ')}`
+                          : ''}
+                        {sugestaoMelhor.semLocalizacao.some((x) => x.id === p.id)
+                          ? ' (sem endereço completo para ordenar)'
+                          : ''}
+                      </li>
+                    ))}
+                    <li>Volta: {rota?.empresa_saida?.nome || 'empresa'}</li>
+                  </ol>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-[15px] font-semibold text-nexus-ink">
+              A ordem atual já é a melhor pelo endereço — cerca de{' '}
+              {formatarKm(sugestaoMelhor.kmDepois)} km saindo da empresa e
+              voltando para ela.
+            </p>
+          )}
+          {avisosMelhor.map((aviso) => (
+            <p
+              key={aviso}
+              className="mt-2.5 rounded-[10px] bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800"
+            >
+              {aviso}
+            </p>
+          ))}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {sugestaoMelhor.mudou ? (
+              <button
+                type="button"
+                disabled={reordenando}
+                onClick={() => void usarMelhorOrdem()}
+                className="min-h-[48px] flex-1 cursor-pointer touch-manipulation rounded-[12px] bg-nexus-orange px-4 text-[15px] font-semibold text-white disabled:opacity-50"
+              >
+                {reordenando ? 'Salvando ordem…' : 'Usar esta ordem'}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setSugestaoMelhor(null)}
+              className="min-h-[48px] flex-1 cursor-pointer touch-manipulation rounded-[12px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink"
+            >
+              Manter ordem atual
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {ordemAnterior && !sugestaoMelhor ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-card p-3.5">
+          <p className="w-full min-w-0 text-[14.5px] text-nexus-ink sm:w-auto sm:flex-1">
+            Rota ordenada pela melhor rota. Se preferir, volte à ordem de
+            antes — ou ajuste parada por parada com as setas.
+          </p>
+          <button
+            type="button"
+            disabled={reordenando}
+            onClick={() => void voltarOrdemAnterior()}
+            className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-4 text-[14px] font-semibold text-nexus-ink disabled:opacity-50"
+          >
+            Voltar à ordem anterior
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrdemAnterior(null)}
+            className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] px-3 text-[14px] font-semibold text-muted-foreground"
+          >
+            Fechar
+          </button>
+        </div>
+      ) : null}
 
       {semInternet || usandoRotaSalva ? (
         <p role="status" className="mt-4 flex items-start gap-2 rounded-[12px] border border-amber-300 bg-amber-50 p-3.5 text-[14.5px] font-semibold text-amber-900">
@@ -984,8 +1386,9 @@ export const MotoristaPage = () => {
                   ) : null}
                   {!concluida && !enderecoDaParadaServeParaNavegar(p) ? (
                     <p className="mt-2 rounded-[10px] bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800">
-                      Endereço incompleto nesta parada — confira com o
-                      escritório antes de navegar, para não ir ao lugar errado.
+                      Sem endereço completo para ordenar e navegar nesta parada —
+                      confira com o escritório antes de sair, para não ir
+                      ao lugar errado.
                     </p>
                   ) : null}
                   {p.itens_total ? (

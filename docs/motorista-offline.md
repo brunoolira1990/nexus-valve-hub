@@ -145,15 +145,68 @@ mesma fila sem internet:
 - Cada parada tem botão grande **Navegar** (abre o aplicativo de mapas
   do celular já com o destino) e botão **Waze**, além de **Ligar** e
   **WhatsApp** quando há telefone do destino.
-- **Navegar pela rota**, no topo, monta o caminho com as paradas que
-  faltam em sequência (pontos no caminho até a última).
-- O link é montado no aparelho a partir da rota guardada, então
-  funciona mesmo sem internet. Quem navega é o aplicativo de mapas:
-  o mapa baixado nele é responsabilidade dele — o ERP não promete
-  navegação própria sem internet.
+- **Navegar pela rota**, no topo, abre o Google Maps com **todas** as
+  paradas pendentes em sequência: origem no endereço da empresa dona
+  da rota, paradas como pontos no caminho na ordem atual e destino
+  final de volta à empresa (pedido do Bruno em 27/12/2026: "colocar
+  no Maps todas... a partir da saída e a chegada de volta para a
+  empresa").
+- O Google Maps aceita até 9 pontos no caminho por link. Acima disso
+  a tela mostra **Navegar trecho 1/2**, **2/2** etc.: cada trecho
+  começa onde o anterior terminou e o último volta para a empresa.
+- O link é montado no aparelho a partir da rota guardada (endereço da
+  empresa e das paradas), então funciona mesmo sem internet. Quem
+  navega é o aplicativo de mapas: o mapa baixado nele é
+  responsabilidade dele — o ERP não promete navegação própria sem
+  internet.
 - Endereço incompleto (sem rua/cidade) não abre mapa errado: a parada
-  avisa "Endereço incompleto — confira com o escritório antes de
-  navegar" e o botão fica desligado. Coordenada cadastrada, se um dia
-  houver no cadastro, manda no destino.
+  avisa "Sem endereço completo para ordenar e navegar" e fica fora do
+  link da rota inteira, com o nome dela no aviso do topo.
+- Se o cadastro da empresa estiver sem endereço completo, a tela avisa
+  para completar em Cadastros > Empresas (nada é inventado) e, até lá,
+  o mapa vai só entre as paradas. Paradas de empresas diferentes na
+  mesma visão: escolher uma empresa para sair e voltar por ela.
 - Ao voltar do aplicativo de mapas, a rota continua onde estava:
   Cheguei, Conferir e Assinar seguem a um toque.
+
+## Melhor rota (ordenar pelo endereço)
+
+Pedido do Bruno em 27/12/2026: "colocar a melhor rota pelo endereço a
+partir da saída e a chegada de volta para a empresa".
+
+- Botão **Ordenar pela melhor rota** na rota do dia (motorista na rota
+  dele; gestor na rota do motorista escolhido). A tela mostra
+  **antes/depois** (lista de agora x lista sugerida, com saída e volta
+  da empresa) e o km estimado do giro completo. Nada muda até tocar
+  em **Usar esta ordem**; **Manter ordem atual** descarta a sugestão e,
+  depois de aplicar, há **Voltar à ordem anterior**. As setas de cada
+  parada continuam valendo depois — a ordem manual nunca é desfeita
+  sozinha.
+- Ao adicionar uma parada nova, a tela **oferece** ordenar pela melhor
+  rota; não reordena em silêncio por cima da ordem montada.
+- Como a ordem é calculada (sem custo, sem chave paga): cada endereço
+  é localizado **uma vez** no mapa aberto gratuito
+  (OpenStreetMap/Nominatim, no máximo 1 consulta por segundo, só ao
+  tocar em ordenar) e a coordenada fica guardada no ERP
+  (`CoordenadaEndereco`) e volta na rota salva do aparelho. A ordem é
+  vizinho mais próximo saindo da empresa + melhoria 2-opt, fechando o
+  giro de volta à empresa — a mesma conta roda no aparelho, então
+  **ordenar com coordenadas já guardadas funciona sem internet** e a
+  reordenação entra na fila normal de registros. Endereço novo, ainda
+  sem coordenada guardada, precisa de internet uma vez; sem internet a
+  tela avisa e a parada fica no fim da ordem sugerida.
+- Limites honestos da localização gratuita: o mapa aberto nem sempre
+  conhece a rua (ex.: rua pequena em Itaquera). Cascata: endereço
+  completo -> centro do bairro -> estimativa pela faixa de CEP/cidade.
+  Quando isso acontece a tela avisa **"Ordem aproximada"**. A
+  coordenada serve só para decidir a ordem; no Google Maps o destino
+  continua sendo o endereço escrito completo do cadastro.
+- Km mostrado é **estimativa** (linha reta entre os pontos x 1,3 de
+  rua, contando a volta) para comparar ordens — a tela diz "cerca de".
+- Parada sem endereço completo nunca trava a rota: fica no fim da
+  ordem sugerida com o aviso "Sem endereço completo para ordenar".
+  Parada já concluída não entra na sugestão nem no mapa.
+- Multiempresa e perfis: a saída/volta é a empresa dona das paradas
+  (matriz/filial do cadastro dela, sem endereço fixo no código);
+  motorista ordena só a própria rota, gestor ordena a do motorista
+  escolhido. Nada disso gera título financeiro nem emite NF-e.

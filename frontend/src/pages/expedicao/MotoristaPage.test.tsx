@@ -17,6 +17,7 @@ vi.mock('@/services/api/motorista', () => ({
     acao: vi.fn(),
     concluir: vi.fn(),
     reordenar: vi.fn(),
+    prepararMelhorRota: vi.fn(),
     documentos: vi.fn(),
     adicionarParada: vi.fn(),
     conferirCarga: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('@/services/api/motoristaOffline', () => ({
   apagarDadosDeOutrosUsuarios: vi.fn(async () => undefined),
   atualizarParadaNaRotaSalva: vi.fn(async () => undefined),
   descartarRegistro: vi.fn(async () => undefined),
+  guardarRota: vi.fn(async () => undefined),
   enviarRegistrosPendentes: vi.fn(async () => ({
     enviados: 0, restantes: 0, semInternet: false, conflitos: [],
   })),
@@ -317,5 +319,59 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
     expect(screen.getByText(/2 registros aguardando internet/)).toBeTruthy();
     expect(screen.getByText(/Não foi aceito: Motivo de teste/)).toBeTruthy();
     expect(screen.getByText('Tentar de novo')).toBeTruthy();
+  });
+
+  it('ordenar pela melhor rota mostra antes/depois e só muda ao confirmar', async () => {
+    const empresa = {
+      id: 1, nome: 'Nexus Valvulas',
+      endereco: 'R MIGUEL LANGONE, 341, ITAQUERA - SAO PAULO/SP - CEP 08215-330',
+      endereco_completo: true, bairro: 'ITAQUERA', cidade: 'SAO PAULO',
+      uf: 'SP', cep: '08215-330', latitude: '-23.5423',
+      longitude: '-46.4712', fonte: 'bairro',
+    };
+    const longe = {
+      ...paradaBase, id: 11, eh_coleta: false, destino_tipo: 'CLIENTE' as const,
+      destino_nome: 'Cliente Santo Amaro', status: 'AGUARDANDO_SEPARACAO' as const,
+      status_label: 'Aguardando separação', endereco: 'Av Santo Amaro, 1000 - Sao Paulo/SP',
+      bairro: 'Santo Amaro', cidade: 'Sao Paulo',
+      destino_latitude: '-23.6520', destino_longitude: '-46.7100',
+      fonte_localizacao: 'endereco', rota_ordem: 1,
+    };
+    const perto = {
+      ...paradaBase, id: 12, eh_coleta: false, destino_tipo: 'CLIENTE' as const,
+      destino_nome: 'Cliente Tatuape', status: 'AGUARDANDO_SEPARACAO' as const,
+      status_label: 'Aguardando separação', endereco: 'Rua Tuiuti, 500 - Sao Paulo/SP',
+      bairro: 'Tatuape', cidade: 'Sao Paulo',
+      destino_latitude: '-23.5400', destino_longitude: '-46.5750',
+      fonte_localizacao: 'endereco', rota_ordem: 2,
+    };
+    vi.mocked(motoristaService.rota).mockResolvedValue({
+      data: '2026-12-27', eh_motorista: true, usuario_id: 2,
+      motorista: 'Carlos', total_paradas: 2, concluidas: 0, pendentes: 2,
+      coletas: 0, entregas: 2, paradas: [longe, perto],
+      empresa_saida: empresa,
+    });
+    vi.mocked(motoristaService.reordenar).mockResolvedValue({ pendente: false });
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Saída e volta:/)).toBeTruthy();
+    const navegar = screen.getByText('Navegar pela rota').closest('a');
+    expect(decodeURIComponent(navegar?.getAttribute('href') || ''))
+      .toContain('origin=Nexus Valvulas - R MIGUEL LANGONE, 341');
+    expect(decodeURIComponent(navegar?.getAttribute('href') || ''))
+      .toContain('destination=Nexus Valvulas - R MIGUEL LANGONE, 341');
+    fireEvent.click(screen.getByText('Ordenar pela melhor rota'));
+    expect(await screen.findByText('Melhor rota sugerida')).toBeTruthy();
+    expect(screen.getByText('Ordem de agora')).toBeTruthy();
+    expect(screen.getByText('Ordem sugerida')).toBeTruthy();
+    expect(screen.getByText(/Cerca de .* km no giro completo/)).toBeTruthy();
+    // Nada muda antes de confirmar.
+    expect(motoristaService.reordenar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Usar esta ordem'));
+    expect(motoristaService.reordenar).toHaveBeenCalledWith([12, 11]);
+    expect(await screen.findByText('Voltar à ordem anterior')).toBeTruthy();
   });
 });

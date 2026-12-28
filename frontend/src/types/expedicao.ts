@@ -340,6 +340,9 @@ export type ParadaRota = {
   endereco_completo?: boolean;
   destino_latitude?: string;
   destino_longitude?: string;
+  /** endereco = localizado; bairro/estimativa = ordem aproximada. */
+  fonte_localizacao?: string;
+  bairro?: string;
   cidade: string;
   uf: string;
   cep: string;
@@ -422,6 +425,20 @@ export type DocumentosDisponiveis = {
   pedidos_compra: DocumentoDisponivelColeta[];
 };
 
+export type EmpresaSaidaRota = {
+  id: number;
+  nome: string;
+  endereco: string;
+  endereco_completo: boolean;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  cep: string;
+  latitude: string;
+  longitude: string;
+  fonte: string;
+};
+
 export type RotaMotorista = {
   data: string;
   eh_motorista?: boolean;
@@ -433,6 +450,8 @@ export type RotaMotorista = {
   coletas: number;
   entregas: number;
   paradas: ParadaRota[];
+  /** Empresa de onde a rota sai e para onde volta (null = paradas de empresas diferentes). */
+  empresa_saida?: EmpresaSaidaRota | null;
 };
 
 export type OpcaoMotorista = { id: number; nome: string; username: string; perfil_motorista?: boolean };
@@ -495,4 +514,17 @@ export type DespesasRota = {
     litros: string;
     km_rodados_total: string;
   };
+};
+
+export type MelhorRotaPreparada = {
+  ok: boolean;
+  empresa_saida: EmpresaSaidaRota;
+  paradas: ParadaRota[];
+  ids_antes: number[];
+  ids_sugeridos: number[];
+  ids_ordem_completa: number[];
+  km_antes: number;
+  km_depois: number;
+  sem_localizacao: number[];
+  avisos: string[];
 };
