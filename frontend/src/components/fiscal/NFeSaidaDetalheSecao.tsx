@@ -18,11 +18,10 @@ import { GerarContasReceberNfeSecao } from '@/components/fiscal/GerarContasReceb
 import { NFeSaidaGuiasDifalSecao } from '@/components/fiscal/NFeSaidaGuiasDifalSecao';
 import { NFeConsultaSefazSecao } from '@/components/fiscal/NFeConsultaSefazSecao';
 import { NFeCartaCorrecaoSecao } from '@/components/fiscal/NFeCartaCorrecaoSecao';
-import { NFeCancelamentoSecao } from '@/components/fiscal/NFeCancelamentoModal';
-import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
 import { NFeEnvioDanfeXmlSecao } from '@/components/fiscal/NFeEnvioDanfeXmlSecao';
 import { buildCartaCorrecaoContextoFromNfe } from '@/lib/nfeCartaCorrecaoPreview';
 import { NFeFinanceiroAcoes } from '@/components/fiscal/NFeFinanceiroAcoes';
+import { TrilhaFiscal } from '@/components/fiscal/TrilhaFiscal';
 import { NFeSaidaAcoesGruposPanel } from '@/components/fiscal/NFeSaidaAcoesGruposPanel';
 import { toast } from 'sonner';
 import { PopupBlockedError } from '@/lib/downloadBlobFile';
@@ -57,8 +56,6 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
   const [gerarCrOpen, setGerarCrOpen] = useState(false);
   const [consultaSefazOpen, setConsultaSefazOpen] = useState(false);
   const [cartaCorrecaoOpen, setCartaCorrecaoOpen] = useState(false);
-  const [cancelamentoOpen, setCancelamentoOpen] = useState(false);
-  const [inutilizacaoOpen, setInutilizacaoOpen] = useState(false);
   const [envioEmailOpen, setEnvioEmailOpen] = useState(false);
 
   useEffect(() => {
@@ -238,8 +235,8 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
   if (!open) return null;
 
   const subPaginaAberta =
-    cartaCorrecaoOpen || cancelamentoOpen || checklistOpen || gerarCrOpen ||
-    consultaSefazOpen || inutilizacaoOpen || envioEmailOpen;
+    cartaCorrecaoOpen || checklistOpen || gerarCrOpen ||
+    consultaSefazOpen || envioEmailOpen;
   return (
     <div>
       {!subPaginaAberta ? (
@@ -273,6 +270,7 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           {nfe && !loading ? (
             <>
+              <TrilhaFiscal tipo="saida" documentoId={nfe.id} />
               <section className="space-y-3 border-t border-border pt-4 first:border-0 first:pt-0">
                 <h3 className="font-display text-[15px] font-semibold text-nexus-petrol">
                   Identidade fiscal
@@ -412,8 +410,8 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
               onCartaCorrecao={() => setCartaCorrecaoOpen(true)}
               onGerarEntradaDevolucao={() => nfeId && navigate(`/nfe-saida/${nfeId}/gerar-entrada-devolucao`, { state: { voltar: `/nfe-saida/${nfeId}` } })}
               gerarEntradaDevolucaoLoading={false}
-              onCancelamento={() => setCancelamentoOpen(true)}
-              onInutilizacao={() => setInutilizacaoOpen(true)}
+              onCancelamento={() => nfeId && navigate(`/nfe-saida/${nfeId}/cancelar`, { state: { voltar: `/nfe-saida/${nfeId}` } })}
+              onInutilizacao={() => nfeId && navigate(`/nfe-saida/${nfeId}/inutilizar-numeracao`, { state: { voltar: `/nfe-saida/${nfeId}` } })}
               onEnvioDanfeXml={() => setEnvioEmailOpen(true)}
               financeiroSlot={
                 <NFeFinanceiroAcoes
@@ -491,27 +489,6 @@ export function NFeSaidaDetalheSecao({ nfeId, open, onClose, onOpenConferencia }
         }}
       />
 
-      <NFeCancelamentoSecao
-        open={cancelamentoOpen}
-        nfeId={nfeId}
-        onClose={() => setCancelamentoOpen(false)}
-        onCancelada={() => {
-          if (nfeId) {
-            void nfeSaidasService.getById(nfeId).then(setNfe).catch(() => undefined);
-          }
-        }}
-      />
-
-      {inutilizacaoOpen && nfeId ? (
-        <NFeInutilizacaoPanel
-          mode="nfe"
-          nfeId={nfeId}
-          onClose={() => setInutilizacaoOpen(false)}
-          onInutilizada={() => {
-            void nfeSaidasService.getById(nfeId).then(setNfe).catch(() => undefined);
-          }}
-        />
-      ) : null}
 
 
       <NFeEnvioDanfeXmlSecao

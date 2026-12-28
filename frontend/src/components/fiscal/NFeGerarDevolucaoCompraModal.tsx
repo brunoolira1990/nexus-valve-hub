@@ -210,6 +210,4 @@ export function NFeGerarDevolucaoCompraSecao({
   );
 }
 
-/** Alias p/ wrapper protegido DevolucaoEntradaBloco (não editar); sem overlay. */
-export const NFeGerarDevolucaoCompraModal = NFeGerarDevolucaoCompraSecao;
 

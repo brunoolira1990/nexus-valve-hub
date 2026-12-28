@@ -248,6 +248,22 @@ export function NFeEntradaItemPage() {
             </div>
           ) : null}
         </Secao>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to={`/nfe-entrada/${nfId}/itens/${itemAlvo}/ajuste-fiscal`}
+            state={{ voltar: `/nfe-entrada/${nfId}/itens/${itemAlvo}` }}
+            className="erp-btn-outline erp-btn-sm inline-flex items-center"
+          >
+            Ajuste fiscal do item
+          </Link>
+          <Link
+            to={`/nfe-entrada/${nfId}/itens/${itemAlvo}/historico-fiscal`}
+            state={{ voltar: `/nfe-entrada/${nfId}/itens/${itemAlvo}` }}
+            className="erp-btn-outline erp-btn-sm inline-flex items-center"
+          >
+            Histórico de ajustes fiscais
+          </Link>
+        </div>
         <p className="text-sm text-muted-foreground">
           Para decidir o item, volte à{' '}
           <Link to={`/nfe-entrada/${nfId}/conferencia`} className="font-semibold text-nexus-orange-strong hover:underline">

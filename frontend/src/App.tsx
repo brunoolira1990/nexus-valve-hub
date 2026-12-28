@@ -27,7 +27,6 @@ import ModuleHubPage from "./pages/ModuleHubPage";
 import NovoPage from "./pages/NovoPage";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import DashboardComercial from "./pages/dashboard/DashboardComercial";
-import DashboardFiscal from "./pages/dashboard/DashboardFiscal";
 import DashboardEstoque from "./pages/dashboard/DashboardEstoque";
 import DashboardExpedicao from "./pages/dashboard/DashboardExpedicao";
 import DashboardCompras from "./pages/dashboard/DashboardCompras";
@@ -168,7 +167,6 @@ import ManifestacaoDestinatario from "./pages/ManifestacaoDestinatario";
 import NFeHistoricaImportada from "./pages/NFeHistoricaImportada";
 import NFeHistoricaEntradaImportada from "./pages/NFeHistoricaEntradaImportada";
 import NFeEntradaConferenciaPage from "./pages/NFeEntradaConferencia";
-import PainelFiscalGerencialHistorico from "./pages/PainelFiscalGerencialHistorico";
 import CTeHistoricoImportado from "./pages/CTeHistoricoImportado";
 import Certificados from "./pages/Certificados";
 import CertificadosFornecedor from "./pages/CertificadosFornecedor";
@@ -188,6 +186,18 @@ import { MdfeDetalhePage, MdfeListaPage } from "./pages/fiscal/MdfePages";
 import { CertificadosDigitaisPage, LivrosRelatoriosPage } from "./pages/fiscal/CertificadosLivrosPages";
 import GuiaDifalFcpDetalhePage from "./pages/fiscal/GuiaDifalFcpDetalhePage";
 import NFeSaidaGuiasDifalGerarPage from "./pages/fiscal/NFeSaidaGuiasDifalGerarPage";
+import {
+  AjusteFiscalItemPage,
+  DevolucaoCompraPage,
+  EntradaPropriaCancelarPage,
+  EntradaPropriaInutilizarPage,
+  GerarContasPagarEntradaPage,
+  HistoricoFiscalItemPage,
+  InutilizarNumeracaoPage,
+  NFeSaidaCancelarPage,
+  NFeSaidaInutilizarPage,
+  ResolverDivergenciaPage,
+} from "./pages/fiscal/FiscalAcaoPages";
 import Contabil, {
   ContabilBalancetePage,
   ContabilContaExcluirPage,
@@ -300,7 +310,7 @@ const App = () => (
         <Route path="novo" element={<NovoPage />} />
         <Route path="dashboard" element={<DashboardHome />} />
         <Route path="dashboard/comercial" element={<DashboardComercial />} />
-        <Route path="dashboard/fiscal" element={<DashboardFiscal />} />
+        <Route path="dashboard/fiscal" element={<Navigate to="/fiscal/painel" replace />} />
         <Route path="dashboard/estoque" element={<DashboardEstoque />} />
         <Route path="dashboard/expedicao" element={<DashboardExpedicao />} />
         <Route path="dashboard/compras" element={<DashboardCompras />} />
@@ -480,6 +490,10 @@ const App = () => (
         <Route path="nfe-saida/:id/emitir-homologacao" element={<NFeSaidaEmitirHomologacaoPage />} />
         <Route path="nfe-saida/:id/descartar-rascunho" element={<NFeSaidaDescartarRascunhoPage />} />
         <Route path="nfe-saida/:id/excluir" element={<NFeSaidaExcluirRascunhoPage />} />
+        <Route path="nfe-saida/:id/cancelar" element={<NFeSaidaCancelarPage />} />
+        <Route path="nfe-saida/:id/inutilizar-numeracao" element={<NFeSaidaInutilizarPage />} />
+        <Route path="entrada-propria/:id/cancelar" element={<EntradaPropriaCancelarPage />} />
+        <Route path="entrada-propria/:id/inutilizar-numeracao" element={<EntradaPropriaInutilizarPage />} />
         <Route path="nfe-sefaz" element={<NFeSefazIntegracao />} />
         <Route path="nfe-historica-importada" element={<NFeHistoricaImportada />} />
         <Route path="central-dfe" element={<CentralDfe />} />
@@ -488,7 +502,13 @@ const App = () => (
         <Route path="nfe-entrada/:id/conferencia" element={<NFeEntradaConferenciaPage />} />
         <Route path="nfe-entrada/:id/itens/:itemId" element={<NFeEntradaItemPage />} />
         <Route path="nfe-entrada/:id/reabrir" element={<NFeEntradaReabrirPage />} />
-        <Route path="visao-gerencial-nfe-historica" element={<PainelFiscalGerencialHistorico />} />
+        <Route path="nfe-entrada/:id/gerar-contas-a-pagar" element={<GerarContasPagarEntradaPage />} />
+        <Route path="nfe-entrada/:id/devolucao-compra" element={<DevolucaoCompraPage />} />
+        <Route path="nfe-entrada/:id/resolver-divergencia" element={<ResolverDivergenciaPage />} />
+        <Route path="nfe-entrada/:id/itens/:itemId/ajuste-fiscal" element={<AjusteFiscalItemPage />} />
+        <Route path="nfe-entrada/:id/itens/:itemId/historico-fiscal" element={<HistoricoFiscalItemPage />} />
+        <Route path="fiscal/inutilizar-numeracao" element={<InutilizarNumeracaoPage />} />
+        <Route path="visao-gerencial-nfe-historica" element={<Navigate to="/fiscal/painel" replace />} />
         <Route path="cte-entrada" element={<Navigate to="/cte-historico-importado?estado=CONFERIDO" replace />} />
         <Route path="cte-historico-importado" element={<CTeHistoricoImportado />} />
         <Route path="certificados" element={<Certificados />} />

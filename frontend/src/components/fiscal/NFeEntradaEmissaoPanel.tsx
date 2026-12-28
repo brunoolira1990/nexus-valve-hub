@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FileText, Loader2, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
@@ -14,8 +15,6 @@ import {
 import { nfeEntradasService } from '@/services/api/fiscal';
 import { apiErrorMessage } from '@/services/api/config';
 import type { NFeEntrada } from '@/types';
-import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
-import { NFeCancelamentoSecao } from '@/components/fiscal/NFeCancelamentoModal';
 
 type Checklist = {
   pronta?: boolean;
@@ -37,8 +36,7 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
   const [secaoProd, setSecaoProd] = useState(false);
   const [checkboxOk, setCheckboxOk] = useState(false);
   const [textoConfirmacao, setTextoConfirmacao] = useState('');
-  const [showInutilizar, setShowInutilizar] = useState(false);
-  const [showCancelar, setShowCancelar] = useState(false);
+  const navigate = useNavigate();
 
   const autorizadaHomolog = nfe.status_emissao_sefaz === 'AUTORIZADA_HOMOLOGACAO';
   const autorizadaProd = nfe.status_emissao_sefaz === 'AUTORIZADA_PRODUCAO';
@@ -190,41 +188,17 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
         {['REJEITADA_PRODUCAO', 'REJEITADA_HOMOLOGACAO', 'ERRO_TRANSMISSAO'].includes(
           nfe.status_emissao_sefaz || '',
         ) ? (
-          <button type="button" className="erp-btn-outline erp-btn-sm text-xs" onClick={() => setShowInutilizar(true)}>
+          <button type="button" className="erp-btn-outline erp-btn-sm text-xs" onClick={() => navigate(`/entrada-propria/${nfe.id}/inutilizar-numeracao`, { state: { voltar: '/nfe-entrada' } })}>
             Inutilizar nº
           </button>
         ) : null}
         {['AUTORIZADA_PRODUCAO', 'AUTORIZADA_HOMOLOGACAO'].includes(nfe.status_emissao_sefaz || '') ? (
-          <button type="button" className="erp-btn-destructive erp-btn-sm text-xs" onClick={() => setShowCancelar(true)}>
+          <button type="button" className="erp-btn-destructive erp-btn-sm text-xs" onClick={() => navigate(`/entrada-propria/${nfe.id}/cancelar`, { state: { voltar: '/nfe-entrada' } })}>
             Cancelar NF-e
           </button>
         ) : null}
       </div>
 
-      {showInutilizar ? (
-        <NFeInutilizacaoPanel
-          mode="nfe"
-          endpointBase="nf-entradas"
-          nfeId={nfe.id}
-          onClose={() => setShowInutilizar(false)}
-          onInutilizada={() => {
-            setShowInutilizar(false);
-            void onAtualizado();
-          }}
-        />
-      ) : null}
-      {showCancelar ? (
-        <NFeCancelamentoSecao
-          open
-          endpointBase="nf-entradas"
-          nfeId={nfe.id}
-          onClose={() => setShowCancelar(false)}
-          onCancelada={() => {
-            setShowCancelar(false);
-            void onAtualizado();
-          }}
-        />
-      ) : null}
 
       {resultado ? <p className="text-xs border border-border rounded p-2 bg-muted/30">{resultado}</p> : null}
 

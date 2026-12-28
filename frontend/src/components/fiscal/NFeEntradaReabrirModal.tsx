@@ -240,6 +240,4 @@ export function NFeEntradaReabrirSecao({
   );
 }
 
-/** Alias p/ wrapper protegido ReaberturaEntradaBloco (não editar); sem overlay. */
-export const NFeEntradaReabrirModal = NFeEntradaReabrirSecao;
 

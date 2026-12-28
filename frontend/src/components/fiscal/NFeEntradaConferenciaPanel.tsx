@@ -5,10 +5,6 @@ import { toast } from 'sonner';
 import { FormShell } from '@/components/layout/FormShell';
 import { UnifiedEntradaFeed } from '@/components/auditoria/UnifiedEntradaFeed';
 import {
-  FinanceiroEntradaBloco,
-  type FinanceiroEntradaBlocoHandle,
-} from '@/components/fiscal/FinanceiroEntradaBloco';
-import {
   EstoqueEntradaBloco,
   type EstoqueEntradaBlocoHandle,
 } from '@/components/fiscal/EstoqueEntradaBloco';
@@ -19,7 +15,6 @@ import {
 import { ExecutiveKpis } from '@/components/fiscal/ExecutiveKpis';
 import { SidebarWidgets } from '@/components/fiscal/SidebarWidgets';
 import { VirtualConferenciaItemList } from '@/components/fiscal/VirtualConferenciaItemList';
-import { FiscalHistoricoModal } from '@/components/fiscal/FiscalAdjustmentModal';
 import {
   FiscalDecisaoGrid,
   badgeClassSituacaoDecisaoFiscal,
@@ -31,10 +26,6 @@ import {
 import { ItemConferenciaDetalhesTabs } from '@/components/fiscal/ItemConferenciaDetalhesTabs';
 import { ItemConferenciaCompacto } from '@/components/fiscal/ItemConferenciaCompacto';
 import { podePreselecionarAutomaticamente } from '@/components/fiscal/PedidoCompraCombobox';
-import {
-  DevolucaoEntradaBloco,
-  type DevolucaoEntradaBlocoHandle,
-} from '@/components/fiscal/DevolucaoEntradaBloco';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { useConferenciaStore } from '@/hooks/useConferenciaStore';
 import {
@@ -52,10 +43,7 @@ import {
   extrairQtdPedidoItem,
   resumirStatusDerivados,
 } from '@/components/fiscal/StatusDerivadoBadge';
-import {
-  ResolverDivergenciaModal,
-  type DivergenciaContexto,
-} from '@/components/fiscal/ResolverDivergenciaModal';
+import type { DivergenciaContexto } from '@/components/fiscal/ResolverDivergenciaModal';
 import { aplicarStatusAutomaticoItem } from '@/lib/conferenciaNfeStatus';
 import { prepararEstoqueErrorMessage } from '@/lib/conferenciaNfePreparar';
 import { conferenciaNfeStatusToSteps } from '@/lib/statusPipelineHelpers';
@@ -139,19 +127,14 @@ function NFeEntradaConferenciaPanelInstance({
   const [buscaTexto, setBuscaTexto] = useState('');
   const [sidebarMobileAberta, setSidebarMobileAberta] = useState(false);
   const [modoTecnico, setModoTecnico] = useState(false);
-  const [fiscalHistoricoItem, setFiscalHistoricoItem] = useState<{ id: number; numero: number | string } | null>(null);
   const [decisoesFiscais, setDecisoesFiscais] = useState<Record<number, DecisaoFiscalItemPayload>>({});
   const [decisoesCarregando, setDecisoesCarregando] = useState<Record<number, boolean>>({});
   const [decisoesErro, setDecisoesErro] = useState<Record<number, string>>({});
   const [expandirItemToken, setExpandirItemToken] = useState<Record<number, number>>({});
-  const devolucaoBlocoRef = useRef<DevolucaoEntradaBlocoHandle>(null);
-  const financeiroBlocoRef = useRef<FinanceiroEntradaBlocoHandle>(null);
   const estoqueBlocoRef = useRef<EstoqueEntradaBlocoHandle>(null);
   const [sugestoesCorrelacaoIgnoradas, setSugestoesCorrelacaoIgnoradas] = useState<Set<number>>(
     () => new Set(),
   );
-  const [divergenciaModal, setDivergenciaModal] = useState<DivergenciaContexto | null>(null);
-  const [salvandoDivergencia, setSalvandoDivergencia] = useState(false);
   const [carregandoConferencia, setCarregandoConferencia] = useState(true);
   const [conferenciaCarregada, setConferenciaCarregada] = useState(false);
   const [estadoChegada, setEstadoChegada] = useState<EstadoChegadaNFeEntrada | null>(null);
@@ -515,32 +498,23 @@ function NFeEntradaConferenciaPanelInstance({
     }
   };
 
-  const confirmarResolucaoDivergencia = async (registroAuditavel: string) => {
-    if (!dados) return;
-    setSalvandoDivergencia(true);
+  // Fase 3: ações fiscais em páginas dedicadas. Salva a conferência antes
+  // de navegar para não perder edição em andamento.
+  const voltarConferencia = embedded ? '/central-dfe' : `/nfe-entrada/${nfId}/conferencia`;
+  const irParaPaginaFiscal = async (rota: string, stateExtra?: Record<string, unknown>) => {
     try {
-      const anterior = (dados.observacao_divergencias || '').trim();
-      const observacaoAtualizada = anterior
-        ? `${anterior}\n${registroAuditavel}`
-        : registroAuditavel;
-      const next = await nfeEntradaConferenciaService.salvar(nfId, {
-        divergencias_aceitas: true,
-        observacao_divergencias: observacaoAtualizada,
-      });
-      if (!ativoRef.current) return;
-      acoes.setDados(next);
-      await acoes.hydrateProdutoCache(next);
-      if (ativoRef.current) {
-        setDivergenciaModal(null);
-        toast.success('Divergência resolvida e registrada no histórico.');
-      }
-    } catch (e) {
-      if (ativoRef.current) {
-        toast.error(apiErrorMessage(e) || 'Não foi possível registrar a aceitação da divergência.');
-      }
-    } finally {
-      if (ativoRef.current) setSalvandoDivergencia(false);
+      await salvarSilencioso();
+    } catch {
+      // Se o salvamento falhar, a página dedicada carrega o último estado salvo.
     }
+    navigate(rota, { state: { voltar: voltarConferencia, ...stateExtra } });
+  };
+  const abrirResolverDivergencia = (ctx: DivergenciaContexto) => {
+    void irParaPaginaFiscal(`/nfe-entrada/${nfId}/resolver-divergencia`, {
+      chave: ctx.chave,
+      titulo: ctx.titulo,
+      descricao: ctx.descricao,
+    });
   };
 
   const salvarSilencioso = async (): Promise<NFeEntradaConferencia | null> => {
@@ -868,8 +842,8 @@ function NFeEntradaConferenciaPanelInstance({
             await carregarCandidatos();
           }}
           onIrParaPendentes={irParaPendenciasDashboard}
-          onGerarFinanceiro={() => financeiroBlocoRef.current?.abrir()}
-          onResolverDivergencia={setDivergenciaModal}
+          onGerarFinanceiro={() => void irParaPaginaFiscal(`/nfe-entrada/${nfId}/gerar-contas-a-pagar`)}
+          onResolverDivergencia={abrirResolverDivergencia}
         />
       );
       return (
@@ -1212,7 +1186,7 @@ function NFeEntradaConferenciaPanelInstance({
                               type="button"
                               data-testid={`btn-resolver-divergencia-item-${it.id}`}
                               onClick={() =>
-                                setDivergenciaModal({
+                                abrirResolverDivergencia({
                                   chave: `item-${it.id}`,
                                   titulo: `Item ${numItem} · ${it.dados_nf?.codigo_fornecedor || 'NF'}`,
                                   descricao: it.divergencias!
@@ -1240,7 +1214,7 @@ function NFeEntradaConferenciaPanelInstance({
                         defaultExpanded={false}
                         onConfirmado={(payload) => handleDecisaoFiscalConfirmada(it.id, payload)}
                         onRecarregar={() => void carregarDecisaoItem(it.id)}
-                        onAbrirHistorico={() => setFiscalHistoricoItem({ id: it.id, numero: numItem })}
+                        onAbrirHistorico={() => navigate(`/nfe-entrada/${nfId}/itens/${it.id}/historico-fiscal`, { state: { voltar: voltarConferencia } })}
                       />
                       {decisaoItem?.situacao_atual?.motivo === 'REGRA_NAO_ENCONTRADA' ? (
                         <Link
@@ -1708,7 +1682,7 @@ function NFeEntradaConferenciaPanelInstance({
                   <button
                     type="button"
                     className="erp-btn-outline w-full sm:w-auto justify-center border-warning/40 text-warning-soft-foreground hover:bg-warning-soft"
-                    onClick={() => devolucaoBlocoRef.current?.abrir()}
+                    onClick={() => void irParaPaginaFiscal(`/nfe-entrada/${nfId}/devolucao-compra`)}
                     disabled={busy}
                   >
                     Gerar devolução ao fornecedor
@@ -1767,41 +1741,10 @@ function NFeEntradaConferenciaPanelInstance({
         onConcluido={notifyUpdated}
       />
 
-      <FinanceiroEntradaBloco
-        ref={financeiroBlocoRef}
-        nfId={nfId}
-        onGerado={(tituloId) => {
-          if (!ativoRef.current) return;
-          void acoes.load(nfId).catch(() => undefined);
-          notifyUpdated();
-          if (tituloId && !embedded) {
-            navigate(`/financeiro/contas-pagar?titulo=${tituloId}`);
-          }
-        }}
-      />
-      <DevolucaoEntradaBloco
-        ref={devolucaoBlocoRef}
-        nfeHistoricaId={nfId}
-        itensConferencia={dados?.itens ?? []}
-        onDevolucaoGerada={() => { if (ativoRef.current) void acoes.load(nfId); }}
-      />
       </>
       );
       })() : null}
 
-      <FiscalHistoricoModal
-        open={fiscalHistoricoItem !== null}
-        itemId={fiscalHistoricoItem?.id ?? null}
-        numeroItem={fiscalHistoricoItem?.numero ?? ''}
-        onOpenChange={(aberto) => { if (!aberto) setFiscalHistoricoItem(null); }}
-      />
-
-      <ResolverDivergenciaModal
-        divergencia={divergenciaModal}
-        salvando={salvandoDivergencia}
-        onClose={() => { if (!salvandoDivergencia) setDivergenciaModal(null); }}
-        onConfirmar={confirmarResolucaoDivergencia}
-      />
     </>
   );
 

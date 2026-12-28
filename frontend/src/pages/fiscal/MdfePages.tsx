@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FileUp, Plus, ScrollText } from 'lucide-react';
 import { DataTable } from '@/components/nexus/DataTable';
 import { CadastroAvatar } from '@/components/cadastros/CadastroResumo';
@@ -9,6 +9,8 @@ import {
   type MdfeResumo,
 } from '@/services/api/fiscalRedesenho';
 import { KpiCard, fmtData, fmtMoeda, mensagemErroApi } from '../estoque/shared';
+import { TrilhaFiscal } from '@/components/fiscal/TrilhaFiscal';
+import { expedicaoService } from '@/services/api/expedicao';
 import { StatusFiscalBadge, chaveResumida } from './fiscalShared';
 
 const FILTROS = [
@@ -55,7 +57,7 @@ export function MdfeListaPage() {
     <div className="w-full">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="nexus-heading-xl">MDF-e</h1>
+          <h1 className="nexus-heading-xl">Manifesto de transporte (MDF-e)</h1>
           <p className="mt-1.5 max-w-[760px] text-[15.5px] text-muted-foreground">
             Manifesto de documentos fiscais: cadastro, importação do XML
             autorizado, vínculo com NF-e/CT-e e encerramento. A transmissão
@@ -170,6 +172,9 @@ export function MdfeListaPage() {
                       <b className="block text-[14px]">{mdfe.placa_veiculo || '—'}</b>
                       <span className="block text-[12.5px] text-muted-foreground">
                         {mdfe.motorista_nome || 'sem motorista'}
+                        {mdfe.expedicao_resumo
+                          ? ` · Expedição ${mdfe.expedicao_resumo.codigo}`
+                          : ' · sem expedição ligada'}
                       </span>
                     </td>
                     <td className="whitespace-nowrap text-right font-bold tabular-nums">
@@ -218,6 +223,25 @@ export function MdfeDetalhePage({ modo }: { modo: 'novo' | 'detalhe' | 'importar
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [expedicoes, setExpedicoes] = useState<
+    { id: number; codigo: string; motorista_nome: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (modo === 'importar') return;
+    expedicaoService
+      .listPaginated({ page_size: 50 })
+      .then((lista) =>
+        setExpedicoes(
+          (lista.results ?? []).map((expedicao) => ({
+            id: expedicao.id,
+            codigo: expedicao.codigo,
+            motorista_nome: expedicao.motorista_nome || '',
+          })),
+        ),
+      )
+      .catch(() => setExpedicoes([]));
+  }, [modo]);
 
   useEffect(() => {
     if (modo !== 'detalhe' || !id) return;
@@ -308,6 +332,12 @@ export function MdfeDetalhePage({ modo }: { modo: 'novo' | 'detalhe' | 'importar
         </p>
       ) : null}
 
+      {modo === 'detalhe' && id ? (
+        <div className="mt-6">
+          <TrilhaFiscal tipo="mdfe" documentoId={Number(id)} />
+        </div>
+      ) : null}
+
       {modo === 'importar' ? (
         <section className="nexus-card mt-6 p-5" aria-label="Importar XML">
           <label className="erp-label" htmlFor="mdfe-xml">
@@ -347,6 +377,53 @@ export function MdfeDetalhePage({ modo }: { modo: 'novo' | 'detalhe' | 'importar
                 <option value="ENCERRADO">Encerrado</option>
                 <option value="CANCELADO">Cancelado</option>
               </select>
+            </div>
+            <div>
+              <label className="erp-label" htmlFor="mdfe-expedicao">
+                Expedição da viagem
+              </label>
+              <select
+                id="mdfe-expedicao"
+                className="erp-input mt-1"
+                value={form.expedicao ?? ''}
+                onChange={(e) =>
+                  setForm((atual) => ({
+                    ...atual,
+                    expedicao: e.target.value ? Number(e.target.value) : null,
+                  }))
+                }
+              >
+                <option value="">Sem expedição ligada</option>
+                {expedicoes.map((expedicao) => (
+                  <option key={expedicao.id} value={expedicao.id}>
+                    {expedicao.codigo}
+                    {expedicao.motorista_nome
+                      ? ` · ${expedicao.motorista_nome}`
+                      : ''}
+                  </option>
+                ))}
+              </select>
+              {form.expedicao_resumo ? (
+                <p className="mt-1.5 text-[13px]">
+                  <Link
+                    to={form.expedicao_resumo.rota}
+                    className="font-semibold text-nexus-petrol hover:underline"
+                  >
+                    Abrir expedição {form.expedicao_resumo.codigo} ›
+                  </Link>
+                  {form.expedicao_resumo.motorista_nome ? (
+                    <>
+                      {' · '}
+                      <Link
+                        to={`/expedicao?motorista=${encodeURIComponent(form.expedicao_resumo.motorista_nome)}`}
+                        className="font-semibold text-nexus-petrol hover:underline"
+                      >
+                        Motorista {form.expedicao_resumo.motorista_nome} ›
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
             {CAMPOS.map((campo) => (
               <div key={campo.nome}>

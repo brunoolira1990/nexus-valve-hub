@@ -19,6 +19,42 @@ vi.mock('@/services/api/fiscalRedesenho', () => ({
     mdfeEncerrar: vi.fn(),
     mdfeCancelar: vi.fn(),
     mdfeImportarXml: vi.fn(),
+    trilha: vi.fn(),
+  },
+}));
+
+vi.mock('@/services/api/painelFiscalGerencialHistorico', () => ({
+  painelFiscalGerencialHistoricoService: {
+    get: vi.fn().mockResolvedValue({
+      origem_dados: 'teste',
+      periodo: {},
+      filtros: {},
+      bloco_faturamento: {
+        totais: { faturamento_bruto: 3000, quantidade_notas: 3, icms_valor: 0, ipi_valor: 0, pis_valor: 0, cofins_valor: 0, quantidade_clientes_vinculados: 1 },
+        indicadores_gerenciais: { carga_tributaria_media_total_observada_pct: null },
+        notas_canceladas_historico: 0,
+      },
+      bloco_compras: {
+        totais: { valor_total_compras: 900, quantidade_notas: 2, icms_valor: 0, ipi_valor: 0, pis_valor: 0, cofins_valor: 0, quantidade_fornecedores_vinculados: 1 },
+        indicadores_gerenciais: { carga_tributaria_media_total_observada_pct: null },
+      },
+      bloco_fretes: {
+        totais: { valor_total_fretes: 120, quantidade_ctes: 1, frete_medio: 120, total_por_transportadora: [{ transportadora_nome: 'Transp Teste', valor_total_frete: 120 }] },
+        indicadores_gerenciais: { aliquota_efetiva_media_icms_sobre_frete_pct: null },
+        ctes_cancelados_historico: 0,
+      },
+      visao_comparativa: {
+        faturamento: 3000, compras: 900, fretes: 120,
+        diferenca_venda_compra: 2100, peso_frete_sobre_faturamento_pct: 4,
+        carga_tributaria_total_observada: 0,
+        peso_carga_tributaria_sobre_faturamento_pct: 10,
+      },
+      series: {
+        faturamento_mensal: [], faturamento_trimestral: [],
+        compras_mensal: [], compras_trimestral: [],
+        fretes_mensal: [], fretes_trimestral: [],
+      },
+    }),
   },
 }));
 
@@ -49,7 +85,7 @@ beforeEach(() => {
   servico.mdfeLista.mockResolvedValue({
     count: 1,
     results: [{
-      id: 7, empresa: 1, empresa_nome: 'Nexus', numero: '7', serie: '1',
+      id: 7, empresa: 1, empresa_nome: 'Nexus', expedicao: null, expedicao_resumo: null, numero: '7', serie: '1',
       chave_acesso: '35261203999102000150580010000000071123456789',
       status: 'AUTORIZADO', status_label: 'Autorizado',
       data_emissao: '2026-12-20', uf_inicio: 'SP', uf_fim: 'MG',
@@ -91,6 +127,9 @@ describe('Fiscal redesenho Onda 2', () => {
     expect(await screen.findByText('5 Documentos aguardando manifestação')).toBeTruthy();
     expect(screen.getByText('Notas de venda autorizadas')).toBeTruthy();
     expect(screen.getByText('Manifesto de transporte (MDF-e)')).toBeTruthy();
+    // Fase 3: números do painel antigo absorvidos no Painel Fiscal.
+    expect(await screen.findByText('Números do período')).toBeTruthy();
+    expect(screen.getByText('Transp Teste')).toBeTruthy();
   });
 
   it('lista de MDF-e mostra documento aberto', async () => {

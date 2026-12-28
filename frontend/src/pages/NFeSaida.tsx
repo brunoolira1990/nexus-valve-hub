@@ -159,6 +159,8 @@ const NFeSaida = () => {
   const statusEmissaoUrl = searchParams.get('status_emissao') || searchParams.get('status') || '';
   const clienteIdUrl = searchParams.get('cliente_id') || '';
   const transportadoraIdUrl = searchParams.get('transportadora_id') || '';
+  const dataInicioUrl = searchParams.get('data_inicio') || '';
+  const dataFimUrl = searchParams.get('data_fim') || '';
   const {
     items,
     count,
@@ -180,6 +182,8 @@ const NFeSaida = () => {
       ...(statusEmissaoUrl ? { status_emissao: statusEmissaoUrl } : {}),
       ...(clienteIdUrl ? { cliente_id: clienteIdUrl } : {}),
       ...(transportadoraIdUrl ? { transportadora_id: transportadoraIdUrl } : {}),
+      ...(dataInicioUrl ? { data_de: dataInicioUrl } : {}),
+      ...(dataFimUrl ? { data_ate: dataFimUrl } : {}),
     },
   });
   const [checklistOpen, setChecklistOpen] = useState(false);

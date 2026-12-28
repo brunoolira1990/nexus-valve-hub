@@ -367,8 +367,8 @@ const NFeHistoricaImportada = () => {
       />
 
       <p className="text-sm text-muted-foreground mb-4">
-        <Link to="/visao-gerencial-nfe-historica" className="text-primary underline-offset-4 hover:underline">
-          Visão fiscal e apuração gerencial (consolidado das notas importadas)
+        <Link to="/fiscal/painel" className="text-primary underline-offset-4 hover:underline">
+          Painel Fiscal (números do mês e das notas antigas)
         </Link>
       </p>
 

@@ -923,5 +923,3 @@ export function FiscalHistoricoSecao({ open, itemId, numeroItem, onOpenChange }:
   );
 }
 
-/** Alias p/ painel protegido NFeEntradaConferenciaPanel (não editar); sem overlay. */
-export const FiscalHistoricoModal = FiscalHistoricoSecao;

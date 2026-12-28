@@ -37,13 +37,11 @@ import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmati
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { GerarContasReceberNfeSecao } from '@/components/fiscal/GerarContasReceberNfeSecao';
-import { NFeCancelamentoSecao } from '@/components/fiscal/NFeCancelamentoModal';
 import { NFeCartaCorrecaoSecao } from '@/components/fiscal/NFeCartaCorrecaoSecao';
 import { NFeChecklistHomologacaoSecao } from '@/components/fiscal/NFeChecklistHomologacaoSecao';
 import { NFeConsultaSefazSecao } from '@/components/fiscal/NFeConsultaSefazSecao';
 import { NFeEnvioDanfeXmlSecao } from '@/components/fiscal/NFeEnvioDanfeXmlSecao';
 import { NFeFinanceiroPanel } from '@/components/fiscal/NFeFinanceiroPanel';
-import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
 import { NFeSaidaAcoesOperacionais } from '@/components/fiscal/NFeSaidaAcoesOperacionais';
 import { NFeSaidaAtualizarImpostosSecao } from '@/components/fiscal/NFeSaidaAtualizarImpostosSecao';
 import { NFeSaidaEfeitosPanel } from '@/components/fiscal/NFeSaidaEfeitosPanel';
@@ -346,8 +344,6 @@ export function NFeSaidaConferenciaPanel({
   const [gerarCrOpen, setGerarCrOpen] = useState(false);
   const [consultaSefazOpen, setConsultaSefazOpen] = useState(false);
   const [cartaCorrecaoOpen, setCartaCorrecaoOpen] = useState(false);
-  const [cancelamentoOpen, setCancelamentoOpen] = useState(false);
-  const [inutilizacaoOpen, setInutilizacaoOpen] = useState(false);
   const [reservarLoading, setReservarLoading] = useState(false);
   const [baselineSnapshot, setBaselineSnapshot] = useState<ConferenciaDirtySnapshot | null>(null);
   const [acaoLoadingMsg, setAcaoLoadingMsg] = useState<string | null>(null);
@@ -1840,8 +1836,8 @@ export function NFeSaidaConferenciaPanel({
                                 if (acao.id === 'consulta_sefaz') setConsultaSefazOpen(true);
                                 if (acao.id === 'carta_correcao') setCartaCorrecaoOpen(true);
                                 if (acao.id === 'gerar_entrada_devolucao') navigate(`/nfe-saida/${nfeId}/gerar-entrada-devolucao`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } });
-                                if (acao.id === 'cancelamento') setCancelamentoOpen(true);
-                                if (acao.id === 'inutilizacao') setInutilizacaoOpen(true);
+                                if (acao.id === 'cancelamento') navigate(`/nfe-saida/${nfeId}/cancelar`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } });
+                                if (acao.id === 'inutilizacao') navigate(`/nfe-saida/${nfeId}/inutilizar-numeracao`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } });
                               }}
                             >
                               {acao.label}
@@ -2460,7 +2456,7 @@ export function NFeSaidaConferenciaPanel({
                             type="button"
                             data-testid="footer-btn-cancelar-nfe"
                             className="erp-btn-outline erp-btn-sm border-destructive/50 text-destructive hover:bg-destructive/10"
-                            onClick={() => setCancelamentoOpen(true)}
+                            onClick={() => navigate(`/nfe-saida/${nfeId}/cancelar`, { state: { voltar: `/nfe-saida/${nfeId}/conferencia` } })}
                           >
                             <XCircle className="h-3.5 w-3.5 mr-1 inline" aria-hidden="true" />
                             Cancelar NF-e
@@ -2706,27 +2702,6 @@ export function NFeSaidaConferenciaPanel({
         }}
       />
 
-      <NFeCancelamentoSecao
-        open={cancelamentoOpen}
-        nfeId={nfeId}
-        onClose={() => setCancelamentoOpen(false)}
-        onCancelada={() => {
-          void load();
-          setHistoricoRefreshKey((k) => k + 1);
-        }}
-      />
-
-      {inutilizacaoOpen ? (
-        <NFeInutilizacaoPanel
-          mode="nfe"
-          nfeId={nfeId}
-          onClose={() => setInutilizacaoOpen(false)}
-          onInutilizada={() => {
-            void load();
-            setHistoricoRefreshKey((k) => k + 1);
-          }}
-        />
-      ) : null}
     </FormShell>
   );
 }

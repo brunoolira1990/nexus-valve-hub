@@ -72,7 +72,7 @@ export const DASHBOARD_NAV_ITEMS: {
   { label: 'Compras', path: '/dashboard/compras', modulo: 'compras', permKey: 'pode_ver_compras', icon: ShoppingCart },
   { label: 'Estoque', path: '/dashboard/estoque', modulo: 'estoque', permKey: 'pode_ver_estoque', icon: Package },
   { label: 'Expedição', path: '/dashboard/expedicao', modulo: 'expedicao', permKey: 'pode_ver_expedicao', icon: Truck },
-  { label: 'Fiscal', path: '/dashboard/fiscal', modulo: 'fiscal', permKey: 'pode_ver_fiscal', icon: FileText },
+  { label: 'Fiscal', path: '/fiscal/painel', modulo: 'fiscal', permKey: 'pode_ver_fiscal', icon: FileText },
   { label: 'Qualidade', path: '/dashboard/qualidade', modulo: 'qualidade', permKey: 'pode_ver_qualidade', icon: ShieldCheck },
   { label: 'Financeiro', path: '/dashboard/financeiro', modulo: 'financeiro', permKey: 'pode_ver_financeiro', icon: Wallet },
 ];

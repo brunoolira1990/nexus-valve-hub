@@ -107,15 +107,24 @@ const CTeHistoricoImportado = () => {
   const [erroHistorico, setErroHistorico] = useState<string | null>(null);
 
   const initTri = useMemo(() => defaultTrimestre(), []);
-  const [periodoTipo, setPeriodoTipo] = useState<PeriodoTipo>('mes');
+  const [periodoTipo, setPeriodoTipo] = useState<PeriodoTipo>(() =>
+    new URLSearchParams(window.location.search).get('data_inicio')
+      ? 'intervalo'
+      : 'mes',
+  );
   const [mes, setMes] = useState(defaultMes);
   const [anoTri, setAnoTri] = useState(initTri.ano);
   const [numTri, setNumTri] = useState<1 | 2 | 3 | 4>(initTri.q);
-  const [di, setDi] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-  });
-  const [df, setDf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [di, setDi] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get('data_inicio') ||
+      `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`,
+  );
+  const [df, setDf] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get('data_fim') ||
+      new Date().toISOString().slice(0, 10),
+  );
 
   const [transportadoras, setTransportadoras] = useState<Transportadora[]>([]);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);

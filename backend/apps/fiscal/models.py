@@ -3526,6 +3526,12 @@ class Mdfe(models.Model):
     motivo_cancelamento = models.CharField(max_length=255, blank=True)
     xml_importado = models.TextField(blank=True)
     observacoes = models.TextField(blank=True)
+    # Fase 2 do redesenho: MDF-e ligado à expedição/motorista da viagem.
+    # Vínculo operacional clicável; nenhuma transmissão à SEFAZ daqui.
+    expedicao = models.ForeignKey(
+        'expedicao.Expedicao', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='mdfes',
+    )
     criado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='mdfes_criados',

@@ -86,7 +86,4 @@ export function ResolverDivergenciaSecao({
   );
 }
 
-/** Alias p/ painel protegido NFeEntradaConferenciaPanel (não editar); sem overlay. */
-export const ResolverDivergenciaModal = ResolverDivergenciaSecao;
-export type ResolverDivergenciaModalProps = ResolverDivergenciaSecaoProps;
 

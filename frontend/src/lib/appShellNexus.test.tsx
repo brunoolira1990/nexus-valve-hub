@@ -274,7 +274,7 @@ function card(modulo: string, kpis: BIKpi[], heroKpiId: string): DashboardModulo
     titulo: modulo.charAt(0).toUpperCase() + modulo.slice(1),
     kpis,
     alerta_principal: null,
-    link_bi: `/dashboard/${modulo}`,
+    link_bi: modulo === 'fiscal' ? '/fiscal/painel' : `/dashboard/${modulo}`,
     hero_kpi_id: heroKpiId,
   };
 }
@@ -335,7 +335,7 @@ describe('Dashboard 3.8 — CAMADA 1: card de KPI denso', () => {
       </MemoryRouter>,
     );
     const link = screen.getByRole('link', { name: /Ver painel/ });
-    expect(link.getAttribute('href')).toBe('/dashboard/fiscal');
+    expect(link.getAttribute('href')).toBe('/fiscal/painel');
     expect(link.className).toMatch(/text-xs/);
     expect(link.className).toMatch(/text-nexus-blue/);
     expect(link.className).toMatch(/hover:underline/);

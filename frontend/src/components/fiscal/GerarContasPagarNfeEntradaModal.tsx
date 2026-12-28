@@ -436,6 +436,4 @@ export function GerarContasPagarNfeEntradaSecao({ open, nfeEntradaId, onClose, o
   );
 }
 
-/** Alias p/ wrapper protegido FinanceiroEntradaBloco (não editar); sem overlay. */
-export const GerarContasPagarNfeEntradaModal = GerarContasPagarNfeEntradaSecao;
 

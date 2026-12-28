@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
@@ -9,8 +8,7 @@ import { ManifestacaoEventoForm } from '@/components/fiscal/ManifestacaoDestinat
 import { NFeEntradaConferenciaPanel } from '@/components/fiscal/NFeEntradaConferenciaPanel';
 import { CTeHistoricoDetalheSecao } from '@/components/fiscal/CTeHistoricoDetalheSecao';
 import { NFeEntradaFinanceiroAcoes } from '@/components/fiscal/NFeEntradaFinanceiroAcoes';
-import { GerarContasPagarNfeEntradaSecao } from '@/components/fiscal/GerarContasPagarNfeEntradaModal';
-import { NFeEntradaReabrirSecao } from '@/components/fiscal/NFeEntradaReabrirModal';
+import { TrilhaFiscal } from '@/components/fiscal/TrilhaFiscal';
 import { chaveNfeResumida } from '@/lib/chaveNfeResumida';
 import {
   abaInicialCteWorkspace,
@@ -109,8 +107,7 @@ export function CentralDfeWorkspaceSecao({
     };
   } | null>(null);
   const [carregandoResumo, setCarregandoResumo] = useState(false);
-  const [gerarCpOpen, setGerarCpOpen] = useState(false);
-  const [reabrirOpen, setReabrirOpen] = useState(false);
+  const navigate = useNavigate();
 
   const estadoInbox = useMemo(
     () => (row ? resolverEstadoConsolidadoExibicao(row, manifestacao) : null),
@@ -140,7 +137,6 @@ export function CentralDfeWorkspaceSecao({
       setManifestDoc(null);
       setForcarConferencia(false);
       setResumoConferencia(null);
-      setReabrirOpen(false);
       return;
     }
     setForcarConferencia(false);
@@ -229,6 +225,14 @@ export function CentralDfeWorkspaceSecao({
                 </StatusBadge>
               ) : null}
             </div>
+          ) : null}
+
+          {nfHistoricaId ? (
+            <TrilhaFiscal tipo="entrada" documentoId={nfHistoricaId} />
+          ) : cteHistoricoId ? (
+            <TrilhaFiscal tipo="cte" documentoId={cteHistoricoId} />
+          ) : row?.manifestacao_id ? (
+            <TrilhaFiscal tipo="recebido" documentoId={row.manifestacao_id} />
           ) : null}
 
           {alertasEstado.length > 0 ? (
@@ -423,7 +427,7 @@ export function CentralDfeWorkspaceSecao({
                   <button
                     type="button"
                     className="erp-btn-outline erp-btn-sm w-full sm:w-auto"
-                    onClick={() => setReabrirOpen(true)}
+                    onClick={() => navigate(`/nfe-entrada/${nfHistoricaId}/reabrir`, { state: { voltar: '/central-dfe' } })}
                   >
                     Reabrir entrada para correção
                   </button>
@@ -431,7 +435,7 @@ export function CentralDfeWorkspaceSecao({
                     nfeEntradaId={nfHistoricaId}
                     conferenciaStatus={resumoConferencia?.status}
                     financeiro={resumoConferencia?.financeiro}
-                    onGerar={() => setGerarCpOpen(true)}
+                    onGerar={() => navigate(`/nfe-entrada/${nfHistoricaId}/gerar-contas-a-pagar`, { state: { voltar: '/central-dfe' } })}
                   />
                   {resumoConferencia?.financeiro?.contas_pagar_vinculadas?.[0]?.id ? (
                     <Link
@@ -487,35 +491,6 @@ export function CentralDfeWorkspaceSecao({
           )}
         </div>
 
-        {nfHistoricaId ? (
-          <>
-            <GerarContasPagarNfeEntradaSecao
-              open={gerarCpOpen}
-              nfeEntradaId={nfHistoricaId}
-              onClose={() => setGerarCpOpen(false)}
-              onGenerated={() => {
-                setGerarCpOpen(false);
-                void handleUpdated();
-              }}
-            />
-            <NFeEntradaReabrirSecao
-              open={reabrirOpen}
-              nfeHistoricaId={nfHistoricaId}
-              onOpenChange={setReabrirOpen}
-              onSuccess={async (resultado) => {
-                if (nfAtivaRef.current !== nfHistoricaId) return;
-                setResumoConferencia({
-                  status: resultado.conferencia.status,
-                  estoque_aplicado_em: resultado.conferencia.estoque_aplicado_em ?? null,
-                  financeiro: resultado.conferencia.financeiro,
-                });
-                toast.success(resultado.mensagem);
-                await onUpdated();
-                if (nfAtivaRef.current === nfHistoricaId) setForcarConferencia(true);
-              }}
-            />
-          </>
-        ) : null}
     </DedicatedSection>
   );
 }

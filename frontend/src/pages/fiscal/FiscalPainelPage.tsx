@@ -19,6 +19,10 @@ import {
   fiscalRedesenhoService,
   type PainelFiscal,
 } from '@/services/api/fiscalRedesenho';
+import {
+  painelFiscalGerencialHistoricoService,
+  type PainelFiscalGerencialHistoricoResponse,
+} from '@/services/api/painelFiscalGerencialHistorico';
 import { KpiCard, fmtData, fmtMoeda, mensagemErroApi } from '../estoque/shared';
 import {
   ROTULO_SITUACAO_CERTIFICADO,
@@ -50,6 +54,8 @@ const FiscalPainelPage = () => {
   const [ano, setAno] = useState(inicial.ano);
   const [mes, setMes] = useState(inicial.mes);
   const [painel, setPainel] = useState<PainelFiscal | null>(null);
+  const [numerosAntigos, setNumerosAntigos] =
+    useState<PainelFiscalGerencialHistoricoResponse | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
 
@@ -58,6 +64,15 @@ const FiscalPainelPage = () => {
     try {
       setPainel(await fiscalRedesenhoService.painel(ano, mes));
       setErro('');
+      // Fase 3: números do antigo painel das notas antigas, absorvidos aqui.
+      try {
+        const qs = new URLSearchParams({
+          mes: `${ano}-${String(mes).padStart(2, '0')}`,
+        });
+        setNumerosAntigos(await painelFiscalGerencialHistoricoService.get(qs));
+      } catch {
+        setNumerosAntigos(null);
+      }
     } catch (e) {
       setErro(mensagemErroApi(e, 'Não foi possível carregar o painel fiscal.'));
     } finally {
@@ -199,6 +214,44 @@ const FiscalPainelPage = () => {
           </p>
         ) : null}
       </section>
+
+      {numerosAntigos ? (
+        <section className="nexus-card mt-6 p-5" aria-label="Números do período">
+          <h2 className="text-[16px] font-bold">Números do período</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Faturamento, compras e fretes do mês, incluindo as notas do
+            arquivo antigo.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <KpiCard icon={<ArrowUpCircle className="h-4 w-4" />} label="Faturamento" value={fmtMoeda(numerosAntigos.bloco_faturamento.totais.faturamento_bruto)} detail={`${numerosAntigos.bloco_faturamento.totais.quantidade_notas} nota(s) de venda`} />
+            <KpiCard icon={<ArrowDownCircle className="h-4 w-4" />} label="Compras" value={fmtMoeda(numerosAntigos.bloco_compras.totais.valor_total_compras)} detail={`${numerosAntigos.bloco_compras.totais.quantidade_notas} nota(s) de compra`} />
+            <KpiCard icon={<Truck className="h-4 w-4" />} label="Fretes" value={fmtMoeda(numerosAntigos.bloco_fretes.totais.valor_total_fretes)} detail={`${numerosAntigos.bloco_fretes.totais.quantidade_ctes} conhecimento(s) de transporte`} />
+            <KpiCard icon={<Calculator className="h-4 w-4" />} label="Diferença venda x compra" value={fmtMoeda(numerosAntigos.visao_comparativa.diferenca_venda_compra)} detail="faturamento menos compras do mês" />
+            <KpiCard icon={<Truck className="h-4 w-4" />} label="Peso do frete" value={numerosAntigos.visao_comparativa.peso_frete_sobre_faturamento_pct == null ? '—' : `${numerosAntigos.visao_comparativa.peso_frete_sobre_faturamento_pct.toFixed(2)}%`} detail="do faturamento" />
+            <KpiCard icon={<Receipt className="h-4 w-4" />} label="Peso dos impostos" value={numerosAntigos.visao_comparativa.peso_carga_tributaria_sobre_faturamento_pct == null ? '—' : `${numerosAntigos.visao_comparativa.peso_carga_tributaria_sobre_faturamento_pct.toFixed(2)}%`} detail="do faturamento" />
+          </div>
+          {numerosAntigos.bloco_fretes.totais.total_por_transportadora.length > 0 ? (
+            <div className="mt-4">
+              <h3 className="text-[14px] font-bold">Fretes por transportadora</h3>
+              <div className="mt-2 divide-y divide-border">
+                {numerosAntigos.bloco_fretes.totais.total_por_transportadora.map((linha) => (
+                  <button
+                    key={linha.transportadora_nome}
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 py-2 text-left hover:bg-muted/40"
+                    onClick={() => navigate('/cte-historico-importado')}
+                  >
+                    <span className="text-[14px]">{linha.transportadora_nome}</span>
+                    <span className="whitespace-nowrap text-[14px] font-semibold tabular-nums">
+                      {fmtMoeda(linha.valor_total_frete)} ›
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <section aria-label="Áreas do módulo fiscal" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {ATALHOS.map((atalho) => (

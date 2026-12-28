@@ -5,6 +5,7 @@ import { InlineConfirmationSection, type InlineConfirmation } from '@/components
 import { Chatter } from '@/components/layout/Chatter';
 import { FornecedorEntradaAcoes } from '@/components/fiscal/FornecedorEntradaAcoes';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
+import { TrilhaFiscal } from '@/components/fiscal/TrilhaFiscal';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { NexusButton } from '@/components/nexus';
 import { apiErrorMessage } from '@/services/api/config';
@@ -218,6 +219,8 @@ export function CTeHistoricoDetalheSecao({
               {chaveNfeResumida(detalhe.chave_acesso)}
             </span>
           </div>
+
+          {cteId ? <TrilhaFiscal tipo="cte" documentoId={cteId} /> : null}
 
           <div className="flex flex-nowrap gap-2 overflow-x-auto border-b border-border pb-3">
             {(['resumo', 'participantes', 'totais', 'docs', 'frete', 'eventos', 'conferencia', 'tecnico', 'historico'] as Aba[]).map((t) => (

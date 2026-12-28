@@ -1777,7 +1777,12 @@ def _resumir_modulo_home(bi: dict) -> dict:
     kpis = ([hero] if hero else []) + [k for k in todas if hero is None or k['id'] != hero_id][:3]
     alerta = bi.get('alertas', [None])[0] if bi.get('alertas') else None
     modulo = bi['modulo']
-    link_bi = '/financeiro' if modulo == 'financeiro' else f'/dashboard/{modulo}'
+    # Fase 3: um painel fiscal só — card Fiscal abre o Painel Fiscal.
+    link_bi = (
+        '/financeiro' if modulo == 'financeiro'
+        else '/fiscal/painel' if modulo == 'fiscal'
+        else f'/dashboard/{modulo}'
+    )
     return {
         'modulo': modulo,
         'titulo': MODULO_TITULOS.get(modulo, modulo),

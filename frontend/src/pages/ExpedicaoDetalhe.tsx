@@ -29,6 +29,7 @@ import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { fornecedoresService } from '@/services/api/fornecedores';
 import { transportadorasService } from '@/services/api/transportadoras';
 import { expedicaoService } from '@/services/api/expedicao';
+import { fiscalRedesenhoService, type Mdfe } from '@/services/api/fiscalRedesenho';
 import { AvisosClienteExpedicao } from '@/components/expedicao/AvisosClienteExpedicao';
 import { motoristaService } from '@/services/api/motorista';
 import { apiErrorMessage } from '@/services/api/config';
@@ -958,6 +959,10 @@ const ExpedicaoDetalhe = () => {
       />
 
       <InlineConfirmationSection confirmation={confirmacaoPendente} onCancel={() => setConfirmacaoPendente(null)} />
+
+      {!isNova && expedicao ? (
+        <MdfeVinculadoExpedicao expedicaoId={expedicao.id} />
+      ) : null}
 
       {!isNova && expedicao ? (
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/15 px-4 py-2.5 text-sm lg:grid-cols-4">
@@ -2100,3 +2105,53 @@ const ExpedicaoDetalhe = () => {
 };
 
 export default ExpedicaoDetalhe;
+
+
+/** Fase 2: manifesto de transporte (MDF-e) ligado a esta expedição. */
+function MdfeVinculadoExpedicao({ expedicaoId }: { expedicaoId: number }) {
+  const [mdfes, setMdfes] = useState<Mdfe[]>([]);
+  useEffect(() => {
+    let ativo = true;
+    fiscalRedesenhoService
+      .mdfeLista({ expedicao: expedicaoId })
+      .then((lista) => {
+        if (ativo) setMdfes(lista.results);
+      })
+      .catch(() => {
+        if (ativo) setMdfes([]);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [expedicaoId]);
+  if (mdfes.length === 0) return null;
+  return (
+    <section
+      aria-label="Manifesto de transporte ligado"
+      className="rounded-lg border border-border bg-card px-4 py-3"
+    >
+      <h2 className="text-sm font-bold">
+        Manifesto de transporte (MDF-e) desta viagem
+      </h2>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {mdfes.map((mdfe) => (
+          <li key={mdfe.id}>
+            <Link
+              to={`/fiscal/mdfe/${mdfe.id}`}
+              className="block rounded-[10px] border border-border px-3 py-2 hover:border-nexus-petrol/50"
+            >
+              <span className="block text-sm font-semibold">
+                MDF-e {mdfe.numero || mdfe.id}
+                {mdfe.serie ? `/${mdfe.serie}` : ''} ›
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {mdfe.status_label}
+                {mdfe.motorista_nome ? ` · ${mdfe.motorista_nome}` : ''}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

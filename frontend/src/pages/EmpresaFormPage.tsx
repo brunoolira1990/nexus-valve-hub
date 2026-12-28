@@ -12,7 +12,6 @@ import { nfeNumeracoesService, type NFeNumeracaoConfig } from '@/services/api/fi
 import { consultaCep, consultaCnpj } from '@/services/api/consulta';
 import { apiErrorMessage } from '@/services/api/config';
 import { EmpresaNfeAmbienteSelector } from '@/components/cadastros/EmpresaNfeAmbienteSelector';
-import { NFeInutilizacaoPanel } from '@/components/fiscal/NFeInutilizacaoModal';
 import type { NfeAmbienteEmpresa } from '@/lib/empresaNfeAmbiente';
 import { isValidCnpj, normalizeCnpj } from '@/lib/cnpj';
 import { formatCnpj } from '@/lib/masks';
@@ -52,7 +51,6 @@ export default function EmpresaFormPage() {
   const [numeracaoLoading, setNumeracaoLoading] = useState(false);
   const [confirmandoNumeracaoId, setConfirmandoNumeracaoId] = useState<number | null>(null);
   const [salvandoNumeracaoId, setSalvandoNumeracaoId] = useState<number | null>(null);
-  const [inutilizacaoConfigId, setInutilizacaoConfigId] = useState<number | null>(null);
 
   const f = (key: keyof typeof form, val: string | number | null) =>
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -477,7 +475,7 @@ export default function EmpresaFormPage() {
                             <NexusButton
                               type="button"
                               variant="destructive"
-                              onClick={() => setInutilizacaoConfigId(cfg.id)}
+                              onClick={() => navigate(`/fiscal/inutilizar-numeracao?configuracao=${cfg.id}`, { state: { voltar: id ? `/empresas/${id}/editar` : '/empresas' } })}
                             >
                               Inutilizar numeração
                             </NexusButton>
@@ -499,14 +497,6 @@ export default function EmpresaFormPage() {
                   ))}
                 </div>
               )}
-              {inutilizacaoConfigId != null ? (
-                <NFeInutilizacaoPanel
-                  mode="config"
-                  configuracaoId={inutilizacaoConfigId}
-                  onClose={() => setInutilizacaoConfigId(null)}
-                  onInutilizada={() => void carregarNumeracoes()}
-                />
-              ) : null}
             </>
           )}
         </section>

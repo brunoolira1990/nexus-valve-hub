@@ -25,7 +25,7 @@ import { EmptyState, ErrorState } from '@/components/list/ListStates';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
-import { NFeEntradaReabrirSecao } from '@/components/fiscal/NFeEntradaReabrirModal';
+import { TrilhaFiscal } from '@/components/fiscal/TrilhaFiscal';
 import { NexusCard } from '@/components/nexus/NexusCard';
 import { NexusButton } from '@/components/nexus';
 import { TableSkeleton } from '@/components/nexus/Skeleton';
@@ -86,8 +86,12 @@ const NFeHistoricaEntradaImportada = () => {
   } = usePaginatedList<NFeEntradaHistoricaList>({
     fetchPage: nfeHistoricaEntradaImportadaService.listPaginated,
     initialFilters: {
-      data_inicio: mesAtualInicial.inicio,
-      data_fim: mesAtualInicial.fim,
+      data_inicio:
+        new URLSearchParams(window.location.search).get('data_inicio') ||
+        mesAtualInicial.inicio,
+      data_fim:
+        new URLSearchParams(window.location.search).get('data_fim') ||
+        mesAtualInicial.fim,
       ...(tipoDataInicial === 'entrada' ? { tipo_data: 'entrada' } : {}),
     },
   });
@@ -168,7 +172,6 @@ const NFeHistoricaEntradaImportada = () => {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
   const [diagCopiado, setDiagCopiado] = useState(false);
-  const [reabrirId, setReabrirId] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -568,7 +571,7 @@ const NFeHistoricaEntradaImportada = () => {
                       variant="outline"
                       size="sm"
                       className="w-full sm:w-auto justify-center"
-                      onClick={() => setReabrirId(r.id)}
+                      onClick={() => navigate(`/nfe-entrada/${r.id}/reabrir`, { state: { voltar: '/nfe-entrada-historica-importada' } })}
                     >
                       Reabrir entrada para correção
                     </NexusButton>
@@ -602,7 +605,8 @@ const NFeHistoricaEntradaImportada = () => {
               <p className="min-w-0"><strong>Fornecedor:</strong> {detalhe.fornecedor_nome || '—'}</p>
               <p className="min-w-0"><strong>Status XML:</strong> {detalhe.cstat || '—'} {detalhe.xmotivo ? `- ${detalhe.xmotivo}` : ''}</p>
             </div>
-            <NexusButton type="button" variant="outline" size="sm" className="w-full sm:w-auto justify-center" onClick={() => setReabrirId(detalhe.id)}>
+            <TrilhaFiscal tipo="entrada" documentoId={detalhe.id} />
+            <NexusButton type="button" variant="outline" size="sm" className="w-full sm:w-auto justify-center" onClick={() => navigate(`/nfe-entrada/${detalhe.id}/reabrir`, { state: { voltar: '/nfe-entrada-historica-importada' } })}>
 
               Reabrir entrada para correção
             </NexusButton>
@@ -610,19 +614,6 @@ const NFeHistoricaEntradaImportada = () => {
         )}
       </DedicatedSection>
       ) : null}
-      <NFeEntradaReabrirSecao
-        open={reabrirId !== null}
-        nfeHistoricaId={reabrirId}
-        onOpenChange={(open) => {
-          if (!open) setReabrirId(null);
-        }}
-        onSuccess={(resultado) => {
-          toast.success(resultado.mensagem);
-          setSecaoDetalhe(false);
-          void reload();
-          navigate(`/nfe-entrada/${resultado.conferencia.nf_entrada_historica}/conferencia`);
-        }}
-      />
     </div>
   );
 };

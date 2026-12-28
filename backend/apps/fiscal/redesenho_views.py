@@ -395,6 +395,21 @@ class LivrosRelatoriosView(_BaseFiscalView):
 class MdfeSerializer(serializers.ModelSerializer):
     empresa_nome = serializers.CharField(source='empresa.razao_social', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
+    expedicao_resumo = serializers.SerializerMethodField()
+
+    def get_expedicao_resumo(self, mdfe):
+        expedicao = mdfe.expedicao
+        if not expedicao:
+            return None
+        return {
+            'id': expedicao.pk,
+            'codigo': expedicao.codigo,
+            'status': expedicao.status,
+            'status_label': expedicao.get_status_display(),
+            'motorista_nome': expedicao.motorista_nome,
+            'placa_veiculo': expedicao.placa_veiculo,
+            'rota': f'/expedicao/{expedicao.pk}',
+        }
 
     class Meta:
         model = Mdfe
@@ -406,7 +421,8 @@ class MdfeSerializer(serializers.ModelSerializer):
             'quantidade_documentos', 'chaves_nfe_vinculadas',
             'chaves_cte_vinculadas', 'protocolo_autorizacao',
             'protocolo_encerramento', 'encerrado_em', 'cancelado_em',
-            'motivo_cancelamento', 'observacoes', 'criado_em', 'atualizado_em',
+            'motivo_cancelamento', 'observacoes', 'expedicao',
+            'expedicao_resumo', 'criado_em', 'atualizado_em',
         ]
         read_only_fields = ['encerrado_em', 'cancelado_em', 'criado_em', 'atualizado_em']
 
@@ -449,6 +465,12 @@ class MdfeSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {'empresa': 'Empresa fora do seu acesso.'}
                 )
+        expedicao = attrs.get('expedicao', getattr(self.instance, 'expedicao', None))
+        if expedicao is not None and empresa is not None:
+            if expedicao.empresa_id != empresa.pk:
+                raise serializers.ValidationError(
+                    {'expedicao': 'Expedição de outra empresa.'}
+                )
         return attrs
 
 
@@ -470,7 +492,7 @@ def _chaves_xml(raiz, nome):
 
 
 class MdfeViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
-    queryset = Mdfe.objects.select_related('empresa').all()
+    queryset = Mdfe.objects.select_related('empresa', 'expedicao').all()
     serializer_class = MdfeSerializer
     rbac_modulo = 'fiscal'
     empresa_campo = 'empresa'
@@ -481,6 +503,9 @@ class MdfeViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
         status_filtro = (params.get('status') or '').strip().upper()
         if status_filtro:
             qs = qs.filter(status=status_filtro)
+        expedicao_id = (params.get('expedicao') or '').strip()
+        if expedicao_id.isdigit():
+            qs = qs.filter(expedicao_id=int(expedicao_id))
         busca = (params.get('search') or '').strip()
         if busca:
             qs = qs.filter(
@@ -633,3 +658,30 @@ class MdfeViewSet(EmpresaEscopoMixin, viewsets.ModelViewSet):
             {**MdfeSerializer(mdfe).data, 'ja_existia': False},
             status=status.HTTP_201_CREATED,
         )
+
+
+class TrilhaFiscalView(_BaseFiscalView):
+    """Fase 2: trilha de estados + vínculos clicáveis do documento.
+
+    GET /api/fiscal/trilha/?tipo=entrada|cte|saida|mdfe&id=<id>
+    Só leitura, escopo multiempresa, RBAC fiscal. Nada é transmitido.
+    """
+
+    def get(self, request):
+        from .trilha_fiscal import montar_trilha
+
+        tipo = (request.query_params.get('tipo') or '').strip().lower()
+        bruto = (request.query_params.get('id') or '').strip()
+        if tipo not in ('entrada', 'cte', 'saida', 'mdfe', 'recebido') or not bruto.isdigit():
+            return Response(
+                {'detail': 'Informe tipo (entrada, cte, saida ou mdfe) e id.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        empresas, _modo = self._empresas(request)
+        trilha = montar_trilha(tipo, int(bruto), [e.pk for e in empresas])
+        if trilha is None:
+            return Response(
+                {'detail': 'Documento não encontrado no seu escopo.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(trilha)

@@ -161,6 +161,7 @@ from apps.fiscal.redesenho_views import (
     LivrosRelatoriosView,
     MdfeViewSet,
     PainelFiscalView,
+    TrilhaFiscalView,
 )
 from apps.fiscal.views import (
     AlocacaoAtendimentoEventoViewSet,
@@ -663,6 +664,7 @@ urlpatterns = [
     path('dashboard/resumo/', dashboard_resumo, name='dashboard-resumo'),
     path('fiscal/apuracao/', ApuracaoView.as_view(), name='fiscal-apuracao'),
     path('fiscal/painel/', PainelFiscalView.as_view(), name='fiscal-painel'),
+    path('fiscal/trilha/', TrilhaFiscalView.as_view(), name='fiscal-trilha'),
     path(
         'fiscal/certificados-digitais/',
         CertificadosDigitaisView.as_view(),

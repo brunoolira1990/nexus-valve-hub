@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { AsyncAutocomplete } from '@/components/ui/AsyncAutocomplete';
 import { InlineConfirmationSection } from '@/components/pattern/InlineConfirmationSection';
@@ -1300,7 +1301,7 @@ function PeriodoPersistenciaPainel({
                 ? 'Selecione a empresa'
                 : fechado
                   ? 'Período fechado — reabra (admin) para atualizar o rascunho'
-                  : 'Grava rascunho com o snapshot do cálculo atual'
+                  : 'Grava rascunho com os valores apurados agora'
             }
             onClick={onCriarRascunho}
           >
@@ -1333,7 +1334,7 @@ function PeriodoPersistenciaPainel({
         </div>
       </div>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        O cálculo on-demand (Apurar) continua livre. Fechar grava snapshot e impede novo rascunho no mesmo
+        Apurar continua livre. Fechar grava os valores e impede novo rascunho no mesmo
         período até reabertura administrativa.
         {ap?.fechado_em ? (
           <>
@@ -1364,7 +1365,7 @@ function PeriodoPersistenciaPainel({
             ? {
                 title: 'Fechar o período da apuração',
                 message:
-                  'Fechar o período grava o snapshot atual e impede alterações até reabertura (admin).',
+                  'Fechar o período grava os valores atuais e impede alterações até reabertura (admin).',
                 confirmLabel: 'Fechar período',
                 loading: persistLoading,
                 onConfirm: () => {
@@ -1870,6 +1871,7 @@ const ApuracaoFiscalPage = () => {
   const [incluirCanceladas, setIncluirCanceladas] = useState(false);
   const [tab, setTab] = useState<TabId>('resumo');
   const [mostrarAvancado, setMostrarAvancado] = useState(false);
+  const [impostoAberto, setImpostoAberto] = useState<string | null>(null);
   const [data, setData] = useState<ApuracaoFiscalPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2156,7 +2158,7 @@ const ApuracaoFiscalPage = () => {
         incluir_canceladas: Boolean(p.incluir_canceladas),
       });
       aplicarPersistida(ap);
-      setPersistMsg(`Rascunho #${ap.id} gravado com snapshot do cálculo atual.`);
+      setPersistMsg(`Rascunho #${ap.id} gravado com os valores apurados agora.`);
     } catch (e) {
       setPersistMsg(apiErrorMessage(e));
     } finally {
@@ -2453,13 +2455,88 @@ const ApuracaoFiscalPage = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Apuração fiscal"
-        description="ICMS, IPI, PIS/COFINS — fechamento e contas a pagar. Painel gerencial on-demand (pré-SPED): consolida NF-e de entrada/saída e CT-e do período. Homologação fica fora."
+        title="Apuração de impostos"
+        description="Quanto entrou, quanto saiu e quanto sobra de cada imposto no período. Clique num imposto para abrir os documentos que formam o valor. Notas de teste (homologação) ficam fora."
       />
+
+      <section className="nexus-card p-5" aria-label="Resumo por imposto">
+        <h2 className="text-[16px] font-bold">
+          Resumo por imposto — {rotuloPeriodoSelecionado}
+        </h2>
+        {!data ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {loading ? 'Apurando o período…' : 'Escolha o período abaixo e clique em Apurar.'}
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="erp-table w-full text-sm" data-mobile-table-mode="cards">
+              <thead>
+                <tr>
+                  <th className="text-left">Imposto</th>
+                  <th className="text-right">Nas compras (crédito)</th>
+                  <th className="text-right">Nas vendas (débito)</th>
+                  <th className="text-right">Saldo (venda − compra)</th>
+                  <th aria-label="Documentos" />
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { chave: 'icms', rotulo: 'ICMS', entrada: data.resumo?.entrada?.valor_icms, saida: data.resumo?.saida?.valor_icms },
+                  { chave: 'icms_st', rotulo: 'ICMS-ST (substituição)', entrada: data.resumo?.entrada?.valor_icms_st, saida: data.resumo?.saida?.valor_icms_st },
+                  { chave: 'difal', rotulo: 'DIFAL (outro estado)', entrada: data.resumo?.entrada?.valor_icms_uf_dest, saida: data.resumo?.saida?.valor_icms_uf_dest },
+                  { chave: 'ipi', rotulo: 'IPI', entrada: data.resumo?.entrada?.valor_ipi, saida: data.resumo?.saida?.valor_ipi },
+                  { chave: 'pis', rotulo: 'PIS', entrada: data.resumo?.entrada?.valor_pis, saida: data.resumo?.saida?.valor_pis },
+                  { chave: 'cofins', rotulo: 'COFINS', entrada: data.resumo?.entrada?.valor_cofins, saida: data.resumo?.saida?.valor_cofins },
+                  { chave: 'frete', rotulo: 'ICMS do frete (CT-e)', entrada: data.resumo?.cte?.valor_icms, saida: 0 },
+                ].map((linha) => {
+                  const saldo = num(linha.saida) - num(linha.entrada);
+                  const aberto = impostoAberto === linha.chave;
+                  const periodoQs = `data_inicio=${isoDate10(data.filtros.data_inicio)}&data_fim=${isoDate10(data.filtros.data_fim)}`;
+                  return (
+                    <Fragment key={linha.chave}>
+                      <tr
+                        className="cursor-pointer hover:bg-muted/40"
+                        data-testid={`apuracao-imposto-${linha.chave}`}
+                        onClick={() => setImpostoAberto(aberto ? null : linha.chave)}
+                      >
+                        <td className="font-semibold" data-label="Imposto">{linha.rotulo}</td>
+                        <td className="text-right tabular-nums" data-label="Nas compras (crédito)">{fmtMoney(linha.entrada)}</td>
+                        <td className="text-right tabular-nums" data-label="Nas vendas (débito)">{fmtMoney(linha.saida)}</td>
+                        <td className="text-right font-bold tabular-nums" data-label="Saldo (venda − compra)">{fmtMoney(saldo)}</td>
+                        <td className="text-muted-foreground">{aberto ? '▾' : '›'}</td>
+                      </tr>
+                      {aberto ? (
+                        <tr key={`${linha.chave}-docs`}>
+                          <td colSpan={5} className="bg-muted/20">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Documentos que formam o {linha.rotulo} do período
+                            </span>
+                            <span className="mt-2 flex flex-wrap gap-2">
+                              <Link className="erp-btn-outline erp-btn-sm inline-flex items-center" to={`/nfe-entrada-historica-importada?${periodoQs}`}>
+                                Notas de compra do período ›
+                              </Link>
+                              <Link className="erp-btn-outline erp-btn-sm inline-flex items-center" to={`/nfe-saida?${periodoQs}`}>
+                                Notas de venda do período ›
+                              </Link>
+                              <Link className="erp-btn-outline erp-btn-sm inline-flex items-center" to={`/cte-historico-importado?${periodoQs}`}>
+                                Conhecimentos de transporte (CT-e) do período ›
+                              </Link>
+                            </span>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <div className="nexus-card space-y-6 p-6">
         <div className="flex flex-col gap-4">
-          <h2 className="text-sm font-semibold text-foreground tracking-tight">Ações e filtros</h2>
+          <h2 className="text-sm font-semibold text-foreground tracking-tight">Fechamento e arquivos do período</h2>
           <div className="flex flex-wrap gap-2 md:gap-3">
             <button type="button" className="erp-btn-primary" disabled={loading} onClick={apurar}>
               {loading ? 'Apurando…' : 'Apurar'}
@@ -2605,7 +2682,7 @@ const ApuracaoFiscalPage = () => {
         </div>
 
         <div className="border-t border-border/50 pt-6 space-y-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Parâmetros da consulta</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Período e filtros</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-5">
             <div className="sm:col-span-2 lg:col-span-3 xl:col-span-4">
               <label className="erp-label">Tipo de período</label>
@@ -2792,9 +2869,9 @@ const ApuracaoFiscalPage = () => {
               value={fonte}
               onChange={(e) => setFonte(e.target.value as 'TODOS' | 'OPERACIONAIS' | 'HISTORICOS')}
             >
-              <option value="TODOS">Todos válidos: operacionais produção + base DF-e importada</option>
-              <option value="OPERACIONAIS">Operacionais produção (ERP)</option>
-              <option value="HISTORICOS">Base DF-e importada (XML)</option>
+              <option value="TODOS">Todas as notas válidas (emitidas no sistema + arquivo antigo)</option>
+              <option value="OPERACIONAIS">Só notas emitidas no sistema</option>
+              <option value="HISTORICOS">Só notas do arquivo antigo</option>
             </select>
             <p className="text-xs text-muted-foreground mt-1">
               A apuração considera apenas documentos de produção, autorizados e fiscalmente válidos. Documentos de
@@ -2807,7 +2884,7 @@ const ApuracaoFiscalPage = () => {
               className="erp-input mt-1 w-full"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              placeholder="NF saída histórica (ex.: autorizada)"
+              placeholder="Situação da nota (ex.: autorizada)"
             />
           </div>
           <div>
@@ -2894,8 +2971,8 @@ const ApuracaoFiscalPage = () => {
               <p className="mt-1.5 leading-relaxed">
                 Valor bruto agregado R${' '}
                 {fmtMoney(data.operacionais_sem_tributos.valor_bruto)} permanece no resumo de documentos; ICMS/IPI/PIS/COFINS
-                dessas notas não entraram no saldo fiscal. Prefira fonte <strong>Históricos</strong> (XML) ou atualize o
-                snapshot fiscal nas NFs antes de fechar o período.
+                dessas notas não entraram no saldo fiscal. Prefira a fonte <strong>arquivo antigo</strong> ou atualize os
+                dados fiscais das notas antes de fechar o período.
               </p>
             </div>
           ) : null}
@@ -3203,7 +3280,7 @@ const ApuracaoFiscalPage = () => {
             {tab === 'efd_icms' && (
               <div className="space-y-6">
                 <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
-                  Indicadores pré-SPED para montagem futura do EFD ICMS/IPI. Valores são contagens e pendências de cadastro,
+                  Contagens para o arquivo do contador (EFD ICMS/IPI). São contagens e pendências de cadastro,
                   não substituem o PVA oficial.
                 </p>
                 <EfdIcmsIpiPainel efd={data.efd_icms_ipi} totalNotas={totalNotas} />
@@ -3213,7 +3290,7 @@ const ApuracaoFiscalPage = () => {
             {tab === 'efd_contrib' && (
               <div className="space-y-6">
                 <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
-                  Indicadores pré-SPED para EFD Contribuições (PIS/COFINS). Use como conferência de completude da base.
+                  Contagens para o arquivo do contador (EFD Contribuições, PIS/COFINS). Use para conferir se falta documento.
                 </p>
                 <EfdContribuicoesPainel efd={data.efd_contribuicoes} totalNotas={totalNotas} />
               </div>

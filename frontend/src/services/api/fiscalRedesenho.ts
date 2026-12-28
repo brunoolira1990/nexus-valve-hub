@@ -68,9 +68,34 @@ export type PainelFiscal = {
   certificados: CertificadoDigital[];
 };
 
+export type TrilhaFiscalTipo = 'entrada' | 'cte' | 'saida' | 'mdfe' | 'recebido';
+
+export type TrilhaFiscal = {
+  tipo: TrilhaFiscalTipo;
+  titulo: string;
+  etapas: {
+    chave: string;
+    rotulo: string;
+    estado: 'feito' | 'atual' | 'pendente';
+    detalhe: string;
+    rota: string;
+  }[];
+  vinculos: { tipo: string; rotulo: string; detalhe: string; rota: string }[];
+};
+
 export type Mdfe = {
   id: number;
   empresa: number;
+  expedicao: number | null;
+  expedicao_resumo: {
+    id: number;
+    codigo: string;
+    status: string;
+    status_label: string;
+    motorista_nome: string;
+    placa_veiculo: string;
+    rota: string;
+  } | null;
   empresa_nome: string;
   numero: string;
   serie: string;
@@ -170,7 +195,17 @@ export const fiscalRedesenhoService = {
     const r = await api.get<MdfeResumo>('fiscal/mdfe/resumo/');
     return r.data;
   },
-  async mdfeLista(params: { search?: string; status?: string }): Promise<{
+  async trilha(tipo: TrilhaFiscalTipo, id: number): Promise<TrilhaFiscal> {
+    const r = await api.get<TrilhaFiscal>('fiscal/trilha/', {
+      params: { tipo, id },
+    });
+    return r.data;
+  },
+  async mdfeLista(params: {
+    search?: string;
+    status?: string;
+    expedicao?: number;
+  }): Promise<{
     count: number;
     results: Mdfe[];
   }> {
