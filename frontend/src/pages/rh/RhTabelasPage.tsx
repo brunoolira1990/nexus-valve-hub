@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { DataTable, DataTableShell } from '@/components/nexus/DataTable';
 import { NexusButton } from '@/components/nexus';
 import { StatusBadge } from '@/components/nexus/StatusBadge';
 import { FormField } from '@/components/nexus/FormField';
-import { DateInput, SelectInput, TextInput, TextareaInput } from '@/components/nexus/inputs';
+import { DateInput, SelectInput, TextInput } from '@/components/nexus/inputs';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/pattern/PageStates';
 import { rhService, type Rubrica, type TabelaLegal } from '@/services/api/rh';
@@ -24,31 +24,113 @@ import {
 const AVISO_TABELA =
   'Tabela parametrizada — conferir vigência; cálculo gerencial, fechamento oficial do contador.';
 
-function jsonTexto(valor: unknown): string {
-  if (valor === null || valor === undefined) return '';
-  try {
-    return JSON.stringify(valor, null, 2);
-  } catch {
-    return String(valor);
-  }
+/** Campo extra de uma faixa (ex.: parcela a deduzir), preservado ao salvar. */
+type CampoExtraFaixa = { chave: string; valor: string; original: unknown };
+
+type FaixaForm = { ate: string; aliquota: string; extras: CampoExtraFaixa[] };
+
+/** Parâmetro avulso: nome amigável na tela, chave interna preservada ao salvar. */
+type ParametroForm = {
+  chave: string | null;
+  nome: string;
+  valor: string;
+  original?: unknown;
+};
+
+const ROTULOS_PARAMETRO: Record<string, string> = {
+  teto: 'Teto (R$)',
+  deducao_dependente: 'Dedução por dependente (R$)',
+  salario_minimo: 'Salário mínimo (R$)',
+  aliquota: 'Alíquota (%)',
+  aliquota_fgts: 'Alíquota do FGTS (%)',
+  desconto_simplificado: 'Desconto simplificado (R$)',
+  limite_desconto_simplificado: 'Limite do desconto simplificado (R$)',
+};
+
+const ROTULOS_EXTRA_FAIXA: Record<string, string> = {
+  deducao: 'Dedução (R$)',
+  parcela_deduzir: 'Parcela a deduzir (R$)',
+  parcela_a_deduzir: 'Parcela a deduzir (R$)',
+};
+
+function rotuloAmigavel(chave: string, conhecidos: Record<string, string>): string {
+  if (conhecidos[chave]) return conhecidos[chave];
+  const texto = chave.replace(/_/g, ' ').trim();
+  return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : chave;
 }
 
-function parseJson(texto: string, campo: string): unknown {
-  const limpo = texto.trim();
-  if (!limpo) return campo === 'faixas' ? [] : {};
-  try {
-    return JSON.parse(limpo);
-  } catch {
-    throw new Error(`JSON inválido em ${campo}. Confira vírgulas e aspas.`);
-  }
+/** Número vindo da API vira texto pt-BR editável (1.518,00 / 7,5). */
+function textoNumero(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return '';
+  const numero = typeof valor === 'number' ? valor : Number(String(valor).replace(',', '.'));
+  if (Number.isNaN(numero)) return String(valor);
+  return numero.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
-const EXEMPLO_FAIXAS = `[
-  { "ate": 1518.00, "aliquota": 7.5 },
-  { "ate": 2793.88, "aliquota": 9.0 },
-  { "ate": 4190.83, "aliquota": 12.0 },
-  { "ate": 8157.41, "aliquota": 14.0 }
-]`;
+/** Aceita "1.518,00", "1518,00" e "1518.00". Retorna null se não for número. */
+function numeroDigitado(texto: string): number | null {
+  const limpo = texto.trim().replace(/\s/g, '');
+  if (!limpo) return null;
+  const normalizado = limpo.includes(',')
+    ? limpo.replace(/\./g, '').replace(',', '.')
+    : limpo;
+  const numero = Number(normalizado);
+  return Number.isNaN(numero) ? null : numero;
+}
+
+function faixasParaForm(valor: unknown): FaixaForm[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.map((item) => {
+    const faixa = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const extras = Object.entries(faixa)
+      .filter(([chave]) => chave !== 'ate' && chave !== 'aliquota')
+      .map(([chave, extra]) => ({
+        chave,
+        valor:
+          extra !== null && typeof extra === 'object'
+            ? 'Mantido como está'
+            : typeof extra === 'number'
+              ? textoNumero(extra)
+              : String(extra ?? ''),
+        original: extra,
+      }));
+    return { ate: textoNumero(faixa.ate), aliquota: textoNumero(faixa.aliquota), extras };
+  });
+}
+
+function parametrosParaForm(valor: unknown): ParametroForm[] {
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return [];
+  return Object.entries(valor as Record<string, unknown>).map(([chave, parametro]) => ({
+    chave,
+    nome: rotuloAmigavel(chave, ROTULOS_PARAMETRO),
+    valor:
+      parametro !== null && typeof parametro === 'object'
+        ? 'Mantido como está'
+        : typeof parametro === 'number'
+          ? textoNumero(parametro)
+          : String(parametro ?? ''),
+    original: parametro,
+  }));
+}
+
+/** Valor digitado volta no tipo original quando ele era número/booleano. */
+function valorParaSalvar(texto: string, original: unknown): unknown {
+  if (original !== null && typeof original === 'object') return original;
+  if (typeof original === 'boolean') return texto.trim().toLowerCase() === 'true';
+  const numero = numeroDigitado(texto);
+  if (numero !== null) return numero;
+  return texto.trim();
+}
+
+function chaveDoNome(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\(r\$\)|\(%\)/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
 
 /** Tabelas legais parametrizadas (INSS/IRRF/FGTS…) + rubricas da folha. */
 export default function RhTabelasPage() {
@@ -63,10 +145,10 @@ export default function RhTabelasPage() {
     tipo: 'INSS',
     vigencia_inicio: '',
     vigencia_fim: '',
-    faixas: '',
-    parametros: '',
     observacao: '',
   });
+  const [faixasForm, setFaixasForm] = useState<FaixaForm[]>([]);
+  const [parametrosForm, setParametrosForm] = useState<ParametroForm[]>([]);
   const [formRubrica, setFormRubrica] = useState({
     codigo: '',
     nome: '',
@@ -80,16 +162,18 @@ export default function RhTabelasPage() {
   const abrirTabela = (tabela: TabelaLegal | 'nova') => {
     setErroAcao(null);
     if (tabela === 'nova') {
-      setFormTabela({ tipo: 'INSS', vigencia_inicio: '', vigencia_fim: '', faixas: '', parametros: '', observacao: '' });
+      setFormTabela({ tipo: 'INSS', vigencia_inicio: '', vigencia_fim: '', observacao: '' });
+      setFaixasForm([{ ate: '', aliquota: '', extras: [] }]);
+      setParametrosForm([]);
     } else {
       setFormTabela({
         tipo: tabela.tipo,
         vigencia_inicio: (tabela.vigencia_inicio || '').slice(0, 10),
         vigencia_fim: (tabela.vigencia_fim || '').slice(0, 10),
-        faixas: jsonTexto(tabela.faixas),
-        parametros: jsonTexto(tabela.parametros),
         observacao: tabela.observacao || '',
       });
+      setFaixasForm(faixasParaForm(tabela.faixas));
+      setParametrosForm(parametrosParaForm(tabela.parametros));
     }
     setEditandoTabela(tabela);
   };
@@ -99,19 +183,45 @@ export default function RhTabelasPage() {
     setErroAcao(null);
     setAviso(null);
     if (!formTabela.vigencia_inicio) return setErroAcao('Informe o início da vigência.');
-    let payload: Omit<TabelaLegal, 'id'>;
-    try {
-      payload = {
-        tipo: formTabela.tipo,
-        vigencia_inicio: formTabela.vigencia_inicio,
-        vigencia_fim: formTabela.vigencia_fim || null,
-        faixas: parseJson(formTabela.faixas, 'faixas'),
-        parametros: parseJson(formTabela.parametros, 'parâmetros'),
-        observacao: formTabela.observacao.trim(),
-      };
-    } catch (err) {
-      return setErroAcao(mensagemErro(err));
+    const faixas: Record<string, unknown>[] = [];
+    for (const [indice, faixa] of faixasForm.entries()) {
+      const vazia =
+        !faixa.ate.trim() && !faixa.aliquota.trim() && faixa.extras.every((e) => !e.valor.trim());
+      if (vazia) continue;
+      const ate = numeroDigitado(faixa.ate);
+      const aliquota = numeroDigitado(faixa.aliquota);
+      if (aliquota === null || aliquota < 0 || (faixa.ate.trim() && (ate === null || ate <= 0))) {
+        return setErroAcao(
+          `Confira a faixa ${indice + 1}: informe até quanto ela vale (em R$) e a alíquota (em %).`,
+        );
+      }
+      const registro: Record<string, unknown> = { ate, aliquota };
+      for (const extra of faixa.extras) {
+        registro[extra.chave] = valorParaSalvar(extra.valor, extra.original);
+      }
+      faixas.push(registro);
     }
+    const parametros: Record<string, unknown> = {};
+    for (const parametro of parametrosForm) {
+      if (!parametro.nome.trim() && !parametro.valor.trim()) continue;
+      if (!parametro.nome.trim() || !parametro.valor.trim()) {
+        return setErroAcao('Confira os parâmetros: cada linha precisa de nome e valor.');
+      }
+      const chave = parametro.chave ?? chaveDoNome(parametro.nome);
+      if (!chave) return setErroAcao('Confira o nome do parâmetro informado.');
+      if (chave in parametros) {
+        return setErroAcao(`O parâmetro "${parametro.nome.trim()}" está repetido. Deixe só uma linha dele.`);
+      }
+      parametros[chave] = valorParaSalvar(parametro.valor, parametro.original);
+    }
+    const payload: Omit<TabelaLegal, 'id'> = {
+      tipo: formTabela.tipo,
+      vigencia_inicio: formTabela.vigencia_inicio,
+      vigencia_fim: formTabela.vigencia_fim || null,
+      faixas,
+      parametros,
+      observacao: formTabela.observacao.trim(),
+    };
     setSalvando(true);
     try {
       if (editandoTabela === 'nova') await rhService.criarTabela(payload);
@@ -221,30 +331,169 @@ export default function RhTabelasPage() {
                 />
               </FormField>
             </div>
-            <FormField
-              label="Faixas (JSON)"
-              helperText='Lista de faixas, ex.: [{"ate": 1518.00, "aliquota": 7.5}]'
-            >
-              <TextareaInput
-                value={formTabela.faixas}
-                onChange={(e) => setFormTabela((f) => ({ ...f, faixas: e.target.value }))}
-                rows={7}
-                placeholder={EXEMPLO_FAIXAS}
-                className="font-mono text-xs"
-              />
-            </FormField>
-            <FormField
-              label="Parâmetros (JSON)"
-              helperText='Valores avulsos, ex.: {"teto": 8157.41, "deducao_dependente": 189.59}'
-            >
-              <TextareaInput
-                value={formTabela.parametros}
-                onChange={(e) => setFormTabela((f) => ({ ...f, parametros: e.target.value }))}
-                rows={7}
-                placeholder={'{\n  "teto": 8157.41\n}'}
-                className="font-mono text-xs"
-              />
-            </FormField>
+            <div className="md:col-span-2">
+              <p className="text-sm font-medium text-nexus-petrol">Faixas</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Uma linha por faixa: até quanto vale o salário e qual alíquota se aplica.
+                Deixe sem faixas se a tabela só tiver parâmetros (ex.: FGTS).
+              </p>
+              <div className="mt-2 space-y-2">
+                {faixasForm.map((faixa, indice) => (
+                  <div
+                    key={indice}
+                    className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-2.5"
+                  >
+                    <FormField label={`Faixa ${indice + 1} · até (R$)`} className="min-w-[150px] flex-1">
+                      <TextInput
+                        inputMode="decimal"
+                        value={faixa.ate}
+                        onChange={(e) =>
+                          setFaixasForm((lista) =>
+                            lista.map((f, i) => (i === indice ? { ...f, ate: e.target.value } : f)),
+                          )
+                        }
+                        placeholder="Ex.: 1.518,00"
+                        aria-label={`Faixa ${indice + 1}: até quanto vale, em reais`}
+                      />
+                    </FormField>
+                    <FormField label="Alíquota (%)" className="min-w-[120px] flex-1">
+                      <TextInput
+                        inputMode="decimal"
+                        value={faixa.aliquota}
+                        onChange={(e) =>
+                          setFaixasForm((lista) =>
+                            lista.map((f, i) =>
+                              i === indice ? { ...f, aliquota: e.target.value } : f,
+                            ),
+                          )
+                        }
+                        placeholder="Ex.: 7,5"
+                        aria-label={`Faixa ${indice + 1}: alíquota em por cento`}
+                      />
+                    </FormField>
+                    {faixa.extras.map((extra, indiceExtra) => (
+                      <FormField
+                        key={extra.chave}
+                        label={rotuloAmigavel(extra.chave, ROTULOS_EXTRA_FAIXA)}
+                        className="min-w-[150px] flex-1"
+                      >
+                        <TextInput
+                          inputMode="decimal"
+                          disabled={extra.original !== null && typeof extra.original === 'object'}
+                          value={extra.valor}
+                          onChange={(e) =>
+                            setFaixasForm((lista) =>
+                              lista.map((f, i) =>
+                                i === indice
+                                  ? {
+                                      ...f,
+                                      extras: f.extras.map((x, j) =>
+                                        j === indiceExtra ? { ...x, valor: e.target.value } : x,
+                                      ),
+                                    }
+                                  : f,
+                              ),
+                            )
+                          }
+                          aria-label={`Faixa ${indice + 1}: ${rotuloAmigavel(extra.chave, ROTULOS_EXTRA_FAIXA)}`}
+                        />
+                      </FormField>
+                    ))}
+                    <NexusButton
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setFaixasForm((lista) => lista.filter((_, i) => i !== indice))
+                      }
+                      aria-label={`Remover faixa ${indice + 1}`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                      Remover faixa
+                    </NexusButton>
+                  </div>
+                ))}
+              </div>
+              <NexusButton
+                type="button"
+                variant="outline"
+                className="mt-2"
+                onClick={() =>
+                  setFaixasForm((lista) => [...lista, { ate: '', aliquota: '', extras: [] }])
+                }
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Adicionar faixa
+              </NexusButton>
+            </div>
+            <div className="md:col-span-2">
+              <p className="text-sm font-medium text-nexus-petrol">Parâmetros</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Valores avulsos da tabela, como o teto e a dedução por dependente.
+              </p>
+              <div className="mt-2 space-y-2">
+                {parametrosForm.map((parametro, indice) => (
+                  <div
+                    key={indice}
+                    className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-2.5"
+                  >
+                    <FormField label="Nome" className="min-w-[200px] flex-1">
+                      <TextInput
+                        value={parametro.nome}
+                        onChange={(e) =>
+                          setParametrosForm((lista) =>
+                            lista.map((item, i) =>
+                              i === indice ? { ...item, nome: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="Ex.: Teto (R$)"
+                        aria-label={`Parâmetro ${indice + 1}: nome`}
+                      />
+                    </FormField>
+                    <FormField label="Valor" className="min-w-[150px] flex-1">
+                      <TextInput
+                        inputMode="decimal"
+                        disabled={
+                          parametro.original !== null && typeof parametro.original === 'object'
+                        }
+                        value={parametro.valor}
+                        onChange={(e) =>
+                          setParametrosForm((lista) =>
+                            lista.map((item, i) =>
+                              i === indice ? { ...item, valor: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="Ex.: 8.157,41"
+                        aria-label={`Parâmetro ${indice + 1}: valor`}
+                      />
+                    </FormField>
+                    <NexusButton
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setParametrosForm((lista) => lista.filter((_, i) => i !== indice))
+                      }
+                      aria-label={`Remover parâmetro ${parametro.nome || indice + 1}`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                      Remover
+                    </NexusButton>
+                  </div>
+                ))}
+              </div>
+              <NexusButton
+                type="button"
+                variant="outline"
+                className="mt-2"
+                onClick={() =>
+                  setParametrosForm((lista) => [...lista, { chave: null, nome: '', valor: '' }])
+                }
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Adicionar parâmetro
+              </NexusButton>
+            </div>
             <FormField label="Observação" className="md:col-span-2">
               <TextInput
                 value={formTabela.observacao}

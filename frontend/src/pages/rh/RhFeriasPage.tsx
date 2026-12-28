@@ -96,7 +96,7 @@ export default function RhFeriasPage() {
       {programando ? (
         <DedicatedSection
           title="Programar férias"
-          description="Período de gozo e dias vendidos (abono), se houver. Os valores são calculados pelo backend."
+          description="Período de gozo e dias vendidos (abono), se houver. Os valores são calculados pelo sistema."
           onClose={() => setProgramando(false)}
           closeLabel="Voltar para férias"
           className="mb-3.5"

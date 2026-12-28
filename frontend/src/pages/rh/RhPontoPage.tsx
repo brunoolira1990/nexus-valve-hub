@@ -151,7 +151,7 @@ export default function RhPontoPage() {
       {secao === 'lancar' ? (
         <DedicatedSection
           title="Lançar registro de ponto"
-          description="Um dia de trabalho: entrada, almoço e saída. Horas trabalhadas/extras são apuradas pelo backend."
+          description="Um dia de trabalho: entrada, almoço e saída. Horas trabalhadas/extras são calculadas pelo sistema."
           onClose={() => setSecao(null)}
           closeLabel="Voltar para ponto"
           className="mb-3.5"
