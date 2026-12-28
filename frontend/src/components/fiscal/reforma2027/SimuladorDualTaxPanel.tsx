@@ -184,7 +184,7 @@ export function SimuladorDualTaxPanel({
       const detail =
         (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Falha ao executar simulação da reforma. Verifique os parâmetros informados.';
-      setErro(typeof detail === 'string' ? detail : JSON.stringify(detail));
+      setErro(typeof detail === 'string' ? detail : 'Falha ao executar simulação da reforma. Verifique os parâmetros informados.');
     } finally {
       setSimulando(false);
     }

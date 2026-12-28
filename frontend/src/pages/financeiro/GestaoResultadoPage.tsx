@@ -65,7 +65,7 @@ export default function GestaoResultadoPage() {
       setData(resp);
       setSelectedDrilldown((prev) => (prev && resp.drilldown[prev] ? prev : null));
     } catch (e) {
-      setError(apiErrorMessage(e, { fallback: 'Não foi possível carregar a DRE Gerencial.' }));
+      setError(apiErrorMessage(e, { fallback: 'Não foi possível carregar o resultado da empresa.' }));
       setData(null);
     } finally {
       setLoading(false);
@@ -88,7 +88,7 @@ export default function GestaoResultadoPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success('PDF da DRE Gerencial gerado.');
+      toast.success('PDF do resultado da empresa gerado.');
     } catch (e) {
       toast.error(apiErrorMessage(e, { fallback: 'Não foi possível gerar o PDF da DRE.' }));
     } finally {
@@ -118,7 +118,7 @@ export default function GestaoResultadoPage() {
 
   return (
       <ReportShell
-        title="Gestão de Resultado — DRE Gerencial"
+        title="Resultado da empresa"
         description="Demonstrativo de Resultado Gerencial (competência e caixa) por Grupo DRE, Centro de Custo, tributos sobre vendas, CMV rastreável e resultado financeiro."
         actions={
           <div className="flex flex-wrap gap-2 items-center">

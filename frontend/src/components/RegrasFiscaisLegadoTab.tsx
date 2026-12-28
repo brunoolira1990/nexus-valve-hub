@@ -92,7 +92,7 @@ export const RegrasFiscaisLegadoTab = () => {
 
   return (
     <section className="mt-8 pt-6 border-t border-border">
-      <h2 className="text-lg font-semibold mb-1">Regras antigas de proposta / pricing</h2>
+      <h2 className="text-lg font-semibold mb-1">Regras antigas de proposta</h2>
       <p className="text-xs text-muted-foreground mb-3 max-w-3xl">
         Estas regras alimentam <strong>propostas</strong> hoje (busca por NCM + UF + operação Saída). Mantenha-as até a
         migração para o cenário fiscal de saída.
@@ -101,7 +101,7 @@ export const RegrasFiscaisLegadoTab = () => {
       <InlineConfirmationSection
         confirmation={excluirPendente ? {
           title: 'Excluir regra fiscal legada',
-          message: <>{excluirPendente.label} — a regra sai da busca de propostas/pricing.</>,
+          message: <>{excluirPendente.label} — a regra sai da busca de propostas.</>,
           confirmLabel: 'Excluir regra legada',
           destructive: true,
           onConfirm: () => void executarExclusao(),

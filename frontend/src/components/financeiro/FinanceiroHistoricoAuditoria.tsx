@@ -27,7 +27,7 @@ function formatarValor(valor: unknown): string {
     const obj = valor as { nome?: unknown; valor?: unknown };
     if (obj.nome != null) return String(obj.nome);
     if (obj.valor != null) return String(obj.valor);
-    return JSON.stringify(valor);
+    return Object.entries(valor as Record<string, unknown>).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`).join(' · ') || '—';
   }
   return String(valor);
 }

@@ -151,7 +151,7 @@ export default function MargemRentabilidadePage() {
               <RefreshCw className="h-3.5 w-3.5" /> Atualizar
             </button>
             <Link to="/gestao-resultado" className="erp-btn-outline erp-btn-sm">
-              Voltar à DRE Gerencial
+              Voltar ao resultado da empresa
             </Link>
           </div>
         }

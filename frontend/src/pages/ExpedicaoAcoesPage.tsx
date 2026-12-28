@@ -58,7 +58,7 @@ export function ExpedicaoExcluirPage() {
       title="Excluir expedição"
       confirmLabel="Excluir expedição"
       consequences={[
-        'Somente rascunhos podem ser excluídos; a API recusa os demais status.',
+        'Somente rascunhos podem ser excluídos; os demais status não permitem exclusão.',
         'A exclusão remove o registro da expedição e não pode ser desfeita.',
       ]}
       backPath="/expedicao"

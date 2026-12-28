@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiErrorMessage } from '@/services/api/config';
 import {
   AlertTriangle,
   Calculator,
@@ -266,8 +267,7 @@ export function CockpitReforma2027Panel({
       setSucesso('Período do calendário de transição cadastrado com sucesso.');
       await carregarDados();
     } catch (e: unknown) {
-      const resp = (e as { response?: { data?: Record<string, unknown> } })?.response?.data;
-      setErro(resp ? JSON.stringify(resp) : 'Erro ao cadastrar calendário.');
+      setErro(apiErrorMessage(e, { fallback: 'Erro ao cadastrar calendário.' }));
     }
   };
 
@@ -292,8 +292,7 @@ export function CockpitReforma2027Panel({
       setSucesso('CST IBS/CBS cadastrado no catálogo.');
       await carregarDados();
     } catch (e: unknown) {
-      const resp = (e as { response?: { data?: Record<string, unknown> } })?.response?.data;
-      setErro(resp ? JSON.stringify(resp) : 'Erro ao cadastrar CST.');
+      setErro(apiErrorMessage(e, { fallback: 'Erro ao cadastrar CST.' }));
     }
   };
 
@@ -315,8 +314,7 @@ export function CockpitReforma2027Panel({
       setSucesso('Alíquota IBS/CBS por vigência cadastrada.');
       await carregarDados();
     } catch (e: unknown) {
-      const resp = (e as { response?: { data?: Record<string, unknown> } })?.response?.data;
-      setErro(resp ? JSON.stringify(resp) : 'Erro ao cadastrar alíquota IBS/CBS.');
+      setErro(apiErrorMessage(e, { fallback: 'Erro ao cadastrar alíquota IBS/CBS.' }));
     }
   };
 
@@ -340,8 +338,7 @@ export function CockpitReforma2027Panel({
       setSucesso('Alíquota de Imposto Seletivo (IS) cadastrada.');
       await carregarDados();
     } catch (e: unknown) {
-      const resp = (e as { response?: { data?: Record<string, unknown> } })?.response?.data;
-      setErro(resp ? JSON.stringify(resp) : 'Erro ao cadastrar alíquota IS.');
+      setErro(apiErrorMessage(e, { fallback: 'Erro ao cadastrar alíquota IS.' }));
     }
   };
 

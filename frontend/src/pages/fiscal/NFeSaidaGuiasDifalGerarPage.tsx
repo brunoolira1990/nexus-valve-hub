@@ -167,7 +167,7 @@ export default function NFeSaidaGuiasDifalGerarPage() {
                   {proposta.valores.fonte === 'XML_AUTORIZADO'
                     ? 'XML autorizado (totais ICMSTot)'
                     : proposta.valores.fonte === 'SNAPSHOT_ITENS'
-                      ? 'Snapshot fiscal dos itens'
+                      ? 'Valores fiscais guardados dos itens'
                       : 'Sem DIFAL/FCP na nota'}
                 </dd>
               </dl>

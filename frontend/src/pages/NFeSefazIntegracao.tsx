@@ -553,7 +553,7 @@ const NFeSefazIntegracao = () => {
               </p>
               {ultimo.tipo_erro === 'PARSE_ERROR' ? (
                 <p className="text-xs text-muted-foreground">
-                  A resposta não veio como XML/SOAP SEFAZ. Confira endpoint, certificado A1, rede e
+                  A resposta não veio no formato esperado da Secretaria da Fazenda. Confira o certificado A1, a rede e
                   proxy local (HTTP_PROXY/HTTPS_PROXY).
                 </p>
               ) : null}
@@ -574,7 +574,7 @@ const NFeSefazIntegracao = () => {
             {ultimo.tipo_erro ? ` · ${ultimo.tipo_erro}` : ''}
           </p>
           {ultimo.endpoint_sefaz ? (
-            <p className="text-xs text-muted-foreground break-all">Endpoint: {ultimo.endpoint_sefaz}</p>
+            <p className="text-xs text-muted-foreground break-all">Endereço do serviço: {ultimo.endpoint_sefaz}</p>
           ) : null}
           {ultimo.diagnostico_http?.http_status || ultimo.diagnostico_http?.content_type ? (
             <p className="text-xs text-muted-foreground">

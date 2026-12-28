@@ -87,9 +87,9 @@ describe('PedidoRepresentacaoDetalhePage', () => {
     );
     expect(await screen.findByLabelText(/Previsão de Faturamento/i)).toBeInTheDocument();
 
-    // Override de comissão começa recolhido para não espremer a grade de itens
+    // Comissão diferenciada começa recolhida para não espremer a grade de itens
     expect(screen.queryByPlaceholderText(/Ex\.: acordo comercial específico aprovado/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Override de comissão item 1/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Comissão diferenciada do item 1/i }));
     expect(
       await screen.findByPlaceholderText(/Ex\.: acordo comercial específico aprovado/i),
     ).toBeInTheDocument();

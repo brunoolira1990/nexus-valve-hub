@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { FormShell } from '@/components/layout/FormShell';
+import { DadosLegiveis } from '@/components/DadosLegiveis';
 import { UnifiedEntradaFeed } from '@/components/auditoria/UnifiedEntradaFeed';
 import {
   EstoqueEntradaBloco,
@@ -1576,19 +1577,15 @@ function NFeEntradaConferenciaPanelInstance({
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div className="rounded-md border border-border/70 p-2.5 space-y-1">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            XML Bruto — prod_json
+                            Dados do produto na nota
                           </div>
-                          <pre className="max-h-56 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px] text-foreground">
-                            {JSON.stringify(decisaoItem?.fato_xml?.produto ?? it.dados_nf ?? {}, null, 2)}
-                          </pre>
+                          <DadosLegiveis dados={(decisaoItem?.fato_xml?.produto ?? it.dados_nf ?? {}) as Record<string, unknown>} />
                         </div>
                         <div className="rounded-md border border-border/70 p-2.5 space-y-1">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            XML Bruto — imposto_json
+                            Impostos do item na nota
                           </div>
-                          <pre className="max-h-56 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px] text-foreground">
-                            {JSON.stringify(decisaoItem?.fato_xml?.imposto ?? it.tributos_nf ?? {}, null, 2)}
-                          </pre>
+                          <DadosLegiveis dados={(decisaoItem?.fato_xml?.imposto ?? it.tributos_nf ?? {}) as Record<string, unknown>} />
                         </div>
                       </div>
                     </div>

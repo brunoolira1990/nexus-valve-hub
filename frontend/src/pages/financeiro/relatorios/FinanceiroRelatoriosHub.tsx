@@ -102,7 +102,7 @@ export default function FinanceiroRelatoriosHub() {
             <span className="ic"><BarChart3 className="h-[22px] w-[22px]" aria-hidden /></span>
             <div>
               <h3 className="block text-[15.5px] text-nexus-petrol">
-                DRE Gerencial — Gestão de Resultado
+                Resultado da empresa
               </h3>
               <p className="mt-1 block text-[13px] leading-[1.5] text-muted-foreground">
                 Demonstrativo gerencial mensal e anual (competência e caixa) com tributos, CMV rastreável, despesas por Grupo DRE/Centro de Custo, drill-down e PDF.

@@ -20,7 +20,7 @@ function formatarValorAuditoria(val: unknown): string {
   if (typeof val === 'object') {
     const obj = val as Record<string, unknown>;
     if (typeof obj.nome === 'string' && obj.nome) return obj.nome;
-    return JSON.stringify(val);
+    return Object.entries(obj).filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`).join(' · ') || '—';
   }
   return String(val);
 }

@@ -4,6 +4,7 @@ import { AxiosError } from 'axios';
 import { InlineConfirmationSection, type InlineConfirmation } from '@/components/pattern/InlineConfirmationSection';
 import { formatApiErrors } from '@/lib/apiErrors';
 import { certificadoFornecedorStatusBadge } from '@/lib/certificadoStatusUi';
+import { IMPACTO_FIELDS } from '@/lib/certificadoQualidadeConstants';
 import {
   AVISO_DADOS_HERDADOS_CORRIDA_CF,
   MSG_MULTIPLOS_CERTIFICADOS_COMPATIVEIS_CF,
@@ -1269,17 +1270,24 @@ export function CertificadoFornecedorWorkspace({ certificadoId, onSaved, onCance
                                     ))}
                                   </div>
                                   <p className="text-xs font-semibold mt-3 mb-1">Ensaios de impacto</p>
-                                  <div className="grid grid-cols-1 gap-2">
-                                    <label className="erp-label">Valor</label>
-                                    <input
-                                      className="erp-input mt-1"
-                                      value={JSON.stringify(ca.ensaio_impacto_json) || ''}
-                                      onChange={(e) =>
-                                        updateCorridaAdicional(idx, caidx, {
-                                          ensaio_impacto_json: JSON.parse(e.target.value) || {},
-                                        })
-                                      }
-                                    />
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {IMPACTO_FIELDS.map((f) => (
+                                      <div key={`${idx}-ca-${caidx}-imp-${f.key}`}>
+                                        <label className="erp-label">{f.label}</label>
+                                        <input
+                                          className="erp-input mt-1"
+                                          value={(ca.ensaio_impacto_json as Record<string, string>)?.[f.key] || ''}
+                                          onChange={(e) =>
+                                            updateCorridaAdicional(idx, caidx, {
+                                              ensaio_impacto_json: {
+                                                ...(ca.ensaio_impacto_json as Record<string, string>),
+                                                [f.key]: e.target.value,
+                                              },
+                                            })
+                                          }
+                                        />
+                                      </div>
+                                    ))}
                                   </div>
                                 </div>
                                 </Fragment>

@@ -12,9 +12,6 @@ import { cenariosFiscaisSaidaService } from '@/services/api/cenarios-fiscais-sai
 import { regrasFiscaisSaidaService } from '@/services/api/regras-fiscais-saida';
 import { regrasFiscaisService } from '@/services/api/regras-fiscais';
 
-vi.mock('@/components/RegrasFiscaisSaidaTab', () => ({
-  RegrasFiscaisSaidaTab: () => <div data-testid="mock-saida-tab">Saída tab</div>,
-}));
 vi.mock('@/components/RegrasFiscaisLegadoTab', () => ({
   RegrasFiscaisLegadoTab: () => <div data-testid="mock-legado-tab">Legado tab</div>,
 }));

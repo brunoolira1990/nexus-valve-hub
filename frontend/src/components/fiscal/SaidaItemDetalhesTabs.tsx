@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
 import { formatMoneyBRL } from '@/lib/numberFields';
 import { cn } from '@/lib/utils';
+import { DadosLegiveis } from '@/components/DadosLegiveis';
 import type { SaidaItemView } from '@/components/fiscal/SaidaItemCompacto';
 import type { CenarioFiscalResumoItem } from '@/components/fiscal/SaidaSidebarWidgets';
 
@@ -739,10 +740,8 @@ export function SaidaItemDetalhesTabs({
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-muted-foreground">snapshot_fiscal (JSON bruto)</p>
-              <pre className="rounded-md border border-border bg-muted/40 p-2.5 text-[11px] font-mono overflow-x-auto max-h-48">
-                {JSON.stringify(snap, null, 2)}
-              </pre>
+              <p className="text-xs font-semibold text-muted-foreground">Valores fiscais guardados do item</p>
+              <DadosLegiveis dados={snap as Record<string, unknown> | null} vazio="Sem valores fiscais guardados." />
             </div>
           </div>
         ) : null}

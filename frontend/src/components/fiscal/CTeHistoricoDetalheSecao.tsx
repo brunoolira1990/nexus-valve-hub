@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
+import { DadosLegiveis } from '@/components/DadosLegiveis';
 import { InlineConfirmationSection, type InlineConfirmation } from '@/components/pattern/InlineConfirmationSection';
 import { Chatter } from '@/components/layout/Chatter';
 import { FornecedorEntradaAcoes } from '@/components/fiscal/FornecedorEntradaAcoes';
@@ -573,7 +574,7 @@ export function CTeHistoricoDetalheSecao({
               {detalhe.eventos?.map((ev) => (
                 <details key={ev.id} className="erp-card p-3">
                   <summary className="cursor-pointer font-medium">Evento {ev.tipo_evento}</summary>
-                  <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">{JSON.stringify(ev.evento_json, null, 2)}</pre>
+                  <div className="mt-2"><DadosLegiveis dados={ev.evento_json} vazio="Sem dados guardados neste evento." /></div>
                 </details>
               ))}
             </div>
@@ -693,28 +694,36 @@ export function CTeHistoricoDetalheSecao({
           {aba === 'tecnico' && (
             <div className="space-y-3">
               <details className="erp-card p-3" open>
-                <summary className="cursor-pointer font-medium">Participantes (JSON)</summary>
-                <pre className="mt-2 text-xs overflow-x-auto max-h-48 bg-muted rounded-md p-2">
-                  {JSON.stringify(
-                    {
-                      emit_json: detalhe.emit_json,
-                      tomador_json: detalhe.tomador_json,
-                      rem_json: detalhe.rem_json,
-                      dest_json: detalhe.dest_json,
-                      exped_json: detalhe.exped_json,
-                      receb_json: detalhe.receb_json,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
+                <summary className="cursor-pointer font-medium">Participantes do transporte</summary>
+                <div className="mt-2">
+                  <DadosLegiveis
+                    dados={{
+                      transportadora: detalhe.emit_json,
+                      tomador: detalhe.tomador_json,
+                      remetente: detalhe.rem_json,
+                      destinatario: detalhe.dest_json,
+                      expedidor: detalhe.exped_json,
+                      recebedor: detalhe.receb_json,
+                    } as Record<string, unknown>}
+                  />
+                </div>
               </details>
-              {['totais_json', 'imposto_json', 'prot_json', 'reforma_e_outros_json', 'componentes_frete_json'].map((k) => (
+              {(
+                [
+                  ['totais_json', 'Totais do transporte'],
+                  ['imposto_json', 'Impostos'],
+                  ['prot_json', 'Protocolo de autorização'],
+                  ['reforma_e_outros_json', 'Reforma tributária e outros dados'],
+                  ['componentes_frete_json', 'Componentes do frete'],
+                ] as const
+              ).map(([k, rotulo]) => (
                 <details key={k} className="erp-card p-3">
-                  <summary className="cursor-pointer font-medium">{k}</summary>
-                  <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                    {JSON.stringify((detalhe as Record<string, unknown>)[k], null, 2)}
-                  </pre>
+                  <summary className="cursor-pointer font-medium">{rotulo}</summary>
+                  <div className="mt-2">
+                    <DadosLegiveis
+                      dados={(detalhe as Record<string, unknown>)[k] as Record<string, unknown> | null}
+                    />
+                  </div>
                 </details>
               ))}
             </div>

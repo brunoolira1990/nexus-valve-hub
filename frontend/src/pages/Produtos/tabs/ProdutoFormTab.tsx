@@ -110,7 +110,7 @@ function CampoLabel({ children }: { children: ReactNode }) {
 const ROTULO_TIPO_CADASTRO: Record<ModoCodigoProduto, string> = {
   INTERNO: 'Código interno por regra (família / figura)',
   MANUAL: 'Código manual / fabricante',
-  LEGADO: 'Legado (campos texto livres)',
+  LEGADO: 'Código antigo (texto livre)',
 };
 
 /** Campo somente leitura do tipo texto: mesma célula de grid do controle que ele imita. */
@@ -439,7 +439,7 @@ export function ProdutoFormTab({
     ncmInfoPayload?.codigo || form.ncm || familiaSelecionada?.ncm_padrao_info?.codigo || '';
   const ncmDescricao = ncmInfoPayload?.descricao || familiaSelecionada?.ncm_padrao_info?.descricao || '';
   const ncmOrigem = form.ncm
-    ? 'override no produto'
+    ? 'definido neste produto'
     : familiaSelecionada?.ncm_padrao_id
     ? 'família / figura'
     : 'não definido';
@@ -700,7 +700,7 @@ export function ProdutoFormTab({
           {(modo === 'INTERNO' || modo === 'LEGADO') && (
             <div className="rounded-md border border-border bg-muted/20 p-3 space-y-1">
               <Label className="text-sm font-medium">
-                {modo === 'LEGADO' ? 'Código (prévia legado)' : 'Código'}
+                {modo === 'LEGADO' ? 'Código (prévia do código antigo)' : 'Código'}
               </Label>
               <p className="font-mono font-semibold text-lg">
                 {modo === 'LEGADO'
@@ -1782,7 +1782,7 @@ export function ProdutoFormTab({
           <span className="flex items-center gap-2">
             {!avancadoAberto && (
               <span className="text-xs text-muted-foreground">
-                tipo de cadastro, legado, override fiscal, conversão, qualidade
+                tipo de cadastro, código antigo, fiscal, conversão, qualidade
               </span>
             )}
             <ChevronDown
@@ -1804,7 +1804,7 @@ export function ProdutoFormTab({
                   <CardTitle className="text-base">Cadastro e código</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
-                  Tipo de cadastro e os segmentos texto do código legado. Mudar o tipo é
+                  Tipo de cadastro e as partes em texto do código antigo. Mudar o tipo é
                   restrito ao administrador.
                 </CardDescription>
               </CardHeader>
@@ -1838,7 +1838,7 @@ export function ProdutoFormTab({
                   <div className="space-y-3 pt-3 border-t border-dashed border-border">
                     {!somenteLeitura && (
                       <p className="text-xs text-muted-foreground">
-                        Cadastro legado: apenas segmentos preenchidos entram no código (sem
+                        Código antigo: só as partes preenchidas entram no código (sem
                         reticências).
                       </p>
                     )}
@@ -1907,14 +1907,14 @@ export function ProdutoFormTab({
                   <CardTitle className="text-base">Fiscal (avançado)</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
-                  Override de NCM e unidades de controle — use só quando este produto for
+                  NCM próprio e unidades de controle — use só quando este produto for
                   diferente da família.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
                 {mostrarOverrideNcm && (
                   <div>
-                    <CampoLabel>Override de NCM</CampoLabel>
+                    <CampoLabel>NCM próprio deste produto</CampoLabel>
                     {somenteLeitura ? (
                       <Input
                         className="font-mono h-10 bg-muted/40"
@@ -1974,7 +1974,7 @@ export function ProdutoFormTab({
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
                         <Label className="text-sm font-medium">NCM específico</Label>
-                        <Badge variant="outline">legado</Badge>
+                        <Badge variant="outline">antigo</Badge>
                       </div>
                       <Input
                         className="font-mono h-10 bg-muted/40"
@@ -1992,7 +1992,7 @@ export function ProdutoFormTab({
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
                         <Label className="text-sm font-medium">Unidade específica</Label>
-                        <Badge variant="outline">legado</Badge>
+                        <Badge variant="outline">antigo</Badge>
                       </div>
                       <Input
                         className="h-10 bg-muted/40"

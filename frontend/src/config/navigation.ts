@@ -533,7 +533,7 @@ const crmFunctions = [
 const estoqueFunctions = [
   fn({ id: 'estoque-saldos', label: 'Saldos', path: '/estoque', description: 'Saldos por produto, corrida e barra.', group: 'Estoque' }),
   fn({ id: 'estoque-kardex', label: 'Movimentações do estoque', path: '/estoque/kardex', description: 'Movimentações e rastreabilidade do estoque.', group: 'Estoque' }),
-  fn({ id: 'estoque-avancado', label: 'Estoque avançado', path: '/estoque/avancado', description: 'Reposição, curva ABC, giro, depósitos e parâmetros.', group: 'Estoque' }),
+  fn({ id: 'estoque-avancado', label: 'Reposição e depósitos', path: '/estoque/avancado', description: 'O que repor, giro, depósitos e parâmetros do estoque.', group: 'Estoque' }),
   fn({ id: 'estoque-reservas', label: 'Reservas de estoque', path: '/estoque/reservas', description: 'Saldo reservado para pedidos de venda.', group: 'Estoque' }),
   fn({ id: 'estoque-inventario', label: 'Inventário rotativo', path: '/estoque/inventario', description: 'Contagem, divergências e ajustes rastreáveis.', group: 'Estoque' }),
   fn({
@@ -655,7 +655,7 @@ const fiscalFunctions = [
       { pattern: '/fiscal/mdfe/:id', label: 'Detalhe do manifesto' },
     ],
   }),
-  fn({ id: 'certificados-digitais', label: 'Certificados Digitais', path: '/fiscal/certificados-digitais', description: 'Validade do certificado A1 por empresa e alertas.', group: 'Gestão', tabId: 'visao-geral' }),
+  fn({ id: 'certificados-digitais', label: 'Certificado digital da empresa', path: '/fiscal/certificados-digitais', description: 'Validade do certificado A1 por empresa e alertas.', group: 'Gestão', tabId: 'visao-geral' }),
   fn({ id: 'livros-relatorios-fiscais', label: 'Livros e Relatórios', path: '/fiscal/livros-relatorios', description: 'Livro de documentos do período e exportação CSV.', group: 'Gestão', tabId: 'apuracao' }),
   fn({
     id: 'regras-fiscais', label: 'Regras Fiscais', path: '/regras-fiscais', description: 'Cenários, matrizes, simulador e reforma tributária.', group: 'Gestão', tabId: 'regras',
@@ -787,7 +787,7 @@ const financeiroFunctions = [
 ];
 
 const gestaoResultadoFunctions = [
-  fn({ id: 'dre-gerencial', label: 'DRE Gerencial', path: '/gestao-resultado', description: 'Resultado, receitas, custos e despesas.', group: 'Gestão de Resultado' }),
+  fn({ id: 'dre-gerencial', label: 'Resultado da empresa', path: '/gestao-resultado', description: 'Resultado, receitas, custos e despesas.', group: 'Gestão de Resultado' }),
   fn({ id: 'margem-rentabilidade', label: 'Margem e Rentabilidade', path: '/gestao-resultado/margem', description: 'Margem prevista e realizada.', group: 'Gestão de Resultado' }),
 ];
 
@@ -801,12 +801,12 @@ const contadorFunctions = [
 const folhaRhFunctions = [
   fn({ id: 'folha-rh-painel', label: 'Painel RH', path: '/rh', description: 'Ativos, custo da folha, férias e obrigações.', group: 'Folha / RH' }),
   fn({
-    id: 'folha-rh-colaboradores', label: 'Colaboradores', path: '/rh/colaboradores', description: 'Vínculos, cargos, salários e desligamento.', group: 'Folha / RH',
+    id: 'folha-rh-colaboradores', label: 'Vínculos de trabalho', path: '/rh/colaboradores', description: 'Cargo, salário e desligamento. A pessoa fica em Colaboradores (Cadastros).', group: 'Folha / RH',
     routes: [
       { pattern: '/rh/colaboradores' },
       { pattern: '/rh/colaboradores/novo', label: 'Novo vínculo' },
       { pattern: '/rh/colaboradores/:id/editar', label: 'Editar vínculo' },
-      { pattern: '/rh/colaboradores/:id', label: 'Detalhe do colaborador' },
+      { pattern: '/rh/colaboradores/:id', label: 'Detalhe do vínculo' },
     ],
   }),
   fn({

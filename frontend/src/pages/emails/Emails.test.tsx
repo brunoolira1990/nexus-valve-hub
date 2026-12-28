@@ -132,7 +132,7 @@ describe('Módulo de E-mails', () => {
       </MemoryRouter>,
     );
     await waitFor(() => {
-      expect(screen.getByText(/Helper do servidor ainda não configurado/)).toBeTruthy();
+      expect(screen.getByText(/Administração de caixas ainda não liberada/)).toBeTruthy();
     });
   });
 });

@@ -74,20 +74,17 @@ const AdminEmailsPage = () => {
       {status && !status.configurado ? (
         <section className="nexus-card mt-6 p-6" aria-label="Helper não configurado">
           <Server className="h-8 w-8 text-muted-foreground" aria-hidden />
-          <h2 className="mt-3 text-[17px] font-bold">Helper do servidor ainda não configurado</h2>
+          <h2 className="mt-3 text-[17px] font-bold">Administração de caixas ainda não liberada</h2>
           <p className="mt-2 max-w-[760px] text-[14.5px] text-muted-foreground">
-            A administração de caixas do servidor usa um helper pequeno rodando no servidor
-            de e-mail (código em <code>deploy/email-helper/</code>). Ele ainda não foi
-            instalado/configurado neste ambiente — por isso criar/apagar caixas do servidor
-            está indisponível aqui. Ler, enviar e assinaturas funcionam normalmente em
-            Minhas caixas. A instalação em produção depende de autorização.
+            Criar e apagar caixas de e-mail ainda não está liberado neste ambiente.
+            Ler, enviar e assinaturas funcionam normalmente em Minhas caixas.
           </p>
         </section>
       ) : null}
 
       {status?.configurado && !status.online ? (
         <p role="alert" className="mt-4 rounded-[12px] border border-border bg-card p-3.5 text-[14px] text-destructive">
-          Helper configurado, mas fora do ar{status.erro ? `: ${status.erro}` : ''}.
+          Administração de caixas fora do ar no momento{status.erro ? `: ${status.erro}` : ''}.
         </p>
       ) : null}
 

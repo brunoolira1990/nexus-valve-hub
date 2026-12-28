@@ -44,7 +44,7 @@ export function CertificadosDigitaisPage() {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Certificados digitais</h1>
+      <h1 className="nexus-heading-xl">Certificado digital da empresa</h1>
       <p className="mt-1.5 max-w-[760px] text-[15.5px] text-muted-foreground">
         Certificado A1 de cada empresa do escopo, com validade e alerta de
         vencimento. O arquivo e a senha nunca são exibidos aqui — o cadastro
@@ -140,7 +140,7 @@ export function LivrosRelatoriosPage() {
     <div className="w-full">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="nexus-heading-xl">Livros e relatórios fiscais</h1>
+          <h1 className="nexus-heading-xl">Livros e Relatórios</h1>
           <p className="mt-1.5 max-w-[760px] text-[15.5px] text-muted-foreground">
             Livro de documentos do período (saídas, entradas, CT-e e MDF-e)
             no escopo de empresa selecionado, com exportação para o contador.

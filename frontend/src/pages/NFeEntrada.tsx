@@ -667,7 +667,7 @@ const NFeEntrada = () => {
             </div>
           ))}
           <p className="text-xs text-muted-foreground mb-2">
-            Impostos padrão NT (ICMS CST 41 / PIS-COFINS 07). Ajuste via API se necessário.
+            Impostos padrão da entrada própria (ICMS CST 41 / PIS-COFINS 07). Confira antes de emitir.
           </p>
           <div className="text-right mt-3 pt-3 border-t border-border font-bold">
             Total: {formatMoneyBRL(total)}

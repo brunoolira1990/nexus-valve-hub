@@ -19,7 +19,7 @@ import { rhService } from '@/services/api/rh';
 import { BannerErro, SecaoCard, competenciaTexto, dataBr, moeda, numero, rotulo, useDados } from './rhShared';
 
 const ATALHOS = [
-  { path: '/rh/colaboradores', label: 'Colaboradores', descricao: 'Vínculos, cargos e salários', icon: Users },
+  { path: '/rh/colaboradores', label: 'Vínculos de trabalho', descricao: 'Cargos, salários e desligamento', icon: Users },
   { path: '/rh/folhas', label: 'Folhas de pagamento', descricao: 'Calcular, fechar e holerites', icon: Receipt },
   { path: '/rh/ferias', label: 'Férias', descricao: 'Programação e aprovação', icon: CalendarClock },
   { path: '/rh/ponto', label: 'Ponto', descricao: 'Registros e banco de horas', icon: ClipboardList },

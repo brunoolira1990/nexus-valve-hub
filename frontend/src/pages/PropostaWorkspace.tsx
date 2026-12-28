@@ -157,7 +157,7 @@ function labelStatusComparativo(status: StatusComparativoFiscalSaida): string {
     case 'CENARIO_NAO_ENCONTRADO':
       return 'Cenário não encontrado';
     case 'LEGADO_NAO_ENCONTRADO':
-      return 'Legado não encontrado';
+      return 'Regra antiga não encontrada';
     case 'AMBOS_NAO_ENCONTRADOS':
       return 'Nenhum encontrado';
     default:
@@ -1335,7 +1335,7 @@ export default function PropostaWorkspace({
     statusOpcoesProposta.unshift({ value: STATUS_PROPOSTA_REABERTA, label: 'Reaberta' });
   }
   if (editing && ['Pendente', 'pendente'].includes(editing.status)) {
-    statusOpcoesProposta.push({ value: 'Pendente', label: 'Pendente (legado)' });
+    statusOpcoesProposta.push({ value: 'Pendente', label: 'Pendente (antigo)' });
   }
   const propostaConvertida = Boolean(editing && propostaTotalmenteConvertida(editing));
   const cenarioSelecionado =
@@ -1782,13 +1782,12 @@ return (
                 <p className="text-xs font-semibold text-foreground">Fonte fiscal</p>
                 <p className="text-sm font-medium mt-1">Cenário Fiscal de Saída</p>
                 <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
-                  Esta proposta usa o Cenário Fiscal de Saída. Regras legadas permanecem apenas para compatibilidade
-                  histórica no backend.
+                  Esta proposta usa o Cenário Fiscal de Saída. As regras antigas ficam só para propostas já criadas.
                 </p>
               </div>
               {propostaLegadoFiscal ? (
                 <p className="text-[11px] text-warning-soft-foreground rounded-md border border-warning/30 bg-warning-soft px-3 py-2">
-                  Esta proposta foi criada usando regra fiscal legada. O cálculo histórico é preservado; novas edições
+                  Esta proposta foi criada com a regra fiscal antiga. O cálculo histórico é preservado; novas edições
                   seguem o cenário quando salvas pelo fluxo atual.
                 </p>
               ) : null}
@@ -2249,7 +2248,7 @@ return (
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-muted-foreground">IPI entrada (R$ legado)</label>
+                          <label className="text-xs text-muted-foreground">IPI de entrada (R$, propostas antigas)</label>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -2489,7 +2488,7 @@ return (
                           {cmp === 'loading' ? 'Comparando…' : 'Comparar fiscal'}
                         </button>
                         <span className="text-[10px] text-muted-foreground">
-                          Comparativo legado × cenário (homologação — não altera o cálculo da proposta)
+                          Comparar regra antiga × regra atual (não altera o cálculo da proposta)
                         </span>
                       </div>
                       {cmp === 'error' ? (
@@ -2500,37 +2499,37 @@ return (
                       {cmp && cmp !== 'loading' && cmp !== 'error' ? (
                         <div className="rounded border border-border/80 bg-background/80 p-2 space-y-1.5 text-[11px]">
                           <p className={`font-semibold ${classeStatusComparativo(cmp.status)}`}>
-                            Legado × Cenário: {labelStatusComparativo(cmp.status)}
+                            Regra antiga × regra atual: {labelStatusComparativo(cmp.status)}
                           </p>
                           {cmp.status === 'CENARIO_NAO_ENCONTRADO' ? (
                             <p className="text-muted-foreground leading-snug">
                               Cenário fiscal de saída ainda não possui regra para este item. A proposta continua usando a
-                              regra legada.
+                              regra antiga.
                             </p>
                           ) : null}
                           {cmp.legado.encontrado ? (
                             <p className="text-muted-foreground">
-                              Legado: regra #{cmp.legado.regra_id}
+                              Regra antiga: nº {cmp.legado.regra_id}
                               {cmp.legado.cfop ? ` · CFOP ${cmp.legado.cfop}` : ''}
                               {cmp.legado.aliquota_icms ? ` · ICMS ${cmp.legado.aliquota_icms}%` : ''}
                             </p>
                           ) : (
-                            <p className="text-muted-foreground">Legado: não encontrado</p>
+                            <p className="text-muted-foreground">Regra antiga: não encontrada</p>
                           )}
                           {cmp.cenario.encontrado ? (
                             <p className="text-muted-foreground">
-                              Cenário: regra #{cmp.cenario.regra_id}
+                              Regra atual: nº {cmp.cenario.regra_id}
                               {cmp.cenario.cfop ? ` · CFOP ${cmp.cenario.cfop}` : ''}
                               {cmp.cenario.aliquota_icms ? ` · ICMS ${cmp.cenario.aliquota_icms}%` : ''}
                             </p>
                           ) : (
-                            <p className="text-muted-foreground">Cenário: não encontrado</p>
+                            <p className="text-muted-foreground">Regra atual: não encontrada</p>
                           )}
                           {cmp.divergencias.length > 0 ? (
                             <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
                               {cmp.divergencias.map((d) => (
                                 <li key={d.campo}>
-                                  {d.label}: legado {d.legado} · cenário {d.cenario}
+                                  {d.label}: antiga {d.legado} · atual {d.cenario}
                                 </li>
                               ))}
                             </ul>
@@ -2544,14 +2543,14 @@ return (
                   </div>
                 </details>
 
-                {/* 6. Indicadores legados */}
+                {/* 6. Indicadores antigos */}
                 <details className="rounded-md border border-border bg-muted/10 group">
                     <summary className="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground select-none">
-                    Indicadores legados
+                    Indicadores antigos
                   </summary>
                   <div className="p-3 pt-0 space-y-3">
                     <div className="space-y-2">
-                      <p className="text-[11px] font-medium text-muted-foreground">Resultado do item (legado)</p>
+                      <p className="text-[11px] font-medium text-muted-foreground">Resultado do item (cálculo antigo)</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
                         <div>
                           <label className="text-xs text-muted-foreground">Preço base (custo ÷ 0,60)</label>

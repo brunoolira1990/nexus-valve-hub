@@ -31,8 +31,8 @@ export default function RhColaboradoresPage() {
 
   return (
     <ListPageShell
-      title="Colaboradores"
-      description="Vínculos de trabalho na folha: cargo, departamento, salário e status."
+      title="Vínculos de trabalho"
+      description="Cargo, departamento, salário e desligamento. O cadastro da pessoa e o acesso ficam em Colaboradores, nos Cadastros."
       onAdd={() => navigate('/rh/colaboradores/novo')}
       addLabel="Novo vínculo"
       searchValue={search}

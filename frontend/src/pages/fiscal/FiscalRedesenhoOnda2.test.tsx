@@ -147,7 +147,7 @@ describe('Fiscal redesenho Onda 2', () => {
 
   it('livros mostra resumo e documento', async () => {
     render(<MemoryRouter><LivrosRelatoriosPage /></MemoryRouter>);
-    expect(await screen.findByText('Livros e relatórios fiscais')).toBeTruthy();
+    expect(await screen.findByText('Livros e Relatórios')).toBeTruthy();
     expect(await screen.findByText('Cliente')).toBeTruthy();
     expect(screen.getByText('Baixar CSV')).toBeTruthy();
   });

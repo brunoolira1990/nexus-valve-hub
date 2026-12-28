@@ -12,7 +12,7 @@ vi.mock('sonner', () => ({
   },
 }));
 
-describe('Financeiro Gestão de Resultado — Etapa 3 (DRE Gerencial)', () => {
+describe('Financeiro — Resultado da empresa', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -161,7 +161,7 @@ describe('Financeiro Gestão de Resultado — Etapa 3 (DRE Gerencial)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Gestão de Resultado — DRE Gerencial')).toBeInTheDocument();
+      expect(screen.getByText('Resultado da empresa')).toBeInTheDocument();
       expect(screen.getByText('Vendas de produtos (NF-e Produção)')).toBeInTheDocument();
       expect(screen.getByText(/Margem líq\.: 15\.16%/i)).toBeInTheDocument();
     });

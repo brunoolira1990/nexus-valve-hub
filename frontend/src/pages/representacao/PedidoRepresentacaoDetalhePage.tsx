@@ -606,7 +606,7 @@ const PedidoRepresentacaoDetalhePage = () => {
 
           <NexusCard
             title="Itens do Pedido de Representação"
-            subtitle="Preencha os itens intermediados. Quando houver comissão diferenciada no item, abra o Override para informar percentual e justificativa."
+            subtitle="Preencha os itens intermediados. Quando houver comissão diferenciada no item, abra a comissão diferenciada para informar percentual e justificativa."
           >
             {fields.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
@@ -636,7 +636,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                           </span>
                           {temOverride ? (
                             <Badge variant="info">
-                              Override {linha.aliquota_comissao_override}%
+                              Comissão diferenciada {linha.aliquota_comissao_override}%
                             </Badge>
                           ) : null}
                         </div>
@@ -655,7 +655,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                                 : 'border-border bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground'
                             }`}
                             title="Definir/visualizar NCM e override de comissão"
-                            aria-label={`Override de comissão item ${index + 1}`}
+                            aria-label={`Comissão diferenciada do item ${index + 1}`}
                           >
                             <Percent className="h-3.5 w-3.5" />
                             <span>{overrideAberto ? 'Ocultar override' : 'Override / NCM'}</span>
@@ -754,7 +754,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                             />
                           </div>
                           <div className="space-y-1 sm:col-span-3">
-                            <Label className="text-xs">Override Comissão (%)</Label>
+                            <Label className="text-xs">Comissão diferenciada (%)</Label>
                             <Input
                               type="number"
                               step="0.0001"
@@ -765,7 +765,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                           </div>
                           <div className="space-y-1 sm:col-span-6">
                             <Label className="text-xs">
-                              Justificativa do Override (obrigatória se informar %)
+                              Justificativa da comissão diferenciada (obrigatória se informar %)
                             </Label>
                             <Input
                               disabled={!podeEditar}

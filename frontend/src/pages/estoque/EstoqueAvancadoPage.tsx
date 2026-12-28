@@ -120,7 +120,7 @@ const EstoqueAvancadoPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Estoque avançado</h1>
+      <h1 className="nexus-heading-xl">Reposição e depósitos</h1>
       <p className="mt-1.5 max-w-[820px] text-[15.5px] text-muted-foreground">
         Reposição por mínimo, máximo e ponto de pedido, curva ABC, giro e idade do
         estoque, saldos por depósito e localização e movimentações manuais com

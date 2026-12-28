@@ -97,15 +97,13 @@ export const ChecklistAtivacaoCenarioSaidaPanel = ({ cenarioId }: Props) => {
       >
         {aberto ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
         <ClipboardCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
-        Checklist para ativação global
+        Conferência para usar nas propostas
       </button>
       {aberto ? (
         <div className="p-3 space-y-4 border-t border-border">
           <p className="text-[11px] text-muted-foreground leading-snug max-w-3xl">
-            Este checklist não ativa a flag global. Ele apenas ajuda a decidir se o cenário fiscal de saída está pronto
-            para ser usado como fonte oficial nas propostas. Para ativar globalmente, ajuste{' '}
-            <code className="text-[10px]">USE_CENARIO_FISCAL_SAIDA_FOR_PROPOSTAS=true</code> no backend e{' '}
-            <code className="text-[10px]">VITE_USE_CENARIO_FISCAL_SAIDA_FOR_PROPOSTAS=true</code> no frontend.
+            Esta conferência não liga nada sozinha. Ela só mostra se a regra fiscal de saída está pronta
+            para ser a regra oficial das propostas. Ligar para todo o sistema é uma decisão à parte.
           </p>
 
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">

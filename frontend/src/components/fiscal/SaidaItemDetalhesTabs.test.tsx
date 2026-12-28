@@ -96,7 +96,7 @@ describe('SaidaItemDetalhesTabs', () => {
     expect(screen.getByTestId('badge-retencao-501')).toHaveTextContent('Retenção');
   });
 
-  it('exibe aba Técnicos com snapshot_fiscal e XML <det> somente quando modoTecnico ativo', () => {
+  it('exibe aba Técnicos com valores fiscais guardados e prévia da nota somente quando modoTecnico ativo', () => {
     render(
       <SaidaItemDetalhesTabs
         item={baseItem}
@@ -112,7 +112,8 @@ describe('SaidaItemDetalhesTabs', () => {
 
     fireEvent.click(screen.getByTestId('saida-tab-tecnicos-501'));
     expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('<det nItem="1">');
-    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('"cfop": "5102"');
+    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('Cfop:');
+    expect(screen.getByTestId('saida-panel-tecnicos-501')).toHaveTextContent('5102');
   });
 
   it('V7 hierarquia visual: sub-abas do item são menores (11px), muted e sem underline border-b-2', () => {

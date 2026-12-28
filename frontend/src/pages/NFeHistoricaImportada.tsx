@@ -4,6 +4,7 @@ import { FileUp, FileCheck, Copy, AlertCircle, RefreshCw, Info, ClipboardList, U
 import { toast } from 'sonner';
 import { DfeClassificacaoBadges } from '@/components/fiscal/DfeClassificacaoBadges';
 import { PageHeader } from '@/components/PageHeader';
+import { DadosLegiveis } from '@/components/DadosLegiveis';
 import { DedicatedSection } from '@/components/pattern/DedicatedSection';
 import { apiErrorMessage } from '@/services/api/config';
 import { clientesService } from '@/services/api/clientes';
@@ -421,7 +422,7 @@ const NFeHistoricaImportada = () => {
                 type="button"
                 className="erp-btn-outline erp-btn-sm w-full sm:w-auto justify-center inline-flex items-center gap-1"
                 onClick={() => void copiarDiagnosticoImportacao()}
-                title="Copia resumo, listas e falhas (inclui JSON técnico das falhas)"
+                title="Copia o resumo e as falhas da importação"
               >
                 <ClipboardList className="h-4 w-4" />
                 {diagCopiado ? 'Copiado!' : 'Copiar diagnóstico'}
@@ -849,7 +850,7 @@ const NFeHistoricaImportada = () => {
                 className={`erp-btn-sm w-full sm:w-auto justify-center ${abaDetalhe === 'tecnico' ? 'erp-btn-primary' : 'erp-btn-outline'}`}
                 onClick={() => setAbaDetalhe('tecnico')}
               >
-                Dados técnicos / XML
+                Dados completos da nota
               </button>
             </div>
 
@@ -998,9 +999,7 @@ const NFeHistoricaImportada = () => {
                 {(detalhe.itens || []).map((it) => (
                   <details key={`fiscal-${it.id}`} className="erp-card p-3">
                     <summary className="cursor-pointer font-medium">Detalhes fiscais do item {it.n_item}</summary>
-                    <pre className="text-xs overflow-x-auto max-h-48 mt-2 text-muted-foreground">
-                      {JSON.stringify(it.imposto_json, null, 2)}
-                    </pre>
+                    <div className="mt-2"><DadosLegiveis dados={it.imposto_json} vazio="Sem impostos guardados neste item." /></div>
                   </details>
                 ))}
               </div>
@@ -1045,9 +1044,7 @@ const NFeHistoricaImportada = () => {
                     <summary className="cursor-pointer font-medium">
                       Evento {ev.tipo_evento} — protocolo {ev.protocolo_evento || '—'}
                     </summary>
-                    <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                      {JSON.stringify(ev.evento_json, null, 2)}
-                    </pre>
+                    <div className="mt-2"><DadosLegiveis dados={ev.evento_json} vazio="Sem dados guardados neste evento." /></div>
                   </details>
                 ))}
               </div>
@@ -1056,40 +1053,28 @@ const NFeHistoricaImportada = () => {
             {abaDetalhe === 'tecnico' && (
               <div className="space-y-3">
                 <details className="erp-card p-3">
-                  <summary className="cursor-pointer font-medium">totais_json</summary>
-                  <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                    {JSON.stringify(detalhe.totais_json, null, 2)}
-                  </pre>
+                  <summary className="cursor-pointer font-medium">Totais da nota</summary>
+                  <div className="mt-2"><DadosLegiveis dados={detalhe.totais_json} /></div>
                 </details>
                 <details className="erp-card p-3">
-                  <summary className="cursor-pointer font-medium">prot_json</summary>
-                  <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                    {JSON.stringify(detalhe.prot_json, null, 2)}
-                  </pre>
+                  <summary className="cursor-pointer font-medium">Protocolo de autorização</summary>
+                  <div className="mt-2"><DadosLegiveis dados={detalhe.prot_json} /></div>
                 </details>
                 <details className="erp-card p-3">
-                  <summary className="cursor-pointer font-medium">reforma_e_outros_json</summary>
-                  <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                    {JSON.stringify(detalhe.reforma_e_outros_json, null, 2)}
-                  </pre>
+                  <summary className="cursor-pointer font-medium">Reforma tributária e outros dados</summary>
+                  <div className="mt-2"><DadosLegiveis dados={detalhe.reforma_e_outros_json} /></div>
                 </details>
                 {detalhe.evento_cancelamento_json && Object.keys(detalhe.evento_cancelamento_json).length > 0 && (
                   <details className="erp-card p-3">
-                    <summary className="cursor-pointer font-medium">evento_cancelamento_json</summary>
-                    <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                      {JSON.stringify(detalhe.evento_cancelamento_json, null, 2)}
-                    </pre>
+                    <summary className="cursor-pointer font-medium">Cancelamento</summary>
+                    <div className="mt-2"><DadosLegiveis dados={detalhe.evento_cancelamento_json} /></div>
                   </details>
                 )}
                 {(detalhe.itens || []).map((it) => (
                   <details key={`raw-item-${it.id}`} className="erp-card p-3">
-                    <summary className="cursor-pointer font-medium">Item {it.n_item} — prod_json / imposto_json</summary>
-                    <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                      {JSON.stringify(it.prod_json, null, 2)}
-                    </pre>
-                    <pre className="mt-2 p-3 bg-muted rounded-md text-xs overflow-x-auto max-h-40">
-                      {JSON.stringify(it.imposto_json, null, 2)}
-                    </pre>
+                    <summary className="cursor-pointer font-medium">Item {it.n_item} — produto e impostos</summary>
+                    <div className="mt-2"><DadosLegiveis dados={it.prod_json} /></div>
+                    <div className="mt-2"><DadosLegiveis dados={it.imposto_json} /></div>
                   </details>
                 ))}
               </div>

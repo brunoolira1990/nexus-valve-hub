@@ -11,7 +11,7 @@ const RegrasFiscaisLegadoPage = () => {
         description="Tabela legada (`RegraFiscal`) consumida por propostas e formação de preço de 2026 até a migração completa para Cenários de Saída."
         badges={
           <span className="erp-badge-warning text-[10px]" data-testid="badge-fluxo-legado">
-            Legado 2026 · Propostas / Pricing
+            Regras antigas · Propostas
           </span>
         }
         actions={
@@ -54,7 +54,7 @@ const RegrasFiscaisLegadoPage = () => {
       >
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
         <p>
-          <strong>Fluxo legado preservado:</strong> mantenha estas regras apenas para sustentar a
+          <strong>Regras antigas preservadas:</strong> mantenha estas regras apenas para sustentar a
           precificação de propostas de 2026. Novas regras versionadas por vigência devem ser
           estruturadas em{' '}
           <Link to="/regras-fiscais/saida" className="underline font-medium">
