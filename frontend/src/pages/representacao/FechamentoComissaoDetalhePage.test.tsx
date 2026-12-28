@@ -122,7 +122,7 @@ describe('FechamentoComissaoDetalhePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ver Memória/i }));
     expect(await screen.findByText(/870\.00 \* 8\.0000% = 69\.60/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Fechar \(Congelar Snapshot\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Fechar e travar valores/i }));
     // Confirmação em seção dedicada (Lote 4).
     fireEvent.click(await screen.findByRole('button', { name: 'Fechar fechamento' }));
     await waitFor(() => {

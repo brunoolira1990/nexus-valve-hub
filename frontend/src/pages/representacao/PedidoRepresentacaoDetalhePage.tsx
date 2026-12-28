@@ -860,7 +860,7 @@ const PedidoRepresentacaoDetalhePage = () => {
                     {acaoCiclo === 'confirmar'
                       ? 'O pedido passa a confirmado pela empresa representada. Informe o número do pedido na representada, se houver.'
                       : acaoCiclo === 'cancelar'
-                        ? 'O pedido é cancelado e o motivo fica registrado na timeline. Esta ação não apaga documentos já custodiados.'
+                        ? 'O pedido é cancelado e o motivo fica registrado no histórico. Esta ação não apaga documentos já guardados.'
                         : 'O pedido é encerrado e sai do fluxo operacional. Comissões e documentos já registrados não são alterados.'}
                   </p>
                   {acaoCiclo === 'confirmar' ? (

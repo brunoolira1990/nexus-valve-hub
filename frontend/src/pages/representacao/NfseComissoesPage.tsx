@@ -16,6 +16,7 @@ import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { PageHeader } from '@/components/PageHeader';
 import { PaginationControls } from '@/components/list/PaginationControls';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
+import { DadosLegiveis } from './DadosLegiveis';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -180,7 +181,7 @@ export default function NfseComissoesPage() {
     try {
       const atualizada = await nfseComissaoService.gerarRps(nfseSel.id);
       setNfseSel(atualizada);
-      toast.success(`RPS/DPS #${atualizada.numero_rps} estruturado e XML custodiado.`);
+      toast.success(`RPS/DPS #${atualizada.numero_rps} estruturado e XML guardado.`);
       list.reload();
       setAuditKey((k) => k + 1);
     } catch (e) {
@@ -555,7 +556,7 @@ export default function NfseComissoesPage() {
                   variant={abaDetalhe === 'rps' ? 'default' : 'outline'}
                   onClick={() => setAbaDetalhe('rps')}
                 >
-                  Payload RPS/DPS & Cálculo Tributário
+                  Dados da nota e cálculo dos impostos
                 </NexusButton>
                 <NexusButton
                   size="sm"
@@ -665,7 +666,7 @@ export default function NfseComissoesPage() {
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="xml-aut-ext">XML Autorizado (custódia imutável)</Label>
+                          <Label htmlFor="xml-aut-ext">XML autorizado (arquivo guardado)</Label>
                           <Input
                             id="xml-aut-ext"
                             type="file"
@@ -726,16 +727,12 @@ export default function NfseComissoesPage() {
               {abaDetalhe === 'rps' && (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <div className="mb-1 text-xs font-semibold">Payload Canônico RPS/DPS</div>
-                    <pre className="max-h-80 overflow-auto rounded-md bg-muted/30 p-3 text-xs font-mono">
-                      {JSON.stringify(nfseSel.payload_rps_json || {}, null, 2)}
-                    </pre>
+                    <div className="mb-1 text-xs font-semibold">Dados da nota de serviço (RPS/DPS)</div>
+                    <DadosLegiveis dados={nfseSel.payload_rps_json} vazio="Dados da nota ainda não gerados." />
                   </div>
                   <div>
-                    <div className="mb-1 text-xs font-semibold">Memória de Cálculo Tributário</div>
-                    <pre className="max-h-80 overflow-auto rounded-md bg-muted/30 p-3 text-xs font-mono">
-                      {JSON.stringify(nfseSel.calculo_tributario_json || {}, null, 2)}
-                    </pre>
+                    <div className="mb-1 text-xs font-semibold">Como os impostos foram calculados</div>
+                    <DadosLegiveis dados={nfseSel.calculo_tributario_json} vazio="Cálculo dos impostos ainda não gerado." />
                   </div>
                 </div>
               )}

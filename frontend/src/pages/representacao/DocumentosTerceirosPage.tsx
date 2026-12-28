@@ -110,7 +110,7 @@ export default function DocumentosTerceirosPage() {
   const [excecaoRepresentada, setExcecaoRepresentada] = useState<EmpresaRepresentada | null>(null);
   const [salvandoExcecao, setSalvandoExcecao] = useState(false);
 
-  // Form de vínculo / correção N:M
+  // Form de vínculo / correção com pedidos
   const [pedidosDisponiveis, setPedidosDisponiveis] = useState<PedidoRepresentacao[]>([]);
   const [linhasVinculo, setLinhasVinculo] = useState<LinhaVinculoForm[]>([
     { pedido: '', quantidade_vinculada: '0', valor_vinculado: '', observacoes: '' },
@@ -226,9 +226,9 @@ export default function DocumentosTerceirosPage() {
     try {
       const res = await documentosTerceirosService.verificarIntegridade(doc.id);
       if (res.integro) {
-        toast.success(`Integridade SHA-256 confirmada (${res.sha256_calculado.slice(0, 16)}…).`);
+        toast.success('Arquivo original conferido: está igual ao que foi importado.');
       } else {
-        toast.error('Divergência de integridade detectada no SHA-256 do arquivo XML.');
+        toast.error('O arquivo guardado não confere com o original importado.');
       }
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -306,8 +306,8 @@ export default function DocumentosTerceirosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="XMLs e Documentos Fiscais de Terceiros"
-        description="Custódia imutável (bytes originais + SHA-256), validação contextual por operação e vínculos parciais N:M com pedidos de representação."
+        title="Notas e documentos de terceiros"
+        description="Notas de clientes e representadas guardadas aqui, conferidas e ligadas aos pedidos de representação."
         actions={
           <NexusButton variant="outline" onClick={() => list.reload()}>
             <RefreshCw className="mr-2 h-4 w-4" />
@@ -318,8 +318,8 @@ export default function DocumentosTerceirosPage() {
 
       {/* Bloco de Importação em Lote */}
       <NexusCard
-        title="Importar XMLs de Terceiros ou Eventos SEFAZ"
-        subtitle="Os bytes originais são custodiados sem re-serialização e validados à luz da representada (incluindo filiais autorizadas) e do cliente comprador."
+        title="Importar notas e documentos (XML)"
+        subtitle="O arquivo original fica guardado do jeito que chegou e é conferido com a representada (incluindo filiais autorizadas) e com o cliente comprador."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
@@ -367,7 +367,7 @@ export default function DocumentosTerceirosPage() {
               ) : (
                 <Upload className="mr-2 h-4 w-4" />
               )}
-              Importar e Custodiar XMLs
+              Importar e guardar XMLs
             </NexusButton>
           </div>
         </div>
@@ -399,8 +399,8 @@ export default function DocumentosTerceirosPage() {
 
       {/* Filtros e Listagem */}
       <NexusCard
-        title="Documentos Custodiados"
-        subtitle="Segregados da emissão própria de NF-e e sem impacto em estoque ou financeiro legado."
+        title="Documentos guardados"
+        subtitle="Separados das notas emitidas pela empresa; não mexem em estoque nem no financeiro."
       >
         <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-4">
           <Input
@@ -452,7 +452,7 @@ export default function DocumentosTerceirosPage() {
           </div>
         ) : list.items.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            Nenhum documento fiscal de terceiro custodiado com os filtros atuais.
+            Nenhum documento de terceiro guardado com os filtros atuais.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -563,11 +563,11 @@ export default function DocumentosTerceirosPage() {
         </div>
       </NexusCard>
 
-      {/* Painel de Inspeção, Exceção, Vínculos N:M e Auditoria */}
+      {/* Painel de detalhes, exceção, vínculos e auditoria */}
       {docSelecionado && (
         <NexusCard
           title={`NF-e ${docSelecionado.numero}/${docSelecionado.serie} — ${docSelecionado.representada_nome || docSelecionado.razao_emitente}`}
-          subtitle={`Chave: ${docSelecionado.chave_acesso} · SHA-256: ${docSelecionado.sha256.slice(0, 20)}…`}
+          subtitle={`Chave de acesso: ${docSelecionado.chave_acesso}`}
           actions={
             <div className="flex flex-wrap gap-2">
               <NexusButton
@@ -576,7 +576,7 @@ export default function DocumentosTerceirosPage() {
                 onClick={() => handleVerificarIntegridade(docSelecionado)}
               >
                 <ShieldCheck className="mr-1.5 h-4 w-4" />
-                Verificar SHA-256
+                Conferir arquivo original
               </NexusButton>
               <NexusButton
                 size="sm"
@@ -599,9 +599,9 @@ export default function DocumentosTerceirosPage() {
               <div className="flex flex-wrap gap-2 border-b border-border pb-3">
                 {(
                   [
-                    ['resumo', 'Resumo & Validação Contextual'],
+                    ['resumo', 'Resumo e conferência'],
                     ['itens', `Itens (${docSelecionado.itens?.length ?? 0})`],
-                    ['vinculos', `Vínculos N:M & Histórico (${docSelecionado.vinculos_ativos?.length ?? 0})`],
+                    ['vinculos', `Vínculos com pedidos e histórico (${docSelecionado.vinculos_ativos?.length ?? 0})`],
                     ['auditoria', 'Auditoria'],
                   ] as const
                 ).map(([key, label]) => (
@@ -647,7 +647,7 @@ export default function DocumentosTerceirosPage() {
                     <div className="rounded-lg border border-warning/40 bg-warning-soft p-4 space-y-2 text-sm">
                       <div className="flex items-center gap-2 font-semibold text-warning-soft-foreground">
                         <AlertTriangle className="h-4 w-4" />
-                        Divergências Contextuais Identificadas
+                        Diferenças encontradas na conferência
                       </div>
                       <ul className="list-disc pl-5 space-y-1 text-warning-soft-foreground">
                         {docSelecionado.validacoes_json?.divergencias?.map((d, i) => (
@@ -750,7 +750,7 @@ export default function DocumentosTerceirosPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 font-semibold text-sm">
                         <Link2 className="h-4 w-4 text-primary" />
-                        Vínculos Parciais/Totais N:M com Pedidos de Representação
+                        Vínculos com pedidos de representação (parcial ou total)
                       </div>
                       <NexusButton
                         size="sm"
@@ -887,7 +887,7 @@ export default function DocumentosTerceirosPage() {
                   <div className="rounded-lg border border-border p-4 space-y-2">
                     <div className="flex items-center gap-2 font-semibold text-sm">
                       <History className="h-4 w-4 text-muted-foreground" />
-                      Histórico Imutável de Vínculos ({historicoVinculos.length})
+                      Histórico de vínculos ({historicoVinculos.length})
                     </div>
                     {historicoVinculos.length === 0 ? (
                       <p className="text-xs text-muted-foreground">

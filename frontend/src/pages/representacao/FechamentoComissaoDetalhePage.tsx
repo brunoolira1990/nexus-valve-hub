@@ -24,6 +24,7 @@ import {
 } from '@/components/pattern/InlineConfirmationSection';
 import { RepresentacaoAuditoriaRail } from '@/components/representacao/RepresentacaoAuditoriaRail';
 import { ConciliacaoDemonstrativo } from '@/components/representacao/ConciliacaoDemonstrativo';
+import { DadosLegiveis } from './DadosLegiveis';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiErrorMessage } from '@/services/api/config';
@@ -44,7 +45,7 @@ export default function FechamentoComissaoDetalhePage() {
   const [fechamento, setFechamento] = useState<FechamentoComissao | null>(null);
   const [loading, setLoading] = useState(true);
   const [processando, setProcessando] = useState(false);
-  const [aba, setAba] = useState<'itens' | 'snapshot' | 'timeline' | 'auditoria'>('itens');
+  const [aba, setAba] = useState<'itens' | 'registro' | 'timeline' | 'auditoria'>('itens');
   const [itemMemoria, setItemMemoria] = useState<FechamentoComissaoItem | null>(null);
   const [motivoAcao, setMotivoAcao] = useState('');
   const [auditKey, setAuditKey] = useState(0);
@@ -138,7 +139,7 @@ export default function FechamentoComissaoDetalhePage() {
       },
       reabrir: {
         title: 'Reabrir fechamento controladamente',
-        message: 'O fechamento congelado é reaberto como nova versão, com o motivo registrado em auditoria.',
+        message: 'O fechamento encerrado é reaberto como nova versão, com o motivo registrado em auditoria.',
         confirmLabel: 'Reabrir fechamento',
         destructive: true,
       },
@@ -266,7 +267,7 @@ export default function FechamentoComissaoDetalhePage() {
 
       <NexusCard
         title="Tomador da NFS-e de Comissão (Definido no Contrato)"
-        subtitle="Separado do cliente final comprador da mercadoria; congelado junto ao fechamento."
+        subtitle="Separado do cliente final comprador da mercadoria; guardado junto com o fechamento."
       >
         <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
           <div>
@@ -288,10 +289,10 @@ export default function FechamentoComissaoDetalhePage() {
 
       {/* Fluxo de Status e Ações Controladas */}
       <NexusCard
-        title="Fluxo de Conferência, Congelamento e Reabertura"
+        title="Conferência, fechamento e reabertura"
         subtitle={
           fechamento.esta_congelado
-            ? 'Fechamento congelado: alterações futuras em contratos não recalculam este demonstrativo.'
+            ? 'Fechamento encerrado: alterações futuras em contratos não recalculam este demonstrativo.'
             : 'Execute as transições auditadas de acordo com o estágio do fechamento.'
         }
       >
@@ -366,7 +367,7 @@ export default function FechamentoComissaoDetalhePage() {
                   onClick={() => pedirConfirmacaoTransicao('fechar')}
                 >
                   <Lock className="mr-1.5 h-4 w-4" />
-                  Fechar (Congelar Snapshot)
+                  Fechar e travar valores
                 </NexusButton>
               </>
             )}
@@ -412,11 +413,11 @@ export default function FechamentoComissaoDetalhePage() {
         </NexusButton>
         <NexusButton
           size="sm"
-          variant={aba === 'snapshot' ? 'default' : 'outline'}
-          onClick={() => setAba('snapshot')}
+          variant={aba === 'registro' ? 'default' : 'outline'}
+          onClick={() => setAba('registro')}
         >
           <Download className="mr-1.5 h-3.5 w-3.5" />
-          Snapshot Imutável
+          Valores guardados
         </NexusButton>
         <NexusButton
           size="sm"
@@ -424,7 +425,7 @@ export default function FechamentoComissaoDetalhePage() {
           onClick={() => setAba('timeline')}
         >
           <History className="mr-1.5 h-3.5 w-3.5" />
-          Timeline ({fechamento.eventos?.length ?? 0})
+          Histórico ({fechamento.eventos?.length ?? 0})
         </NexusButton>
         <NexusButton
           size="sm"
@@ -507,26 +508,25 @@ export default function FechamentoComissaoDetalhePage() {
           {itemMemoria && (
             <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3">
               <div className="mb-1 text-xs font-semibold">
-                Memória de Cálculo — Lançamento #{itemMemoria.lancamento} ({itemMemoria.chave_idempotencia})
+                Memória de Cálculo — Lançamento #{itemMemoria.lancamento}
               </div>
-              <pre className="max-h-72 overflow-auto text-xs font-mono">
-                {JSON.stringify(itemMemoria.memoria_snapshot_json, null, 2)}
-              </pre>
+              <DadosLegiveis
+                dados={itemMemoria.memoria_snapshot_json}
+                vazio="Sem memória de cálculo guardada para este lançamento."
+              />
             </div>
           )}
         </NexusCard>
       )}
 
-      {aba === 'snapshot' && (
+      {aba === 'registro' && (
         <NexusCard
-          title="Snapshot Congelado do Fechamento"
-          subtitle="Gravado no momento do encerramento para garantir imutabilidade histórica."
+          title="Registro do fechamento"
+          subtitle="Valores guardados no momento do encerramento; não mudam depois."
         >
           {fechamento.snapshot_fechamento_json &&
           Object.keys(fechamento.snapshot_fechamento_json).length > 0 ? (
-            <pre className="max-h-96 overflow-auto rounded-md bg-muted/30 p-3 text-xs font-mono">
-              {JSON.stringify(fechamento.snapshot_fechamento_json, null, 2)}
-            </pre>
+            <DadosLegiveis dados={fechamento.snapshot_fechamento_json} />
           ) : (
             <p className="text-sm text-muted-foreground">
               O demonstrativo travado aparece quando o fechamento for encerrado.
@@ -536,7 +536,7 @@ export default function FechamentoComissaoDetalhePage() {
       )}
 
       {aba === 'timeline' && (
-        <NexusCard title="Timeline do Fechamento">
+        <NexusCard title="Histórico do fechamento">
           <ul className="space-y-2 text-xs">
             {(fechamento.eventos ?? []).map((ev) => (
               <li key={ev.id} className="rounded-md border border-border bg-muted/20 p-3">

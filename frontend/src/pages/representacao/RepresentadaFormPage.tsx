@@ -780,7 +780,7 @@ const RepresentadaFormPage = () => {
                         onClick={() =>
                           setConfirmacao({
                             title: 'Remover filial autorizada',
-                            message: `A filial ${f.razao_social} (CNPJ ${f.cnpj}) deixa de ser filial autorizada desta representada. XMLs já custodiados não são alterados.`,
+                            message: `A filial ${f.razao_social} (CNPJ ${f.cnpj}) deixa de ser filial autorizada desta representada. Notas já guardadas não são alteradas.`,
                             confirmLabel: 'Remover filial autorizada',
                             destructive: true,
                             onConfirm: () => {

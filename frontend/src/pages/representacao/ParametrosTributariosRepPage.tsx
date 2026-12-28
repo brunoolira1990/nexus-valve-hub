@@ -137,7 +137,7 @@ export default function ParametrosTributariosRepPage() {
         aliquota_ibs_municipal: toNullableDecimal(aliqIbsMun),
         aliquota_cbs: toNullableDecimal(aliqCbs),
       });
-      toast.success('Parâmetro tributário salvo com validação de vigência.');
+      toast.success('Regra de impostos salva.');
       setDescricao('');
       list.reload();
     } catch (e) {
@@ -172,8 +172,8 @@ export default function ParametrosTributariosRepPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Parâmetros Tributários da Representação"
-        description="Parametrização versionada por vigência para prestação de serviços de representação (ISS, Lucro Presumido, retenções com mínimos configuráveis e camada preparatória IBS/CBS). Totalmente segregada das regras de venda própria."
+        title="Impostos da representação"
+        description="Impostos sobre a comissão (ISS e retenções), por período de validade. Não mistura com os impostos da venda própria."
         actions={
           <NexusButton variant="outline" onClick={() => list.reload()}>
             <RefreshCw className="mr-2 h-4 w-4" />
@@ -184,19 +184,19 @@ export default function ParametrosTributariosRepPage() {
 
       {/* Simulador Tributário */}
       <NexusCard
-        title="Simulador Tributário de Serviços"
-        subtitle="Valide ISS, retenções federais/INSS com aplicação de limites mínimos e estimativa IBS/CBS antes da emissão da NFS-e."
+        title="Simular os impostos da comissão"
+        subtitle="Confira ISS, retenções e a estimativa dos novos impostos (IBS/CBS) antes de emitir a nota de serviço."
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="space-y-1">
-            <Label htmlFor="sim-param">Parâmetro Tributário</Label>
+            <Label htmlFor="sim-param">Regra de impostos</Label>
             <select
               id="sim-param"
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               value={simParamId}
               onChange={(e) => setSimParamId(e.target.value)}
             >
-              <option value="">Resolver automaticamente por vigência…</option>
+              <option value="">Escolher pela data automaticamente…</option>
               {list.items.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.descricao} ({p.vigencia_inicio})
@@ -228,7 +228,7 @@ export default function ParametrosTributariosRepPage() {
               ) : (
                 <Calculator className="mr-2 h-4 w-4" />
               )}
-              Simular Tributos
+              Simular impostos
             </NexusButton>
           </div>
         </div>
@@ -236,7 +236,7 @@ export default function ParametrosTributariosRepPage() {
         {simulacao && (
           <div className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-2 text-xs">
             <div className="font-semibold text-foreground">
-              Parâmetro aplicado: {simulacao.parametro_descricao} ({simulacao.regime_tributario})
+              Regra aplicada: {simulacao.parametro_descricao} ({simulacao.regime_tributario})
             </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
               <div className="rounded border border-border bg-card p-2">
@@ -284,10 +284,10 @@ export default function ParametrosTributariosRepPage() {
         )}
       </NexusCard>
 
-      {/* Cadastro de Novo Parâmetro por Vigência */}
+      {/* Cadastro de nova regra de impostos */}
       <NexusCard
-        title="Novo Parâmetro Tributário por Vigência"
-        subtitle="Nenhuma alíquota ou limite mínimo é fixado pelo sistema — informe os parâmetros vigentes conforme orientação contábil."
+        title="Nova regra de impostos"
+        subtitle="Informe as alíquotas e os valores mínimos conforme orientação do contador; o sistema não fixa nenhum valor."
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -381,7 +381,7 @@ export default function ParametrosTributariosRepPage() {
           </label>
 
           <SecaoRecolhivel
-            title="Retenções na Fonte (IRRF / PCC / INSS) e Tributos Federais Próprios"
+            title="Retenções na fonte (IRRF, PIS/COFINS/CSLL e INSS)"
             defaultOpen={false}
           >
             <div className="space-y-3">
@@ -474,7 +474,7 @@ export default function ParametrosTributariosRepPage() {
           </SecaoRecolhivel>
 
           <SecaoRecolhivel
-            title="Camada Preparatória Reforma Tributária — IBS / CBS para Serviços"
+            title="Novos impostos da reforma (IBS/CBS) — estimativa"
             defaultOpen={false}
           >
             <div className="space-y-3">
@@ -484,7 +484,7 @@ export default function ParametrosTributariosRepPage() {
                   checked={habIbsCbs}
                   onChange={(e) => setHabIbsCbs(e.target.checked)}
                 />
-                Habilitar estimativa preparatória IBS/CBS para serviços
+                Mostrar estimativa dos novos impostos (IBS/CBS)
               </label>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Input placeholder="CST IBS/CBS" value={cstIbsCbs} onChange={(e) => setCstIbsCbs(e.target.value)} />
@@ -501,18 +501,18 @@ export default function ParametrosTributariosRepPage() {
             ) : (
               <Plus className="mr-2 h-4 w-4" />
             )}
-            Salvar Parâmetro Tributário
+            Salvar regra de impostos
           </NexusButton>
         </div>
       </NexusCard>
 
-      {/* Tabela de Parâmetros Cadastrados */}
-      <NexusCard title="Parâmetros Tributários Vigentes e Históricos">
+      {/* Tabela de regras cadastradas */}
+      <NexusCard title="Regras de impostos (atual e anteriores)">
         {list.loading ? (
-          <div className="py-6 text-sm text-muted-foreground">Carregando parâmetros…</div>
+          <div className="py-6 text-sm text-muted-foreground">Carregando regras…</div>
         ) : list.items.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            Nenhum parâmetro tributário cadastrado ainda.
+            Nenhuma regra de impostos cadastrada ainda.
           </div>
         ) : (
           <div className="overflow-x-auto">

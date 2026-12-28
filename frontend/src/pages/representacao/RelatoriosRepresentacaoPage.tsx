@@ -45,25 +45,35 @@ const CATALOGO_PADRAO: CatalogoRelatorioRepresentacao[] = [
   },
   {
     tipo: 'xmls-eventos',
-    titulo: 'XMLs Custodiados, Divergências e Eventos (3 Domínios)',
+    titulo: 'Notas de terceiros, diferenças e eventos',
     descricao: 'Documentos de terceiros, exceções e eventos fiscais, comerciais e financeiros.',
   },
   {
     tipo: 'contratos',
     titulo: 'Contratos Vigentes e Próximos do Vencimento',
-    descricao: 'Versões vigentes, vencimentos e tomador explícito da NFS-e.',
+    descricao: 'Contratos valendo hoje, vencimentos e quem recebe a nota de serviço.',
   },
   {
     tipo: 'recebimentos',
     titulo: 'Recebimentos de Comissões e Inadimplência',
-    descricao: 'Contas a receber do pagador contratual, baixas, atrasos e ponte ERP.',
+    descricao: 'Comissões a receber de quem paga, baixas e atrasos.',
   },
   {
     tipo: 'nfse-tributos',
-    titulo: 'NFS-e de Comissões e Tributos / Retenções',
-    descricao: 'NFS-es emitidas/pendentes, ISS, retenções federais e IBS/CBS.',
+    titulo: 'Notas de serviço das comissões e impostos',
+    descricao: 'Notas emitidas e pendentes, ISS, retenções e novos impostos (IBS/CBS).',
   },
 ];
+
+/** Título simples na tela, mesmo se o servidor mandar o nome técnico antigo. */
+function tituloSimples(texto?: string | null): string {
+  return (texto ?? '')
+    .replace(/\s*\(3 Domínios\)/gi, '')
+    .replace(/XMLs custodiados/gi, 'Notas de terceiros guardadas')
+    .replace(/custodiados/gi, 'guardados')
+    .replace(/custodiado/gi, 'guardado')
+    .replace(/custódia/gi, 'arquivo guardado');
+}
 
 function baixarBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -160,8 +170,8 @@ export default function RelatoriosRepresentacaoPage() {
   return (
     <ReportShell
       className="space-y-6"
-      title="Relatórios Gerenciais — Representação Comercial"
-      description="Relatórios consolidados com filtros por período, representada, contrato, cliente comprador e situação, exportáveis em PDF e XLSX."
+      title="Relatórios da representação"
+      description="Pedidos, comissões e recebimentos da representação, com filtros e exportação em PDF e planilha."
       periodLabel={
         dataInicio || dataFim ? `${dataInicio || 'início'} a ${dataFim || 'hoje'}` : undefined
       }
@@ -200,8 +210,8 @@ export default function RelatoriosRepresentacaoPage() {
                   : 'border-border bg-card hover:bg-muted/40'
               }`}
             >
-              <div className="text-sm font-semibold">{item.titulo}</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">{item.descricao}</div>
+              <div className="text-sm font-semibold">{tituloSimples(item.titulo)}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{tituloSimples(item.descricao)}</div>
             </button>
           );
         })}
@@ -294,8 +304,8 @@ export default function RelatoriosRepresentacaoPage() {
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <CardTitle className="text-base">{relatorio.titulo}</CardTitle>
-                <CardDescription>{relatorio.subtitulo}</CardDescription>
+                <CardTitle className="text-base">{tituloSimples(relatorio.titulo)}</CardTitle>
+                <CardDescription>{tituloSimples(relatorio.subtitulo)}</CardDescription>
               </div>
               <div className="flex gap-2">
                 <Button

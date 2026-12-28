@@ -162,7 +162,7 @@ describe('DocumentosTerceirosPage', () => {
     expect(screen.getByText('Pendente exceção')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Inspecionar/i }));
-    expect(await screen.findByText(/Divergências Contextuais Identificadas/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Diferenças encontradas na conferência/i)).toBeInTheDocument();
 
     const textarea = screen.getByLabelText(/Justificativa obrigatória/i);
     fireEvent.change(textarea, {

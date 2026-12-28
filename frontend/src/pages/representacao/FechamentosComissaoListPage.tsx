@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Badge, NexusButton, NexusCard } from '@/components/nexus';
 import { PageHeader } from '@/components/PageHeader';
 import { PaginationControls } from '@/components/list/PaginationControls';
+import { DadosLegiveis } from './DadosLegiveis';
 import {
   EmpresaRepresentacaoSelect,
   RepresentadaSearchSelect,
@@ -529,13 +530,12 @@ export default function FechamentosComissaoListPage() {
               <div className="mb-1 text-xs font-semibold">
                 Memória de Cálculo — Lançamento #{memoriaAbertaId}
               </div>
-              <pre className="max-h-64 overflow-auto text-xs font-mono">
-                {JSON.stringify(
-                  listLancamentos.items.find((x) => x.id === memoriaAbertaId)?.memoria_calculo_json ?? {},
-                  null,
-                  2,
-                )}
-              </pre>
+              <DadosLegiveis
+                dados={
+                  listLancamentos.items.find((x) => x.id === memoriaAbertaId)?.memoria_calculo_json
+                }
+                vazio="Sem memória de cálculo guardada para este lançamento."
+              />
             </div>
           )}
 

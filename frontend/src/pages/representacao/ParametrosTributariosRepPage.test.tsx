@@ -127,13 +127,13 @@ describe('ParametrosTributariosRepPage', () => {
     fireEvent.change(screen.getByLabelText(/Valor dos Serviços/i), {
       target: { value: '1000.00' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Simular Tributos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Simular impostos/i }));
 
     await waitFor(() => {
       expect(mockSimular).toHaveBeenCalledWith(
         expect.objectContaining({ valor_servicos: '1000.00' }),
       );
     });
-    expect(await screen.findByText(/Parâmetro aplicado: Lucro Presumido Servicos 2026/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Regra aplicada: Lucro Presumido Servicos 2026/i)).toBeInTheDocument();
   });
 });
