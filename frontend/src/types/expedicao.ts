@@ -337,6 +337,9 @@ export type ParadaRota = {
   eh_coleta: boolean;
   destino_nome: string;
   endereco: string;
+  endereco_completo?: boolean;
+  destino_latitude?: string;
+  destino_longitude?: string;
   cidade: string;
   uf: string;
   cep: string;
@@ -433,3 +436,63 @@ export type RotaMotorista = {
 };
 
 export type OpcaoMotorista = { id: number; nome: string; username: string; perfil_motorista?: boolean };
+
+
+export type ItemDespesaRota = {
+  id: number;
+  tipo: 'pedagio' | 'abastecimento' | 'quilometragem';
+  motorista_id: number;
+  motorista_nome: string;
+  empresa_id: number | null;
+  placa: string;
+  rota_data: string;
+  ocorrido_em: string;
+  feito_sem_internet: boolean;
+  observacao: string;
+  expedicao_id: number | null;
+  parada_destino: string;
+  tem_comprovante: boolean;
+  valor?: string;
+  praca_local?: string;
+  forma_pagamento?: string;
+  forma_pagamento_label?: string;
+  litros?: string;
+  preco_litro?: string | null;
+  tipo_combustivel?: string;
+  tipo_combustivel_label?: string;
+  posto?: string;
+  odometro_km?: string | null;
+  momento?: 'INICIO' | 'FIM';
+  momento_label?: string;
+  km?: string;
+  confirmado_diferente?: boolean;
+  /** Registro ainda guardado no aparelho, aguardando internet. */
+  aguardando_internet?: boolean;
+};
+
+export type KmRodadosDia = {
+  rota_data: string;
+  motorista_id: number;
+  motorista_nome: string;
+  placa: string;
+  km_inicio: string | null;
+  km_fim: string | null;
+  km_rodados: string | null;
+  conferir: boolean;
+};
+
+export type DespesasRota = {
+  eh_motorista: boolean;
+  pedagios: ItemDespesaRota[];
+  abastecimentos: ItemDespesaRota[];
+  quilometragens: ItemDespesaRota[];
+  km_rodados: KmRodadosDia[];
+  totais: {
+    pedagios_valor: string;
+    pedagios_qtd: number;
+    abastecimentos_valor: string;
+    abastecimentos_qtd: number;
+    litros: string;
+    km_rodados_total: string;
+  };
+};

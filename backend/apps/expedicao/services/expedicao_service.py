@@ -1728,6 +1728,8 @@ def registrar_conferencia_motorista(
     *,
     usuario=None,
     eh_coleta: bool = False,
+    ocorrido_em=None,
+    feito_sem_internet: bool = False,
 ) -> dict[str, Any]:
     """Segunda conferência: o motorista confere a carga (26/12/2026).
 
@@ -1741,7 +1743,9 @@ def registrar_conferencia_motorista(
         raise ExpedicaoErro('Informe os itens conferidos.')
     itens_por_id = {it.pk: it for it in expedicao.itens.all()}
     ator = _usuario_autenticado(usuario)
-    agora = timezone.now()
+    # Horário real do aparelho quando a conferência foi feita sem
+    # internet; sem isso, o horário de agora.
+    agora = ocorrido_em or timezone.now()
     conferidos = 0
     divergencias = 0
     for entrada in itens_payload:
@@ -1786,13 +1790,21 @@ def registrar_conferencia_motorista(
         status_anterior=expedicao.status,
         status_novo=expedicao.status,
         descricao=(
-            f'Conferência do motorista: {conferidos} item(ns) conferido(s)'
+            (
+                'Registro feito sem internet em '
+                + timezone.localtime(agora).strftime('%d/%m às %H:%M')
+                + ' e recebido depois. '
+                if feito_sem_internet else ''
+            )
+            + f'Conferência do motorista: {conferidos} item(ns) conferido(s)'
             + (f', {divergencias} com divergência registrada.' if divergencias else '.')
         ),
         dados={
             'conferidos': conferidos,
             'divergencias': divergencias,
             'eh_coleta': eh_coleta,
+            'ocorrido_em': agora.isoformat(),
+            'feito_sem_internet': bool(feito_sem_internet),
         },
         usuario=ator,
     )

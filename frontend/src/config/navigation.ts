@@ -576,6 +576,11 @@ const estoqueFunctions = [
       { pattern: '/expedicao/motorista/:id/assinar', label: 'Assinatura da entrega' },
     ],
   }),
+  fn({
+    id: 'pedagios-combustivel', label: 'Pedágios e Combustível', path: '/expedicao/pedagios-combustivel',
+    description: 'Pedágios, abastecimentos e quilometragem dos motoristas.', group: 'Logística',
+    routes: [{ pattern: '/expedicao/pedagios-combustivel' }],
+  }),
 ];
 
 const fiscalFunctions = [

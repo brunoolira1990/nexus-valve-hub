@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Camera, Eraser, PenLine } from 'lucide-react';
+import { Camera, Eraser, PenLine, WifiOff } from 'lucide-react';
 import { motoristaService } from '@/services/api/motorista';
 import { apiErrorMessage } from '@/services/api/config';
+import {
+  atualizarParadaNaRotaSalva,
+  lerRotaSalva,
+  semInternetAgora,
+} from '@/services/api/motoristaOffline';
 import type { ParadaRota } from '@/types/expedicao';
 
 /**
@@ -26,15 +31,29 @@ export const AssinaturaEntregaPage = () => {
   const [assinou, setAssinou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [semInternet, setSemInternet] = useState(semInternetAgora());
 
   useEffect(() => {
+    const ficouSem = () => setSemInternet(true);
+    const voltou = () => setSemInternet(false);
+    window.addEventListener('offline', ficouSem);
+    window.addEventListener('online', voltou);
     motoristaService
       .rota()
       .then((rota) => {
         const achada = rota.paradas.find((p) => p.id === Number(id));
         if (achada) setParada(achada);
       })
-      .catch(() => undefined);
+      .catch(async () => {
+        // Sem internet: a parada vem da rota guardada neste aparelho.
+        const salva = await lerRotaSalva();
+        const achada = salva?.rota.paradas.find((p) => p.id === Number(id));
+        if (achada) setParada(achada);
+      });
+    return () => {
+      window.removeEventListener('offline', ficouSem);
+      window.removeEventListener('online', voltou);
+    };
   }, [id]);
 
   useEffect(() => {
@@ -106,19 +125,44 @@ export const AssinaturaEntregaPage = () => {
             canvasRef.current?.toBlob(resolve, 'image/png'),
           )
         : null;
-      await motoristaService.concluir(Number(id), {
+      const resultado = await motoristaService.concluir(Number(id), {
         recebedor_nome: nome.trim(),
         recebedor_documento: documento.trim(),
         observacao: observacao.trim(),
         assinatura,
         foto,
         arquivo,
+        parada_nome: parada?.destino_nome || '',
+        eh_coleta: parada?.eh_coleta,
       });
-      toast.success(
-        parada?.eh_coleta
-          ? 'Coleta concluída com assinatura.'
-          : 'Entrega concluída — NF-e marcada como entregue.',
-      );
+      if (resultado.pendente) {
+        // A rota guardada no aparelho já mostra a parada concluída.
+        const agoraIso = new Date().toISOString();
+        await atualizarParadaNaRotaSalva(Number(id), (p) => ({
+          ...p,
+          status: p.eh_coleta
+            ? 'RETIRADO_FORNECEDOR'
+            : p.destino_tipo === 'TRANSPORTADORA'
+              ? 'ENTREGUE_TRANSPORTADORA'
+              : 'ENTREGUE_CLIENTE',
+          status_label: p.eh_coleta
+            ? 'Retirado fornecedor'
+            : p.destino_tipo === 'TRANSPORTADORA'
+              ? 'Entregue transportadora'
+              : 'Entregue cliente',
+          data_hora_entrega_real: agoraIso,
+          nfe_entregue_em: p.eh_coleta ? p.nfe_entregue_em : agoraIso,
+        }));
+        toast.success(
+          'Assinatura guardada neste aparelho — será enviada sozinha quando a internet voltar.',
+        );
+      } else {
+        toast.success(
+          parada?.eh_coleta
+            ? 'Coleta concluída com assinatura.'
+            : 'Entrega concluída — NF-e marcada como entregue.',
+        );
+      }
       navigate('/expedicao/motorista');
     } catch (e) {
       setErro(apiErrorMessage(e));
@@ -147,6 +191,17 @@ export const AssinaturaEntregaPage = () => {
             ? ` · Pedido de compra ${parada.pedido_compra_numero}`
             : ''}
           {parada.endereco ? ` · ${parada.endereco}` : ''}
+        </p>
+      ) : null}
+
+      {semInternet ? (
+        <p role="status" className="mt-4 flex items-start gap-2 rounded-[12px] border border-amber-300 bg-amber-50 p-3.5 text-[14.5px] font-semibold text-amber-900">
+          <WifiOff size={18} className="mt-0.5 shrink-0" />
+          <span>
+            Sem internet — pode assinar do mesmo jeito. A assinatura fica
+            guardada neste aparelho, com a hora de agora, e é enviada
+            sozinha quando a internet voltar.
+          </span>
         </p>
       ) : null}
 

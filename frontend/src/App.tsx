@@ -12,6 +12,7 @@ import FaltaComprarPage from "./pages/comercial/FaltaComprarPage";
 import CanhotosPage from "./pages/expedicao/CanhotosPage";
 import MotoristaPage from "./pages/expedicao/MotoristaPage";
 import AssinaturaEntregaPage from "./pages/expedicao/AssinaturaEntregaPage";
+import PedagiosCombustivelPage from "./pages/expedicao/PedagiosCombustivelPage";
 import EstoqueAvancadoPage from "./pages/estoque/EstoqueAvancadoPage";
 import ReservasEstoquePage from "./pages/estoque/ReservasEstoquePage";
 import InventarioEstoquePage from "./pages/estoque/InventarioEstoquePage";
@@ -516,6 +517,7 @@ const App = () => (
         <Route path="expedicao/canhotos" element={<CanhotosPage />} />
         <Route path="expedicao/motorista" element={<MotoristaPage />} />
         <Route path="expedicao/motorista/:id/assinar" element={<AssinaturaEntregaPage />} />
+        <Route path="expedicao/pedagios-combustivel" element={<PedagiosCombustivelPage />} />
         <Route path="expedicao/nova" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id" element={<ExpedicaoDetalhe />} />
         <Route path="expedicao/:id/status" element={<ExpedicaoStatusPage />} />

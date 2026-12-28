@@ -13,7 +13,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.empresa_escopo import EmpresaEscopoMixin
-from apps.expedicao.models import Expedicao
+from apps.expedicao.models import (
+    AbastecimentoRota,
+    Expedicao,
+    PedagioRota,
+)
 from apps.expedicao.serializers import CanhotoEntregaSerializer
 from apps.expedicao.services.expedicao_service import ExpedicaoErro
 from apps.expedicao.services.motorista_service import (
@@ -21,8 +25,13 @@ from apps.expedicao.services.motorista_service import (
     adicionar_parada,
     concluir_parada,
     conferir_carga,
+    despesas_da_rota,
     documentos_disponiveis,
     parada_da_rota,
+    registrar_abastecimento,
+    registrar_pedagio,
+    registrar_quilometragem,
+    reordenar_rota,
     rota_do_dia,
 )
 
@@ -47,6 +56,15 @@ class _MotoristaBase(EmpresaEscopoMixin, APIView):
             ).prefetch_related('itens__conferido_por', 'itens__motorista_conferido_por'),
         )
         return get_object_or_404(qs, pk=pk)
+
+    def _registro_aparelho(self, request) -> dict:
+        """Chave única + horário real do aparelho (rota sem internet)."""
+        bruto = request.data.get('sem_internet')
+        return {
+            'chave_registro': str(request.data.get('chave_registro') or ''),
+            'ocorrido_em': request.data.get('registrado_em') or None,
+            'feito_sem_internet': bruto is True or str(bruto).lower() in ('1', 'true', 'sim'),
+        }
 
     def _erro(self, exc: ExpedicaoErro):
         return Response(
@@ -164,11 +182,16 @@ class AdicionarParadaView(_MotoristaBase):
                 destino_tipo=str(request.data.get('destino_tipo') or ''),
                 data_rota=data_rota,
                 empresas_ids=self._empresas_ids(),
+                **self._registro_aparelho(request),
             )
         except ExpedicaoErro as exc:
             return self._erro(exc)
+        info = getattr(expedicao, 'registro_info', {})
         expedicao = self._expedicao_no_escopo(expedicao.pk)
-        return Response(parada_da_rota(expedicao), status=status.HTTP_201_CREATED)
+        return Response(
+            {**parada_da_rota(expedicao), 'registro': info},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class ConferirCargaView(_MotoristaBase):
@@ -185,6 +208,7 @@ class ConferirCargaView(_MotoristaBase):
         try:
             resultado = conferir_carga(
                 expedicao, usuario=request.user, itens_payload=itens,
+                **self._registro_aparelho(request),
             )
         except ExpedicaoErro as exc:
             return self._erro(exc)
@@ -205,10 +229,14 @@ class AcaoMotoristaView(_MotoristaBase):
                 latitude=request.data.get('latitude'),
                 longitude=request.data.get('longitude'),
                 descricao=str(request.data.get('descricao') or ''),
+                **self._registro_aparelho(request),
             )
         except ExpedicaoErro as exc:
             return self._erro(exc)
-        return Response(parada_da_rota(expedicao))
+        return Response({
+            **parada_da_rota(expedicao),
+            'registro': getattr(expedicao, 'registro_info', {}),
+        })
 
 
 class ConcluirParadaView(_MotoristaBase):
@@ -228,6 +256,7 @@ class ConcluirParadaView(_MotoristaBase):
                 arquivo=request.FILES.get('arquivo'),
                 latitude=request.data.get('latitude'),
                 longitude=request.data.get('longitude'),
+                **self._registro_aparelho(request),
             )
         except ExpedicaoErro as exc:
             return self._erro(exc)
@@ -236,6 +265,7 @@ class ConcluirParadaView(_MotoristaBase):
             'ok': True,
             'parada': parada_da_rota(expedicao),
             'canhoto': CanhotoEntregaSerializer(canhoto).data,
+            'registro': getattr(canhoto, 'registro_info', {}),
         }, status=status.HTTP_201_CREATED)
 
 
@@ -249,12 +279,144 @@ class ReordenarRotaView(_MotoristaBase):
                 {'ok': False, 'mensagem': 'Informe a lista de paradas na ordem.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        qs = self.aplicar_escopo_empresa(Expedicao.objects.all())
+        try:
+            resultado = reordenar_rota(
+                usuario=request.user, ids=ids,
+                empresas_ids=self._empresas_ids(),
+                **self._registro_aparelho(request),
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        return Response({'ok': True, **resultado})
+
+
+class _DespesaRotaBase(_MotoristaBase):
+    """Pedágio, abastecimento e quilometragem da rota do dia."""
+
+    def _dados(self, request):
+        # Multipart chega como listas; achata para valor simples.
+        dados = {
+            chave: (valor[-1] if isinstance(valor, list) else valor)
+            for chave, valor in dict(request.data).items()
+        }
+        dados.update(self._registro_aparelho(request))
+        # O horário editável da tela manda; sem ele, o do aparelho.
+        if request.data.get('ocorrido_em'):
+            dados['registrado_em'] = request.data.get('ocorrido_em')
+        return dados
+
+    def _responder(self, registro, tipo):
+        from apps.expedicao.services.motorista_service import _item_despesa
+
+        return Response(
+            {
+                'ok': True,
+                'registro': getattr(registro, 'registro_info', {}),
+                'item': _item_despesa(registro, tipo),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PedagioRotaView(_DespesaRotaBase):
+    """POST /api/motorista/pedagios/ (multipart, foto opcional)."""
+
+    def post(self, request):
+        try:
+            registro = registrar_pedagio(
+                usuario=request.user, dados=self._dados(request),
+                comprovante=request.FILES.get('comprovante'),
+                empresas_ids=self._empresas_ids(),
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        return self._responder(registro, 'pedagio')
+
+
+class AbastecimentoRotaView(_DespesaRotaBase):
+    """POST /api/motorista/abastecimentos/ (multipart, foto opcional)."""
+
+    def post(self, request):
+        try:
+            registro = registrar_abastecimento(
+                usuario=request.user, dados=self._dados(request),
+                comprovante=request.FILES.get('comprovante'),
+                empresas_ids=self._empresas_ids(),
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        return self._responder(registro, 'abastecimento')
+
+
+class QuilometragemRotaView(_DespesaRotaBase):
+    """POST /api/motorista/quilometragem/ {momento: INICIO|FIM, km}."""
+
+    def post(self, request):
+        try:
+            registro = registrar_quilometragem(
+                usuario=request.user, dados=self._dados(request),
+                empresas_ids=self._empresas_ids(),
+            )
+        except ExpedicaoErro as exc:
+            return self._erro(exc)
+        return self._responder(registro, 'quilometragem')
+
+
+class DespesasRotaView(_MotoristaBase):
+    """GET /api/motorista/despesas/ — gestor filtra; motorista só os dele."""
+
+    def get(self, request):
+        def data_param(nome):
+            bruto = (request.query_params.get(nome) or '').strip()
+            return parse_date(bruto) if bruto else None
+
+        motorista = (request.query_params.get('motorista') or '').strip()
+        return Response(despesas_da_rota(
+            usuario=request.user,
+            empresas_ids=self._empresas_ids(),
+            data_inicio=data_param('data_inicio'),
+            data_fim=data_param('data_fim'),
+            motorista_id=int(motorista) if motorista.isdigit() else None,
+            placa=str(request.query_params.get('placa') or ''),
+            tipo=str(request.query_params.get('tipo') or ''),
+        ))
+
+
+class ComprovanteDespesaView(_MotoristaBase):
+    """GET /api/motorista/despesas/<tipo>/<id>/comprovante/"""
+
+    def get(self, request, tipo=None, pk=None):
+        import mimetypes
+
+        from django.http import HttpResponse
+
         from apps.core.rbac import usuario_eh_motorista
 
+        modelo = {'pedagio': PedagioRota, 'abastecimento': AbastecimentoRota}.get(tipo)
+        if modelo is None:
+            return Response(
+                {'ok': False, 'mensagem': 'Comprovante não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        qs = self.aplicar_escopo_empresa(modelo.objects.all())
         if usuario_eh_motorista(request.user) and not request.user.is_superuser:
-            qs = qs.filter(motorista_usuario=request.user)
-        atualizadas = 0
-        for ordem, pk in enumerate(ids, start=1):
-            atualizadas += qs.filter(pk=pk).update(rota_ordem=ordem)
-        return Response({'ok': True, 'atualizadas': atualizadas})
+            qs = qs.filter(motorista=request.user)
+        registro = get_object_or_404(qs, pk=pk)
+        if not registro.comprovante:
+            return Response(
+                {'ok': False, 'mensagem': 'Este registro não tem foto de comprovante.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            with registro.comprovante.open('rb') as fh:
+                conteudo = fh.read()
+        except OSError:
+            return Response(
+                {'ok': False, 'mensagem': 'Comprovante indisponível no armazenamento.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        nome = registro.comprovante.name.rsplit('/', 1)[-1]
+        ctype, _ = mimetypes.guess_type(nome)
+        resp = HttpResponse(conteudo, content_type=ctype or 'application/octet-stream')
+        resp['Content-Disposition'] = f'inline; filename="{nome}"'
+        return resp

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -15,9 +15,36 @@ import {
   Plus,
   Truck,
   UserPlus,
+  MessageCircle,
+  WifiOff,
 } from 'lucide-react';
 import { motoristaService } from '@/services/api/motorista';
+import { DespesasRotaSection } from './DespesasRotaSection';
 import { apiErrorMessage } from '@/services/api/config';
+import {
+  aoMudarRegistros,
+  apagarDadosDeOutrosUsuarios,
+  atualizarParadaNaRotaSalva,
+  descartarRegistro,
+  enviarRegistrosPendentes,
+  lerDocumentosGuardados,
+  lerRotaSalva,
+  ligarEnvioAutomatico,
+  listarAvisos,
+  listarRegistrosPendentes,
+  dispensarAviso,
+  semInternetAgora,
+  type AvisoRegistro,
+  type RegistroPendente,
+} from '@/services/api/motoristaOffline';
+import {
+  enderecoDaParadaServeParaNavegar,
+  linkLigar,
+  linkNavegarParada,
+  linkNavegarPelaRota,
+  linkWazeParada,
+  linkWhatsApp,
+} from '@/lib/navegacaoRota';
 import type {
   DocumentosDisponiveis,
   OpcaoMotorista,
@@ -46,6 +73,20 @@ function rotuloDestino(p: ParadaRota): string {
     : 'Entrega no cliente';
 }
 
+function horaCurta(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function dataHoraCurta(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ''
+    : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${horaCurta(iso)}`;
+}
+
 function documento(p: ParadaRota): string {
   const partes = [
     p.pedido_compra_numero ? `Pedido de compra ${p.pedido_compra_numero}` : '',
@@ -58,11 +99,15 @@ function documento(p: ParadaRota): string {
 }
 
 export const MotoristaPage = () => {
-  const hoje = new Date().toISOString().slice(0, 10);
-  const [data, setData] = useState(hoje);
+  const agoraLocal = new Date();
+  const hoje = `${agoraLocal.getFullYear()}-${String(agoraLocal.getMonth() + 1).padStart(2, '0')}-${String(agoraLocal.getDate()).padStart(2, '0')}`;
+  const [searchParams] = useSearchParams();
+  const [data, setData] = useState(searchParams.get('data') || hoje);
   const [rota, setRota] = useState<RotaMotorista | null>(null);
   const [opcoes, setOpcoes] = useState<OpcaoMotorista[]>([]);
-  const [motoristaFiltro, setMotoristaFiltro] = useState('');
+  const [motoristaFiltro, setMotoristaFiltro] = useState(
+    searchParams.get('motorista') || '',
+  );
   const [erro, setErro] = useState('');
   const [ocupadoId, setOcupadoId] = useState<number | null>(null);
   const [ocorrenciaId, setOcorrenciaId] = useState<number | null>(null);
@@ -79,6 +124,14 @@ export const MotoristaPage = () => {
   const [ocupadoRotulo, setOcupadoRotulo] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [reordenando, setReordenando] = useState(false);
+  // Sem internet: rota salva neste aparelho + registros aguardando envio.
+  const [semInternet, setSemInternet] = useState(semInternetAgora());
+  const [usandoRotaSalva, setUsandoRotaSalva] = useState(false);
+  const [rotaSalvaEm, setRotaSalvaEm] = useState('');
+  const [pendentes, setPendentes] = useState<RegistroPendente[]>([]);
+  const [avisos, setAvisos] = useState<AvisoRegistro[]>([]);
+  const [enviandoPendentes, setEnviandoPendentes] = useState(false);
+  const [descartandoChave, setDescartandoChave] = useState('');
   const adicionarRef = useRef<HTMLElement | null>(null);
   const conferirRef = useRef<HTMLDivElement | null>(null);
   const ocorrenciaRef = useRef<HTMLDivElement | null>(null);
@@ -95,11 +148,32 @@ export const MotoristaPage = () => {
   const [motivoMot, setMotivoMot] = useState<Record<number, string>>({});
 
   const carregarDocumentos = useCallback(async (busca: string) => {
+    if (semInternetAgora()) {
+      // Sem internet só entram documentos que já estavam neste aparelho.
+      const guardados = await lerDocumentosGuardados();
+      setDocumentos(guardados);
+      if (busca.trim()) {
+        setErroAcao(
+          'Precisa de internet para buscar documento novo. ' +
+            'Abaixo estão os documentos que já estavam neste aparelho.',
+        );
+      }
+      return;
+    }
     setCarregandoDoc(true);
     try {
       setDocumentos(await motoristaService.documentos(busca));
     } catch (e) {
-      toast.error(apiErrorMessage(e));
+      const guardados = await lerDocumentosGuardados();
+      if (guardados) {
+        setDocumentos(guardados);
+        setErroAcao(
+          'Sem internet para buscar documento novo. ' +
+            'Abaixo estão os documentos que já estavam neste aparelho.',
+        );
+      } else {
+        toast.error(apiErrorMessage(e));
+      }
     } finally {
       setCarregandoDoc(false);
     }
@@ -118,11 +192,12 @@ export const MotoristaPage = () => {
     documento_tipo: 'nfe' | 'pedido_compra',
     documento_id: number,
     destino_tipo?: 'CLIENTE' | 'TRANSPORTADORA',
+    rotuloDocumento = '',
   ) => {
     setAdicionando(true);
     setErroAcao('');
     try {
-      const parada = await motoristaService.adicionarParada({
+      const resultado = await motoristaService.adicionarParada({
         documento_tipo,
         documento_id,
         destino_tipo,
@@ -131,14 +206,17 @@ export const MotoristaPage = () => {
           !rota?.eh_motorista && motoristaFiltro
             ? Number(motoristaFiltro)
             : undefined,
+        rotulo: rotuloDocumento
+          ? `Adicionar parada — ${rotuloDocumento}`
+          : 'Adicionar parada',
       });
       toast.success(
-        parada.motorista_nome
-          ? `Parada adicionada à rota de ${parada.motorista_nome}.`
+        resultado.pendente
+          ? 'Parada guardada neste aparelho — entra na rota sozinha quando a internet voltar.'
           : 'Parada adicionada à rota.',
       );
       setAdicionarAberto(false);
-      await carregar();
+      if (!resultado.pendente) await carregar();
     } catch (e) {
       setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
@@ -174,21 +252,69 @@ export const MotoristaPage = () => {
     setOcupadoRotulo('Registrando conferência…');
     setErroAcao('');
     try {
+      const itensConferidos = parada.itens.map((item) => ({
+        id: item.id,
+        quantidade_motorista: (qtdMot[item.id] ?? '0').replace(',', '.'),
+        divergencia_motivo: (motivoMot[item.id] || '').trim(),
+      }));
+      const divergencias = itensConferidos.filter(
+        (item) => item.divergencia_motivo,
+      ).length;
       const resultado = await motoristaService.conferirCarga(
         parada.id,
-        parada.itens.map((item) => ({
-          id: item.id,
-          quantidade_motorista: (qtdMot[item.id] ?? '0').replace(',', '.'),
-          divergencia_motivo: (motivoMot[item.id] || '').trim(),
-        })),
+        itensConferidos,
+        parada.destino_nome,
+        parada.eh_coleta,
       );
-      toast.success(
-        resultado.divergencias
-          ? `Conferência registrada com ${resultado.divergencias} divergência(s) apontada(s).`
-          : 'Carga conferida, tudo certo.',
-      );
+      if (resultado.pendente) {
+        // Mostra no aparelho o que foi conferido, mesmo sem internet.
+        const agoraIso = new Date().toISOString();
+        const aplicar = (p: ParadaRota): ParadaRota => {
+          const itens = p.itens.map((item) => {
+            const conferido = itensConferidos.find((i) => i.id === item.id);
+            return conferido
+              ? {
+                  ...item,
+                  quantidade_motorista: conferido.quantidade_motorista,
+                  motorista_conferido: true,
+                  motorista_conferido_em: agoraIso,
+                  divergencia_motorista_motivo: conferido.divergencia_motivo,
+                }
+              : item;
+          });
+          return {
+            ...p,
+            itens,
+            itens_motorista_conferidos: itens.filter((i) => i.motorista_conferido).length,
+            divergencias:
+              itens.filter((i) => i.divergencia_separacao_motivo).length +
+              itens.filter((i) => i.divergencia_motorista_motivo).length,
+            conferencia_motorista: {
+              conferidos: itens.filter((i) => i.motorista_conferido).length,
+              total: itens.length,
+              por_nome: p.conferencia_motorista?.por_nome || '',
+              em: agoraIso,
+            },
+          };
+        };
+        setRota((atual) =>
+          atual
+            ? { ...atual, paradas: atual.paradas.map((p) => (p.id === parada.id ? aplicar(p) : p)) }
+            : atual,
+        );
+        await atualizarParadaNaRotaSalva(parada.id, aplicar);
+        toast.success(
+          'Conferência guardada neste aparelho — será enviada sozinha quando a internet voltar.',
+        );
+      } else {
+        toast.success(
+          divergencias
+            ? `Conferência registrada com ${divergencias} divergência(s) apontada(s).`
+            : 'Carga conferida, tudo certo.',
+        );
+        await carregar();
+      }
       setConferirId(null);
-      await carregar();
     } catch (e) {
       setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
@@ -198,6 +324,11 @@ export const MotoristaPage = () => {
     }
   };
 
+  const atualizarPendentes = useCallback(async () => {
+    setPendentes(await listarRegistrosPendentes());
+    setAvisos(await listarAvisos());
+  }, []);
+
   const carregar = useCallback(async () => {
     try {
       const dados = await motoristaService.rota(
@@ -205,11 +336,55 @@ export const MotoristaPage = () => {
         motoristaFiltro ? Number(motoristaFiltro) : undefined,
       );
       setRota(dados);
+      setUsandoRotaSalva(false);
       setErro('');
+      const salva = await lerRotaSalva(data);
+      setRotaSalvaEm(salva?.salvo_em || '');
     } catch (e) {
-      setErro(apiErrorMessage(e));
+      // Sem internet: abre a rota guardada neste aparelho.
+      const salva = motoristaFiltro ? null : await lerRotaSalva(data);
+      if (salva) {
+        setRota(salva.rota);
+        setUsandoRotaSalva(true);
+        setRotaSalvaEm(salva.salvo_em);
+        setErro('');
+      } else {
+        setErro(
+          semInternetAgora()
+            ? 'Sem internet e nenhuma rota guardada neste aparelho para esta data. ' +
+              'Abra a rota uma vez com internet para ela ficar guardada aqui.'
+            : apiErrorMessage(e),
+        );
+      }
     }
   }, [data, motoristaFiltro]);
+
+  useEffect(() => {
+    void apagarDadosDeOutrosUsuarios();
+    void atualizarPendentes();
+    // Ao abrir e ao voltar a internet, envia sozinho o que ficou guardado.
+    const desligar = ligarEnvioAutomatico(() => {
+      void atualizarPendentes();
+      void carregar();
+    });
+    const aoMudar = () => void atualizarPendentes();
+    const pararDeOuvir = aoMudarRegistros(aoMudar);
+    const ficouSem = () => setSemInternet(true);
+    const voltou = () => {
+      setSemInternet(false);
+      void carregar();
+    };
+    window.addEventListener('offline', ficouSem);
+    window.addEventListener('online', voltou);
+    return () => {
+      desligar();
+      pararDeOuvir();
+      window.removeEventListener('offline', ficouSem);
+      window.removeEventListener('online', voltou);
+    };
+    // carregar entra pelo efeito abaixo; aqui só o envio automático.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atualizarPendentes]);
 
   useEffect(() => {
     void carregar();
@@ -218,6 +393,27 @@ export const MotoristaPage = () => {
   useEffect(() => {
     motoristaService.opcoes().then(setOpcoes).catch(() => setOpcoes([]));
   }, []);
+
+  const enviarAgora = async () => {
+    setEnviandoPendentes(true);
+    setErroAcao('');
+    try {
+      const resultado = await enviarRegistrosPendentes();
+      await atualizarPendentes();
+      if (resultado.enviados > 0) {
+        toast.success(
+          resultado.enviados === 1
+            ? 'Registro enviado para o escritório.'
+            : `${resultado.enviados} registros enviados para o escritório.`,
+        );
+        await carregar();
+      } else if (resultado.semInternet) {
+        toast.error('Ainda sem internet — os registros continuam guardados neste aparelho.');
+      }
+    } finally {
+      setEnviandoPendentes(false);
+    }
+  };
 
   const agir = async (p: ParadaRota, acao: 'sair' | 'chegar' | 'ocorrencia') => {
     setOcupadoId(p.id);
@@ -230,17 +426,39 @@ export const MotoristaPage = () => {
     );
     setErroAcao('');
     try {
-      await motoristaService.acao(p.id, acao, ocorrenciaTexto.trim());
+      const textoOcorrencia = ocorrenciaTexto.trim();
+      const resultado = await motoristaService.acao(
+        p.id, acao, textoOcorrencia, p.destino_nome,
+      );
       setOcorrenciaId(null);
       setOcorrenciaTexto('');
-      toast.success(
-        acao === 'sair'
-          ? 'Saída registrada.'
-          : acao === 'chegar'
-            ? 'Chegada registrada.'
-            : 'Ocorrência registrada.',
-      );
-      await carregar();
+      if (resultado.pendente) {
+        const agoraIso = new Date().toISOString();
+        const aplicar = (parada: ParadaRota): ParadaRota =>
+          acao === 'sair'
+            ? { ...parada, status: 'MOTORISTA_ENVIADO', status_label: 'Motorista enviado', saiu_em: agoraIso }
+            : acao === 'chegar'
+              ? { ...parada, status: 'CHEGOU_LOCAL', status_label: 'Chegou ao local', chegou_em: agoraIso }
+              : { ...parada, status: 'OCORRENCIA', status_label: 'Ocorrência', ocorrencia_descricao: textoOcorrencia };
+        setRota((atual) =>
+          atual
+            ? { ...atual, paradas: atual.paradas.map((parada) => (parada.id === p.id ? aplicar(parada) : parada)) }
+            : atual,
+        );
+        await atualizarParadaNaRotaSalva(p.id, aplicar);
+        toast.success(
+          'Registro guardado neste aparelho — será enviado sozinho quando a internet voltar.',
+        );
+      } else {
+        toast.success(
+          acao === 'sair'
+            ? 'Saída registrada.'
+            : acao === 'chegar'
+              ? 'Chegada registrada.'
+              : 'Ocorrência registrada.',
+        );
+        await carregar();
+      }
     } catch (e) {
       setErroAcao(apiErrorMessage(e));
       toast.error(apiErrorMessage(e));
@@ -260,8 +478,12 @@ export const MotoristaPage = () => {
     setReordenando(true);
     setErroAcao('');
     try {
-      await motoristaService.reordenar(paradas.map((p) => p.id));
-      toast.success('Ordem da rota salva.');
+      const resultado = await motoristaService.reordenar(paradas.map((p) => p.id));
+      toast.success(
+        resultado.pendente
+          ? 'Ordem guardada neste aparelho — será enviada sozinha quando a internet voltar.'
+          : 'Ordem da rota salva.',
+      );
     } catch (e) {
       setErroAcao('Não foi possível reordenar a rota. A ordem anterior voltou.');
       toast.error(apiErrorMessage(e));
@@ -339,6 +561,22 @@ export const MotoristaPage = () => {
         >
           Canhotos
         </Link>
+        <Link
+          to="/expedicao/pedagios-combustivel"
+          className="pb-2 text-[14px] font-semibold text-nexus-orange"
+        >
+          Pedágios e combustível
+        </Link>
+        {rota && linkNavegarPelaRota(rota.paradas) ? (
+          <a
+            href={linkNavegarPelaRota(rota.paradas)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-[48px] cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] bg-nexus-petrol px-4 text-[15px] font-semibold text-white active:scale-[0.98]"
+          >
+            <Navigation size={18} /> Navegar pela rota
+          </a>
+        ) : null}
       </div>
 
       {erro ? (
@@ -351,6 +589,117 @@ export const MotoristaPage = () => {
           Não deu certo: {erroAcao}
         </p>
       ) : null}
+
+
+      {semInternet || usandoRotaSalva ? (
+        <p role="status" className="mt-4 flex items-start gap-2 rounded-[12px] border border-amber-300 bg-amber-50 p-3.5 text-[14.5px] font-semibold text-amber-900">
+          <WifiOff size={18} className="mt-0.5 shrink-0" />
+          <span>
+            Sem internet — mostrando a rota salva neste aparelho
+            {rotaSalvaEm ? `, atualizada às ${horaCurta(rotaSalvaEm)}` : ''}.
+            Você pode continuar trabalhando: Saí, Cheguei, ocorrência,
+            conferência e assinatura ficam guardados aqui e são enviados
+            sozinhos quando a internet voltar.
+          </span>
+        </p>
+      ) : rotaSalvaEm && rota?.eh_motorista ? (
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Rota guardada neste aparelho, atualizada às {horaCurta(rotaSalvaEm)} —
+          se ficar sem internet na rua, ela abre aqui do mesmo jeito.
+        </p>
+      ) : null}
+
+      {pendentes.length > 0 ? (
+        <section aria-label="Registros aguardando internet" className="nexus-card mt-4 border-amber-300 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-[15px] font-bold text-nexus-ink">
+              {pendentes.length === 1
+                ? '1 registro aguardando internet — será enviado sozinho'
+                : `${pendentes.length} registros aguardando internet — serão enviados sozinhos`}
+            </p>
+            <button
+              type="button"
+              disabled={enviandoPendentes}
+              onClick={() => void enviarAgora()}
+              className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-orange px-4 text-[14px] font-semibold text-white disabled:opacity-50"
+            >
+              {enviandoPendentes ? 'Enviando…' : 'Tentar enviar agora'}
+            </button>
+          </div>
+          <ul className="mt-3 divide-y divide-border">
+            {pendentes.map((registro) => (
+              <li key={registro.chave} className="py-2.5">
+                <p className="text-[14.5px] text-nexus-ink">
+                  <strong>{registro.rotulo}</strong>
+                  {registro.parada_nome ? ` — ${registro.parada_nome}` : ''}
+                  <span className="text-muted-foreground">
+                    {' '}· feito em {dataHoraCurta(registro.criado_em)}
+                  </span>
+                </p>
+                {registro.erro ? (
+                  <div className="mt-1.5">
+                    <p role="alert" className="text-[13.5px] font-semibold text-red-800">
+                      Não foi aceito: {registro.erro}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={enviandoPendentes}
+                        onClick={() => void enviarAgora()}
+                        className="min-h-[40px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-semibold text-nexus-ink disabled:opacity-50"
+                      >
+                        Tentar de novo
+                      </button>
+                      {descartandoChave === registro.chave ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void descartarRegistro(registro.chave).then(atualizarPendentes);
+                              setDescartandoChave('');
+                            }}
+                            className="min-h-[40px] cursor-pointer touch-manipulation rounded-[10px] bg-red-700 px-3 text-[13.5px] font-semibold text-white"
+                          >
+                            Sim, descartar este registro
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDescartandoChave('')}
+                            className="min-h-[40px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-semibold text-nexus-ink"
+                          >
+                            Manter guardado
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setDescartandoChave(registro.chave)}
+                          className="min-h-[40px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-3 text-[13.5px] font-semibold text-red-800"
+                        >
+                          Descartar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {avisos.map((aviso) => (
+        <div key={aviso.id} role="alert" className="mt-4 rounded-[12px] border border-sky-300 bg-sky-50 p-3.5 text-[14.5px] text-sky-950">
+          <p>{aviso.texto}</p>
+          <button
+            type="button"
+            onClick={() => void dispensarAviso(aviso.id).then(atualizarPendentes)}
+            className="mt-2 min-h-[40px] cursor-pointer touch-manipulation rounded-[10px] border border-sky-300 bg-white px-3 text-[13.5px] font-semibold text-sky-950"
+          >
+            Entendi
+          </button>
+        </div>
+      ))}
 
       {adicionarAberto ? (
         <section ref={adicionarRef} className="nexus-card mt-5 scroll-mt-24 p-4 sm:p-5" aria-label="Adicionar parada">
@@ -399,8 +748,17 @@ export const MotoristaPage = () => {
               </button>
             ))}
           </div>
+          {semInternet ? (
+            <p role="status" className="mt-3 rounded-[10px] bg-amber-50 p-3 text-[14px] font-semibold text-amber-900">
+              Sem internet: precisa de internet para buscar documento novo.
+              Abaixo estão os documentos que já estavam neste aparelho —
+              escolher um deles guarda a parada para entrar na rota quando
+              a internet voltar.
+            </p>
+          ) : null}
           <div className="mt-3 flex gap-2">
             <input
+              disabled={semInternet}
               aria-label={
                 abaDoc === 'entregar'
                   ? 'Buscar nota ou cliente para entregar'
@@ -420,8 +778,10 @@ export const MotoristaPage = () => {
             />
             <button
               type="button"
+              disabled={semInternet}
+              title={semInternet ? 'Precisa de internet para buscar documento novo' : undefined}
               onClick={() => void carregarDocumentos(buscaDoc)}
-              className="min-h-[48px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink active:scale-[0.98]"
+              className="min-h-[48px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-4 text-[15px] font-semibold text-nexus-ink active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Buscar
             </button>
@@ -470,7 +830,7 @@ export const MotoristaPage = () => {
                           type="button"
                           disabled={adicionando || nota.ja_na_rota}
                           title={nota.ja_na_rota ? 'Esta nota já está numa rota' : undefined}
-                          onClick={() => void adicionar('nfe', nota.id, 'CLIENTE')}
+                          onClick={() => void adicionar('nfe', nota.id, 'CLIENTE', `NF-e ${nota.numero} · ${nota.cliente_nome || 'Cliente'}`)}
                           className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {adicionando ? 'Adicionando…' : 'Entregar no cliente'}
@@ -480,7 +840,7 @@ export const MotoristaPage = () => {
                             type="button"
                             disabled={adicionando || nota.ja_na_rota}
                             title={nota.ja_na_rota ? 'Esta nota já está numa rota' : undefined}
-                            onClick={() => void adicionar('nfe', nota.id, 'TRANSPORTADORA')}
+                            onClick={() => void adicionar('nfe', nota.id, 'TRANSPORTADORA', `NF-e ${nota.numero} · ${nota.transportadora_nome}`)}
                             className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] border border-border bg-card px-3 text-[14px] font-semibold text-nexus-ink disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Na transportadora
@@ -520,7 +880,7 @@ export const MotoristaPage = () => {
                           type="button"
                           disabled={adicionando || pedido.ja_na_rota}
                           title={pedido.ja_na_rota ? 'Este pedido já está numa rota' : undefined}
-                          onClick={() => void adicionar('pedido_compra', pedido.id)}
+                          onClick={() => void adicionar('pedido_compra', pedido.id, undefined, `${pedido.numero} · ${pedido.fornecedor_nome}`)}
                           className="min-h-[44px] cursor-pointer touch-manipulation rounded-[10px] bg-nexus-orange px-3 text-[14px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {adicionando ? 'Adicionando…' : 'Coletar no fornecedor'}
@@ -559,6 +919,8 @@ export const MotoristaPage = () => {
         </section>
       ) : null}
 
+      {rota ? <DespesasRotaSection data={data} paradas={rota.paradas} /> : null}
+
       <div className="mt-5 space-y-4">
         {rota && rota.paradas.length === 0 ? (
           <div className="nexus-card p-6 text-center">
@@ -577,9 +939,7 @@ export const MotoristaPage = () => {
             !p.motorista_usuario ||
             !rota.usuario_id ||
             p.motorista_usuario === rota.usuario_id;
-          const mapa = p.endereco
-            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.destino_nome} ${p.endereco}`)}`
-            : '';
+          const podeNavegar = enderecoDaParadaServeParaNavegar(p);
           return (
             <article key={p.id} className="nexus-card p-4 sm:p-5">
               <div className="flex items-start gap-3">
@@ -606,16 +966,26 @@ export const MotoristaPage = () => {
                     </p>
                   ) : null}
                   {p.contato || p.telefone ? (
-                    <p className="mt-1 text-[14px] text-muted-foreground">
-                      {p.contato}
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px] text-muted-foreground">
+                      <span>{p.contato}</span>
                       {p.telefone ? (
                         <>
-                          {' · '}
-                          <a href={`tel:${p.telefone.replace(/\D/g, '')}`} className="font-semibold text-nexus-orange">
-                            <Phone size={13} className="inline" /> {p.telefone}
+                          <a href={linkLigar(p.telefone)} className="inline-flex min-h-[36px] items-center gap-1 rounded-[8px] border border-border bg-card px-2.5 font-semibold text-nexus-orange">
+                            <Phone size={14} /> Ligar {p.telefone}
                           </a>
+                          {linkWhatsApp(p.telefone) ? (
+                            <a href={linkWhatsApp(p.telefone)} target="_blank" rel="noreferrer" className="inline-flex min-h-[36px] items-center gap-1 rounded-[8px] border border-border bg-card px-2.5 font-semibold text-emerald-700">
+                              <MessageCircle size={14} /> WhatsApp
+                            </a>
+                          ) : null}
                         </>
                       ) : null}
+                    </p>
+                  ) : null}
+                  {!concluida && !enderecoDaParadaServeParaNavegar(p) ? (
+                    <p className="mt-2 rounded-[10px] bg-amber-50 p-2.5 text-[13.5px] font-semibold text-amber-800">
+                      Endereço incompleto nesta parada — confira com o
+                      escritório antes de navegar, para não ir ao lugar errado.
                     </p>
                   ) : null}
                   {p.itens_total ? (
@@ -684,18 +1054,35 @@ export const MotoristaPage = () => {
 
               {!concluida ? (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {mapa ? (
-                    <a href={mapa} target="_blank" rel="noreferrer" className={btnSecundario}>
-                      <Navigation size={17} /> Navegar
-                    </a>
+                  {podeNavegar ? (
+                    <>
+                      <a
+                        href={linkNavegarParada(p)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Navegar até ${p.destino_nome}`}
+                        className={`${btn} bg-nexus-petrol text-white`}
+                      >
+                        <Navigation size={18} /> Navegar
+                      </a>
+                      <a
+                        href={linkWazeParada(p)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Abrir no Waze até ${p.destino_nome}`}
+                        className={btnSecundario}
+                      >
+                        <Navigation size={17} /> Waze
+                      </a>
+                    </>
                   ) : (
                     <button
                       type="button"
                       disabled
-                      title="Esta parada não tem endereço cadastrado"
+                      title="Endereço incompleto — confira com o escritório"
                       className={btnSecundario}
                     >
-                      <Navigation size={17} /> Navegar (sem endereço)
+                      <Navigation size={17} /> Navegar (endereço incompleto)
                     </button>
                   )}
                   {p.status !== 'MOTORISTA_ENVIADO' && p.status !== 'CHEGOU_LOCAL' ? (

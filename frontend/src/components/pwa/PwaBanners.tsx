@@ -123,8 +123,9 @@ export const PwaBanners = () => {
       <div className={faixa} role="status">
         <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
         <p className="min-w-0 flex-1">
-          Sem conexão — modo offline. Os dados exibidos podem estar
-          desatualizados e alterações não serão salvas até a conexão voltar.
+          Sem internet agora. Na rota do motorista, seus registros ficam
+          guardados neste aparelho e são enviados sozinhos quando a
+          internet voltar.
         </p>
       </div>
     );

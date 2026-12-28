@@ -40,7 +40,7 @@ describe("PwaBanners", () => {
     act(() => {
       window.dispatchEvent(new Event("offline"));
     });
-    expect(screen.getByText(/Sem conexão — modo offline/)).toBeInTheDocument();
+    expect(screen.getByText(/Sem internet agora/)).toBeInTheDocument();
 
     act(() => {
       window.dispatchEvent(new Event("online"));

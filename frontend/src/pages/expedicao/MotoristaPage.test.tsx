@@ -3,6 +3,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MotoristaPage from './MotoristaPage';
 import { motoristaService } from '@/services/api/motorista';
+import {
+  lerRotaSalva,
+  listarAvisos,
+  listarRegistrosPendentes,
+} from '@/services/api/motoristaOffline';
 import type { ParadaRota } from '@/types/expedicao';
 
 vi.mock('@/services/api/motorista', () => ({
@@ -15,8 +20,37 @@ vi.mock('@/services/api/motorista', () => ({
     documentos: vi.fn(),
     adicionarParada: vi.fn(),
     conferirCarga: vi.fn(),
+    despesas: vi.fn(async () => ({
+      eh_motorista: true, pedagios: [], abastecimentos: [],
+      quilometragens: [], km_rodados: [],
+      totais: {
+        pedagios_valor: '0', pedagios_qtd: 0, abastecimentos_valor: '0',
+        abastecimentos_qtd: 0, litros: '0', km_rodados_total: '0',
+      },
+    })),
+    registrarPedagio: vi.fn(),
+    registrarAbastecimento: vi.fn(),
+    registrarQuilometragem: vi.fn(),
   },
   capturarGeo: vi.fn(async () => ({})),
+}));
+
+vi.mock('@/services/api/motoristaOffline', () => ({
+  aoMudarRegistros: vi.fn(() => () => undefined),
+  apagarDadosDeOutrosUsuarios: vi.fn(async () => undefined),
+  atualizarParadaNaRotaSalva: vi.fn(async () => undefined),
+  descartarRegistro: vi.fn(async () => undefined),
+  enviarRegistrosPendentes: vi.fn(async () => ({
+    enviados: 0, restantes: 0, semInternet: false, conflitos: [],
+  })),
+  lerDespesasGuardadas: vi.fn(async () => null),
+  lerDocumentosGuardados: vi.fn(async () => null),
+  lerRotaSalva: vi.fn(async () => null),
+  ligarEnvioAutomatico: vi.fn(() => () => undefined),
+  listarAvisos: vi.fn(async () => []),
+  listarRegistrosPendentes: vi.fn(async () => []),
+  dispensarAviso: vi.fn(async () => undefined),
+  semInternetAgora: vi.fn(() => false),
 }));
 
 const paradaBase: ParadaRota = {
@@ -30,6 +64,7 @@ const paradaBase: ParadaRota = {
   eh_coleta: true,
   destino_nome: 'Fornecedor Coleta',
   endereco: 'Rua C, 30 - Osasco/SP',
+  endereco_completo: true,
   cidade: 'Osasco',
   uf: 'SP',
   cep: '',
@@ -62,6 +97,9 @@ const paradaBase: ParadaRota = {
 describe('Rota do motorista (Onda 2, Expedição)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(lerRotaSalva).mockResolvedValue(null);
+    vi.mocked(listarAvisos).mockResolvedValue([]);
+    vi.mocked(listarRegistrosPendentes).mockResolvedValue([]);
     vi.mocked(motoristaService.opcoes).mockResolvedValue([]);
     vi.mocked(motoristaService.rota).mockResolvedValue({
       data: '2026-12-25',
@@ -122,7 +160,7 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
         data: '2026-12-26', ja_na_rota: false, motorista_nome: '',
       }],
     });
-    vi.mocked(motoristaService.adicionarParada).mockResolvedValue({ ...paradaBase, motorista_nome: 'Carlos' });
+    vi.mocked(motoristaService.adicionarParada).mockResolvedValue({ pendente: false });
     render(
       <MemoryRouter>
         <MotoristaPage />
@@ -174,9 +212,7 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
       total_paradas: 1, concluidas: 0, pendentes: 1, coletas: 0,
       entregas: 1, paradas: [paradaComItem],
     });
-    vi.mocked(motoristaService.conferirCarga).mockResolvedValue({
-      ok: true, conferidos: 1, divergencias: 1, parada: paradaComItem,
-    });
+    vi.mocked(motoristaService.conferirCarga).mockResolvedValue({ pendente: false });
     render(
       <MemoryRouter>
         <MotoristaPage />
@@ -190,7 +226,7 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
     fireEvent.click(screen.getByText('Registrar minha conferência'));
     expect(motoristaService.conferirCarga).toHaveBeenCalledWith(3, [{
       id: 31, quantidade_motorista: '3', divergencia_motivo: 'Faltou 1 caixa',
-    }]);
+    }], 'Cliente Entrega', false);
   });
 
   it('gestor vê de quem é a parada e setas explicam quando não dá para mover', async () => {
@@ -242,5 +278,44 @@ describe('Rota do motorista (Onda 2, Expedição)', () => {
     expect(botao.disabled).toBe(true);
     fireEvent.click(botao);
     expect(motoristaService.adicionarParada).not.toHaveBeenCalled();
+  });
+
+  it('sem internet abre a rota salva e mostra registros aguardando', async () => {
+    vi.mocked(motoristaService.rota).mockRejectedValue(new Error('Network Error'));
+    vi.mocked(lerRotaSalva).mockResolvedValue({
+      usuario_id: 2,
+      data: '2026-12-25',
+      salvo_em: '2026-12-25T11:12:00.000Z',
+      rota: {
+        data: '2026-12-25', eh_motorista: true, usuario_id: 2,
+        motorista: 'Carlos', total_paradas: 1, concluidas: 0, pendentes: 1,
+        coletas: 1, entregas: 0, paradas: [paradaBase],
+      },
+    });
+    vi.mocked(listarRegistrosPendentes).mockResolvedValue([
+      {
+        chave: 'abc', usuario_id: 2, tipo: 'sair', rotulo: 'Saí',
+        parada_id: 1, parada_nome: 'Fornecedor Coleta',
+        criado_em: '2026-12-25T12:00:00.000Z', feito_sem_internet: true,
+        payload: { acao: 'sair' }, tentativas: 0,
+      },
+      {
+        chave: 'def', usuario_id: 2, tipo: 'ocorrencia', rotulo: 'Ocorrência',
+        parada_id: 1, parada_nome: 'Fornecedor Coleta',
+        criado_em: '2026-12-25T12:05:00.000Z', feito_sem_internet: true,
+        payload: { acao: 'ocorrencia' }, tentativas: 1,
+        erro: 'Motivo de teste',
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <MotoristaPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Sem internet — mostrando a rota salva neste aparelho/)).toBeTruthy();
+    expect(screen.getByText('Fornecedor Coleta')).toBeTruthy();
+    expect(screen.getByText(/2 registros aguardando internet/)).toBeTruthy();
+    expect(screen.getByText(/Não foi aceito: Motivo de teste/)).toBeTruthy();
+    expect(screen.getByText('Tentar de novo')).toBeTruthy();
   });
 });

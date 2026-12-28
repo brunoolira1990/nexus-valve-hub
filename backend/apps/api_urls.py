@@ -113,7 +113,12 @@ from apps.financeiro.views import (
 )
 from apps.expedicao.canhoto_views import CanhotoEntregaViewSet
 from apps.expedicao.motorista_views import (
+    AbastecimentoRotaView,
     AcaoMotoristaView,
+    ComprovanteDespesaView,
+    DespesasRotaView,
+    PedagioRotaView,
+    QuilometragemRotaView,
     AdicionarParadaView,
     ConcluirParadaView,
     ConferirCargaView,
@@ -537,6 +542,11 @@ urlpatterns = [
     path('motorista/documentos/', DocumentosDisponiveisView.as_view(), name='motorista-documentos'),
     path('motorista/rota/adicionar/', AdicionarParadaView.as_view(), name='motorista-rota-adicionar'),
     path('motorista/paradas/<int:pk>/conferir-carga/', ConferirCargaView.as_view(), name='motorista-parada-conferir-carga'),
+    path('motorista/pedagios/', PedagioRotaView.as_view(), name='motorista-pedagios'),
+    path('motorista/abastecimentos/', AbastecimentoRotaView.as_view(), name='motorista-abastecimentos'),
+    path('motorista/quilometragem/', QuilometragemRotaView.as_view(), name='motorista-quilometragem'),
+    path('motorista/despesas/', DespesasRotaView.as_view(), name='motorista-despesas'),
+    path('motorista/despesas/<str:tipo>/<int:pk>/comprovante/', ComprovanteDespesaView.as_view(), name='motorista-despesa-comprovante'),
     path('dashboard/compras/', dashboard_compras, name='dashboard-compras'),
     path('dashboard/qualidade/', dashboard_qualidade, name='dashboard-qualidade'),
     path('dashboard/financeiro/', dashboard_financeiro, name='dashboard-financeiro'),

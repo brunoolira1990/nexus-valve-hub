@@ -245,6 +245,7 @@ class TipoEventoExpedicao(models.TextChoices):
     AVISO_CLIENTE = 'AVISO_CLIENTE', 'Cliente avisado'
     CONFERENCIA_SEPARACAO = 'CONFERENCIA_SEPARACAO', 'Conferência do conferente'
     CONFERENCIA_MOTORISTA = 'CONFERENCIA_MOTORISTA', 'Conferência do motorista'
+    REGISTRO_OFFLINE = 'REGISTRO_OFFLINE', 'Registro feito sem internet'
 
 
 class ExpedicaoEvento(models.Model):
@@ -572,3 +573,174 @@ class AvisoClienteExpedicao(models.Model):
 
     def __str__(self) -> str:
         return f'{self.get_tipo_display()} — {self.expedicao.codigo}'
+
+
+class RegistroMotoristaAparelho(models.Model):
+    """Registro da rota feito no aparelho do motorista (27/12/2026).
+
+    Cada ação da rota (Saí, Cheguei, ocorrência, conferência, assinatura,
+    adicionar parada, reordenar) nasce no aparelho com uma chave única.
+    Se o envio repetir (internet voltou no meio, botão de novo), o
+    servidor reconhece a chave e não duplica canhoto nem conferência.
+    ``ocorrido_em`` é o horário real do aparelho; ``recebido_em`` é
+    quando chegou ao escritório. Conflito = a parada já tinha sido
+    concluída/alterada no escritório: o registro fica guardado para o
+    gestor conferir, sem sobrescrever o que já estava lá.
+    """
+
+    class Resultado(models.TextChoices):
+        APLICADO = 'APLICADO', 'Aplicado'
+        CONFLITO = 'CONFLITO', 'Guardado para conferir'
+
+    chave = models.CharField(max_length=64, unique=True, db_index=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='registros_rota_aparelho',
+    )
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='registros_rota_aparelho',
+    )
+    expedicao = models.ForeignKey(
+        Expedicao, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='registros_aparelho',
+    )
+    tipo = models.CharField(max_length=32, db_index=True)
+    ocorrido_em = models.DateTimeField()
+    recebido_em = models.DateTimeField(auto_now_add=True, db_index=True)
+    resultado = models.CharField(
+        max_length=16, choices=Resultado.choices, default=Resultado.APLICADO,
+        db_index=True,
+    )
+    mensagem = models.TextField(blank=True)
+    dados = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['-recebido_em', '-id']
+        verbose_name = 'Registro da rota feito no aparelho'
+        verbose_name_plural = 'Registros da rota feitos no aparelho'
+
+    def __str__(self) -> str:
+        return f'{self.tipo} ({self.get_resultado_display()})'
+
+
+class FormaPagamentoRota(models.TextChoices):
+    DINHEIRO = 'DINHEIRO', 'Dinheiro'
+    CARTAO = 'CARTAO', 'Cartão'
+    PIX = 'PIX', 'Pix'
+    TAG = 'TAG', 'Tag'
+    SEM_PARAR = 'SEM_PARAR', 'Sem Parar'
+    OUTRO = 'OUTRO', 'Outro'
+
+
+class _RegistroRotaDia(models.Model):
+    """Base de pedágio/abastecimento/quilometragem do motorista.
+
+    Não há cadastro de veículo no ERP hoje (só a placa na expedição),
+    então a placa é texto simples no registro, preenchida a partir da
+    parada quando houver — sem cadastro gigante. ``chave_registro`` é
+    a chave única nascida no aparelho: reenvio não duplica.
+    """
+
+    empresa = models.ForeignKey(
+        'cadastros.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='%(class)s_registros',
+    )
+    motorista = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='%(class)s_registros',
+    )
+    expedicao = models.ForeignKey(
+        Expedicao, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='%(class)s_registros',
+    )
+    rota_data = models.DateField(db_index=True)
+    placa = models.CharField(max_length=16, blank=True, db_index=True)
+    ocorrido_em = models.DateTimeField(db_index=True)
+    chave_registro = models.CharField(
+        max_length=64, unique=True, null=True, blank=True, db_index=True,
+    )
+    feito_sem_internet = models.BooleanField(default=False)
+    observacao = models.CharField(max_length=255, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+        ordering = ['-ocorrido_em', '-id']
+
+
+class PedagioRota(_RegistroRotaDia):
+    valor = models.DecimalField(max_digits=12, decimal_places=2)
+    praca_local = models.CharField(max_length=160, blank=True)
+    forma_pagamento = models.CharField(
+        max_length=16, choices=FormaPagamentoRota.choices,
+        default=FormaPagamentoRota.TAG,
+    )
+    comprovante = models.FileField(
+        upload_to='expedicao/pedagios/%Y/%m/', null=True, blank=True,
+    )
+
+    class Meta(_RegistroRotaDia.Meta):
+        verbose_name = 'Pedágio da rota'
+        verbose_name_plural = 'Pedágios da rota'
+
+    def __str__(self) -> str:
+        return f'Pedágio R$ {self.valor} ({self.rota_data})'
+
+
+class TipoCombustivel(models.TextChoices):
+    DIESEL = 'DIESEL', 'Diesel'
+    GASOLINA = 'GASOLINA', 'Gasolina'
+    ETANOL = 'ETANOL', 'Etanol'
+    ARLA = 'ARLA', 'Arla'
+    OUTRO = 'OUTRO', 'Outro'
+
+
+class AbastecimentoRota(_RegistroRotaDia):
+    valor_total = models.DecimalField(max_digits=12, decimal_places=2)
+    litros = models.DecimalField(max_digits=12, decimal_places=3)
+    preco_litro = models.DecimalField(
+        max_digits=12, decimal_places=3, null=True, blank=True,
+    )
+    tipo_combustivel = models.CharField(
+        max_length=16, choices=TipoCombustivel.choices,
+        default=TipoCombustivel.DIESEL,
+    )
+    posto = models.CharField(max_length=160, blank=True)
+    odometro_km = models.DecimalField(
+        max_digits=12, decimal_places=1, null=True, blank=True,
+    )
+    forma_pagamento = models.CharField(
+        max_length=16, choices=FormaPagamentoRota.choices,
+        default=FormaPagamentoRota.CARTAO,
+    )
+    comprovante = models.FileField(
+        upload_to='expedicao/abastecimentos/%Y/%m/', null=True, blank=True,
+    )
+
+    class Meta(_RegistroRotaDia.Meta):
+        verbose_name = 'Abastecimento da rota'
+        verbose_name_plural = 'Abastecimentos da rota'
+
+    def __str__(self) -> str:
+        return f'Abastecimento R$ {self.valor_total} ({self.rota_data})'
+
+
+class QuilometragemRota(_RegistroRotaDia):
+    class Momento(models.TextChoices):
+        INICIO = 'INICIO', 'Ao sair'
+        FIM = 'FIM', 'Ao voltar'
+
+    momento = models.CharField(max_length=8, choices=Momento.choices, db_index=True)
+    km = models.DecimalField(max_digits=12, decimal_places=1)
+    # Km final menor que o inicial só entra com confirmação explícita do
+    # motorista na tela — nunca em silêncio.
+    confirmado_diferente = models.BooleanField(default=False)
+
+    class Meta(_RegistroRotaDia.Meta):
+        verbose_name = 'Quilometragem da rota'
+        verbose_name_plural = 'Quilometragens da rota'
+
+    def __str__(self) -> str:
+        return f'{self.get_momento_display()}: {self.km} km ({self.rota_data})'
