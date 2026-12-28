@@ -109,7 +109,7 @@ const RelatoriosContabeisPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Relatórios Contábeis</h1>
+      <h1 className="nexus-heading-xl">Relatórios</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
         Balancete, DRE e balanço patrimonial de {competenciaLabel(ano, mes)},
         calculados só com lançamentos postados. Rascunho e estornado ficam de
@@ -354,7 +354,7 @@ const RelatoriosContabeisPage = () => {
                   <AlertTriangle className="h-5 w-5 text-destructive" />
                   Balanço não confere — diferença de{' '}
                   {fmtMoeda(Math.abs(diferencaBalanco))}. Confira lançamentos
-                  postados e mapeamentos da competência.
+                  postados e contas de cada operação da competência.
                 </>
               )}
             </p>

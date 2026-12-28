@@ -86,8 +86,8 @@ describe('ERP 4.0.9.2 — migração visual Nexus (Qualidade/Cadastros)', () => 
         <Corridas />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Corridas / Lotes Técnicos' })).toBeInTheDocument();
-    expect(screen.getByText(/lote técnico encontrado/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Corridas / Lotes' })).toBeInTheDocument();
+    expect(screen.getByText(/corrida ou lote encontrado/i)).toBeInTheDocument();
   });
 
   it('StatusBadge renderiza status de qualidade', () => {

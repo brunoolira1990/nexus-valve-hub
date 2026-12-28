@@ -306,8 +306,8 @@ const ContabilPainelPage = () => {
     <div className="w-full">
       <h1 className="nexus-heading-xl">Painel Contábil</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
-        Lançamentos, resultado do mês e obrigações SPED da competência. Os
-        lançamentos automáticos nascem dos mapeamentos (venda, compra,
+        Lançamentos, resultado do mês e arquivos fiscais do governo (SPED) da competência. Os
+        lançamentos automáticos nascem das contas de cada operação (venda, compra,
         recebimento, pagamento e imposto apurado) e entram como rascunho para
         conferência antes da postagem.
       </p>
@@ -391,7 +391,7 @@ const ContabilPainelPage = () => {
           />
           <KpiCard
             icon={<FileText className="h-4 w-4" />}
-            label="Obrigações SPED pendentes"
+            label="Arquivos fiscais do governo (SPED) pendentes"
             value={String(kpis.obrigacoes_pendentes)}
             detail={`${kpis.obrigacoes_vencidas} vencidas`}
             tom={kpis.obrigacoes_vencidas > 0 ? 'erro' : kpis.obrigacoes_pendentes > 0 ? 'alerta' : undefined}
@@ -419,7 +419,7 @@ const ContabilPainelPage = () => {
           />
           <KpiCard
             icon={<Layers className="h-4 w-4" />}
-            label="Mapeamentos faltantes"
+            label="Operações sem conta definida"
             value={String(kpis.mapeamentos_faltantes)}
             detail="Eventos sem conta de débito/crédito definida"
             tom={kpis.mapeamentos_faltantes > 0 ? 'alerta' : undefined}
@@ -461,7 +461,7 @@ const ContabilPainelPage = () => {
               className="mt-3 text-[13.5px] font-semibold text-nexus-petrol underline"
               onClick={() => navigate('/contabil/mapeamentos')}
             >
-              Abrir mapeamentos contábeis
+              Abrir contas de cada operação
             </button>
           ) : null}
         </section>
@@ -514,22 +514,22 @@ const ContabilPainelPage = () => {
       ) : null}
 
       {painel ? (
-        <section className="nexus-card mt-6 p-5" aria-label="Obrigações SPED da competência">
+        <section className="nexus-card mt-6 p-5" aria-label="Arquivos fiscais do governo (SPED) da competência">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-              <Scale className="h-4 w-4" /> Obrigações SPED
+              <Scale className="h-4 w-4" /> Arquivos fiscais do governo (SPED)
             </h2>
             <button
               type="button"
               className="text-[13.5px] font-semibold text-nexus-petrol underline"
               onClick={() => navigate('/contabil/sped')}
             >
-              Abrir obrigações SPED
+              Abrir arquivos fiscais do governo (SPED)
             </button>
           </div>
           {painel.obrigacoes.length === 0 ? (
             <p className="mt-3 text-[14px] text-muted-foreground">
-              Nenhuma obrigação SPED cadastrada para a competência.
+              Nenhum arquivo fiscal do governo (SPED) cadastrado para a competência.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-border">

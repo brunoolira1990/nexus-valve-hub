@@ -1480,7 +1480,7 @@ return (
             data-testid="proposta-oportunidade-banner"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold uppercase tracking-wide text-primary">Oportunidade CRM</span>
+              <span className="font-semibold uppercase tracking-wide text-primary">Oportunidade do relacionamento com clientes</span>
               <span className="font-medium text-foreground">
                 {editing?.oportunidade_titulo || oportunidadeInicial?.titulo || `#${editing?.oportunidade_id ?? form.oportunidade_id}`}
               </span>

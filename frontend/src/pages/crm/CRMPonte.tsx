@@ -92,7 +92,7 @@ const CRMPonte = () => {
       .then((data) => setDashboard(data))
       .catch(() => {
         setDashboard(null);
-        setError('Não foi possível carregar os indicadores da ponte CRM↔Comercial.');
+        setError('Não foi possível carregar os indicadores da ponte entre relacionamento com clientes e comercial.');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -113,7 +113,7 @@ const CRMPonte = () => {
     <div className="space-y-4">
       <PageHeader
         title="Interessados que viraram proposta"
-        description="Conversão do lead ao pedido: funil, origem, follow-up de proposta e rastreabilidade."
+        description="Conversão do interessado ao pedido: funil, origem, retorno de proposta e rastreabilidade."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -122,7 +122,7 @@ const CRMPonte = () => {
               onClick={() => navigate('/crm/leads')}
             >
               <UserPlus className="h-4 w-4" />
-              <span>Leads</span>
+              <span>Interessados</span>
             </button>
             <button
               type="button"
@@ -156,7 +156,7 @@ const CRMPonte = () => {
 
       {loading && !dashboard ? (
         <p role="status" className="p-4 text-sm text-muted-foreground">
-          Carregando ponte CRM↔Comercial...
+          Carregando ponte entre relacionamento com clientes e comercial...
         </p>
       ) : null}
 
@@ -165,9 +165,9 @@ const CRMPonte = () => {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Kpi
               icon={<UsersRound className="h-4 w-4" />}
-              label="Leads → Oportunidade"
+              label="Interessados → Oportunidade"
               value={formatPct(taxas?.lead_oportunidade)}
-              detail={`${taxas?.leads_com_oportunidade ?? 0} de ${kpis.leads_total} leads viraram oportunidade`}
+              detail={`${taxas?.leads_com_oportunidade ?? 0} de ${kpis.leads_total} interessados viraram oportunidade`}
             />
             <Kpi
               icon={<Target className="h-4 w-4" />}
@@ -184,7 +184,7 @@ const CRMPonte = () => {
             />
             <Kpi
               icon={<CalendarClock className="h-4 w-4" />}
-              label="Follow-up de proposta"
+              label="Retorno de proposta"
               value={String(followups?.pendentes ?? 0)}
               detail={`${followups?.vencidos ?? 0} vencido(s) · ${followups?.hoje ?? 0} para hoje`}
               tone={(followups?.vencidos ?? 0) > 0 ? 'erro' : undefined}
@@ -225,7 +225,7 @@ const CRMPonte = () => {
                 })}
               </div>
               <p className="mt-4 text-xs text-muted-foreground">
-                Valor em aberto no pipeline: {formatBrl(kpis.valor_pipeline_aberto)} ·
+                Valor em aberto no funil de vendas: {formatBrl(kpis.valor_pipeline_aberto)} ·
                 receita ponderada {formatBrl(kpis.receita_ponderada)} · win rate{' '}
                 {formatPct(kpis.taxa_conversao_ganho)}.
               </p>
@@ -234,11 +234,11 @@ const CRMPonte = () => {
             <NexusCard className="p-4">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <TrendingUp className="h-4 w-4 text-primary" />
-                Origem do lead
+                Origem do interessado
               </h2>
               {porOrigem.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Nenhum lead com origem registrada ainda.
+                  Nenhum interessado com origem registrada ainda.
                 </p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
@@ -246,7 +246,7 @@ const CRMPonte = () => {
                     <thead>
                       <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="py-2 pr-3 font-medium">Origem</th>
-                        <th className="py-2 pr-3 font-medium">Leads</th>
+                        <th className="py-2 pr-3 font-medium">Interessados</th>
                         <th className="py-2 pr-3 font-medium">Oportun.</th>
                         <th className="py-2 pr-3 font-medium">Propostas</th>
                         <th className="py-2 pr-3 font-medium">Pedidos</th>
@@ -284,7 +284,7 @@ const CRMPonte = () => {
                           <td className="py-2.5 pr-3 tabular-nums">
                             {origem.pedidos}
                             <span className="block text-xs text-muted-foreground">
-                              {formatPct(origem.taxa_lead_pedido)} dos leads
+                              {formatPct(origem.taxa_lead_pedido)} dos interessados
                             </span>
                           </td>
                           <td className="py-2.5 tabular-nums">{formatBrl(origem.valor_pedidos)}</td>
@@ -302,7 +302,7 @@ const CRMPonte = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <CalendarClock className="h-4 w-4 text-primary" />
-                  Follow-ups de proposta
+                  Retornos de proposta
                 </h2>
                 <Link
                   to="/crm/atividades?somente_proposta=1"
@@ -313,7 +313,7 @@ const CRMPonte = () => {
               </div>
               {!followups || followups.proximos.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Nenhum follow-up pendente ligado a proposta. Crie um em Atividades
+                  Nenhum retorno pendente ligado a proposta. Crie um em Atividades
                   informando a proposta, ou direto na tela da proposta.
                 </p>
               ) : (
@@ -349,7 +349,7 @@ const CRMPonte = () => {
               </h2>
               {conversoes.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Nenhuma conversão registrada ainda. Converta um lead ou gere uma
+                  Nenhuma conversão registrada ainda. Converta um interessado ou gere uma
                   proposta a partir de uma oportunidade.
                 </p>
               ) : (

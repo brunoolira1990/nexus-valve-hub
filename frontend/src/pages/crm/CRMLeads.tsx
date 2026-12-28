@@ -60,9 +60,9 @@ const CRMLeads = () => {
     <div>
       <PageHeader
         title="Interessados"
-        description="Prospects, origens de contato e próximos potenciais clientes."
+        description="Interessados, origens de contato e próximos potenciais clientes."
         onAdd={openNew}
-        addLabel="Novo lead"
+        addLabel="Novo interessado"
         searchValue={search}
         onSearch={setSearch}
       />
@@ -103,7 +103,7 @@ const CRMLeads = () => {
           <DataTable mobileMode="cards">
             <thead>
               <tr>
-                <th>Lead</th>
+                <th>Interessado</th>
                 <th>Contato</th>
                 <th>Cidade/UF</th>
                 <th>Origem</th>
@@ -116,7 +116,7 @@ const CRMLeads = () => {
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={7}>
-                    <EmptyState message="Nenhum lead encontrado." actionLabel="Novo lead" onAction={openNew} />
+                    <EmptyState message="Nenhum interessado encontrado." actionLabel="Novo interessado" onAction={openNew} />
                   </td>
                 </tr>
               ) : (

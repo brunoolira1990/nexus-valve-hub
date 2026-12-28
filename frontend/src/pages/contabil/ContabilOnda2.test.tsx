@@ -175,7 +175,7 @@ describe('Contábil + SPED (Onda 2, M11)', () => {
     );
     expect(await screen.findByText('Lançamentos no mês')).toBeTruthy();
     expect(screen.getByText('Resultado do mês')).toBeTruthy();
-    expect(screen.getByText('Mapeamentos faltantes')).toBeTruthy();
+    expect(screen.getByText('Operações sem conta definida')).toBeTruthy();
     expect(
       screen.getByText('Evento sem mapeamento: Imposto apurado'),
     ).toBeTruthy();

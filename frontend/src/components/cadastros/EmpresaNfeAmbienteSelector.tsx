@@ -53,7 +53,7 @@ export function EmpresaNfeAmbienteSelector({
         >
           {ALERTA_PRODUCAO_NFE}
           {!producaoHabilitada ? (
-            <p className="mt-2 font-medium">NFE_PRODUCAO_HABILITADA=false — emissão produção permanece bloqueada.</p>
+            <p className="mt-2 font-medium">A emissão de NF-e em produção está bloqueada neste ambiente.</p>
           ) : null}
         </div>
       ) : null}

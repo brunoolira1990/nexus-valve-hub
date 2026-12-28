@@ -707,7 +707,7 @@ export const ClienteForm = forwardRef<ClienteFormHandle, Props>(function Cliente
           <TextareaField
             label="Integrações automáticas"
             className="min-h-[90px] md:col-span-2"
-            placeholder="Ex.: regras de envio de XML, integração com CRM e observações de automação."
+            placeholder="Ex.: regras de envio de XML, integração com o relacionamento com clientes e observações de automação."
             operationalUpper
             {...register('integracao_texto')}
           />

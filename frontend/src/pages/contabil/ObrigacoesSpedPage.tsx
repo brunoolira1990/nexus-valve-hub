@@ -55,7 +55,7 @@ const ObrigacoesSpedPage = () => {
       setObrigacoes(await contabilOnda2Service.listObrigacoes(empresaFiltro));
       setErro('');
     } catch {
-      setErro('Não foi possível carregar as obrigações SPED. Tente recarregar a página.');
+      setErro('Não foi possível carregar os arquivos fiscais do governo (SPED). Tente recarregar a página.');
     } finally {
       setCarregando(false);
     }
@@ -79,12 +79,12 @@ const ObrigacoesSpedPage = () => {
     try {
       const criada = await contabilOnda2Service.createObrigacao({ tipo, ano, mes });
       setAviso(
-        `Obrigação ${criada.tipo_label} de ${competenciaLabel(criada.ano, criada.mes)} criada. Gere o arquivo para validar e baixar.`,
+        `Arquivo ${criada.tipo_label} de ${competenciaLabel(criada.ano, criada.mes)} criado. Gere o arquivo para validar e baixar.`,
       );
       await carregar();
       setSelecionadaId(criada.id);
     } catch (e) {
-      setErro(mensagemErroApi(e, 'Não foi possível criar a obrigação SPED.'));
+      setErro(mensagemErroApi(e, 'Não foi possível criar o arquivo fiscal do governo (SPED).'));
     } finally {
       setCriando(false);
     }
@@ -129,12 +129,12 @@ const ObrigacoesSpedPage = () => {
         atualizarNaLista(atualizada);
         setObservacaoEntrega('');
         setAviso(
-          `Obrigação ${atualizada.tipo_label} de ${competenciaLabel(atualizada.ano, atualizada.mes)} marcada como entregue.`,
+          `Arquivo ${atualizada.tipo_label} de ${competenciaLabel(atualizada.ano, atualizada.mes)} marcado como entregue.`,
         );
       }
     } catch (e) {
       setErro(
-        mensagemErroApi(e, 'Não foi possível concluir a ação na obrigação SPED.'),
+        mensagemErroApi(e, 'Não foi possível concluir a ação no arquivo fiscal do governo (SPED).'),
       );
     } finally {
       setAcaoEmCurso(null);
@@ -148,10 +148,10 @@ const ObrigacoesSpedPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Obrigações SPED</h1>
+      <h1 className="nexus-heading-xl">Arquivos fiscais do governo (SPED)</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
-        Gere e valide internamente os arquivos SPED da competência, baixe e
-        entregue ao contador com o prazo controlado por obrigação.
+        Gere e valide internamente os arquivos fiscais do governo (SPED) da competência, baixe e
+        entregue ao contador com o prazo controlado por arquivo.
       </p>
 
       <p className="mt-4 flex items-start gap-2 rounded-[12px] border border-border bg-warning-soft p-3.5 text-[14px] font-medium">
@@ -160,7 +160,7 @@ const ObrigacoesSpedPage = () => {
           A geração e a validação aqui são <strong>internas</strong>: o sistema
           não transmite nada ao Fisco. A transmissão é do contador, que valida o
           arquivo no PVA/Receita antes de enviar. Depois da transmissão, marque
-          a obrigação como entregue nesta tela.
+          o arquivo como entregue nesta tela.
         </span>
       </p>
 
@@ -175,15 +175,15 @@ const ObrigacoesSpedPage = () => {
         </p>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Nova obrigação SPED">
+      <section className="nexus-card mt-6 p-5" aria-label="Novo arquivo fiscal do governo (SPED)">
         <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-          <FileText className="h-4 w-4" /> Nova obrigação
+          <FileText className="h-4 w-4" /> Novo arquivo
         </h2>
         <div className="mt-4 flex flex-wrap items-end gap-4">
           <label className={labelClass}>
-            Tipo de obrigação
+            Tipo de arquivo
             <select
-              aria-label="Tipo de obrigação SPED"
+              aria-label="Tipo de arquivo fiscal do governo (SPED)"
               className={`${inputClass} w-[320px]`}
               value={tipo}
               onChange={(e) => setTipo(e.target.value)}
@@ -209,22 +209,22 @@ const ObrigacoesSpedPage = () => {
             className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
             onClick={() => void criar()}
           >
-            {criando ? 'Criando…' : 'Criar obrigação'}
+            {criando ? 'Criando…' : 'Criar arquivo'}
           </button>
         </div>
       </section>
 
-      <section className="nexus-card mt-6 p-5" aria-label="Obrigações SPED cadastradas">
+      <section className="nexus-card mt-6 p-5" aria-label="Arquivos fiscais do governo (SPED) cadastrados">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
           Obrigações cadastradas
         </h2>
         {carregando && obrigacoes.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Carregando obrigações…
+            Carregando arquivos…
           </p>
         ) : obrigacoes.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Nenhuma obrigação SPED cadastrada. Crie a primeira acima, gere o
+            Nenhum arquivo fiscal do governo (SPED) cadastrado. Crie o primeiro acima, gere o
             arquivo e valide antes de enviar ao contador.
           </p>
         ) : (
@@ -232,7 +232,7 @@ const ObrigacoesSpedPage = () => {
             <DataTable className="min-w-[1120px]">
               <thead>
                 <tr>
-                  <th>Obrigação / empresa</th>
+                  <th>Arquivo / empresa</th>
                   <th>Competência</th>
                   <th>Prazo</th>
                   <th>Arquivo</th>
@@ -369,7 +369,7 @@ const ObrigacoesSpedPage = () => {
       </section>
 
       {selecionada ? (
-        <section className="nexus-card mt-6 p-5" aria-label="Detalhe da obrigação selecionada">
+        <section className="nexus-card mt-6 p-5" aria-label="Detalhe do arquivo selecionado">
           <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
             <FileText className="h-4 w-4" /> {selecionada.tipo_label} —{' '}
             {selecionada.competencia ||
@@ -461,7 +461,7 @@ const ObrigacoesSpedPage = () => {
               <label className={labelClass}>
                 Observação da entrega (opcional)
                 <input
-                  aria-label="Observação da entrega da obrigação"
+                  aria-label="Observação da entrega do arquivo"
                   className={inputClass}
                   placeholder="Ex.: transmitido pelo contador, recibo arquivado"
                   value={observacaoEntrega}
@@ -481,7 +481,7 @@ const ObrigacoesSpedPage = () => {
             </div>
           ) : (
             <p className="mt-5 flex items-center gap-2 text-[14px] font-medium text-success">
-              <CheckCircle2 className="h-4 w-4" /> Obrigação marcada como
+              <CheckCircle2 className="h-4 w-4" /> Arquivo marcado como
               entregue.
             </p>
           )}

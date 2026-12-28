@@ -46,7 +46,7 @@ export default function PropostaDetalhe() {
     setOppResult(null);
     crmService.oportunidades.getById(Number(rawOportunidadeId)).then(
       oportunidade => { if (active) setOppResult({ oportunidadeId: rawOportunidadeId, oportunidade }); },
-      () => { if (active) setOppResult({ oportunidadeId: rawOportunidadeId, error: 'Não foi possível carregar a oportunidade do CRM.' }); },
+      () => { if (active) setOppResult({ oportunidadeId: rawOportunidadeId, error: 'Não foi possível carregar a oportunidade do relacionamento com clientes.' }); },
     );
     return () => { active = false; };
   }, [isNovo, rawOportunidadeId, attempt]);

@@ -40,10 +40,10 @@ describe('contrato de navegação — módulos e funções', () => {
     expect(resolveNavigation('/cte-historico-importado').module?.label).toBe('Fiscal');
   });
 
-  it('Fiscal agrupa operação, bases/histórico e gestão no hub', () => {
+  it('Fiscal agrupa operação e gestão no hub', () => {
     const fiscal = getNavigationModule('fiscal');
     expect(new Set(fiscal?.functions.map((item) => item.group))).toEqual(
-      new Set(['Operação', 'Arquivo antigo', 'Gestão']),
+      new Set(['Operação', 'Gestão']),
     );
     expect(fiscal?.functions.find((item) => item.path === '/central-dfe')?.label).toBe('Notas recebidas');
   });

@@ -144,18 +144,18 @@ describe('ERP 4.0.9.3 — migração visual Nexus (Estoque/CT-e/Fiscal)', () => 
         <Estoque />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Estoque / Saldos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saldos' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Produto' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum saldo encontrado para os filtros atuais.')).toBeInTheDocument();
   });
 
-  it('Atendimentos Operacionais renderiza PageHeader e tabela', () => {
+  it('Separação e atendimento de pedidos renderiza PageHeader e tabela', () => {
     render(
       <MemoryRouter>
         <AtendimentosEstoque />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Atendimentos Operacionais' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Separação e atendimento de pedidos' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Documento' })).toBeInTheDocument();
   });
 

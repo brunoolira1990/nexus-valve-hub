@@ -98,7 +98,7 @@ describe('CRMLeads', () => {
     );
 
     await screen.findByText('Metalúrgica Horizonte Ltda');
-    fireEvent.click(screen.getByRole('button', { name: /Novo lead/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Novo interessado/i }));
     expect(await screen.findByText('NovoLead /crm/leads/novo')).toBeInTheDocument();
   });
 });

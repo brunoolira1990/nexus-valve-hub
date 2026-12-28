@@ -50,7 +50,7 @@ const LancamentosContabeisPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Lançamentos Contábeis</h1>
+      <h1 className="nexus-heading-xl">Lançamentos</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
         Lançamentos manuais e automáticos da contabilidade. Rascunho ainda não
         entra nos relatórios: confira as partidas no detalhe e poste para valer

@@ -170,8 +170,8 @@ describe('Ponte CRM ↔ Comercial (Módulo 8)', () => {
     renderPonte();
 
     expect(await screen.findByText('Funil de conversão')).toBeInTheDocument();
-    expect(screen.getByText('Origem do lead')).toBeInTheDocument();
-    expect(screen.getByText('Follow-ups de proposta')).toBeInTheDocument();
+    expect(screen.getByText('Origem do interessado')).toBeInTheDocument();
+    expect(screen.getByText('Retornos de proposta')).toBeInTheDocument();
     expect(screen.getByText('Conversões recentes')).toBeInTheDocument();
     expect(screen.getAllByText(/60,0%/).length).toBeGreaterThan(0);
     expect(screen.getByText('Site')).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('Ponte CRM ↔ Comercial (Módulo 8)', () => {
 
   it('linha de origem navega para leads filtrados e follow-up abre a atividade', async () => {
     renderPonte();
-    await screen.findByText('Origem do lead');
+    await screen.findByText('Origem do interessado');
 
     fireEvent.click(screen.getByText('Cobrar retorno da proposta'));
     expect(await screen.findByText('Atividade /crm/atividades/91')).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('Ponte CRM ↔ Comercial (Módulo 8)', () => {
 
   it('clique na origem abre leads com filtro de origem', async () => {
     renderPonte();
-    await screen.findByText('Origem do lead');
+    await screen.findByText('Origem do interessado');
 
     fireEvent.click(screen.getByText('Indicação'));
     expect(await screen.findByText('Leads /crm/leads?origem=INDICACAO')).toBeInTheDocument();

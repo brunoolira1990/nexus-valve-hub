@@ -162,7 +162,7 @@ const CRMAtividades = () => {
             aria-label="Vínculo da atividade"
           >
             <option value="">Todos os vínculos</option>
-            <option value="1">Somente follow-up de proposta</option>
+            <option value="1">Somente retorno de proposta</option>
           </select>
         </div>
       </NexusCard>
@@ -208,10 +208,10 @@ const CRMAtividades = () => {
                             to={`/crm/leads/${atividade.lead_id}`}
                             className="hover:text-primary hover:underline"
                           >
-                            {atividade.lead_nome || `Lead #${atividade.lead_id}`}
+                            {atividade.lead_nome || `Interessado #${atividade.lead_id}`}
                           </Link>
                         ) : (
-                          'Sem Lead'
+                          'Sem Interessado'
                         )}
                       </div>
                       {atividade.proposta_id ? (

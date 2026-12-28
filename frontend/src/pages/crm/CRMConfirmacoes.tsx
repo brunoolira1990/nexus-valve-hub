@@ -7,13 +7,13 @@ export function CRMLeadExcluirPage() {
   return (
     <ConfirmacaoRegistroPage
       title="Excluir interessado"
-      confirmLabel="Excluir lead"
+      confirmLabel="Excluir interessado"
       backPath="/crm/leads"
-      successMessage="Lead excluído."
-      loadErrorFallback="Não foi possível carregar o lead."
-      confirmErrorFallback="Não foi possível excluir o lead."
+      successMessage="Interessado excluído."
+      loadErrorFallback="Não foi possível carregar o interessado."
+      confirmErrorFallback="Não foi possível excluir o interessado."
       consequences={[
-        'O lead sai do CRM e deixa de aparecer nas listas e no pipeline.',
+        'O interessado sai do relacionamento com clientes e deixa de aparecer nas listas e no funil de vendas.',
         'Se houver vínculos que impeçam a exclusão, o sistema mostra o erro nesta página e nada é excluído.',
       ]}
       load={async (id) => {
@@ -53,7 +53,7 @@ export function CRMOportunidadeExcluirPage() {
       loadErrorFallback="Não foi possível carregar a oportunidade."
       confirmErrorFallback="Não foi possível excluir a oportunidade."
       consequences={[
-        'A oportunidade sai do pipeline do CRM.',
+        'A oportunidade sai do funil de vendas do relacionamento com clientes.',
         'Se houver vínculos que impeçam a exclusão, o sistema mostra o erro nesta página e nada é excluído.',
       ]}
       load={async (id) => {
@@ -63,7 +63,7 @@ export function CRMOportunidadeExcluirPage() {
           descricao: (
             <dl className="grid gap-1 sm:grid-cols-3">
               <div>
-                <dt className="text-xs font-medium uppercase tracking-wide">Cliente/lead</dt>
+                <dt className="text-xs font-medium uppercase tracking-wide">Cliente/interessado</dt>
                 <dd>{oportunidade.cliente_nome || oportunidade.lead_nome || '—'}</dd>
               </div>
               <div>
@@ -93,7 +93,7 @@ export function CRMAtividadeExcluirPage() {
       loadErrorFallback="Não foi possível carregar a atividade."
       confirmErrorFallback="Não foi possível excluir a atividade."
       consequences={[
-        'A atividade sai da agenda do CRM.',
+        'A atividade sai da agenda do relacionamento com clientes.',
         'Se houver vínculos que impeçam a exclusão, o sistema mostra o erro nesta página e nada é excluído.',
       ]}
       load={async (id) => {

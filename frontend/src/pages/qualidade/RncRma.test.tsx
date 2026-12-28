@@ -231,7 +231,7 @@ describe('RNC/RMA (Onda 2, M10)', () => {
         <RncRmaPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('RNC abertos')).toBeTruthy();
+    expect(await screen.findByText('Problemas de qualidade abertos')).toBeTruthy();
     expect(screen.getByText('Em quarentena')).toBeTruthy();
     expect(screen.getAllByText(/Valvula com vazamento M10/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/CNPJ 12\.\*\*\*/).length).toBeGreaterThan(0);
@@ -251,7 +251,7 @@ describe('RNC/RMA (Onda 2, M10)', () => {
     );
     expect(await screen.findByText(/RNC-2026-0001/)).toBeTruthy();
     expect(screen.getByText('Trocar lote da haste')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Autorizar RMA' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Autorizar devolução/troca' }));
     await waitFor(() => {
       expect(rncRmaService.autorizarRmaDeRnc).toHaveBeenCalledWith(
         7,
@@ -273,7 +273,7 @@ describe('RNC/RMA (Onda 2, M10)', () => {
     );
     expect((await screen.findAllByText(/RMA-2026-0001/)).length).toBeGreaterThan(0);
     expect(screen.getByText(/QUARENTENA/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Quantidade recebida no RMA'), {
+    fireEvent.change(screen.getByLabelText('Quantidade recebida na devolução/troca'), {
       target: { value: '4' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Receber em quarentena' }));

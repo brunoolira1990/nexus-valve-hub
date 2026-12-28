@@ -50,7 +50,7 @@ const RmaDetalhePage = () => {
       if (!itemId && dados.itens.length > 0) setItemId(String(dados.itens[0].id));
       setErro('');
     } catch {
-      setErro('Não foi possível carregar o RMA.');
+      setErro('Não foi possível carregar a devolução/troca.');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -80,14 +80,14 @@ const RmaDetalhePage = () => {
     return (
       <div className="w-full">
         <Link to="/qualidade/rnc" className="inline-flex items-center gap-1 text-[13px] font-semibold text-nexus-petrol">
-          <ArrowLeft className="h-4 w-4" /> Voltar para RNC/RMA
+          <ArrowLeft className="h-4 w-4" /> Voltar para Problemas de qualidade e devoluções
         </Link>
         {erro ? (
           <p role="alert" className="mt-4 rounded-[12px] border border-border bg-card p-3.5 text-[14px] text-destructive">
             {erro}
           </p>
         ) : (
-          <p className="mt-4 text-[14px] text-muted-foreground">Carregando RMA…</p>
+          <p className="mt-4 text-[14px] text-muted-foreground">Carregando devolução/troca…</p>
         )}
       </div>
     );
@@ -98,7 +98,7 @@ const RmaDetalhePage = () => {
   return (
     <div className="w-full">
       <Link to="/qualidade/rnc" className="inline-flex items-center gap-1 text-[13px] font-semibold text-nexus-petrol">
-        <ArrowLeft className="h-4 w-4" /> Voltar para RNC/RMA
+        <ArrowLeft className="h-4 w-4" /> Voltar para Problemas de qualidade e devoluções
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="nexus-heading-xl">
@@ -150,7 +150,7 @@ const RmaDetalhePage = () => {
         </p>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Itens do RMA">
+      <section className="nexus-card mt-6 p-5" aria-label="Itens da devolução/troca">
         <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
           <PackageCheck className="h-4 w-4" /> Itens autorizados
         </h2>
@@ -232,7 +232,7 @@ const RmaDetalhePage = () => {
       </section>
 
       {!encerrado ? (
-        <section className="nexus-card mt-6 p-5" aria-label="Operações do RMA">
+        <section className="nexus-card mt-6 p-5" aria-label="Operações da devolução/troca">
           <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
             <ShieldCheck className="h-4 w-4" /> Receber, inspecionar e compensar
           </h2>
@@ -240,7 +240,7 @@ const RmaDetalhePage = () => {
             <label className={labelClass}>
               Item
               <select
-                aria-label="Item do RMA"
+                aria-label="Item da devolução/troca"
                 className={inputClass}
                 value={itemId}
                 onChange={(e) => setItemId(e.target.value)}
@@ -255,7 +255,7 @@ const RmaDetalhePage = () => {
             <label className={labelClass}>
               Quantidade recebida
               <input
-                aria-label="Quantidade recebida no RMA"
+                aria-label="Quantidade recebida na devolução/troca"
                 className={inputClass}
                 inputMode="decimal"
                 value={qtdReceber}
@@ -415,7 +415,7 @@ const RmaDetalhePage = () => {
             <label className={labelClass}>
               Compensação ao cliente
               <select
-                aria-label="Tipo de compensação do RMA"
+                aria-label="Tipo de compensação da devolução/troca"
                 className={inputClass}
                 value={compensacaoTipo}
                 onChange={(e) => setCompensacaoTipo(e.target.value)}
@@ -429,7 +429,7 @@ const RmaDetalhePage = () => {
             <label className={labelClass}>
               Valor do crédito (opcional)
               <input
-                aria-label="Valor do crédito do RMA"
+                aria-label="Valor do crédito da devolução/troca"
                 className={inputClass}
                 inputMode="decimal"
                 placeholder="Vazio = sugerido pelo recebido"
@@ -513,11 +513,11 @@ const RmaDetalhePage = () => {
               onClick={() =>
                 void executar(
                   () => rncRmaService.concluirRma(rma.id),
-                  'RMA concluído.',
+                  'Devolução/troca concluída.',
                 )
               }
             >
-              Concluir RMA
+              Concluir devolução/troca
             </button>
             <button
               type="button"
@@ -525,12 +525,12 @@ const RmaDetalhePage = () => {
               className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold text-destructive disabled:opacity-60"
               onClick={() =>
                 void executar(
-                  () => rncRmaService.cancelarRma(rma.id, 'Cancelado na tela do RMA'),
-                  'RMA cancelado.',
+                  () => rncRmaService.cancelarRma(rma.id, 'Cancelado na tela da devolução/troca'),
+                  'Devolução/troca cancelada.',
                 )
               }
             >
-              Cancelar RMA
+              Cancelar devolução/troca
             </button>
           </div>
           <p className="mt-3 text-[13px] text-muted-foreground">
@@ -540,7 +540,7 @@ const RmaDetalhePage = () => {
         </section>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Histórico do RMA">
+      <section className="nexus-card mt-6 p-5" aria-label="Histórico da devolução/troca">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
           Histórico (auditoria)
         </h2>

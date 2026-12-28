@@ -184,7 +184,7 @@ const CRMAtividadeDetalhe = () => {
       return;
     }
     if (!form.lead_id && !form.oportunidade_id && !form.proposta_id) {
-      setFormError('Vincule a atividade a um Lead, a uma Oportunidade ou a uma Proposta.');
+      setFormError('Vincule a atividade a um Interessado, a uma Oportunidade ou a uma Proposta.');
       return;
     }
     setSaving(true);
@@ -273,7 +273,7 @@ const CRMAtividadeDetalhe = () => {
         title={isNova ? 'Nova atividade' : atividade?.titulo || 'Atividade'}
         description={
           isNova
-            ? 'Agende e vincule uma nova atividade a um Lead ou Oportunidade do CRM.'
+            ? 'Agende e vincule uma nova atividade a um Interessado ou Oportunidade do relacionamento com clientes.'
             : 'Acompanhe detalhes, vínculos, agendamento e conclusão da atividade comercial.'
         }
         actions={
@@ -325,17 +325,17 @@ const CRMAtividadeDetalhe = () => {
             </div>
           </div>
           <div>
-            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Lead</span>
+            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Interessado</span>
             {atividade.lead_id ? (
               <Link
                 to={`/crm/leads/${atividade.lead_id}`}
                 className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
               >
-                <span>{atividade.lead_nome || `Lead #${atividade.lead_id}`}</span>
+                <span>{atividade.lead_nome || `Interessado #${atividade.lead_id}`}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             ) : (
-              <span className="text-muted-foreground">Sem Lead</span>
+              <span className="text-muted-foreground">Sem Interessado</span>
             )}
           </div>
           <div>
@@ -432,13 +432,13 @@ const CRMAtividadeDetalhe = () => {
             </select>
           </label>
           <label className="text-sm font-medium">
-            Lead
+            Interessado
             <select
               className="erp-select mt-1 w-full"
               value={form.lead_id}
               onChange={(event) => field('lead_id', event.target.value)}
             >
-              <option value="">Selecionar Lead</option>
+              <option value="">Selecionar Interessado</option>
               {leads.map((lead) => (
                 <option key={lead.id} value={lead.id}>
                   {lead.nome}
@@ -466,7 +466,7 @@ const CRMAtividadeDetalhe = () => {
             <input
               className="erp-input mt-1 w-full"
               inputMode="numeric"
-              placeholder="ID da proposta (follow-up comercial)"
+              placeholder="ID da proposta (retorno comercial)"
               value={form.proposta_id}
               onChange={(event) =>
                 field('proposta_id', event.target.value.replace(/[^0-9]/g, ''))

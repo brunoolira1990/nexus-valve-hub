@@ -109,13 +109,13 @@ export function AlcadasComprasPage() {
     <div>
       <BannerErro mensagem={erroAcao} />
       <ListaBenchmark<AlcadaCompra>
-        titulo="Alçadas de compras"
+        titulo="Limites de aprovação de compras"
         descricao="Faixas de valor por aprovador: pedido de compra dentro da faixa exige aprovação."
         buscar={benchmarkService.alcadasCompra}
         novoHref="/compras/alcadas/nova"
-        novoLabel="Nova faixa de alçada"
+        novoLabel="Nova faixa de limite de aprovação"
         detalheHref={(a) => `/compras/alcadas/${a.id}`}
-        vazioTitulo="Nenhuma alçada cadastrada."
+        vazioTitulo="Nenhum limite de aprovação cadastrado."
         vazioMensagem="Sem faixas ativas, nenhum pedido de compra exige aprovação."
         colunas={[
           { titulo: 'Aprovador', render: (a) => <span className="font-semibold">{a.aprovador_nome}</span> },
@@ -131,7 +131,7 @@ export function AlcadasComprasPage() {
       <div className="mt-6">
         <ListaBenchmark<AprovacaoCompra>
           titulo="Aprovações de pedidos de compra"
-          descricao="Solicitações geradas pela alçada, com decisão do aprovador da faixa."
+          descricao="Solicitações geradas pelo limite de aprovação, com decisão do aprovador da faixa."
           buscar={benchmarkService.aprovacoesCompra}
           recarregarSinal={sinal}
           vazioTitulo="Nenhuma solicitação de aprovação."

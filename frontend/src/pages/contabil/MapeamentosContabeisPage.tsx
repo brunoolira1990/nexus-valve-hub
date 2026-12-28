@@ -41,7 +41,7 @@ const MapeamentosContabeisPage = () => {
       setContas(listaContas);
       setErro('');
     } catch {
-      setErro('Não foi possível carregar os mapeamentos. Tente recarregar a página.');
+      setErro('Não foi possível carregar as contas de cada operação. Tente recarregar a página.');
     } finally {
       setCarregando(false);
     }
@@ -76,13 +76,13 @@ const MapeamentosContabeisPage = () => {
         conta_credito: Number(contaCredito),
       });
       setAviso(
-        `Mapeamento de ${criado.evento_label} criado: débito ${criado.conta_debito_codigo} — ${criado.conta_debito_nome}, crédito ${criado.conta_credito_codigo} — ${criado.conta_credito_nome}.`,
+        `Conta da operação ${criado.evento_label} salva: débito ${criado.conta_debito_codigo} — ${criado.conta_debito_nome}, crédito ${criado.conta_credito_codigo} — ${criado.conta_credito_nome}.`,
       );
       setContaDebito('');
       setContaCredito('');
       await carregar();
     } catch (e) {
-      setErro(mensagemErroApi(e, 'Não foi possível criar o mapeamento.'));
+      setErro(mensagemErroApi(e, 'Não foi possível salvar a conta da operação.'));
     } finally {
       setSalvando(false);
     }
@@ -90,11 +90,11 @@ const MapeamentosContabeisPage = () => {
 
   return (
     <div className="w-full">
-      <h1 className="nexus-heading-xl">Mapeamentos Contábeis</h1>
+      <h1 className="nexus-heading-xl">Contas de cada operação</h1>
       <p className="mt-1.5 max-w-[880px] text-[15.5px] text-muted-foreground">
         Para cada evento da operação, qual conta é debitada e qual é creditada.
-        Sem mapeamento, a geração automática de lançamentos ignora o evento —
-        por isso o painel cobra os mapeamentos faltantes.
+        Sem conta definida para a operação, a geração automática de lançamentos ignora o evento —
+        por isso o painel cobra os operações sem conta definida.
       </p>
 
       {erro ? (
@@ -110,14 +110,14 @@ const MapeamentosContabeisPage = () => {
 
       {eventosSemMapeamento.length > 0 && !carregando ? (
         <p className="mt-4 rounded-[12px] border border-border bg-warning-soft p-3.5 text-[14px] font-medium">
-          Eventos ainda sem mapeamento ativo:{' '}
+          Eventos ainda sem conta definida:{' '}
           {eventosSemMapeamento.map((opcao) => opcao.label).join(', ')}.
         </p>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Novo mapeamento contábil">
+      <section className="nexus-card mt-6 p-5" aria-label="Nova conta de cada operação">
         <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-          <ArrowRightLeft className="h-4 w-4" /> Novo mapeamento
+          <ArrowRightLeft className="h-4 w-4" /> Nova conta de cada operação
         </h2>
         {contas.length === 0 && !carregando ? (
           <p className="mt-3 text-[13.5px] text-warning">
@@ -129,14 +129,14 @@ const MapeamentosContabeisPage = () => {
             >
               painel contábil
             </button>{' '}
-            antes de mapear.
+            antes de definir as contas.
           </p>
         ) : null}
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <label className={labelClass}>
             Evento
             <select
-              aria-label="Evento do mapeamento"
+              aria-label="Evento da operação"
               className={inputClass}
               value={evento}
               onChange={(e) =>
@@ -174,21 +174,21 @@ const MapeamentosContabeisPage = () => {
           className="mt-4 rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
           onClick={() => void criar()}
         >
-          {salvando ? 'Salvando…' : 'Criar mapeamento'}
+          {salvando ? 'Salvando…' : 'Salvar conta da operação'}
         </button>
       </section>
 
-      <section className="nexus-card mt-6 p-5" aria-label="Mapeamentos cadastrados">
+      <section className="nexus-card mt-6 p-5" aria-label="Contas de cada operação cadastradas">
         <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-          <Layers className="h-4 w-4" /> Mapeamentos cadastrados
+          <Layers className="h-4 w-4" /> Contas de cada operação cadastradas
         </h2>
         {carregando && mapeamentos.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Carregando mapeamentos…
+            Carregando contas de cada operação…
           </p>
         ) : mapeamentos.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Nenhum mapeamento cadastrado. Crie o primeiro acima para a geração
+            Nenhuma conta de operação cadastrada. Crie a primeira acima para a geração
             automática de lançamentos funcionar.
           </p>
         ) : (

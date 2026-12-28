@@ -174,7 +174,7 @@ describe('CRMOportunidadeDetalhe', () => {
     expect(screen.getByRole('link', { name: 'PROP-20261207-0001' })).toHaveAttribute('href', '/propostas/301');
     expect(screen.getByRole('link', { name: 'Pedido PV-20261207-0001' })).toHaveAttribute('href', '/pedidos-venda?pedido=901');
     expect(screen.getByText(/75% · Pond\.: R\$ 33\.750,00/)).toBeInTheDocument();
-    expect(screen.getByText('Atividades e Follow-up')).toBeInTheDocument();
+    expect(screen.getByText('Atividades e Retorno')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gerar proposta' }));
     expect(await screen.findByText('NovaProposta /propostas/nova?oportunidade_id=77')).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('CRMOportunidadeDetalhe', () => {
       { id: 33, nome: 'Metalúrgica Horizonte Ltda' } as never,
     ]);
     renderPage('/crm/oportunidades/nova?lead_id=33');
-    const leadSelect = (await screen.findByLabelText(/^Lead$/i)) as HTMLSelectElement;
+    const leadSelect = (await screen.findByLabelText(/^Interessado$/i)) as HTMLSelectElement;
     await waitFor(() => {
       expect(leadSelect.value).toBe('33');
     });

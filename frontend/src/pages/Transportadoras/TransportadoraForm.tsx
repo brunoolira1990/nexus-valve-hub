@@ -389,7 +389,7 @@ export const TransportadoraForm = forwardRef<TransportadoraFormHandle, Props>(fu
       {tab === 'integracao' && (
         <TextareaField
           label="Integrações / observações de integração"
-          placeholder="Ex.: enviar NF por e-mail, integrar com CRM…"
+          placeholder="Ex.: enviar NF por e-mail, integrar com o relacionamento com clientes…"
           operationalUpper
           {...register('integracao_texto')}
         />

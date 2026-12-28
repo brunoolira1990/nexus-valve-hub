@@ -415,7 +415,7 @@ export const FornecedorForm = forwardRef<FornecedorFormHandle, Props>(function F
         <TextareaField
           label="Integrações / observações de integração"
           className="min-h-[140px] md:col-span-2"
-          placeholder="Ex.: enviar NF por e-mail, integrar com CRM…"
+          placeholder="Ex.: enviar NF por e-mail, integrar com o relacionamento com clientes…"
           operationalUpper
           {...register('integracao_texto')}
         />

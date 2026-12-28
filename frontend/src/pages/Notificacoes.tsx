@@ -17,7 +17,7 @@ import {
 import type { ListQueryParams } from '@/lib/apiList';
 
 const modules = [
-  ['CRM', 'CRM'],
+  ['CRM', 'Relacionamento com clientes'],
   ['COMERCIAL', 'Comercial'],
   ['FINANCEIRO', 'Financeiro'],
   ['ESTOQUE', 'Estoque'],

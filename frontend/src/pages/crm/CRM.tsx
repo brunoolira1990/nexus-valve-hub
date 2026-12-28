@@ -55,7 +55,7 @@ const CRM = () => {
       .then((data) => setDashboard(data))
       .catch(() => {
         setDashboard(null);
-        setError('Não foi possível carregar os indicadores do CRM.');
+        setError('Não foi possível carregar os indicadores do relacionamento com clientes.');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -90,8 +90,8 @@ const CRM = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="CRM"
-        description="Central gerencial e cadência comercial: leads, oportunidades, follow-ups e conversão."
+        title="Relacionamento com clientes"
+        description="Central gerencial e cadência comercial: interessados, oportunidades, retornos e conversão."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -100,7 +100,7 @@ const CRM = () => {
               onClick={() => navigate('/crm/leads/novo')}
             >
               <UserPlus className="h-4 w-4" />
-              <span>Novo lead</span>
+              <span>Novo interessado</span>
             </button>
             <button
               type="button"
@@ -130,8 +130,8 @@ const CRM = () => {
                 <div className="mb-3 inline-flex rounded-lg bg-primary/10 p-2 text-primary">
                   <UsersRound className="h-5 w-5" />
                 </div>
-                <h2 className="text-base font-semibold">Leads</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Cadastre e qualifique novos prospects comerciais.</p>
+                <h2 className="text-base font-semibold">Interessados</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Cadastre e qualifique novos interessados comerciais.</p>
                 {kpis ? (
                   <p className="mt-2 text-xs font-medium text-primary tabular-nums">
                     {kpis.leads_novos} novo(s) · {kpis.leads_qualificando} qualificando · {kpis.leads_convertidos} convertido(s)
@@ -171,7 +171,7 @@ const CRM = () => {
                   <CalendarCheck2 className="h-5 w-5" />
                 </div>
                 <h2 className="text-base font-semibold">Atividades</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Gerencie ligações, retornos, visitas e tarefas ligadas a leads e oportunidades.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Gerencie ligações, retornos, visitas e tarefas ligadas a interessados e oportunidades.</p>
                 {kpis ? (
                   <p className="mt-2 text-xs font-medium text-primary tabular-nums">
                     {kpis.atividades_pendentes} pendente(s) · {kpis.atividades_vencidas} vencida(s) · {kpis.atividades_hoje} hoje
@@ -275,7 +275,7 @@ const CRM = () => {
 
               <NexusCard>
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Funil de Conversão (Leads → Oportunidades → Propostas → Pedidos)
+                  Funil de Conversão (Interessados → Oportunidades → Propostas → Pedidos)
                 </h2>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   {funil.map((step, index) => {
@@ -315,7 +315,7 @@ const CRM = () => {
                     <div>
                       <h2 className="text-sm font-semibold text-foreground">Meu Dia · Pendências de Agenda</h2>
                       <p className="text-xs text-muted-foreground">
-                        Atividades vencidas, agendadas para hoje e próximos follow-ups.
+                        Atividades vencidas, agendadas para hoje e próximos retornos.
                       </p>
                     </div>
                     <button
@@ -369,7 +369,7 @@ const CRM = () => {
                                   to={`/crm/leads/${atv.lead_id}`}
                                   className="hover:text-primary hover:underline"
                                 >
-                                  Lead: {atv.lead_nome}
+                                  Interessado: {atv.lead_nome}
                                 </Link>
                               ) : null}
                               {atv.responsavel_nome ? <span>· {atv.responsavel_nome}</span> : null}

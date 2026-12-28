@@ -47,7 +47,7 @@ export function AlcadaCompraFormPage() {
   const { excluindo, erroExcluir, aoExcluir } = useExcluir(
     benchmarkService.excluirAlcadaCompra,
     listaHref,
-    'Excluir esta faixa de alçada?',
+    'Excluir esta faixa de limite de aprovação?',
   );
 
   const carregar = async () => {
@@ -70,7 +70,7 @@ export function AlcadaCompraFormPage() {
     if (!id) return;
     let ativo = true;
     carregar()
-      .catch((err) => ativo && setErro(mensagemErro(err, 'Alçada não encontrada.')))
+      .catch((err) => ativo && setErro(mensagemErro(err, 'Limite de aprovação não encontrado.')))
       .finally(() => ativo && setCarregando(false));
     return () => {
       ativo = false;
@@ -103,10 +103,10 @@ export function AlcadaCompraFormPage() {
         },
         id,
       );
-      setSucesso('Alçada salva. Pedidos dentro da faixa passam a exigir aprovação.');
+      setSucesso('Limite de aprovação salvo. Pedidos dentro da faixa passam a exigir aprovação.');
       navigate(`${listaHref}/${alcada.id}`, { replace: true });
     } catch (err) {
-      setErro(mensagemErro(err, 'Não foi possível salvar a alçada.'));
+      setErro(mensagemErro(err, 'Não foi possível salvar o limite de aprovação.'));
     } finally {
       setSalvando(false);
     }
@@ -128,12 +128,12 @@ export function AlcadaCompraFormPage() {
     }
   };
 
-  if (carregando) return <LoadingState variant="table" message="Carregando alçada…" />;
+  if (carregando) return <LoadingState variant="table" message="Carregando limite de aprovação…" />;
 
   return (
     <div>
       <PageHeader
-        title={id ? 'Alçada de compras — detalhe' : 'Nova alçada de compras'}
+        title={id ? 'Limite de aprovação de compras — detalhe' : 'Novo limite de aprovação de compras'}
         description="Faixa de valor por aprovador. Pedido dentro da faixa fica aguardando aprovação e não pode ser salvo de novo sem a decisão do aprovador."
         onBack={() => navigate(listaHref)}
       />

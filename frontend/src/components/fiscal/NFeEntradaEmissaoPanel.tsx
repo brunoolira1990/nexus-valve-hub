@@ -310,13 +310,13 @@ export function NFeEntradaEmissaoPanel({ nfe, onAtualizado }: Props) {
               </ul>
             ) : checklistProd?.pronta ? (
               <p className="text-xs text-muted-foreground">
-                Checklist produção OK. Emissão exige permissão (admin / fiscal_nfe_producao) e
-                confirmação explícita no modal.
+                Conferência de produção OK. A emissão exige permissão de administrador ou fiscal e
+                confirmação explícita na tela.
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Clique em Validar produção para ver pendências. Emissão real exige
-                NFE_PRODUCAO_HABILITADA e permissão do usuário.
+                Clique em Validar produção para ver pendências. A emissão real em
+                produção precisa estar liberada e exige permissão do usuário.
               </p>
             )}
             <div className="flex flex-wrap gap-2">

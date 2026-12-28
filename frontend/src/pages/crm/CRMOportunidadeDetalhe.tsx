@@ -565,7 +565,7 @@ const CRMOportunidadeDetalhe = () => {
       return;
     }
     if (!form.lead_id && !form.cliente_id) {
-      setFormError('Vincule um lead ou um cliente.');
+      setFormError('Vincule um interessado ou um cliente.');
       return;
     }
     if (form.status === 'PERDIDA' && !form.motivo_perda.trim()) {
@@ -645,7 +645,7 @@ const CRMOportunidadeDetalhe = () => {
         title={isNova ? 'Nova oportunidade' : oportunidade?.titulo || 'Oportunidade'}
         description={
           isNova
-            ? 'Cadastre uma nova negociação no pipeline comercial do CRM.'
+            ? 'Cadastre uma nova negociação no funil de vendas comercial do relacionamento com clientes.'
             : 'Gerencie etapas, responsáveis, propostas comerciais e pedidos de venda vinculados.'
         }
         actions={
@@ -702,7 +702,7 @@ const CRMOportunidadeDetalhe = () => {
       {!isNova && oportunidade ? (
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/15 px-4 py-2.5 text-sm lg:grid-cols-4">
           <div>
-            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Cliente / Lead</span>
+            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Cliente / Interessado</span>
             {oportunidade.cliente_id ? (
               <Link
                 to={`/crm/contas/${oportunidade.cliente_id}`}
@@ -752,7 +752,7 @@ const CRMOportunidadeDetalhe = () => {
             </span>
             {oportunidade.origem_label ? (
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Origem do lead: {oportunidade.origem_label}
+                Origem do interessado: {oportunidade.origem_label}
               </span>
             ) : null}
             {oportunidade.proxima_acao ? (
@@ -781,13 +781,13 @@ const CRMOportunidadeDetalhe = () => {
             />
           </label>
           <label className="text-sm font-medium">
-            Lead
+            Interessado
             <select
               className="erp-select mt-1 w-full"
               value={form.lead_id}
               onChange={(event) => field('lead_id', event.target.value)}
             >
-              <option value="">Nenhum lead</option>
+              <option value="">Nenhum interessado</option>
               {leads.map((lead) => (
                 <option key={lead.id} value={lead.id}>
                   {lead.nome}
@@ -1346,7 +1346,7 @@ const CRMOportunidadeDetalhe = () => {
                       to={`/crm/leads/${rastreabilidade.lead.id}`}
                       className="rounded-md border border-border bg-card px-2 py-1 font-medium hover:text-primary"
                     >
-                      Lead {rastreabilidade.lead.nome}
+                      Interessado {rastreabilidade.lead.nome}
                       {rastreabilidade.lead.origem_label
                         ? ` (${rastreabilidade.lead.origem_label})`
                         : ''}
@@ -1429,7 +1429,7 @@ const CRMOportunidadeDetalhe = () => {
         <NexusCard>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">Atividades e Follow-up</h2>
+              <h2 className="text-sm font-semibold text-foreground">Atividades e Retorno</h2>
               <p className="text-xs text-muted-foreground">
                 {atividades.filter((a) => a.status === 'PENDENTE').length} pendente(s) de {atividades.length} atividade(s) vinculada(s)
               </p>

@@ -146,7 +146,7 @@ describe('CRM hub gerencial e cadencia comercial', () => {
   it('exibe KPIs, funil de conversao, Meu Dia, carteira, motivos de perda e filtro por responsavel', async () => {
     renderHub();
 
-    expect(await screen.findByText('Funil de Conversão (Leads → Oportunidades → Propostas → Pedidos)')).toBeInTheDocument();
+    expect(await screen.findByText('Funil de Conversão (Interessados → Oportunidades → Propostas → Pedidos)')).toBeInTheDocument();
     expect(screen.getByText('Meu Dia · Pendências de Agenda')).toBeInTheDocument();
     expect(screen.getByText('Oportunidades Prioritárias')).toBeInTheDocument();
     expect(screen.getByText('Prazo de entrega')).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe('CRM hub gerencial e cadencia comercial', () => {
     renderHub();
     await screen.findByText('Painel Executivo e Cadência Comercial');
 
-    fireEvent.click(screen.getByRole('button', { name: /Novo lead/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Novo interessado/i }));
     expect(await screen.findByText('NovoLead /crm/leads/novo')).toBeInTheDocument();
   });
 });

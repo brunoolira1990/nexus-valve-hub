@@ -392,7 +392,7 @@ const CRMOportunidades = () => {
             {porResponsavel.length > 0 ? (
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Pipeline por responsável
+                  Funil de vendas por responsável
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {porResponsavel.slice(0, 6).map((resp) => {
@@ -544,7 +544,7 @@ const CRMOportunidades = () => {
                 <thead>
                   <tr>
                     <th>Oportunidade</th>
-                    <th>Cliente/Lead</th>
+                    <th>Cliente/Interessado</th>
                     <th>Etapa</th>
                     <th>Valor / Ponderado</th>
                     <th>Previsão / Próx. ação</th>
@@ -803,7 +803,7 @@ const CRMOportunidades = () => {
                                   {opportunity.cliente_nome || `Conta #${opportunity.cliente_id}`}
                                 </Link>
                               ) : (
-                                opportunity.lead_nome || 'Sem cliente/lead'
+                                opportunity.lead_nome || 'Sem cliente/interessado'
                               )}
                             </div>
                             <div className="truncate text-[11px] text-muted-foreground">

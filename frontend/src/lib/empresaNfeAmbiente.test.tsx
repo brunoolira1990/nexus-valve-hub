@@ -19,7 +19,7 @@ describe('EmpresaNfeAmbienteSelector', () => {
   it('mostra alerta forte em produção e flag desligada', () => {
     render(<EmpresaNfeAmbienteSelector value="producao" producaoHabilitada={false} onChange={vi.fn()} />);
     expect(screen.getByTestId('alerta-producao-nfe')).toHaveTextContent(ALERTA_PRODUCAO_NFE);
-    expect(screen.getByText(/NFE_PRODUCAO_HABILITADA=false/)).toBeInTheDocument();
+    expect(screen.getByText(/emissão de NF-e em produção está bloqueada/)).toBeInTheDocument();
   });
 
   it('altera seleção via clique', () => {

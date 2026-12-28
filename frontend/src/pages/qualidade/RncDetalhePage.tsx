@@ -37,7 +37,7 @@ const RncDetalhePage = () => {
       setRnc(await rncRmaService.getRnc(Number(id)));
       setErro('');
     } catch {
-      setErro('Não foi possível carregar o RNC.');
+      setErro('Não foi possível carregar o problema de qualidade.');
     }
   }, [id]);
 
@@ -63,14 +63,14 @@ const RncDetalhePage = () => {
     return (
       <div className="w-full">
         <Link to="/qualidade/rnc" className="inline-flex items-center gap-1 text-[13px] font-semibold text-nexus-petrol">
-          <ArrowLeft className="h-4 w-4" /> Voltar para RNC/RMA
+          <ArrowLeft className="h-4 w-4" /> Voltar para Problemas de qualidade e devoluções
         </Link>
         {erro ? (
           <p role="alert" className="mt-4 rounded-[12px] border border-border bg-card p-3.5 text-[14px] text-destructive">
             {erro}
           </p>
         ) : (
-          <p className="mt-4 text-[14px] text-muted-foreground">Carregando RNC…</p>
+          <p className="mt-4 text-[14px] text-muted-foreground">Carregando problema de qualidade…</p>
         )}
       </div>
     );
@@ -90,7 +90,7 @@ const RncDetalhePage = () => {
   return (
     <div className="w-full">
       <Link to="/qualidade/rnc" className="inline-flex items-center gap-1 text-[13px] font-semibold text-nexus-petrol">
-        <ArrowLeft className="h-4 w-4" /> Voltar para RNC/RMA
+        <ArrowLeft className="h-4 w-4" /> Voltar para Problemas de qualidade e devoluções
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="nexus-heading-xl">
@@ -136,7 +136,7 @@ const RncDetalhePage = () => {
       ) : null}
 
       {!encerrado ? (
-        <section className="nexus-card mt-6 p-5" aria-label="Tratativa do RNC">
+        <section className="nexus-card mt-6 p-5" aria-label="Tratativa do problema de qualidade">
           <h2 className="font-display text-base font-semibold text-nexus-petrol">
             Tratativa
           </h2>
@@ -144,7 +144,7 @@ const RncDetalhePage = () => {
             <label className={labelClass}>
               Mudar status
               <select
-                aria-label="Novo status do RNC"
+                aria-label="Novo status do problema de qualidade"
                 className={inputClass}
                 value={novoStatus}
                 onChange={(e) => setNovoStatus(e.target.value)}
@@ -158,7 +158,7 @@ const RncDetalhePage = () => {
             <label className={labelClass}>
               Disposição para concluir
               <select
-                aria-label="Disposição do RNC"
+                aria-label="Disposição do problema de qualidade"
                 className={inputClass}
                 value={disposicao}
                 onChange={(e) => setDisposicao(e.target.value)}
@@ -174,7 +174,7 @@ const RncDetalhePage = () => {
             <label className={labelClass}>
               Causa raiz
               <input
-                aria-label="Causa raiz do RNC"
+                aria-label="Causa raiz do problema de qualidade"
                 className={inputClass}
                 value={causaRaiz}
                 onChange={(e) => setCausaRaiz(e.target.value)}
@@ -206,11 +206,11 @@ const RncDetalhePage = () => {
                       disposicao,
                       causa_raiz: causaRaiz.trim() || undefined,
                     }),
-                  'RNC concluído.',
+                  'Problema de qualidade concluído.',
                 )
               }
             >
-              Concluir RNC
+              Concluir problema de qualidade
             </button>
             <button
               type="button"
@@ -218,12 +218,12 @@ const RncDetalhePage = () => {
               className="rounded-[10px] border border-border px-4 py-2 text-[14px] font-semibold text-destructive disabled:opacity-60"
               onClick={() =>
                 void executar(
-                  () => rncRmaService.cancelarRnc(rnc.id, 'Cancelado na tela do RNC'),
-                  'RNC cancelado.',
+                  () => rncRmaService.cancelarRnc(rnc.id, 'Cancelado na tela do problema de qualidade'),
+                  'Problema de qualidade cancelado.',
                 )
               }
             >
-              Cancelar RNC
+              Cancelar problema de qualidade
             </button>
           </div>
           <p className="mt-3 text-[13px] text-muted-foreground">
@@ -419,17 +419,17 @@ const RncDetalhePage = () => {
       {!encerrado ? (
         <section className="nexus-card mt-6 p-5" aria-label="Autorizar devolução">
           <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-            <PackageCheck className="h-4 w-4" /> Autorizar devolução/troca (RMA)
+            <PackageCheck className="h-4 w-4" /> Autorizar devolução/troca
           </h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            O RMA herda cliente, fornecedor, pedido e a quantidade afetada deste RNC.
+            A devolução/troca herda cliente, fornecedor, pedido e a quantidade afetada deste problema de qualidade.
             O material recebido entra em quarentena e só sai após inspeção.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <label className={labelClass}>
-              Tipo de RMA
+              Tipo de devolução/troca
               <select
-                aria-label="Tipo de RMA"
+                aria-label="Tipo de devolução/troca"
                 className={inputClass}
                 value={rmaTipo}
                 onChange={(e) => setRmaTipo(e.target.value)}
@@ -443,7 +443,7 @@ const RncDetalhePage = () => {
             <label className={labelClass}>
               Validade da autorização
               <input
-                aria-label="Validade da autorização do RMA"
+                aria-label="Validade da autorização da devolução/troca"
                 type="date"
                 className={inputClass}
                 value={rmaValidade}
@@ -464,20 +464,20 @@ const RncDetalhePage = () => {
                     });
                     navigate(`/qualidade/rma/${rma.id}`);
                   } catch (e) {
-                    setErro(mensagemErroApi(e, 'Não foi possível autorizar o RMA.'));
+                    setErro(mensagemErroApi(e, 'Não foi possível autorizar a devolução/troca.'));
                   } finally {
                     setSalvando(false);
                   }
                 }}
               >
-                Autorizar RMA
+                Autorizar devolução/troca
               </button>
             </div>
           </div>
         </section>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Histórico do RNC">
+      <section className="nexus-card mt-6 p-5" aria-label="Histórico do problema de qualidade">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
           Histórico (auditoria)
         </h2>

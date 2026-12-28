@@ -135,7 +135,7 @@ const FamiliaList = () => {
 
   return (
     <ListPageShell
-      title="Famílias / Figuras"
+      title="Famílias de produtos"
       description="Modelos de produto: regra de código, tipo dimensional, NCM padrão e classificação herdada pelos produtos."
       onAdd={() => navigate('/familias/nova')}
       addLabel="Nova família"

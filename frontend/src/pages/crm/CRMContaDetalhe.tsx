@@ -28,8 +28,8 @@ const mascararCnpj = (cnpj: string) => {
 };
 
 const CATEGORIA_LABEL: Record<string, string> = {
-  CRM: 'CRM',
-  ATIVIDADE: 'Follow-up',
+  CRM: 'Relacionamento com clientes',
+  ATIVIDADE: 'Retorno',
   PROPOSTA: 'Proposta',
   PEDIDO: 'Pedido',
   NFE: 'NF-e',
@@ -141,7 +141,7 @@ const CRMContaDetalhe = () => {
             cliente.cidade || cliente.uf ? `${cliente.cidade || ''}${cliente.uf ? `/${cliente.uf}` : ''}` : '',
           ]
             .filter(Boolean)
-            .join(' · ') || 'Visão 360° comercial da conta no CRM.'
+            .join(' · ') || 'Visão 360° comercial da conta no relacionamento com clientes.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -213,7 +213,7 @@ const CRMContaDetalhe = () => {
           </span>
         </NexusCard>
         <NexusCard className="p-3.5">
-          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Follow-ups pendentes</span>
+          <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Retornos pendentes</span>
           <span className="mt-1 block text-lg font-bold tabular-nums text-foreground">
             {kpi.atividades_pendentes}
           </span>
@@ -463,7 +463,7 @@ const CRMContaDetalhe = () => {
         </NexusCard>
 
         <NexusCard>
-          <h2 className="mb-3 text-sm font-semibold text-foreground">Atividades & Follow-ups Recentes</h2>
+          <h2 className="mb-3 text-sm font-semibold text-foreground">Atividades & Retornos Recentes</h2>
           {resumo.atividades.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhuma atividade registrada para esta conta.</p>
           ) : (
@@ -514,7 +514,7 @@ const CRMContaDetalhe = () => {
           {resumo.leads.length > 0 ? (
             <div className="mt-4 border-t border-border pt-3">
               <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Leads vinculados
+                Interessados vinculados
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {resumo.leads.map((lead) => (
@@ -584,7 +584,7 @@ const CRMContaDetalhe = () => {
           </h2>
           {!resumo.historico_unificado || resumo.historico_unificado.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Nenhum evento de CRM, proposta, pedido ou NF-e para esta conta ainda.
+              Nenhum evento de relacionamento com clientes, proposta, pedido ou NF-e para esta conta ainda.
             </p>
           ) : (
             <ol className="max-h-[480px] space-y-2 overflow-y-auto pr-1">

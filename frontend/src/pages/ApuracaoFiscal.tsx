@@ -56,11 +56,11 @@ const TABS_AVANCADOS: { id: TabId; label: string }[] = [
   { id: 'agrupamentos', label: 'Agrupamentos' },
   { id: 'efd_icms', label: 'Base EFD ICMS/IPI' },
   { id: 'efd_contrib', label: 'Base EFD Contribuições' },
-  { id: 'info_tecnica', label: 'Informações técnicas' },
+  { id: 'info_tecnica', label: 'Conferência' },
 ];
 
 const SPED_TXT_TOOLTIP =
-  'Prévia estrutural EFD ICMS/IPI — não é arquivo oficial. Validação no PVA/SEFAZ é responsabilidade do contador.';
+  'Prévia do arquivo fiscal do governo (SPED) — não é arquivo oficial. A validação é responsabilidade do contador.';
 
 /** Exibe ISO yyyy-mm-dd como dd/mm/yyyy (apenas a parte da data). */
 function formatISODatePtBR(iso: string | undefined | null): string {
@@ -651,12 +651,12 @@ function DiagnosticoDasFontesPainel({
   return (
     <details className="rounded-2xl border border-border/60 bg-card shadow-sm overflow-hidden">
       <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30 transition-colors">
-        Diagnóstico das fontes
+        Conferência das fontes
       </summary>
       <div className="px-5 pb-6 space-y-6 border-t border-border/50 pt-5">
         {filtros ? (
           <p className="text-xs text-muted-foreground">
-            Datas enviadas nesta resposta:{' '}
+            Período conferido:{' '}
             <span className="font-mono text-foreground">
               {filtros.data_inicio?.slice(0, 10)} → {filtros.data_fim?.slice(0, 10)}
             </span>
@@ -664,7 +664,7 @@ function DiagnosticoDasFontesPainel({
         ) : null}
         {fontes ? (
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Candidatas (após filtros)</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Notas consideradas (após os filtros)</h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               <ChainMiniCard label="Base NF-e saída importada" value={n(fontes.saidas_historicas_candidatas)} />
               <ChainMiniCard label="Base NF-e entrada importada" value={n(fontes.entradas_historicas_candidatas)} />
@@ -676,9 +676,9 @@ function DiagnosticoDasFontesPainel({
           </div>
         ) : null}
         <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">NF saída histórica — encadeamento</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">NF de saída importada — etapa a etapa</h4>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            <ChainMiniCard label="No banco" value={n(diag.saidas_historicas_total_banco)} />
+            <ChainMiniCard label="Total importado" value={n(diag.saidas_historicas_total_banco)} />
             <ChainMiniCard label="No período" value={n(diag.saidas_historicas_no_periodo)} />
             <ChainMiniCard label="Após empresa" value={n(diag.saidas_historicas_apos_empresa)} />
             <ChainMiniCard label="Após status" value={n(diag.saidas_historicas_apos_status)} />
@@ -686,22 +686,6 @@ function DiagnosticoDasFontesPainel({
             <ChainMiniCard label="Incluídas" value={n(diag.saidas_historicas_incluidas)} />
           </div>
         </div>
-        {(diag.campo_data_usado || diag.campo_valor_usado || diag.campo_status_usado || diag.campo_empresa_usado) ? (
-          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-            {diag.campo_data_usado ? (
-              <span className="rounded-md bg-muted/50 px-2 py-1">Data: {String(diag.campo_data_usado)}</span>
-            ) : null}
-            {diag.campo_valor_usado ? (
-              <span className="rounded-md bg-muted/50 px-2 py-1">Valor: {String(diag.campo_valor_usado)}</span>
-            ) : null}
-            {diag.campo_status_usado ? (
-              <span className="rounded-md bg-muted/50 px-2 py-1">Status: {String(diag.campo_status_usado)}</span>
-            ) : null}
-            {diag.campo_empresa_usado ? (
-              <span className="rounded-md bg-muted/50 px-2 py-1">Empresa: {String(diag.campo_empresa_usado)}</span>
-            ) : null}
-          </div>
-        ) : null}
       </div>
     </details>
   );
@@ -782,48 +766,35 @@ function DiagnosticoReformaTecnicoAccordion({
   return (
     <details className="rounded-2xl border border-border/60 bg-muted/10 overflow-hidden">
       <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">
-        ▸ Diagnóstico técnico da Reforma
+        ▸ Conferência da Reforma
       </summary>
       <div className="px-5 pb-6 space-y-5 border-t border-border/50 pt-4 text-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">candidatas_entrada_historica</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notas de entrada importadas consideradas</dt>
             <dd className="font-mono tabular-nums text-foreground">{dr?.candidatas_entrada_historica ?? '—'}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">candidatas_saida_historica</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notas de saída importadas consideradas</dt>
             <dd className="font-mono tabular-nums text-foreground">{dr?.candidatas_saida_historica ?? '—'}</dd>
           </div>
           <div className="flex flex-col gap-0.5 sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">CT-es escaneados</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">CT-es conferidos</dt>
             <dd className="font-mono tabular-nums text-foreground">{ctesEscaneados ?? '—'}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens com tags CBS/IBS (consolidado)</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens com CBS/IBS informados</dt>
             <dd className="font-mono tabular-nums text-foreground">{r?.itens_com_tags_ibscbs ?? '—'}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens com valores CBS/IBS (consolidado)</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens com valores CBS/IBS</dt>
             <dd className="font-mono tabular-nums text-foreground">{r?.itens_com_valores_ibscbs ?? '—'}</dd>
           </div>
           <div className="flex flex-col gap-0.5 sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notas com IBSCBSTot</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notas com total CBS/IBS</dt>
             <dd className="font-mono tabular-nums text-foreground">{r?.notas_com_ibscbstot ?? '—'}</dd>
           </div>
-          <div className="flex flex-col gap-0.5 sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Leitura usada</dt>
-            <dd className="text-muted-foreground text-xs leading-relaxed">
-              Valores consolidados vêm de <span className="font-mono text-foreground">reforma_tributaria</span> na resposta da
-              apuração (tags/valores mapeados no XML conforme versão da API).
-            </dd>
-          </div>
         </dl>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">diagnostico_reforma (JSON)</p>
-          <pre className="text-xs font-mono overflow-auto max-h-72 p-4 rounded-xl bg-muted/50 border border-border/50 text-foreground/90">
-            {JSON.stringify(dr ?? {}, null, 2)}
-          </pre>
-        </div>
       </div>
     </details>
   );
@@ -937,7 +908,7 @@ function ReformaTributariaPainel({
           <KpiCardHero titulo="CBS consolidado" valor={fmtMoney(r?.valor_cbs)} sub="Somatório de entrada, saída e CT-e" />
           <KpiCardHero titulo="IBS consolidado" valor={fmtMoney(valorIbsTotal)} sub="UF + Município no período filtrado" />
           <KpiCardHero titulo="IS consolidado" valor={fmtMoney(r?.valor_is)} sub="Imposto seletivo somado na apuração" />
-          <KpiCardHero titulo="Base CBS/IBS consolidada" valor={fmtMoney(baseConsolidada)} sub="Base agregada conforme retorno da API" />
+          <KpiCardHero titulo="Base CBS/IBS consolidada" valor={fmtMoney(baseConsolidada)} sub="Base somada dos documentos do período" />
         </div>
       </section>
 
@@ -964,7 +935,7 @@ function EfdIcmsIpiPainel({ efd, totalNotas }: { efd: ApuracaoEfdIcmsIpi | undef
     { cod: 'C170', titulo: 'Itens de documento', valor: ind.itens_mapeaveis_c170 ?? 0, sub: 'Itens mapeáveis para C170' },
     { cod: 'C190', titulo: 'Agrupamentos CST/CFOP/alíquota', valor: ind.agrupamentos_possiveis_c190 ?? 0, sub: 'Chaves C190 possíveis na base' },
     { cod: '0150', titulo: 'Participantes', valor: ind.itens_cadastro_participante_0150_pendentes ?? 0, sub: 'Pendências cadastro participante' },
-    { cod: '0190', titulo: 'Unidades', valor: '—', sub: 'Indicador consolidado em evolução na API' },
+    { cod: '0190', titulo: 'Unidades', valor: '—', sub: 'Ainda sem indicador consolidado' },
     { cod: '0200', titulo: 'Produtos', valor: ind.produtos_cadastro_0200_pendentes ?? 0, sub: 'Pendências cadastro produto' },
   ];
   const faltantes = ind.notas_com_campos_faltantes_c100 ?? 0;
@@ -1009,7 +980,7 @@ function EfdIcmsIpiPainel({ efd, totalNotas }: { efd: ApuracaoEfdIcmsIpi | undef
 
       {efd?.registros_planejados && Object.keys(efd.registros_planejados).length > 0 ? (
         <details className="rounded-xl border border-border/60 bg-card">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">Registros SPED planejados (referência)</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">Registros do arquivo fiscal do governo (SPED) planejados (referência)</summary>
           <div className="px-4 pb-4 space-y-3 text-sm">
             {Object.entries(efd.registros_planejados).map(([bloco, regs]) => (
               <div key={bloco}>
@@ -1077,7 +1048,7 @@ function EfdContribuicoesPainel({ efd, totalNotas }: { efd: ApuracaoEfdContribui
 
       {efd?.registros_planejados && Object.keys(efd.registros_planejados).length > 0 ? (
         <details className="rounded-xl border border-border/60 bg-card">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">Registros SPED planejados (referência)</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-foreground">Registros do arquivo fiscal do governo (SPED) planejados (referência)</summary>
           <div className="px-4 pb-4 space-y-3 text-sm">
             {Object.entries(efd.registros_planejados).map(([bloco, regs]) => (
               <div key={bloco}>
@@ -1103,47 +1074,30 @@ function PainelInformacoesTecnicas({ data }: { data: ApuracaoFiscalPayload }) {
   const temDiag = d && Object.keys(d).length > 0;
   return (
     <div className="space-y-5 md:space-y-6">
-      <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">
-          Filtros recebidos pela API
-        </summary>
-        <pre className="text-xs font-mono overflow-auto max-h-[320px] p-5 m-0 border-t border-border/50 bg-muted/20 text-foreground/90">
-          {JSON.stringify(data.filtros, null, 2)}
-        </pre>
-      </details>
 
       <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
         <div className="px-5 py-4 border-b border-border/60 bg-muted/15">
-          <h3 className="text-sm font-semibold text-foreground">Diagnóstico de fontes</h3>
-          <p className="text-xs text-muted-foreground mt-1">Candidatas, encadeamento e campos usados na consulta.</p>
+          <h3 className="text-sm font-semibold text-foreground">Conferência das fontes</h3>
+          <p className="text-xs text-muted-foreground mt-1">Notas consideradas em cada etapa da consulta.</p>
         </div>
         <div className="p-4 md:p-5">
           {data.diagnostico_fontes ? (
             <DiagnosticoDasFontesPainel filtros={data.filtros} fontes={data.fontes} diag={data.diagnostico_fontes} />
           ) : (
-            <p className="text-sm text-muted-foreground">Sem diagnóstico de fontes nesta resposta.</p>
+            <p className="text-sm text-muted-foreground">Sem conferência das fontes para esta apuração.</p>
           )}
         </div>
       </div>
 
-      <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">
-          Diagnóstico da Reforma
-        </summary>
-        <pre className="text-xs font-mono overflow-auto max-h-[360px] p-5 m-0 border-t border-border/50 bg-muted/20 text-foreground/90">
-          {JSON.stringify(data.diagnostico_reforma ?? {}, null, 2)}
-        </pre>
-      </details>
-
       {!temDiag ? (
         <p className="text-sm text-muted-foreground border border-dashed border-border/70 rounded-xl px-4 py-3 bg-muted/10">
-          Sem bloco de diagnóstico amigável nesta versão da API.
+          Sem informações de conferência para esta apuração.
         </p>
       ) : null}
       {temDiag ? (
         <>
           <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Models utilizados</summary>
+            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Registros usados</summary>
             <div className="px-5 pb-5 pt-0 border-t border-border/50">
               {d.models_utilizados?.length ? (
                 <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1 pt-3">
@@ -1157,7 +1111,7 @@ function PainelInformacoesTecnicas({ data }: { data: ApuracaoFiscalPayload }) {
             </div>
           </details>
           <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Campos fiscais XML</summary>
+            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Campos fiscais das notas</summary>
             <div className="px-5 pb-5 pt-0 border-t border-border/50">
               {d.campos_fiscais_xml?.length ? (
                 <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1 pt-3">
@@ -1171,7 +1125,7 @@ function PainelInformacoesTecnicas({ data }: { data: ApuracaoFiscalPayload }) {
             </div>
           </details>
           <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Campos ausentes SPED / Reforma</summary>
+            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Campos faltantes para o arquivo fiscal do governo (SPED) / Reforma</summary>
             <div className="px-5 pb-5 pt-0 border-t border-border/50">
               {d.campos_ausentes_sped_reforma?.length ? (
                 <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1 pt-3">
@@ -1192,27 +1146,6 @@ function PainelInformacoesTecnicas({ data }: { data: ApuracaoFiscalPayload }) {
           ) : null}
         </>
       ) : null}
-
-      <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">
-          Diagnóstico bruto de fontes (JSON)
-        </summary>
-        <pre className="text-xs font-mono overflow-auto max-h-[320px] p-5 m-0 border-t border-border/50 bg-muted/20 text-foreground/90">
-          {JSON.stringify(data.diagnostico_fontes ?? {}, null, 2)}
-        </pre>
-      </details>
-
-      <details className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm ring-1 ring-border/15">
-        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-muted/30">Payload técnico (resposta)</summary>
-        <pre className="text-xs font-mono overflow-auto max-h-[min(560px,70vh)] p-5 m-0 border-t border-border/50 bg-muted/20 text-foreground/90">
-          {JSON.stringify(data, null, 2)}
-        </pre>
-      </details>
-
-      <p className="text-xs text-muted-foreground px-1">
-        API {data.meta?.versao_api_apuracao ?? '—'} · {data.meta?.pre_validacao ? 'Pré-validação' : '—'} ·{' '}
-        {data.meta?.calculo === 'on_demand' ? 'Cálculo on-demand' : data.meta?.calculo ?? '—'}
-      </p>
     </div>
   );
 }
@@ -1505,7 +1438,7 @@ function AjustesFiscaisManuaisPainel({
             {fmtMoney(saldoFinal)}
           </div>
           <div className="text-[11px] text-muted-foreground mt-1 space-y-0.5">
-            <div>Snapshot: {fmtMoney(saldoSnapshot)}</div>
+            <div>Saldo apurado: {fmtMoney(saldoSnapshot)}</div>
             <div>Ajustes: {fmtMoney(ajustesLiquido)}</div>
           </div>
         </div>
@@ -1705,7 +1638,7 @@ function ContasPagarApuracaoPainel({ apuracaoId }: { apuracaoId: number }) {
             {fmtMoney(previa ? previa.saldo_final : 0)}
           </div>
           <div className="text-[11px] text-muted-foreground mt-1 space-y-0.5">
-            <div>Snapshot: {fmtMoney(previa ? previa.saldo_icms : 0)}</div>
+            <div>Saldo apurado: {fmtMoney(previa ? previa.saldo_icms : 0)}</div>
             <div>Ajustes: {fmtMoney(previa ? previa.ajustes_liquido : 0)}</div>
             <div>
               Vencimento previsto:{' '}
@@ -2373,14 +2306,14 @@ const ApuracaoFiscalPage = () => {
         if (apuracaoFiltrosKeyRef.current !== expectedKey) return;
         if (myGen !== apuracaoReqGenRef.current) return;
         if (!d || typeof d !== 'object' || !('cards' in d)) {
-          setError('Resposta inválida da API de apuração (sem dados de cards).');
+          setError('Não foi possível montar a apuração com os dados recebidos.');
           setData(null);
           return;
         }
         const payload = d as ApuracaoFiscalPayload;
         if (!filtrosEchoConfere(p, payload)) {
           setError(
-            'O período devolvido pela API não confere com o enviado (parâmetros ausentes no servidor ou resposta fora de ordem). Tente Ctrl+F5.',
+            'O período retornado não confere com o período pedido. Recarregue a página e tente de novo.',
           );
           setData(null);
           return;
@@ -2607,7 +2540,7 @@ const ApuracaoFiscalPage = () => {
               title={
                 periodoStatus?.apuracao?.status === 'FECHADO'
                   ? SPED_TXT_TOOLTIP
-                  : 'Feche o período para baixar a prévia SPED'
+                  : 'Feche o período para baixar a prévia do arquivo fiscal do governo (SPED)'
               }
               onClick={() => {
                 const id = periodoStatus?.apuracao?.id;
@@ -2617,7 +2550,7 @@ const ApuracaoFiscalPage = () => {
                 });
               }}
             >
-              Baixar SPED (Prévia)
+              Baixar arquivo fiscal do governo (SPED) — prévia
             </button>
             <button
               type="button"
@@ -2648,7 +2581,7 @@ const ApuracaoFiscalPage = () => {
           </div>
           {periodoStatus?.apuracao?.status === 'FECHADO' ? (
             <p className="text-xs text-warning-soft-foreground bg-warning-soft border border-warning/40 rounded-lg px-3 py-2 leading-relaxed">
-              Os botões <span className="font-medium">Baixar SPED (Prévia)</span> e <span className="font-medium">EFD Contribuições (conferência)</span> geram TXT estrutural (blocos 0000,
+              Os botões <span className="font-medium">Baixar arquivo fiscal do governo (SPED) — prévia</span> e <span className="font-medium">EFD Contribuições (conferência)</span> geram TXT estrutural (blocos 0000,
               C100, C170, C190, E110, E111). <span className="font-medium">Não é arquivo oficial</span> para entrega —
               a validação no PVA da SEFAZ é de responsabilidade do contador.
             </p>
@@ -3023,9 +2956,9 @@ const ApuracaoFiscalPage = () => {
               <KpiCardHero titulo="COFINS crédito (filtrado)" valor={fmtMoney(apuracaoCards?.cofins_credito)} sub="CST + Lucro Real" />
               {periodoStatus?.apuracao ? (
                 <KpiCardHero
-                  titulo="Saldo final (persistido)"
+                  titulo="Saldo final gravado"
                   valor={fmtMoney(saldoFinalUi)}
-                  sub={`Snapshot ${fmtMoney(saldoSnapshotUi)} + ajustes ${fmtMoney(ajustesLiquido)}`}
+                  sub={`Saldo apurado ${fmtMoney(saldoSnapshotUi)} + ajustes ${fmtMoney(ajustesLiquido)}`}
                 />
               ) : null}
               <KpiCardHero titulo="Alertas fiscais" valor={apuracaoCards?.alertas ?? 0} sub="Quantidade na aba Alertas" />

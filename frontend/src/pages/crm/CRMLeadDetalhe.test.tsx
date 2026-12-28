@@ -119,7 +119,7 @@ describe('CRMLeadDetalhe', () => {
 
     renderPage('/crm/leads/novo');
 
-    expect(await screen.findByRole('heading', { name: 'Novo lead' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Novo interessado' })).toBeInTheDocument();
     expect(crmService.leads.getById).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Nome da empresa/i), { target: { value: 'Novo Prospect' } });
@@ -136,7 +136,7 @@ describe('CRMLeadDetalhe', () => {
         }),
       );
     });
-    expect(await screen.findByText('Histórico do Lead')).toBeInTheDocument();
+    expect(await screen.findByText('Histórico do Interessado')).toBeInTheDocument();
   });
 
   it('carrega detalhe do lead com timeline embutida e navega para nova oportunidade com lead_id', async () => {
@@ -144,7 +144,7 @@ describe('CRMLeadDetalhe', () => {
 
     renderPage('/crm/leads/33');
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando lead...');
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando interessado...');
     expect(await screen.findByRole('heading', { name: 'Metalúrgica Horizonte Ltda' })).toBeInTheDocument();
     expect(crmService.leads.getById).toHaveBeenCalledWith(33);
     expect(crmService.historicoLeads.listPaginated).toHaveBeenCalledWith({ lead_id: 33, limit: 100 });
@@ -160,7 +160,7 @@ describe('CRMLeadDetalhe', () => {
 
   it('bloqueia ID invalido sem consultar API', () => {
     renderPage('/crm/leads/invalido');
-    expect(screen.getByRole('alert')).toHaveTextContent('Identificador de lead inválido.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Identificador de interessado inválido.');
     expect(crmService.leads.getById).not.toHaveBeenCalled();
   });
 
@@ -170,7 +170,7 @@ describe('CRMLeadDetalhe', () => {
       .mockResolvedValueOnce(leadFixture);
 
     renderPage('/crm/leads/33');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o lead.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o interessado.');
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(await screen.findByRole('heading', { name: 'Metalúrgica Horizonte Ltda' })).toBeInTheDocument();
   });
@@ -195,7 +195,7 @@ describe('CRMLeadDetalhe', () => {
     vi.mocked(crmService.leads.update).mockResolvedValue({ ...leadNovo, status: 'QUALIFICANDO' });
 
     renderPage('/crm/leads/33');
-    expect(await screen.findByText('Qualificação e conversão do Lead')).toBeInTheDocument();
+    expect(await screen.findByText('Qualificação e conversão do Interessado')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Projeto Válvulas Refinaria' })).toHaveAttribute('href', '/crm/oportunidades/77');
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar qualificação' }));

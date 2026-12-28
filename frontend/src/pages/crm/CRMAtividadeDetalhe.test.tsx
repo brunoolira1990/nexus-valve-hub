@@ -81,7 +81,7 @@ describe('CRMAtividadeDetalhe', () => {
     expect(crmService.atividades.getById).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Título/i), { target: { value: 'Enviar catálogo' } });
-    fireEvent.change(screen.getByLabelText(/^Lead$/i), { target: { value: '33' } });
+    fireEvent.change(screen.getByLabelText(/^Interessado$/i), { target: { value: '33' } });
     fireEvent.change(screen.getByLabelText(/^Oportunidade$/i), { target: { value: '77' } });
     fireEvent.change(screen.getByLabelText(/Responsável/i), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText(/Descrição/i), { target: { value: 'Linha inox 316' } });
@@ -126,7 +126,7 @@ describe('CRMAtividadeDetalhe', () => {
 
   it('pre-seleciona lead e oportunidade via query params', async () => {
     renderPage('/crm/atividades/nova?lead_id=33&oportunidade_id=77');
-    const leadSelect = (await screen.findByLabelText(/^Lead$/i)) as HTMLSelectElement;
+    const leadSelect = (await screen.findByLabelText(/^Interessado$/i)) as HTMLSelectElement;
     const oppSelect = screen.getByLabelText(/^Oportunidade$/i) as HTMLSelectElement;
     await waitFor(() => {
       expect(leadSelect.value).toBe('33');

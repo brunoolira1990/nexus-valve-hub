@@ -93,7 +93,7 @@ const CRMLeadDetalhe = () => {
   const [form, setForm] = useState<LeadForm>(emptyForm);
   const [loading, setLoading] = useState(!isNovo && idValido);
   const [loadError, setLoadError] = useState<string | null>(
-    !isNovo && !idValido ? 'Identificador de lead inválido.' : null,
+    !isNovo && !idValido ? 'Identificador de interessado inválido.' : null,
   );
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -160,7 +160,7 @@ const CRMLeadDetalhe = () => {
     }
     if (!idValido) {
       setLead(null);
-      setLoadError('Identificador de lead inválido.');
+      setLoadError('Identificador de interessado inválido.');
       setLoading(false);
       return;
     }
@@ -180,7 +180,7 @@ const CRMLeadDetalhe = () => {
       },
       () => {
         if (!active) return;
-        setLoadError('Não foi possível carregar o lead.');
+        setLoadError('Não foi possível carregar o interessado.');
         setLoading(false);
       },
     );
@@ -206,7 +206,7 @@ const CRMLeadDetalhe = () => {
 
   const save = async () => {
     if (!form.nome.trim()) {
-      setFormError('Informe o nome do lead.');
+      setFormError('Informe o nome do interessado.');
       return;
     }
     setSaving(true);
@@ -229,13 +229,13 @@ const CRMLeadDetalhe = () => {
       };
       if (isNovo) {
         const criado = await crmService.leads.create(payload);
-        toast.success('Lead criado com sucesso.');
+        toast.success('Interessado criado com sucesso.');
         navigate(`/crm/leads/${criado.id}`, { replace: true });
       } else if (lead) {
         const atualizado = await crmService.leads.update(lead.id, payload);
         setLead(atualizado);
         setForm(leadToForm(atualizado));
-        toast.success('Lead salvo com sucesso.');
+        toast.success('Interessado salvo com sucesso.');
         void loadHistorico(atualizado.id);
       }
     } catch (err) {
@@ -302,8 +302,8 @@ const CRMLeadDetalhe = () => {
       const resultado = await crmService.leads.converterOportunidade(lead.id);
       toast.success(
         resultado.criada
-          ? 'Lead convertido em oportunidade.'
-          : 'Este lead já tem uma oportunidade aberta.',
+          ? 'Interessado convertido em oportunidade.'
+          : 'Este interessado já tem uma oportunidade aberta.',
       );
       navigate(`/crm/oportunidades/${resultado.oportunidade_id}`);
     } catch (err) {
@@ -318,7 +318,7 @@ const CRMLeadDetalhe = () => {
     setConvertendo(true);
     try {
       const resultado = await crmService.leads.gerarProposta(lead.id);
-      toast.success(`Proposta ${resultado.proposta_numero} gerada a partir do lead.`);
+      toast.success(`Proposta ${resultado.proposta_numero} gerada a partir do interessado.`);
       navigate(`/propostas/${resultado.proposta_id}`);
     } catch (err) {
       toast.error(apiErrorMessage(err));
@@ -333,7 +333,7 @@ const CRMLeadDetalhe = () => {
   };
 
   if (loading) {
-    return <p role="status" className="p-4 text-sm text-muted-foreground">Carregando lead...</p>;
+    return <p role="status" className="p-4 text-sm text-muted-foreground">Carregando interessado...</p>;
   }
 
   if (loadError) {
@@ -347,7 +347,7 @@ const CRMLeadDetalhe = () => {
             </button>
           ) : null}
           <Link to="/crm/leads" className="erp-btn-outline">
-            Voltar para leads
+            Voltar para interessados
           </Link>
         </div>
       </div>
@@ -361,11 +361,11 @@ const CRMLeadDetalhe = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isNovo ? 'Novo lead' : lead?.nome || 'Lead'}
+        title={isNovo ? 'Novo interessado' : lead?.nome || 'Interessado'}
         description={
           isNovo
-            ? 'Cadastre um novo prospect comercial no CRM.'
-            : 'Gerencie dados de qualificação, vínculos comerciais e histórico do lead.'
+            ? 'Cadastre um novo interessado comercial no relacionamento com clientes.'
+            : 'Gerencie dados de qualificação, vínculos comerciais e histórico do interessado.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -389,7 +389,7 @@ const CRMLeadDetalhe = () => {
                 className="erp-btn-outline inline-flex items-center gap-1.5"
                 onClick={() => void converterOportunidade()}
                 disabled={convertendo}
-                title="Cria a oportunidade herdando cliente, responsável e origem do lead"
+                title="Cria a oportunidade herdando cliente, responsável e origem do interessado"
               >
                 <KanbanSquare className="h-4 w-4" />
                 <span>{convertendo ? 'Convertendo...' : 'Converter direto'}</span>
@@ -401,7 +401,7 @@ const CRMLeadDetalhe = () => {
                 className="erp-btn-primary inline-flex items-center gap-1.5"
                 onClick={() => void gerarPropostaDireto()}
                 disabled={convertendo}
-                title="Lead → oportunidade → proposta numa ação só"
+                title="Interessado → oportunidade → proposta numa ação só"
               >
                 <FilePlus2 className="h-4 w-4" />
                 <span>Gerar proposta</span>
@@ -466,9 +466,9 @@ const CRMLeadDetalhe = () => {
         <NexusCard>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">Qualificação e conversão do Lead</h2>
+              <h2 className="text-sm font-semibold text-foreground">Qualificação e conversão do Interessado</h2>
               <p className="text-xs text-muted-foreground">
-                Avance o status do lead, vincule um cliente cadastrado (opcional) e abra a oportunidade no pipeline.
+                Avance o status do interessado, vincule um cliente cadastrado (opcional) e abra a oportunidade no funil de vendas.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -497,11 +497,11 @@ const CRMLeadDetalhe = () => {
                   <button
                     type="button"
                     className="erp-btn-ghost erp-btn-sm text-destructive inline-flex items-center gap-1.5"
-                    onClick={() => void atualizarStatusLead('DESCARTADO', 'Lead marcado como descartado.')}
+                    onClick={() => void atualizarStatusLead('DESCARTADO', 'Interessado marcado como descartado.')}
                     disabled={saving}
                   >
                     <XCircle className="h-3.5 w-3.5" />
-                    <span>Descartar lead</span>
+                    <span>Descartar interessado</span>
                   </button>
                 </>
               ) : null}
@@ -509,7 +509,7 @@ const CRMLeadDetalhe = () => {
                 <button
                   type="button"
                   className="erp-btn-outline erp-btn-sm inline-flex items-center gap-1.5"
-                  onClick={() => void atualizarStatusLead('QUALIFICANDO', 'Lead reaberto para qualificação.')}
+                  onClick={() => void atualizarStatusLead('QUALIFICANDO', 'Interessado reaberto para qualificação.')}
                   disabled={saving}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -594,7 +594,7 @@ const CRMLeadDetalhe = () => {
       ) : null}
 
       <NexusCard>
-        <h2 className="mb-4 text-sm font-semibold text-foreground">Dados do lead</h2>
+        <h2 className="mb-4 text-sm font-semibold text-foreground">Dados do interessado</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="sm:col-span-2 lg:col-span-2 text-sm font-medium">
             Nome da empresa *
@@ -752,7 +752,7 @@ const CRMLeadDetalhe = () => {
         <NexusCard>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">Atividades e Follow-up do Lead</h2>
+              <h2 className="text-sm font-semibold text-foreground">Atividades e Retorno do Interessado</h2>
               <p className="text-xs text-muted-foreground">
                 {atividades.filter((a) => a.status === 'PENDENTE').length} pendente(s) de {atividades.length} atividade(s)
               </p>
@@ -768,7 +768,7 @@ const CRMLeadDetalhe = () => {
           </div>
           {atividades.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              Nenhuma atividade vinculada a este lead ainda.
+              Nenhuma atividade vinculada a este interessado ainda.
             </p>
           ) : (
             <ul className="mt-3 space-y-2">
@@ -821,7 +821,7 @@ const CRMLeadDetalhe = () => {
         <NexusCard>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">Histórico do Lead</h2>
+              <h2 className="text-sm font-semibold text-foreground">Histórico do Interessado</h2>
               <p className="text-xs text-muted-foreground">
                 Timeline de criação, alterações, atividades, propostas e conversões vinculadas.
               </p>
@@ -845,7 +845,7 @@ const CRMLeadDetalhe = () => {
           {!historicoLoading && !historicoError && historico.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
               <Clock3 className="h-8 w-8 opacity-50" />
-              <p>Nenhum evento registrado para este Lead.</p>
+              <p>Nenhum evento registrado para este Interessado.</p>
             </div>
           ) : null}
           {!historicoLoading && !historicoError && historico.length > 0 ? (

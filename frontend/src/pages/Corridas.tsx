@@ -19,8 +19,8 @@ const Corridas = () => {
 
   return (
     <ListPageShell
-      title="Corridas / Lotes Técnicos"
-      description="Controle de corridas, lotes técnicos, materiais e rastreabilidade para qualidade."
+      title="Corridas / Lotes"
+      description="Controle de corridas, lotes, materiais e rastreabilidade para qualidade."
       onAdd={() => navigate('/corridas/nova')}
       addLabel="Nova corrida"
       searchValue={search}
@@ -38,7 +38,7 @@ const Corridas = () => {
       onRetry={() => void reload()}
       empty={!loading && !error && items.length === 0}
       emptyTitle="Nenhuma corrida encontrada"
-      emptyMessage="Nenhuma corrida ou lote técnico encontrado."
+      emptyMessage="Nenhuma corrida ou lote encontrado."
       emptyActionLabel="Nova corrida"
       onEmptyAction={() => navigate('/corridas/nova')}
       pagination={{ page, pageSize, count, totalPages, onPageChange: setPage, onPageSizeChange: setPageSize }}

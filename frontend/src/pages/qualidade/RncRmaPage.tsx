@@ -140,7 +140,7 @@ const RncRmaPage = () => {
       setPainel(painelAtual);
       setErro('');
     } catch {
-      setErro('Não foi possível carregar RNC/RMA. Tente recarregar a página.');
+      setErro('Não foi possível carregar problemas de qualidade e devoluções. Tente recarregar a página.');
     }
   }, [busca, statusFiltro]);
 
@@ -165,13 +165,13 @@ const RncRmaPage = () => {
         prazo_resolucao: prazo || null,
         descricao: descricao.trim(),
       });
-      setAviso(`RNC ${rnc.numero} aberto.`);
+      setAviso(`Problema de qualidade ${rnc.numero} aberto.`);
       setTitulo('');
       setDescricao('');
       await carregar();
       navigate(`/qualidade/rnc/${rnc.id}`);
     } catch (e) {
-      setErro(mensagemErroApi(e, 'Não foi possível abrir o RNC.'));
+      setErro(mensagemErroApi(e, 'Não foi possível abrir o problema de qualidade.'));
     } finally {
       setSalvando(false);
     }
@@ -203,7 +203,7 @@ const RncRmaPage = () => {
         <section aria-label="Resumo de qualidade" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
             icon={<ShieldAlert className="h-4 w-4" />}
-            label="RNC abertos"
+            label="Problemas de qualidade abertos"
             value={String(kpis.rnc_abertos)}
             detail={`${kpis.rnc_criticos} alta/crítica · ${kpis.rnc_atrasados} atrasados`}
             tom={kpis.rnc_criticos > 0 ? 'erro' : undefined}
@@ -212,7 +212,7 @@ const RncRmaPage = () => {
             icon={<PackageSearch className="h-4 w-4" />}
             label="Em quarentena"
             value={fmtMoeda(kpis.valor_em_quarentena)}
-            detail={`${fmtQtd(kpis.quantidade_em_quarentena)} aguardando inspeção · ${kpis.rma_abertos} RMA abertos`}
+            detail={`${fmtQtd(kpis.quantidade_em_quarentena)} aguardando inspeção · ${kpis.rma_abertos} devoluções/trocas abertas`}
             tom={Number(kpis.valor_em_quarentena) > 0 ? 'alerta' : undefined}
           />
           <KpiCard
@@ -226,7 +226,7 @@ const RncRmaPage = () => {
             icon={<CheckCircle2 className="h-4 w-4" />}
             label="Resolução"
             value={`${kpis.tempo_medio_resolucao_dias.replace('.', ',')} dias`}
-            detail={`${kpis.rnc_concluidos_mes} RNC concluídos no mês · ressarcimento pendente ${fmtMoeda(kpis.ressarcimento_pendente)}`}
+            detail={`${kpis.rnc_concluidos_mes} problemas de qualidade concluídos no mês · ressarcimento pendente ${fmtMoeda(kpis.ressarcimento_pendente)}`}
             tom="positivo"
           />
         </section>
@@ -297,9 +297,9 @@ const RncRmaPage = () => {
         </section>
       ) : null}
 
-      <section className="nexus-card mt-6 p-5" aria-label="Novo RNC">
+      <section className="nexus-card mt-6 p-5" aria-label="Novo problema de qualidade">
         <h2 className="font-display flex items-center gap-2 text-base font-semibold text-nexus-petrol">
-          <ShieldAlert className="h-4 w-4" /> Abrir RNC
+          <ShieldAlert className="h-4 w-4" /> Abrir problema de qualidade
         </h2>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Origem cliente exige o cliente; origem fornecedor exige o fornecedor.
@@ -310,7 +310,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Origem
             <select
-              aria-label="Origem do RNC"
+              aria-label="Origem do problema de qualidade"
               className={inputClass}
               value={origem}
               onChange={(e) => setOrigem(e.target.value)}
@@ -334,7 +334,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Cliente (ID)
             <input
-              aria-label="Cliente do RNC"
+              aria-label="Cliente do problema de qualidade"
               className={inputClass}
               inputMode="numeric"
               value={clienteId}
@@ -344,7 +344,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Fornecedor (ID)
             <input
-              aria-label="Fornecedor do RNC"
+              aria-label="Fornecedor do problema de qualidade"
               className={inputClass}
               inputMode="numeric"
               value={fornecedorId}
@@ -364,7 +364,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Motivo
             <select
-              aria-label="Motivo do RNC"
+              aria-label="Motivo do problema de qualidade"
               className={inputClass}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
@@ -382,7 +382,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Severidade
             <select
-              aria-label="Severidade do RNC"
+              aria-label="Severidade do problema de qualidade"
               className={inputClass}
               value={severidade}
               onChange={(e) => setSeveridade(e.target.value)}
@@ -396,7 +396,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Prazo de resolução
             <input
-              aria-label="Prazo de resolução do RNC"
+              aria-label="Prazo de resolução do problema de qualidade"
               type="date"
               className={inputClass}
               value={prazo}
@@ -406,7 +406,7 @@ const RncRmaPage = () => {
           <label className={labelClass}>
             Responsável
             <input
-              aria-label="Responsável pelo RNC"
+              aria-label="Responsável pelo problema de qualidade"
               className={inputClass}
               value={responsavel}
               onChange={(e) => setResponsavel(e.target.value)}
@@ -415,7 +415,7 @@ const RncRmaPage = () => {
           <label className={`${labelClass} sm:col-span-2`}>
             Descrição
             <input
-              aria-label="Descrição do RNC"
+              aria-label="Descrição do problema de qualidade"
               className={inputClass}
               placeholder="O que aconteceu, onde foi detectado…"
               value={descricao}
@@ -430,25 +430,25 @@ const RncRmaPage = () => {
             className="rounded-[10px] bg-nexus-petrol px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60"
             onClick={() => void criarRnc()}
           >
-            Abrir RNC
+            Abrir problema de qualidade
           </button>
         </div>
       </section>
 
       <section className="nexus-card mt-6 p-5" aria-label="Registros de não conformidade">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
-          Não conformidades (RNC)
+          Problemas de qualidade
         </h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <input
-            aria-label="Buscar RNC ou RMA"
+            aria-label="Buscar problema de qualidade ou devolução/troca"
             className={`${inputClass} max-w-[380px]`}
             placeholder="Buscar por número, produto, cliente ou fornecedor…"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
           />
           <select
-            aria-label="Filtrar RNC por status"
+            aria-label="Filtrar problemas de qualidade por status"
             className={`${inputClass} max-w-[240px]`}
             value={statusFiltro}
             onChange={(e) => setStatusFiltro(e.target.value)}
@@ -465,14 +465,14 @@ const RncRmaPage = () => {
         </div>
         {rncs.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Nenhum RNC encontrado.
+            Nenhum problema de qualidade encontrado.
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <DataTable className="min-w-[1080px]">
               <thead>
                 <tr>
-                  <th>RNC / ocorrência</th>
+                  <th>Problema de qualidade / ocorrência</th>
                   <th>Origem / envolvido</th>
                   <th>Produto</th>
                   <th>Plano de ação</th>
@@ -521,7 +521,7 @@ const RncRmaPage = () => {
                       {rnc.acoes_abertas}/{rnc.acoes_total} ações abertas
                       {rnc.rmas_total > 0 ? (
                         <div className="text-xs text-muted-foreground">
-                          {rnc.rmas_total} RMA vinculado(s)
+                          {rnc.rmas_total} devolução/troca vinculada(s)
                         </div>
                       ) : null}
                     </td>
@@ -545,18 +545,18 @@ const RncRmaPage = () => {
 
       <section className="nexus-card mt-6 p-5" aria-label="Autorizações de devolução">
         <h2 className="font-display text-base font-semibold text-nexus-petrol">
-          Devoluções e trocas (RMA)
+          Devoluções e trocas
         </h2>
         {rmas.length === 0 ? (
           <p className="mt-3 text-[14px] text-muted-foreground">
-            Nenhum RMA encontrado. Autorize a partir de um RNC.
+            Nenhuma devolução/troca encontrada. Autorize a partir de um problema de qualidade.
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <DataTable className="min-w-[980px]">
               <thead>
                 <tr>
-                  <th>RMA / tipo</th>
+                  <th>Devolução/troca / tipo</th>
                   <th>Cliente / fornecedor</th>
                   <th>Recebimento</th>
                   <th>Quarentena</th>
