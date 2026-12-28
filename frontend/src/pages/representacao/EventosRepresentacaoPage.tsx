@@ -232,7 +232,7 @@ export default function EventosRepresentacaoPage() {
     <div className="space-y-6">
       <PageHeader
         title="Eventos da Operação de Representação"
-        description="Separação explícita entre os 3 domínios: Eventos Fiscais (SEFAZ/NF-e), Eventos Comerciais (glosas/ajustes/exceções) e Eventos Financeiros (liquidação/inadimplência de parcelas)."
+        description="Eventos fiscais, comerciais e financeiros, cada um no seu lugar."
       />
 
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">

@@ -114,7 +114,7 @@ const Produtos = () => {
           className="erp-btn-outline text-sm w-full sm:w-auto inline-flex items-center justify-center gap-1.5"
         >
           <Layers className="h-4 w-4" />
-          Famílias / Figuras
+          Famílias de produtos
         </button>
         <p className="text-xs text-muted-foreground">
           Família/Figura define a base técnica, regra de código e padrões herdados. Para cadastrar
