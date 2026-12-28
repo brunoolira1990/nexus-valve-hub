@@ -116,7 +116,7 @@ export default function RelatorioAgingPage() {
       const resp = await financeiroService.relatorioAging(params);
       setData(resp);
     } catch (e) {
-      setError(apiErrorMessage(e, { fallback: 'Não foi possível carregar o Aging CR/CP.' }));
+      setError(apiErrorMessage(e, { fallback: 'Não foi possível carregar os vencimentos a receber e a pagar.' }));
       setData(null);
     } finally {
       setLoading(false);
@@ -129,8 +129,8 @@ export default function RelatorioAgingPage() {
 
   return (
       <ReportShell
-        title="Vencimentos por faixa de atraso"
-        description="Envelhecimento de títulos em aberto por faixas de atraso, indicadores PMR/PMP e segregação entre venda própria e comissão de representação."
+        title="Vencimentos a receber e a pagar"
+        description="Quanto está vencido e quanto ainda vai vencer, por faixa de atraso. Também mostra em quantos dias, em média, a empresa recebe e paga."
         actions={
           <div className="flex flex-wrap gap-2 items-center">
             <button
@@ -158,7 +158,7 @@ export default function RelatorioAgingPage() {
               value={tipo}
               onChange={(e) => setTipo(e.target.value as 'AMBOS' | 'RECEBER' | 'PAGAR')}
             >
-              <option value="AMBOS">CR e CP (Ambos)</option>
+              <option value="AMBOS">A receber e a pagar (os dois)</option>
               <option value="RECEBER">Contas a Receber</option>
               <option value="PAGAR">Contas a Pagar</option>
             </select>
@@ -242,7 +242,7 @@ export default function RelatorioAgingPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="erp-card p-4">
-              <div className="text-xs text-muted-foreground">CR em aberto / vencido</div>
+              <div className="text-xs text-muted-foreground">A receber em aberto / vencido</div>
               <div className="text-lg font-semibold tabular-nums text-success mt-1">
                 {formatMoneyBRL(data.receber.total_em_aberto)}
               </div>
@@ -252,7 +252,7 @@ export default function RelatorioAgingPage() {
             </div>
 
             <div className="erp-card p-4">
-              <div className="text-xs text-muted-foreground">CP em aberto / vencido</div>
+              <div className="text-xs text-muted-foreground">A pagar em aberto / vencido</div>
               <div className="text-lg font-semibold tabular-nums text-destructive mt-1">
                 {formatMoneyBRL(data.pagar.total_em_aberto)}
               </div>
@@ -262,42 +262,43 @@ export default function RelatorioAgingPage() {
             </div>
 
             <div className="erp-card p-4">
-              <div className="text-xs text-muted-foreground">PMR (Prazo Médio Receb.)</div>
+              <div className="text-xs text-muted-foreground">Tempo médio para receber</div>
               <div className="text-lg font-semibold tabular-nums mt-1">
                 {formatDias(data.indicadores.pmr_dias)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {data.indicadores.base_baixas_pmr} baixa(s) · Venda própria: {formatDias(data.indicadores.pmr_venda_propria_dias)} · Rep.: {formatDias(data.indicadores.pmr_rep_comissao_dias)}
+                Dias entre vender e receber, em média · {data.indicadores.base_baixas_pmr} baixa(s) · venda própria: {formatDias(data.indicadores.pmr_venda_propria_dias)} · comissão: {formatDias(data.indicadores.pmr_rep_comissao_dias)}
               </div>
             </div>
 
             <div className="erp-card p-4">
-              <div className="text-xs text-muted-foreground">PMP (Prazo Médio Pagto.)</div>
+              <div className="text-xs text-muted-foreground">Tempo médio para pagar</div>
               <div className="text-lg font-semibold tabular-nums mt-1">
                 {formatDias(data.indicadores.pmp_dias)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {data.indicadores.base_baixas_pmp} baixa(s) reais consideradas
+                Dias até pagar, em média · {data.indicadores.base_baixas_pmp} baixa(s) consideradas
               </div>
             </div>
 
             <div className="erp-card p-4">
-              <div className="text-xs text-muted-foreground">Ciclo Financeiro (PMR - PMP)</div>
+              <div className="text-xs text-muted-foreground">Diferença entre receber e pagar</div>
               <div className="text-lg font-semibold tabular-nums mt-1">
                 {formatDias(data.indicadores.ciclo_financeiro_dias)}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5 tabular-nums">
-                Saldo líquido aberto: {formatMoneyBRL(data.indicadores.saldo_liquido_em_aberto)}
+                Tempo médio para receber menos o tempo médio para pagar · saldo líquido aberto: {formatMoneyBRL(data.indicadores.saldo_liquido_em_aberto)}
               </div>
             </div>
           </div>
 
+          <h2 className="font-semibold text-foreground">Vencimentos por faixa de atraso</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {tipo !== 'PAGAR' ? (
-              <AgingTabelaFaixas titulo="Aging — Contas a Receber" lado={data.receber} tone="receber" />
+              <AgingTabelaFaixas titulo="A receber — por faixa de atraso" lado={data.receber} tone="receber" />
             ) : null}
             {tipo !== 'RECEBER' ? (
-              <AgingTabelaFaixas titulo="Aging — Contas a Pagar" lado={data.pagar} tone="pagar" />
+              <AgingTabelaFaixas titulo="A pagar — por faixa de atraso" lado={data.pagar} tone="pagar" />
             ) : null}
           </div>
 
@@ -305,10 +306,10 @@ export default function RelatorioAgingPage() {
             <div className="erp-card overflow-x-auto">
               <div className="p-4 border-b border-border">
                 <h2 className="font-semibold text-foreground">
-                  Segregação Contas a Receber — Venda própria vs. Comissão de Representação
+                  A receber: venda própria x comissão de representação
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Data base: {data.data_base} · Separação automática pela origem do título (`REP_COMISSAO`).
+                  Data base: {data.data_base} · A separação é automática, pela origem do título.
                 </p>
               </div>
               <table className="w-full text-sm">
@@ -377,7 +378,7 @@ export default function RelatorioAgingPage() {
                     <tr key={t.id} className="border-b border-border/50">
                       <td className="p-3">
                         <span className="text-xs font-medium">
-                          {t.tipo === 'RECEBER' ? 'CR' : 'CP'}
+                          {t.tipo === 'RECEBER' ? 'Receber' : 'Pagar'}
                         </span>
                       </td>
                       <td className="p-3 font-mono text-xs">{t.numero}</td>

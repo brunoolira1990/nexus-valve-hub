@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, Check, Landmark, Plus, RefreshCw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, Check, Plus, Wallet, X } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState } from '@/components/list/ListStates';
 import { formatMoneyBRL } from '@/lib/money';
@@ -11,7 +11,6 @@ import {
   type AprovacaoPagamento,
   type ContratoFinanceiro,
   type FinanceiroInadimplencia,
-  type FinanceiroPainel,
 } from '@/services/api/financeiro';
 
 function Kpi({ titulo, valor, nota, alerta }: { titulo: string; valor: string; nota?: string; alerta?: boolean }) {
@@ -46,70 +45,6 @@ function Estado({ loading, erro, carregar }: { loading: boolean; erro: string | 
     </div>
   );
   return null;
-}
-
-export function FinanceiroPainelPage() {
-  const { dados, erro, loading, carregar } = useCarregar<FinanceiroPainel>(() => financeiroService.getPainel());
-  const maxFluxo = dados ? Math.max(1, ...dados.fluxo_30_dias.map((f) => Math.abs(Number(f.saldo_projetado)))) : 1;
-  return (
-    <div>
-      <PageHeader title="Painel Financeiro" description="Saldo em bancos, vencimentos, inadimplência e fluxo projetado de 30 dias."
-        actions={<button type="button" onClick={carregar} className="erp-btn-primary shrink-0"><RefreshCw className="h-4 w-4" /> Atualizar</button>} />
-      <Estado loading={loading} erro={erro} carregar={carregar} />
-      {dados && (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi titulo="Saldo em bancos" valor={formatMoneyBRL(dados.saldo_bancos)} nota={`${dados.contas.length} conta(s) ativa(s)`} />
-            <Kpi titulo="A receber hoje" valor={formatMoneyBRL(dados.receber.hoje.valor)} nota={`${dados.receber.hoje.quantidade} título(s)`} />
-            <Kpi titulo="A pagar hoje" valor={formatMoneyBRL(dados.pagar.hoje.valor)} nota={`${dados.pagar.hoje.quantidade} título(s)`} />
-            <Kpi titulo="Inadimplência" valor={`${Number(dados.inadimplencia_percentual).toLocaleString('pt-BR')}%`}
-              nota={`${formatMoneyBRL(dados.receber.vencido.valor)} vencido`} alerta={Number(dados.inadimplencia_percentual) > 5} />
-            <Kpi titulo="Receber em 30 dias" valor={formatMoneyBRL(dados.receber.proximos_30.valor)} />
-            <Kpi titulo="Pagar em 30 dias" valor={formatMoneyBRL(dados.pagar.proximos_30.valor)} />
-            <Kpi titulo="Aplicações" valor={formatMoneyBRL(dados.aplicacoes_saldo)} />
-            <Kpi titulo="Empréstimos/financiamentos" valor={formatMoneyBRL(dados.emprestimos_saldo)}
-              nota={dados.aprovacoes_pendentes ? `${dados.aprovacoes_pendentes} aprovação(ões) pendente(s)` : undefined} />
-          </div>
-
-          <h2 className="mb-2 mt-6 text-base font-bold text-nexus-petrol">Saldo projetado — próximos 30 dias</h2>
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card p-4">
-            <div className="flex min-w-[720px] items-end gap-1" style={{ height: 140 }}>
-              {dados.fluxo_30_dias.map((f) => (
-                <div key={f.data} className="flex flex-1 flex-col items-center gap-1" title={`${formatDateBr(f.data)}: ${formatMoneyBRL(f.saldo_projetado)}`}>
-                  <div className={`w-full rounded-t ${Number(f.saldo_projetado) < 0 ? 'bg-destructive' : 'bg-nexus-petrol'}`}
-                    style={{ height: Math.max(3, (Math.abs(Number(f.saldo_projetado)) / maxFluxo) * 110) }} />
-                  <span className="text-[9px] text-muted-foreground">{f.data.slice(8, 10)}/{f.data.slice(5, 7)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <h2 className="mb-2 mt-6 text-base font-bold text-nexus-petrol">Contas</h2>
-          {dados.contas.length === 0 ? <EmptyState title="Nenhuma conta financeira ativa" /> : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="nexus-table w-full">
-                <thead><tr><th>Conta</th><th>Banco</th><th className="text-right">Saldo</th></tr></thead>
-                <tbody>
-                  {dados.contas.map((c) => (
-                    <tr key={c.id}>
-                      <td className="font-semibold text-nexus-petrol">{c.nome}</td>
-                      <td>{c.banco || '—'}</td>
-                      <td className="text-right tabular-nums">{formatMoneyBRL(c.saldo)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link to="/financeiro/inadimplencia" className="erp-btn-primary"><AlertTriangle className="h-4 w-4" /> Inadimplência e cobrança</Link>
-            <Link to="/financeiro/aprovacoes" className="erp-btn-primary"><ShieldCheck className="h-4 w-4" /> Aprovações de pagamento</Link>
-            <Link to="/financeiro/contratos" className="erp-btn-primary"><Landmark className="h-4 w-4" /> Aplicações e empréstimos</Link>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }
 
 export function FinanceiroInadimplenciaPage() {
@@ -273,7 +208,7 @@ export function FinanceiroContratosPage() {
           </table>
         </div>
       ))}
-      <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="h-4 w-4" /> Saldos entram no Painel Financeiro.</p>
+      <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="h-4 w-4" /> Saldos entram na visão geral do Financeiro.</p>
     </div>
   );
 }

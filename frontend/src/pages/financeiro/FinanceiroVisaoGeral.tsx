@@ -22,6 +22,7 @@ import { formatMoneyBRL } from '@/lib/money';
 import { formatDateBr } from '@/lib/dateBr';
 import {
   financeiroService,
+  type FinanceiroPainel,
   type FinanceiroResumo,
   type FinanceiroResumoMetrica,
 } from '@/services/api/financeiro';
@@ -80,11 +81,34 @@ function ResumoCard({
   return inner;
 }
 
+function ValorCard({
+  titulo,
+  valor,
+  nota,
+  alerta,
+}: {
+  titulo: string;
+  valor: string;
+  nota?: string;
+  alerta?: boolean;
+}) {
+  return (
+    <div className="nexus-kpi h-full">
+      <div className="nexus-kpi-label">{titulo}</div>
+      <div className={`nexus-kpi-value mt-2 ${alerta ? 'text-destructive' : 'text-nexus-petrol'}`}>
+        {valor}
+      </div>
+      {nota ? <p className="nexus-kpi-note mt-[5px]">{nota}</p> : null}
+    </div>
+  );
+}
+
 const FinanceiroVisaoGeral = () => {
   const [resumo, setResumo] = useState<FinanceiroResumo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
+  const [painel, setPainel] = useState<FinanceiroPainel | null>(null);
 
   const carregar = useCallback(() => {
     setLoading(true);
@@ -99,6 +123,16 @@ const FinanceiroVisaoGeral = () => {
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  // Saldo em bancos, aplicações, empréstimos e fluxo de 30 dias
+  // (antes ficavam numa tela separada; agora é um painel só).
+  useEffect(() => {
+    if (typeof financeiroService.getPainel !== 'function') return;
+    void financeiroService
+      .getPainel()
+      .then(setPainel)
+      .catch(() => setPainel(null));
+  }, []);
 
   const alertaLinks = (
     acao: string,
@@ -191,6 +225,121 @@ const FinanceiroVisaoGeral = () => {
             <ResumoCard titulo="Saldo previsto em aberto" metrica={{ valor: resumo.saldo_previsto.em_aberto, quantidade: 0 }} icon={Scale} tone="receber" />
           </div>
 
+          {painel ? (
+            <>
+              <div className="nexus-section-title">
+                <h2>Saldo e próximos 30 dias</h2>
+              </div>
+              <div className="mb-3.5 grid grid-cols-2 gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
+                <ValorCard
+                  titulo="Saldo em bancos"
+                  valor={formatMoneyBRL(painel.saldo_bancos)}
+                  nota={`${painel.contas.length} conta(s) ativa(s)`}
+                />
+                <ValorCard titulo="Aplicações" valor={formatMoneyBRL(painel.aplicacoes_saldo)} />
+                <ValorCard
+                  titulo="Empréstimos"
+                  valor={formatMoneyBRL(painel.emprestimos_saldo)}
+                  nota={
+                    painel.aprovacoes_pendentes
+                      ? `${painel.aprovacoes_pendentes} aprovação(ões) pendente(s)`
+                      : undefined
+                  }
+                />
+                <ValorCard
+                  titulo="Inadimplência"
+                  valor={`${Number(painel.inadimplencia_percentual).toLocaleString('pt-BR')}%`}
+                  nota={`${formatMoneyBRL(painel.receber.vencido.valor)} vencido`}
+                  alerta={Number(painel.inadimplencia_percentual) > 5}
+                />
+                <ResumoCard
+                  titulo="Receber em 30 dias"
+                  metrica={painel.receber.proximos_30}
+                  icon={ArrowDownCircle}
+                  tone="receber"
+                />
+                <ResumoCard
+                  titulo="Pagar em 30 dias"
+                  metrica={painel.pagar.proximos_30}
+                  icon={ArrowUpCircle}
+                  tone="pagar"
+                />
+              </div>
+
+              <h3 className="mb-2 text-base font-bold text-nexus-petrol">
+                Saldo projetado — próximos 30 dias
+              </h3>
+              <div className="overflow-x-auto rounded-2xl border border-border bg-card p-4">
+                <div className="flex min-w-[720px] items-end gap-1" style={{ height: 140 }}>
+                  {painel.fluxo_30_dias.map((f) => {
+                    const maxFluxo = Math.max(
+                      1,
+                      ...painel.fluxo_30_dias.map((x) => Math.abs(Number(x.saldo_projetado))),
+                    );
+                    return (
+                      <div
+                        key={f.data}
+                        className="flex flex-1 flex-col items-center gap-1"
+                        title={`${formatDateBr(f.data)}: ${formatMoneyBRL(f.saldo_projetado)}`}
+                      >
+                        <div
+                          className={`w-full rounded-t ${Number(f.saldo_projetado) < 0 ? 'bg-destructive' : 'bg-nexus-petrol'}`}
+                          style={{
+                            height: Math.max(
+                              3,
+                              (Math.abs(Number(f.saldo_projetado)) / maxFluxo) * 110,
+                            ),
+                          }}
+                        />
+                        <span className="text-[9px] text-muted-foreground">
+                          {f.data.slice(8, 10)}/{f.data.slice(5, 7)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {painel.contas.length > 0 ? (
+                <>
+                  <h3 className="mb-2 mt-6 text-base font-bold text-nexus-petrol">Contas</h3>
+                  <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+                    <table className="nexus-table w-full" data-mobile-table-mode="cards">
+                      <thead>
+                        <tr>
+                          <th>Conta</th>
+                          <th>Banco</th>
+                          <th className="text-right">Saldo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {painel.contas.map((c) => (
+                          <tr key={c.id}>
+                            <td className="font-semibold text-nexus-petrol">{c.nome}</td>
+                            <td>{c.banco || '—'}</td>
+                            <td className="text-right tabular-nums">{formatMoneyBRL(c.saldo)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : null}
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Link to="/financeiro/inadimplencia" className="erp-btn-primary">
+                  Inadimplência e cobrança
+                </Link>
+                <Link to="/financeiro/aprovacoes" className="erp-btn-primary">
+                  Aprovações de pagamento
+                </Link>
+                <Link to="/financeiro/contratos" className="erp-btn-primary">
+                  Aplicações e empréstimos
+                </Link>
+              </div>
+            </>
+          ) : null}
+
           <div className="nexus-section-title">
             <h2>Funções do Financeiro</h2>
             <span className="hint">as mesmas das abas no topo</span>
@@ -199,7 +348,7 @@ const FinanceiroVisaoGeral = () => {
             {[
               { label: 'Títulos', desc: 'Contas a pagar e a receber, com busca e filtros.', to: '/financeiro/contas-receber', icon: List },
               { label: 'Conciliação bancária', desc: 'Importar extrato e vincular aos títulos.', to: '/financeiro/conciliacao', icon: RefreshCw },
-              { label: 'Relatórios', desc: 'Fluxo de caixa, aging e demonstrativos.', to: '/financeiro/relatorios', icon: BarChart3 },
+              { label: 'Relatórios', desc: 'Fluxo de caixa, vencimentos e demonstrativos.', to: '/financeiro/relatorios', icon: BarChart3 },
               { label: 'Resultado da empresa', desc: 'DRE e margem, respeitando o rateio.', to: '/gestao-resultado', icon: TrendingUp },
               { label: 'Novo título', desc: 'Lançar uma conta a pagar ou receber.', to: '/financeiro/contas-pagar/nova', icon: FileText },
               { label: 'Cadastros financeiros', desc: 'Contas, categorias e centros de custo.', to: '/financeiro/cadastros', icon: Scale },

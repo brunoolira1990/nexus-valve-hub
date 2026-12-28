@@ -9,7 +9,7 @@ import {
 } from '@/components/financeiro/mapPainelInternoV1';
 import type { CapacidadeIntegracoesCredito } from '@/services/api/analiseFinanceira';
 
-export const MSG_SNAPSHOT_ANTIGO = 'Não disponível no snapshot desta análise.';
+export const MSG_SNAPSHOT_ANTIGO = 'Não disponível no registro desta análise.';
 const PLACEHOLDER_SNAPSHOT = MSG_SNAPSHOT_ANTIGO;
 
 const AVISO_PARCIAL =
@@ -295,7 +295,7 @@ export function AnaliseFinanceiraIndicadores({
     limite?.ambiguo ?? ind.limite_credito_cadastrado?.ambiguo ?? ind.limite_credito_cadastrado?.disponivel === false;
   const indisponiveis =
     ind.qualidade?.indisponiveis ||
-    (ind.dados_indisponiveis || []).map((nome) => ({ indicador: nome, motivo: 'Indisponível neste snapshot.' }));
+    (ind.dados_indisponiveis || []).map((nome) => ({ indicador: nome, motivo: 'Indisponível neste registro.' }));
 
   const mostrarMetricasPagamento = painel.comportamento === 'METRICAS_DISPONIVEIS';
 
@@ -332,12 +332,12 @@ export function AnaliseFinanceiraIndicadores({
       <Section title="Histórico comercial" testId="dossie-comercial">
         {!isV2 ? (
           <p className="text-sm text-muted-foreground" data-testid="dossie-snapshot-antigo">
-            {PLACEHOLDER_SNAPSHOT} (histórico comercial detalhado exige snapshot v2.)
+            {PLACEHOLDER_SNAPSHOT} (o histórico comercial detalhado não foi guardado nesta análise.)
           </p>
         ) : null}
         {isV2 && painel.fonte === 'INDISPONIVEL' ? (
           <p className="text-sm text-muted-foreground" data-testid="dossie-comercial-vazio">
-            Não há histórico comercial elegível neste snapshot.
+            Não há histórico comercial aproveitável neste registro.
           </p>
         ) : null}
         {isV2 && painel.fonte !== 'INDISPONIVEL' ? (

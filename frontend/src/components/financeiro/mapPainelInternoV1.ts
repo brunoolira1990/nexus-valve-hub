@@ -7,7 +7,7 @@ export const MSG_SEM_CICLOS_RECEBIMENTO =
   'Sem ciclos de recebimento registrados no Nexus. Pontualidade e comportamento de pagamento indisponíveis.';
 
 export const MSG_DADOS_NAO_DISPONIVEIS_NO_SNAPSHOT =
-  'Informação de recebimentos não disponível neste snapshot.';
+  'Informação de recebimentos não disponível neste registro.';
 
 export const MSG_QUALIDADE_BASE =
   'Qualidade dos dados indica a confiabilidade da base utilizada e não representa aprovação de crédito.';

@@ -168,8 +168,8 @@ export default function GestaoResultadoPage() {
           className="erp-card p-3.5 hover:border-primary/40 transition-colors flex items-center justify-between gap-2"
         >
           <div>
-            <div className="text-sm font-semibold text-foreground">Aging CR / CP</div>
-            <div className="text-xs text-muted-foreground">Faixas de atraso, PMR e PMP</div>
+            <div className="text-sm font-semibold text-foreground">Vencimentos a receber e a pagar</div>
+            <div className="text-xs text-muted-foreground">Faixas de atraso e tempo médio para receber e pagar</div>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </Link>

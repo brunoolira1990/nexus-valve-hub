@@ -198,7 +198,6 @@ const FUNCTION_VISUAL: Record<string, { icon: LucideIcon; color: string }> = {
   'analises-financeiras': { icon: BarChart3, color: '#B45309' },
   'relatorios-financeiros': { icon: FileSearch, color: '#475569' },
   'cadastros-financeiros': { icon: SlidersHorizontal, color: '#334155' },
-  'financeiro-painel': { icon: Gauge, color: '#F57C00' },
   'financeiro-inadimplencia': { icon: Bell, color: '#B91C1C' },
   'financeiro-aprovacoes': { icon: ShieldCheck, color: '#166534' },
   'financeiro-contratos': { icon: Landmark, color: '#1F3552' },
@@ -705,10 +704,9 @@ const qualidadeFunctions = [
 ];
 
 const financeiroFunctions = [
-  fn({ id: 'financeiro-geral', label: 'Visão geral', path: '/financeiro', description: 'Resumo financeiro e pendências.', group: 'Visão geral', tabId: 'visao-geral' }),
-  fn({ id: 'financeiro-painel', label: 'Painel Financeiro', path: '/financeiro/painel', description: 'Saldo em bancos, vencimentos e fluxo projetado de 30 dias.', group: 'Visão geral', tabId: 'visao-geral' }),
+  fn({ id: 'financeiro-geral', label: 'Visão geral', path: '/financeiro', description: 'Saldo em bancos, vencimentos, fluxo de 30 dias e pendências.', group: 'Visão geral', tabId: 'visao-geral', routes: [{ pattern: '/financeiro' }, { pattern: '/financeiro/painel', label: 'Visão geral' }] }),
   fn({ id: 'financeiro-inadimplencia', label: 'Inadimplência e cobrança', path: '/financeiro/inadimplencia', description: 'Vencidos, régua de cobrança, multa e juros.', group: 'Cobrança', tabId: 'cobranca' }),
-  fn({ id: 'financeiro-aprovacoes', label: 'Aprovações de pagamento', path: '/financeiro/aprovacoes', description: 'Alçadas de aprovação de pagamentos.', group: 'Cobrança', tabId: 'cobranca' }),
+  fn({ id: 'financeiro-aprovacoes', label: 'Aprovações de pagamento', path: '/financeiro/aprovacoes', description: 'Limites de aprovação de pagamentos.', group: 'Cobrança', tabId: 'cobranca' }),
   fn({
     id: 'financeiro-orcamentos', label: 'Orçamento (orçado x realizado)', path: '/financeiro/orcamentos',
     description: 'Gestão orçamentária por centro de custo e conta, com o realizado do mês.', group: 'Relatórios', tabId: 'relatorios',
@@ -766,7 +764,7 @@ const financeiroFunctions = [
       { pattern: '/financeiro/relatorios/categorias', label: 'Por categoria' },
       { pattern: '/financeiro/relatorios/clientes', label: 'Por cliente' },
       { pattern: '/financeiro/relatorios/fornecedores', label: 'Por fornecedor' },
-      { pattern: '/financeiro/aging', label: 'Aging CR / CP' },
+      { pattern: '/financeiro/aging', label: 'Vencimentos a receber e a pagar' },
       { pattern: '/financeiro/centros-custo', label: 'Centros de Custo' },
       { pattern: '/financeiro/fluxo-caixa', label: 'Fluxo de Caixa' },
     ],
@@ -896,7 +894,7 @@ export const NAVIGATION_MODULES: NavigationModule[] = [
     tabs: [
       { id: 'visao-geral', label: 'Visão geral', path: '/financeiro' },
       { id: 'titulos', label: 'Títulos', path: '/financeiro/contas-receber' },
-      { id: 'cobranca', label: 'Cobrança e alçadas', path: '/financeiro/inadimplencia' },
+      { id: 'cobranca', label: 'Cobrança e aprovações', path: '/financeiro/inadimplencia' },
       { id: 'conciliacao', label: 'Conciliação bancária', path: '/financeiro/conciliacao' },
       { id: 'relatorios', label: 'Relatórios', path: '/financeiro/relatorios' },
       { id: 'resultado', label: 'Resultado da empresa', path: '/gestao-resultado' },

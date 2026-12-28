@@ -333,7 +333,7 @@ describe('AnaliseFinanceiraIndicadores — Painel Interno V1', () => {
   it('6. snapshot sem indicadores', () => {
     render(<AnaliseFinanceiraIndicadores snapshot={{}} carregarCapabilityIntegracoes={false} />);
     expect(screen.getByTestId('analise-fin-indicadores')).toHaveTextContent(
-      'Não disponível no snapshot desta análise.',
+      'Não disponível no registro desta análise.',
     );
   });
 

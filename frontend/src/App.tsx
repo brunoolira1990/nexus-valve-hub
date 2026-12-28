@@ -215,7 +215,6 @@ import {
   FinanceiroAprovacoesPage,
   FinanceiroContratosPage,
   FinanceiroInadimplenciaPage,
-  FinanceiroPainelPage,
 } from "./pages/financeiro/FinanceiroRedesenhoPages";
 import ContasReceber from "./pages/financeiro/ContasReceber";
 import ContasPagar from "./pages/financeiro/ContasPagar";
@@ -568,7 +567,7 @@ const App = () => (
         <Route path="contabil/contas/:id/editar" element={<ContabilContaFormPage />} />
         <Route path="contabil/contas/:id/excluir" element={<ContabilContaExcluirPage />} />
         <Route path="financeiro" element={<FinanceiroVisaoGeral />} />
-        <Route path="financeiro/painel" element={<FinanceiroPainelPage />} />
+        <Route path="financeiro/painel" element={<Navigate to="/financeiro" replace />} />
         <Route path="financeiro/inadimplencia" element={<FinanceiroInadimplenciaPage />} />
         <Route path="financeiro/aprovacoes" element={<FinanceiroAprovacoesPage />} />
         <Route path="financeiro/orcamentos" element={<OrcamentosPage />} />

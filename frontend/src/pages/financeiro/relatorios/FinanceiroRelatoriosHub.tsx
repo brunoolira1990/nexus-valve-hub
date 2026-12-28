@@ -45,10 +45,10 @@ export default function FinanceiroRelatoriosHub() {
             <span className="ic"><BarChart3 className="h-[22px] w-[22px]" aria-hidden /></span>
             <div>
               <h3 className="block text-[15.5px] text-nexus-petrol">
-                Aging CR / CP &amp; PMR/PMP
+                Vencimentos a receber e a pagar
               </h3>
               <p className="mt-1 block text-[13px] leading-[1.5] text-muted-foreground">
-                Faixas de atraso, saldos vencidos e a vencer, PMR/PMP e segregação entre venda própria e comissões de representação.
+                Faixas de atraso, saldos vencidos e a vencer, tempo médio para receber e pagar, e separação entre venda própria e comissões.
               </p>
               <span className="mt-auto flex items-center gap-1 pt-3 text-[13px] font-semibold text-nexus-orange-strong">
                 Abrir visão gerencial
